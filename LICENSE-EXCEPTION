@@ -1,0 +1,15 @@
+Additional permission under section 7 of the GNU General Public License, version 3
+
+The licensors of TrueDiv grant you permission to combine TrueDiv with OpenCV
+(or a modified version of OpenCV), including Intel IPP-ICV components under
+the Intel Simplified Software License, and to distribute the resulting
+combination.
+
+You must obey the GNU General Public License in all respects for all of the
+code used other than OpenCV and the Intel IPP-ICV components. Corresponding
+Source for the combination need not include the source code for OpenCV or the
+Intel IPP-ICV components.
+
+If you modify this program, you may extend this exception to your version, but
+you are not obligated to do so. If you do not wish to do so, delete this
+exception statement from your version.

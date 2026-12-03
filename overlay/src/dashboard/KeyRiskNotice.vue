@@ -1,0 +1,15 @@
+<script setup>
+// Bloco de atenção da tecla automática, sempre à vista antes do botão que a liga ou desliga.
+import { ExclamationTriangleIcon } from '@heroicons/vue/16/solid';
+import { KEY_RISK } from '../keyRisk.js';
+</script>
+
+<template>
+  <p
+    role="note"
+    class="flex items-start gap-2 rounded-lg bg-amber-500/15 ring-1 ring-amber-400/40 px-3 py-2 text-[12px] leading-relaxed font-medium text-amber-100 whitespace-normal"
+  >
+    <ExclamationTriangleIcon class="mt-0.5 w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+    <span>{{ KEY_RISK }}</span>
+  </p>
+</template>

@@ -1,0 +1,25 @@
+name: Ideia / Idea
+description: Sugira uma melhoria / Suggest an improvement
+title: "[Ideia] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Não anexe `Client.txt`, banco nem print sem recorte. / Do not attach `Client.txt`, databases or uncropped screenshots.
+        Não aceitamos leitura de memória nem automação do jogo. / We do not accept memory reading or game automation.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve? / What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Sua ideia / Your idea
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: Como você faz hoje? (opcional) / How do you do it today? (optional)

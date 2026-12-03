@@ -1,0 +1,104 @@
+// Monta um componente .vue de verdade (compilado) num DOM de mentira e clica nele com o relógio na mão. Usado por
+// tools/capture_confirm_cases.mjs e tools/session_delete_cases.mjs.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const src = new URL('../overlay/src/', import.meta.url);
+const require = createRequire(new URL('../package.json', src));
+const resolve = (name) => pathToFileURL(require.resolve(name)).href;
+export const vue = await import(resolve('vue'));
+
+// O relógio das travas (`performance.now`); o do sistema (`Date.now`) fica como está.
+export const time = { now: 10000 };
+const realNow = performance.now;
+export const holdClock = () => (performance.now = () => time.now);
+export const freeClock = () => (performance.now = realNow);
+
+// `path`: a partir de overlay/src.
+export async function component(path) {
+  return (await import(await componentUrl(new URL(path, src)))).default;
+}
+
+async function componentUrl(file) {
+  const sfc = await import(resolve('@vue/compiler-sfc'));
+  const { descriptor } = sfc.parse(readFileSync(file, 'utf8'));
+  const { content } = sfc.compileScript(descriptor, { id: file.pathname, inlineTemplate: true });
+  const imports = new Map();
+  for (const [, , name] of content.matchAll(/from\s+(['"])([^'"]+)\1/g)) {
+    const url = name[0] === '.' ? new URL(name, file) : null;
+    imports.set(name, url?.pathname.endsWith('.vue') ? await componentUrl(url) : (url?.href ?? resolve(name)));
+  }
+  const code = content.replace(/from\s+(['"])([^'"]+)\1/g, (_, quote, name) => `from '${imports.get(name)}'`);
+  return `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
+}
+
+const node = (tag, text = '') => ({ tag, text, kids: [], props: {}, parent: null });
+let focused = null;
+export const focus = () => focused;
+const detach = (el) => el.parent && el.parent.kids.splice(el.parent.kids.indexOf(el), 1);
+const ops = {
+  createElement(tag) {
+    const el = Object.assign(node(tag), {
+      addEventListener() {},
+      select() {},
+      getRootNode: () => ({}),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    });
+    el.focus = () => (focused = el);
+    if (tag === 'dialog') {
+      let before;
+      el.showModal = () => {
+        before = focused;
+        (all(el, (child) => Object.hasOwn(child.props, 'autofocus'))[0] ?? el).focus();
+      };
+      el.close = () => (focused = before);
+    }
+    return Object.defineProperty(el, 'disabled', { get: () => el.props.disabled === true });
+  },
+  createText: (text) => node('#t', text),
+  createComment: () => node('#c'),
+  setText: (el, text) => (el.text = text),
+  setElementText: (el, text) => (el.kids = text ? [Object.assign(node('#t', text), { parent: el })] : []),
+  insert(el, parent, anchor) {
+    detach(el);
+    el.parent = parent;
+    parent.kids.splice(anchor ? parent.kids.indexOf(anchor) : parent.kids.length, 0, el);
+  },
+  remove: (el) => (detach(el), (el.parent = null)),
+  parentNode: (el) => el.parent,
+  nextSibling: (el) => el.parent.kids[el.parent.kids.indexOf(el) + 1] ?? null,
+  patchProp(el, key, old, value) {
+    el.props[key] = value;
+    if (key === 'type') el.type = value;
+  },
+  insertStaticContent: () => [node('#s'), node('#s')],
+};
+const all = (el, ok, found = []) => (ok(el) && found.push(el), el.kids.forEach((kid) => all(kid, ok, found)), found);
+export const text = (el) => el.text + el.kids.map(text).join('');
+export async function settle() {
+  for (let i = 0; i < 5; i += 1) await vue.nextTick();
+}
+
+// `render`: a função de desenho. Depois de `ms`, `click` aciona o elemento como o navegador: desabilitado não responde.
+export function mount(render) {
+  const root = node('root');
+  const app = vue.createRenderer(ops).createApp({ render });
+  app.mount(root);
+  const buttons = (el = root) => all(el, (one) => one.tag === 'button');
+  const dialog = () => all(root, (el) => el.props.role === 'alertdialog')[0];
+  return {
+    dialog,
+    button: (label) => buttons().filter((el) => text(el).includes(label)),
+    find: (match) => all(root, match)[0],
+    cancel: () => buttons(dialog())[0],
+    yes: () => buttons(dialog())[1],
+    unmount: () => app.unmount(),
+    async click(el, ms = 0) {
+      time.now += ms;
+      if (el && !el.disabled) el.props.onClick({ currentTarget: el });
+      await settle();
+    },
+  };
+}

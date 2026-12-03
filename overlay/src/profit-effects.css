@@ -1,0 +1,138 @@
+.profit-effect {
+  --profit-accent: var(--color-slate-300);
+  font-variant-numeric: tabular-nums;
+}
+
+.profit-effect[data-tier='green'],
+.particle-green {
+  --profit-accent: var(--color-emerald-300);
+}
+
+.profit-effect[data-tier='gold'],
+.particle-gold {
+  --profit-accent: var(--color-amber-300);
+}
+
+/* Identificador da faixa de destaque usado pelo LootRevelation. O vermelho visual fica reservado à perda. */
+.profit-effect[data-tier='red'],
+.particle-red {
+  --profit-accent: var(--color-bone);
+}
+
+.profit-effect[data-tier='loss'] {
+  --profit-accent: var(--color-profit-loss);
+}
+
+.profit-tier-dot {
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 0.22em;
+  flex: none;
+  align-self: center;
+  border-radius: 50%;
+  background: var(--profit-accent);
+  opacity: 0.72;
+}
+
+.profit-effect:not([data-tier]) .profit-tier-dot {
+  visibility: hidden;
+}
+
+.boom-value {
+  display: inline-block;
+  --profit-peak: 1;
+}
+
+.boom-value.boom-pulse {
+  --profit-peak: 1.055;
+}
+
+.boom-value:is(.boom-pulse, .boom-shake) {
+  animation: profit-feedback 285ms cubic-bezier(0.24, 0.55, 0.42, 1) both;
+}
+
+.profit-effect[data-tier='loss'] .boom-shake {
+  animation-duration: 185ms;
+}
+
+@keyframes profit-feedback {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  24% {
+    transform: translateX(var(--profit-shift)) scale(var(--profit-peak));
+    filter: drop-shadow(0 0 0.15em var(--profit-accent));
+  }
+  46% {
+    transform: translateX(calc(var(--profit-shift) * -0.55)) scale(calc((1 + var(--profit-peak)) / 2));
+  }
+  70% {
+    transform: translateX(calc(var(--profit-shift) * 0.19));
+  }
+}
+
+.profit-neon {
+  font-weight: 650;
+  text-shadow:
+    0 0 0.06em var(--color-ink),
+    0 0 0.32em color-mix(in srgb, var(--color-amber-300) 63%, transparent);
+}
+
+.boom-value.profit-landed {
+  animation: profit-jackpot 344ms cubic-bezier(0.17, 0.59, 0.34, 1);
+}
+
+@keyframes profit-jackpot {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  29% {
+    transform: translateY(-0.045em) scale(1.065);
+    filter: drop-shadow(0 0 0.21em var(--color-amber-300));
+  }
+  65% {
+    transform: scale(1.016);
+    filter: drop-shadow(0 0 0.07em var(--color-profit-celebration));
+  }
+}
+
+.particle-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.particle {
+  position: absolute;
+  top: 46%;
+  left: 48%;
+  width: var(--pixel-size);
+  height: var(--pixel-size);
+  background: var(--profit-accent);
+  animation: profit-pixel var(--pixel-duration) cubic-bezier(0.15, 0.66, 0.39, 1) both;
+}
+
+@keyframes profit-pixel {
+  from {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--pixel-x), var(--pixel-y));
+    opacity: 0;
+  }
+}
+
+.motion-reduced .profit-effect :is(.boom-value, .particle) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profit-effect :is(.boom-value, .particle) {
+    animation: none;
+  }
+}

@@ -1,0 +1,268 @@
+<script setup>
+// Nome de um único que o leitor viu sem nome confiável ("Único a confirmar"): os parecidos com o que o
+// leitor viu primeiro (podem estar todos errados) e depois a busca no catálogo de únicos. O motor só
+// aceita nome do catálogo; o valor do único escolhido entra no lucro do mapa e da sessão. O diálogo
+// só fecha depois da resposta do motor: num erro a escolha continua aqui, com o motivo.
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { XMarkIcon } from '@heroicons/vue/24/outline';
+import { ENGINE_WAIT } from '../engineTexts.js';
+import { div } from '../format.js';
+import ItemPicker from './ItemPicker.vue';
+import { useDialog, useBackdrop } from './dialog.js';
+
+const props = defineProps({
+  // Mapa escolhido, com `unidentified` (uma entrada por peça sem nome, vinda do motor).
+  run: { type: Object, required: true },
+  // Catálogo da conferência (`catalog` com scope "label"); daqui saem só os únicos.
+  catalog: { type: Array, default: () => [] },
+  // Último erro do motor ({ text, kind }); um novo durante o envio devolve a escolha ao jogador.
+  lastError: { type: Object, default: null },
+  // Aviso com "Desfazer" do motor ({ text, undo }): o toast fica atrás do diálogo, então o desfazer vem para cá.
+  undoNotice: { type: Object, default: null },
+});
+const emit = defineEmits(['close', 'choose', 'named', 'undo']);
+const waitText = inject(ENGINE_WAIT, (loading) => loading);
+const backdrop = useBackdrop(() => emit('close'));
+
+const panel = ref(null);
+const closeButton = ref(null);
+const titleId = useId();
+const textId = useId();
+const searchId = useId();
+useDialog(panel, { close: () => emit('close') });
+
+const uniques = computed(() => props.catalog.filter((item) => item.id.startsWith('unique:')));
+const pieces = computed(() => props.run.unidentified || []);
+const index = ref(0);
+const piece = computed(() => pieces.value[Math.min(index.value, pieces.value.length - 1)] || null);
+const suggestions = computed(() => {
+  const byName = new Map(uniques.value.map((item) => [item.name, item]));
+  return (piece.value?.candidates || []).map((name) => byName.get(name)).filter(Boolean);
+});
+// Sugestão marcada e busca são escolhas separadas: marcar uma sugestão não preenche a busca.
+const picked = ref('');
+const searched = ref('');
+const chosen = computed(() => searched.value || picked.value);
+const chosenItem = computed(() => uniques.value.find((item) => item.id === chosen.value) || null);
+watch(searched, (value) => value && (picked.value = ''));
+watch(picked, (value) => value && (searched.value = ''));
+function reset() {
+  picked.value = '';
+  searched.value = '';
+}
+watch(index, reset);
+
+// Catálogo ainda chegando: aviso de carregamento e, depois de 10 s, que não carregou.
+const LOAD_LIMIT_MS = 10_000;
+const timedOut = ref(false);
+let loadTimer = null;
+onMounted(() => (loadTimer = setTimeout(() => (timedOut.value = true), LOAD_LIMIT_MS)));
+onBeforeUnmount(() => clearTimeout(loadTimer));
+// Foco onde se escolhe: a primeira sugestão ou, sem sugestões, a busca.
+async function focusPick() {
+  await nextTick();
+  panel.value?.querySelector('input[name="unique"], [role="combobox"]')?.focus({ preventScroll: true });
+}
+// As sugestões (ou a busca) chegaram com o foco ainda no X.
+watch(
+  () => uniques.value.length,
+  (count, before) => {
+    if (count && !before && document.activeElement === closeButton.value) focusPick();
+  },
+);
+
+// Envio: espera o motor. A peça sai da lista (sucesso), chega um erro ou passa o tempo limite (a escolha fica).
+const SAVE_LIMIT_MS = 10_000;
+let saveTimer = null;
+onBeforeUnmount(() => clearTimeout(saveTimer));
+function settle(message = '') {
+  clearTimeout(saveTimer);
+  saving.value = null;
+  error.value = message;
+}
+// Enter numa sugestão ainda não marcada marca; na marcada, envia (o padrão do formulário).
+function onSuggestionEnter(event, item) {
+  if (picked.value === item.id) return;
+  event.preventDefault();
+  picked.value = item.id;
+}
+const saving = ref(null); // { count, item_id } enquanto espera
+const error = ref('');
+const savedText = ref('');
+function submit() {
+  if (!chosenItem.value || !piece.value || saving.value) return;
+  error.value = '';
+  saving.value = { count: pieces.value.length, item_id: chosenItem.value.id, name: chosenItem.value.name };
+  emit('choose', { id: piece.value.id, item_id: chosenItem.value.id });
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => settle('O TrueDiv não respondeu. Confira se o motor está rodando e tente de novo.'), SAVE_LIMIT_MS);
+}
+watch(
+  () => pieces.value.length,
+  (count, before) => {
+    if (saving.value && count < saving.value.count) {
+      const { item_id, name } = saving.value;
+      settle();
+      reset();
+      index.value = Math.min(index.value, Math.max(count - 1, 0));
+      savedText.value = count ? `${name} entrou no loot. ${count === 1 ? 'Falta 1 peça.' : `Faltam ${count} peças.`}` : '';
+      emit('named', { item_id, left: count });
+      if (count) focusPick(); // a próxima peça
+    } else if (!saving.value && savedText.value && count > before) {
+      savedText.value = ''; // desfeito: a peça voltou para a lista
+      focusPick();
+    }
+  },
+);
+// O desfazer da última troca deste diálogo (o mesmo do toast).
+const undo = computed(() => (savedText.value && props.undoNotice?.undo?.cmd === 'unique_unidentify' ? props.undoNotice.undo : null));
+watch(
+  () => props.lastError,
+  (value) => {
+    if (saving.value && value) settle(value.text);
+  },
+);
+
+const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna ${item.col + 1}`);
+</script>
+
+<template>
+  <div
+    class="modal absolute inset-0 z-[66] flex items-center justify-center p-6 bg-black/55"
+    @mousedown="backdrop.mousedown"
+    @mouseup="backdrop.mouseup"
+    @click="backdrop.click"
+  >
+    <form
+      ref="panel"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="titleId"
+      :aria-describedby="textId"
+      class="modal-panel w-[460px] max-w-full min-h-[min(470px,100%)] max-h-full flex flex-col rounded-xl bg-ink ring-1 ring-white/10 shadow-2xl overflow-hidden text-[13px]"
+      @submit.prevent="submit"
+    >
+      <header class="flex items-center justify-between gap-3 pl-5 pr-2 h-12 border-b border-white/[0.06] shrink-0">
+        <h2 :id="titleId" class="text-[14px] font-semibold text-slate-100">Qual é este único?</h2>
+        <button
+          ref="closeButton"
+          type="button"
+          class="w-8 h-8 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
+          title="Fechar (Esc)"
+          aria-label="Fechar"
+          @click="emit('close')"
+        >
+          <XMarkIcon class="w-4 h-4" />
+        </button>
+      </header>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+        <p :id="textId" class="text-slate-300">
+          O leitor viu um único em {{ run.name }}, mas não teve certeza do nome. Veja o nome no jogo e escolha abaixo: o valor entra no lucro deste mapa e da
+          sessão.
+        </p>
+        <div v-if="savedText" class="flex items-center justify-between gap-2">
+          <p class="text-[12px] text-emerald-300" role="status">{{ savedText }}</p>
+          <button
+            v-if="undo"
+            type="button"
+            class="h-7 px-3 rounded-md font-medium text-gold hover:bg-gold/15 focus-visible:ring-2 focus-visible:ring-gold/60 shrink-0"
+            @click="emit('undo', undo)"
+          >
+            Desfazer
+          </button>
+        </div>
+        <p :class="!pieces.length && !saving ? 'text-[12px] text-slate-300' : 'sr-only'" role="status">
+          <template v-if="!pieces.length && !saving">Este mapa não tem mais único a confirmar.</template>
+        </p>
+
+        <fieldset v-if="pieces.length > 1" class="flex flex-col gap-1">
+          <legend class="label mb-1">Peça</legend>
+          <div class="flex flex-wrap gap-1">
+            <button
+              v-for="(item, position) in pieces"
+              :key="item.id ?? `sem-linha-${position}`"
+              type="button"
+              :aria-pressed="position === index"
+              :class="[
+                'h-7 px-2 rounded-md text-[12px] ring-1 transition-colors',
+                position === index ? 'bg-gold/[0.12] ring-gold/50 text-slate-100' : 'bg-white/[0.03] ring-white/[0.06] text-slate-300 hover:bg-white/[0.06]',
+              ]"
+              @click="index = position"
+            >
+              {{ position + 1 }} de {{ pieces.length }}<span v-if="where(item)" class="text-slate-400"> · {{ where(item) }}</span>
+            </button>
+          </div>
+        </fieldset>
+        <p v-else-if="where(piece)" class="text-[12px] text-slate-300">No inventário: {{ where(piece) }}.</p>
+
+        <template v-if="uniques.length && pieces.length">
+          <fieldset v-if="suggestions.length" class="flex flex-col gap-1">
+            <legend class="label mb-1">Parecidos com o que o leitor viu <span class="normal-case font-normal text-slate-400">(confira no jogo)</span></legend>
+            <label
+              v-for="(item, position) in suggestions"
+              :key="item.id"
+              :class="[
+                'flex items-center gap-3 px-3 py-2 rounded-lg ring-1 cursor-pointer transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-gold',
+                picked === item.id ? 'bg-gold/[0.08] ring-gold/50' : 'bg-white/[0.03] ring-white/[0.06] hover:bg-white/[0.06]',
+              ]"
+            >
+              <input
+                v-model="picked"
+                type="radio"
+                name="unique"
+                :value="item.id"
+                class="accent-gold w-4 h-4 shrink-0"
+                :data-autofocus="position === 0 || null"
+                @keydown.enter="onSuggestionEnter($event, item)"
+              />
+              <img v-if="item.icon" :src="item.icon" alt="" class="w-7 h-7 object-contain shrink-0" />
+              <span class="min-w-0 flex-1 text-slate-100 truncate">{{ item.name }}</span>
+              <span v-if="item.value_divine == null" class="text-[11px] italic text-slate-300 shrink-0">sem cotação</span>
+              <span v-else class="font-mono text-[12px] text-slate-300 shrink-0">{{ div(item.value_divine) }} div</span>
+            </label>
+          </fieldset>
+
+          <div class="flex flex-col gap-1">
+            <label class="label" :for="searchId">Buscar no catálogo</label>
+            <ItemPicker
+              v-model="searched"
+              @typing="picked = ''"
+              inline
+              optional
+              submit-on-enter
+              :autofocus="!suggestions.length"
+              :catalog="uniques"
+              :input-id="searchId"
+              placeholder="Nome do único (Headhunter, Astramentis…)"
+              empty-text="Nenhum único com esse nome no catálogo."
+            />
+            <p class="text-[11px] text-slate-300">Não achou? Se ele não está no catálogo, deixe sem nome: ele fica fora do lucro.</p>
+          </div>
+        </template>
+        <p v-else-if="pieces.length" :class="['text-[12px]', timedOut ? 'text-amber-200' : 'text-slate-300']" role="status">
+          {{ waitText(timedOut ? 'O catálogo de únicos não carregou. Feche e tente de novo em instantes.' : 'Carregando o catálogo de únicos…') }}
+        </p>
+
+        <p v-if="error" class="text-[12px] text-rose-300" role="alert">{{ error }}</p>
+      </div>
+
+      <footer class="flex items-center justify-end gap-2 px-5 py-3 border-t border-white/[0.06] shrink-0">
+        <button
+          type="button"
+          class="h-8 px-3 rounded-md text-[13px] text-slate-200 bg-white/[0.06] ring-1 ring-white/10 hover:bg-white/10"
+          @click="emit('close')"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          :disabled="!chosenItem || !!saving || !pieces.length"
+          class="h-8 px-3 rounded-md text-[13px] font-medium bg-gold/90 text-ink hover:bg-gold disabled:opacity-50"
+        >
+          {{ saving ? 'Salvando…' : !pieces.length ? 'Nada a escolher' : chosenItem ? `Usar ${chosenItem.name}` : 'Escolha um único' }}
+        </button>
+      </footer>
+    </form>
+  </div>
+</template>

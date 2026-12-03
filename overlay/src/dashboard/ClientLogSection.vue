@@ -1,0 +1,37 @@
+<script setup>
+// Configurações › Captura: o Client.txt em uso e o "Trocar" (seletor do sistema; o processo principal
+// valida o nome e reinicia o motor lendo o arquivo novo).
+import { computed, ref } from 'vue';
+import { clientLogState, useClientLog } from '../clientLog.js';
+
+const { status, busy, choose } = useClientLog();
+const state = computed(() => clientLogState(status.value));
+const note = ref('');
+
+async function change() {
+  if (busy.value) return;
+  note.value = '';
+  const result = await choose();
+  if (result.message) note.value = result.message;
+}
+</script>
+
+<template>
+  <section class="flex flex-col gap-2">
+    <span class="label">Client.txt do jogo</span>
+    <p class="text-[12px] text-slate-300">O TrueDiv lê este arquivo para saber quando você entra e sai de um mapa.</p>
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="flex-1 min-w-0 text-[12px] text-slate-100 break-all">{{ status?.path || '—' }}</span>
+      <button
+        class="shrink-0 px-3 h-8 rounded-md bg-white/[0.06] hover:bg-white/10 text-slate-100 text-[12px] aria-disabled:opacity-50"
+        :aria-disabled="Boolean(busy)"
+        aria-label="Trocar o Client.txt"
+        @click="change"
+      >
+        Trocar
+      </button>
+    </div>
+    <p :class="['text-[12px]', state.ok === false ? 'text-amber-200' : 'text-slate-400']">{{ state.text }}</p>
+    <p :class="note ? 'text-[12px] text-slate-300' : 'sr-only'" role="status">{{ note }}</p>
+  </section>
+</template>

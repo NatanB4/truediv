@@ -1,0 +1,178 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-mono: 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+  --color-gold: #e8b75a;
+  --color-ink: #0c1018;
+  /* Fundo opaco igual ao card (ink + 2% de branco): colunas e cabeçalhos fixos nas tabelas. */
+  --color-card: #11151d;
+  --color-profit-neutral: #f8f3e8;
+  --color-profit-loss: #fca5a5;
+  --color-profit-celebration: #fde68a;
+}
+
+/* Controles nativos (select, number) em tema escuro. */
+:root {
+  color-scheme: dark;
+}
+
+select option {
+  background: #111722;
+  color: #e2e8f0;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Número principal da dashboard: fonte de display, não a mono das tabelas. */
+.num-display {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Na dashboard o rótulo tem tamanho fixo (o overlay escala pela fonte escolhida). */
+.dash .label {
+  font-size: 11px;
+  color: rgb(203 213 225); /* slate-300: texto de 11 px pede Lc ≥ 60 (régua v2, item 2) */
+}
+
+/* Movimento da dashboard (régua v2, item 27): entrada desacelera em 250 ms, saída acelera em 167 ms
+   (tokens do Windows). */
+.dash {
+  --motion-enter: 250ms cubic-bezier(0, 0, 0, 1);
+  --motion-exit: 167ms cubic-bezier(1, 0, 1, 1);
+}
+/* Movimento reduzido pelo sistema ou pela chave do app (settings.motion, classe na raiz): nada se move.
+   0,01 ms em vez de 0 para as transições do Vue ainda terminarem. */
+.dash.motion-reduced *,
+.dash.motion-reduced *::before,
+.dash.motion-reduced *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash *,
+  .dash *::before,
+  .dash *::after,
+  .ov *,
+  .ov *::before,
+  .ov *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+/* Botão pressionado (régua v2, item 37): além do translateY global, um véu de 4% sobre qualquer fundo
+   (não troca a cor do botão nem a sombra de seleção das linhas). */
+.dash button:active:not(:disabled) {
+  background-image: linear-gradient(rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.04));
+}
+/* Foco dentro de painéis com rolagem: o contorno global (2 px, dourado) entra para dentro, senão a
+   rolagem corta (régua v2, item 24). */
+.dash .overflow-auto :focus-visible,
+.dash .overflow-x-auto :focus-visible,
+.dash .overflow-y-auto :focus-visible {
+  outline-offset: -2px;
+}
+/* Alto contraste do Windows (régua v2, item 25): as marcas dos gráficos guardam as cores, senão o
+   sistema apaga barras, faixas e segmentos (o valor continua escrito ao lado). */
+@media (forced-colors: active) {
+  .dash svg,
+  .dash .hatch-negative,
+  .dash [style*='background'],
+  .dash [class*='bg-emerald-'],
+  .dash [class*='bg-rose-'],
+  .dash [class*='bg-sky-'],
+  .dash [class*='bg-[#'],
+  .dash [class*='bg-slate-100'],
+  .dash [class*='bg-white/30'] {
+    forced-color-adjust: none;
+  }
+}
+
+/* Trecho negativo das barras: hachura a 45° além da cor (daltonismo). */
+.hatch-negative {
+  background-color: rgb(251 113 133 / 0.7);
+  background-image: repeating-linear-gradient(45deg, transparent 0 3px, rgba(0, 0, 0, 0.35) 3px 5px);
+}
+
+.label {
+  font-size: max(10px, 0.62em);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(203 213 225); /* slate-300: legível sobre o chão claro do jogo */
+  white-space: nowrap;
+}
+
+/* Contorno das letras abaixo de OUTLINE_BELOW (settings.js), na sombra do designer: overlay e prévia das Configurações. */
+.text-outline {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 4px rgba(0, 0, 0, 0.9),
+    1px 0 1px rgba(0, 0, 0, 0.85),
+    -1px 0 1px rgba(0, 0, 0, 0.85);
+}
+
+::-webkit-scrollbar {
+  width: 3px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+}
+
+/* Overlay pela opção B2: rótulo de 12 px a 100% (escala junto com a fonte do usuário), sem
+   caixa alta, em slate-300; abaixo de OUTLINE_BELOW (settings.js) as letras ganham contorno. */
+.ov .label {
+  /* 12 px × a escala do usuário, mesmo dentro de um bloco com fonte menor (revelação, grade). */
+  font-size: calc(12px * var(--ov-scale, 1));
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Foco visível (item 24) e estado pressionado (item 37), no overlay e na dashboard. */
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Alto contraste do Windows (item 25): controles com borda do sistema. */
+@media (forced-colors: active) {
+  button,
+  input,
+  select {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Alto contraste pedido pelo sistema (nativeTheme): texto secundário do overlay em slate-100. */
+.ov.hc .text-slate-200,
+.ov.hc .text-slate-300,
+.ov.hc .label {
+  color: rgb(241 245 249);
+}
+
+/* Chave "Movimento: Reduzido" (item 30): o mesmo que prefers-reduced-motion, pelo app. */
+.motion-reduced *,
+.motion-reduced *::before,
+.motion-reduced *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

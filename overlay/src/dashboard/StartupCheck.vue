@@ -1,0 +1,124 @@
+<script setup>
+// W6: verificação ao abrir a dashboard. Aberta, mostra só o que precisa de ação, cada linha com o
+// botão que resolve; o resto vira um resumo ("4 em dia · 1 aguardando") com "Ver tudo".
+// Esperar o jogo ou o motor não é problema: fica no resumo.
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
+import { CheckCircleIcon, ExclamationTriangleIcon, MinusCircleIcon } from '@heroicons/vue/16/solid';
+import { startupChecks } from '../engineHealth.js';
+import { ENGINE_WAIT } from '../engineTexts.js';
+import { clientLogNeed, useClientLog } from '../clientLog.js';
+import ClientLogSetup from './ClientLogSetup.vue';
+import KeyRiskNotice from './KeyRiskNotice.vue';
+
+const props = defineProps({
+  live: { type: Object, required: true },
+  // A faixa da liga (LeagueBanner) está à vista: a linha da liga sai daqui para não repetir o pedido.
+  leagueInBanner: Boolean,
+});
+// `blocking`: há problema à vista (o guia do Breu espera, uma coisa pedindo atenção por vez).
+// `log-blocking`: o passo do Client.txt está à vista (o guia do Breu não roda por cima dele).
+const emit = defineEmits(['open-settings', 'refresh-prices', 'blocking', 'log-blocking']);
+
+const api = window.truediv;
+const waitText = inject(ENGINE_WAIT, (loading) => loading);
+const display = ref(null);
+const note = ref('');
+const showAll = ref(false);
+const hidden = ref(false);
+const noteEl = ref(null);
+// Client.txt que não existe (ou vazio): o passo de primeiro uso (ClientLogSetup) toma o lugar da linha.
+const clientLog = useClientLog();
+const logNeed = computed(() => clientLogNeed(clientLog.status.value));
+
+async function measure() {
+  display.value = (await api.displayCheck?.()) || null;
+}
+onMounted(measure);
+// O overlay pode ter sido mostrado ou movido pelos botões: mede de novo quando o estado chega.
+watch(() => props.live.alive, measure);
+
+const rows = computed(() =>
+  startupChecks(props.live, display.value, Date.now(), waitText).filter(
+    (row) => !(props.leagueInBanner && row.id === 'league') && !(logNeed.value && row.id === 'log'),
+  ),
+);
+const problems = computed(() => rows.value.filter((row) => row.ok === false));
+const okCount = computed(() => rows.value.filter((row) => row.ok === true).length);
+const waiting = computed(() => rows.value.filter((row) => row.ok === null).length);
+const visible = computed(() => (showAll.value ? rows.value : problems.value));
+const summary = computed(() => [`${okCount.value} em dia`, waiting.value && `${waiting.value} aguardando`].filter(Boolean).join(' · '));
+watch(
+  () => problems.value.length > 0 && !hidden.value,
+  (on) => emit('blocking', on),
+  { immediate: true },
+);
+watch(
+  () => logNeed.value !== null,
+  (on) => emit('log-blocking', on),
+  { immediate: true },
+);
+// O cartão do Client.txt conta como um ponto a resolver no cabeçalho.
+const problemCount = computed(() => problems.value.length + (logNeed.value ? 1 : 0));
+
+async function act(action) {
+  note.value = '';
+  if (action.kind === 'choose-log') {
+    const result = await clientLog.choose();
+    if (result.message) note.value = result.message;
+  } else if (action.kind === 'settings-key') emit('open-settings');
+  else if (action.kind === 'refresh-prices') emit('refresh-prices');
+  else if (action.kind === 'show-overlay') api.showOverlay();
+  else if (action.kind === 'place-overlay') api.placeOverlay('top-right');
+  setTimeout(measure, 300);
+}
+
+// Resposta do passo do Client.txt. Se ele sumiu (arquivo achado), o foco vem para a mensagem.
+async function setupNote(message) {
+  note.value = message;
+  await nextTick();
+  if (!logNeed.value) noteEl.value?.focus();
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-3">
+    <ClientLogSetup @note="setupNote" />
+    <section class="rounded-lg bg-white/[0.03] ring-1 ring-white/[0.06] text-[12px]" aria-label="Verificação ao abrir">
+      <div class="flex items-center gap-2 px-3 h-9 text-slate-200">
+        <ExclamationTriangleIcon v-if="problemCount" class="w-4 h-4 text-amber-300" aria-hidden="true" />
+        <CheckCircleIcon v-else class="w-4 h-4 text-emerald-400" aria-hidden="true" />
+        <span class="font-medium">
+          {{ problemCount ? `${problemCount} ${problemCount > 1 ? 'pontos' : 'ponto'} a resolver` : 'Verificação: tudo certo' }}
+        </span>
+        <span class="text-slate-400 truncate">{{ summary }}</span>
+        <button class="ml-auto text-slate-300 hover:text-white" :aria-expanded="showAll" @click="showAll = !showAll">
+          {{ showAll ? 'Ver menos' : 'Ver tudo' }}
+        </button>
+        <button v-if="problems.length && !showAll" class="text-slate-300 hover:text-white" @click="hidden = !hidden">
+          {{ hidden ? 'Mostrar' : 'Ocultar' }}
+        </button>
+      </div>
+      <ul v-if="visible.length && (showAll || !hidden)" class="flex flex-col divide-y divide-white/[0.05] px-3 pb-2">
+        <li v-for="row in visible" :key="row.id" class="flex flex-wrap items-center gap-2 py-1.5 min-w-0">
+          <KeyRiskNotice v-if="row.warning" class="basis-full" />
+          <CheckCircleIcon v-if="row.ok === true" class="w-4 h-4 shrink-0 text-emerald-400" aria-label="ok" />
+          <ExclamationTriangleIcon v-else-if="row.ok === false" class="w-4 h-4 shrink-0 text-amber-300" aria-label="atenção" />
+          <MinusCircleIcon v-else class="w-4 h-4 shrink-0 text-slate-500" aria-label="aguardando" />
+          <span class="flex flex-col flex-1 min-w-0">
+            <span class="text-slate-100 truncate">{{ row.label }}</span>
+            <span class="text-slate-400 truncate" :title="row.detail">{{ row.detail }}</span>
+          </span>
+          <button
+            v-if="row.action?.kind"
+            class="ml-auto shrink-0 px-2 h-7 rounded-md bg-white/[0.06] hover:bg-white/10 text-slate-100"
+            @click="act(row.action)"
+          >
+            {{ row.action.label }}
+          </button>
+          <span v-else-if="row.action" class="ml-auto shrink-0 text-slate-400">{{ row.action.label }}</span>
+        </li>
+      </ul>
+      <p ref="noteEl" :class="note ? 'px-3 pb-2 text-slate-300 outline-none' : 'sr-only'" role="status" tabindex="-1">{{ note }}</p>
+    </section>
+  </div>
+</template>

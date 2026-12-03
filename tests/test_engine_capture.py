@@ -1,0 +1,396 @@
+"""Leitura passiva do Hideout depois da captura da volta (bug 5 da QA de 2026-11-25)."""
+
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from truediv import engine_capture
+from truediv.capture import Capture, Outcome
+from truediv.engine_capture import CaptureMixin, _Passive
+from truediv.log_watcher import AreaGenerated, AreaLoaded, HideoutArrival
+from truediv.read_quality import Assessment, Quality
+from truediv.runs import RunTracker, Stack
+
+T0 = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
+HIDEOUT = "HideoutRemidusMonastery_"
+INVENTORIES = {10: {"chaos": Stack(10, 0.1)}, 200: {"chaos": Stack(20, 0.1)}}  # cor da "tela" -> grade
+QUALITY: dict[int, Quality] = {}  # cor da "tela" -> selo da leitura (padrão: completa)
+READY = SimpleNamespace(ready=True, missing=())  # art_report: ícones prontos
+A = np.full((50, 120, 3), 10, np.uint8)
+B = np.full((50, 120, 3), 200, np.uint8)
+
+
+class _Clock:
+    now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+class _Desktop:
+    def __init__(self):
+        self.frame = A
+
+    def focused_window(self, pid):
+        return 1
+
+    def grab_grid(self, window):
+        return self.frame
+
+
+class _Watcher:
+    pid = 42
+
+
+class _Tail:
+    watcher = _Watcher()
+
+    def poll(self):
+        return None
+
+
+class FakeEngine(CaptureMixin):
+    """Só o que a captura usa do `Engine`; a leitura da grade vem da cor da tela."""
+
+    def __init__(self):
+        self.tracker = RunTracker()
+        self.tail = _Tail()
+        self._passive = _Passive()
+        self.reader = self.out = None
+        self.reads = 0
+
+    def log(self, message, *, show=True):
+        pass
+
+    def _read_grid(self, frame):
+        self.reads += 1
+        return None, INVENTORIES[int(frame[0, 0, 0])], 1.0
+
+    def _snapshot(self, result, source, extras, ms, frame=None, quality=None, capture=None):
+        self.tracker.snapshot(extras, T0, complete=quality is None or quality.complete)
+
+    def _assess(self, frame, result):
+        quality = QUALITY.get(int(frame[0, 0, 0]), Quality.COMPLETE)
+        return Assessment(quality, blank=int(quality is Quality.PARTIAL))  # parcial: células sem arte
+
+    def publish(self, *, force=False):
+        pass
+
+
+@pytest.fixture
+def engine(monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr(engine_capture.time, "monotonic", clock)
+    monkeypatch.setattr(engine_capture, "inventory_is_open", lambda frame: True)
+    monkeypatch.setattr(engine_capture, "art_report", lambda frame: READY)
+    monkeypatch.setattr(engine_capture, "save_capture", lambda *args, **kwargs: None)
+    fake = FakeEngine()
+    fake.clock, fake.desktop = clock, _Desktop()
+    return fake
+
+
+def passive(engine, frame):
+    """Usuário com o inventário aberto no Hideout: duas checagens com a imagem parada."""
+    engine.desktop.frame = frame
+    for _ in range(2):
+        engine.clock.now += 2.0
+        engine._passive_check(engine.desktop)
+
+
+def map_and_back(engine, monkeypatch, seed, frame, outcome=Outcome.CAPTURED_OPEN):
+    at = T0 + timedelta(minutes=10 * seed)
+    engine._leave_hideout()  # como o Engine._feed_log antes do AreaGenerated
+    engine.tracker.feed(AreaGenerated(at, "MapIceCave", seed))
+    engine.tracker.feed(AreaLoaded(at, "MapIceCave", seed))
+    engine.tracker.feed(AreaGenerated(at + timedelta(minutes=5), HIDEOUT, 1))
+    engine.tracker.feed(AreaLoaded(at + timedelta(minutes=5), HIDEOUT, 1))
+    monkeypatch.setattr(engine_capture, "capture_grid", lambda *args: Capture(outcome, frame))
+    engine.desktop.frame = frame
+    engine._on_arrival(HideoutArrival(42, "MapIceCave", seed), engine.desktop)
+
+
+def test_hideout_back_to_last_passive_grid_is_read_again(engine, monkeypatch):
+    passive(engine, A)
+    map_and_back(engine, monkeypatch, 1, B)
+    passive(engine, A)  # guardou o loot: inventário igual ao da última leitura passiva
+    assert engine.tracker.last_inventory == INVENTORIES[10]
+    map_and_back(engine, monkeypatch, 2, B)
+    second = engine.tracker.runs[-1]
+    assert second.loot == {"chaos": Stack(10, 0.1)}
+    assert second.missing_segments == 0 and second.stale_baseline_entries == []
+
+
+def test_same_grid_without_drop_is_zero_loot_with_fresh_base(engine, monkeypatch):
+    passive(engine, A)
+    map_and_back(engine, monkeypatch, 1, A)  # nada caiu
+    passive(engine, A)  # inventário continua aberto e igual: leitura no Hideout depois da volta
+    map_and_back(engine, monkeypatch, 2, A)
+    second = engine.tracker.runs[-1]
+    assert second.loot == {}
+    assert second.missing_segments == 0 and second.stale_baseline_entries == []
+
+
+def test_complete_return_capture_is_the_base_of_the_next_map(engine, monkeypatch):
+    passive(engine, A)
+    map_and_back(engine, monkeypatch, 1, A, Outcome.CAPTURED)  # TrueDiv abriu e fechou
+    engine.desktop.frame = A
+    map_and_back(engine, monkeypatch, 2, A, Outcome.CAPTURED)  # sem leitura no Hideout entre os mapas
+    second = engine.tracker.runs[-1]
+    # A captura completa da volta é fresca: o inventário não mudou à vista da passiva.
+    assert second.loot == {} and second.missing_segments == 0 and second.stale_baseline_entries == []
+
+
+def test_single_cell_and_stack_count_changes_trigger_passive_read(engine):
+    base = np.full((262, 630, 3), 10, np.uint8)
+    one_item = base.copy()
+    one_item[4:48, 56:100] = 180  # 1 célula de 60: média da grade muda < 3,0
+    stack_changed = one_item.copy()
+    stack_changed[4:18, 56:72] = 240  # só o canto do stack mudou na mesma célula
+
+    passive(engine, base)
+    assert engine.reads == 1
+    passive(engine, one_item)
+    assert engine.reads == 2
+    passive(engine, stack_changed)
+    assert engine.reads == 3
+    passive(engine, stack_changed)
+    assert engine.reads == 3
+
+
+def test_failed_return_capture_clears_passive_signature_so_manual_open_recovers(engine, monkeypatch):
+    passive(engine, A)
+    assert engine.reads == 1
+    map_and_back(engine, monkeypatch, 1, None, Outcome.GRID_TIMEOUT)  # a grade nem chegou a aparecer
+    passive(engine, A)  # mesma grade aberta na mão no Hideout recupera a volta
+    assert engine.reads == 2
+    assert engine.tracker.runs[-1].missing_segments == 0
+
+
+def test_new_and_switched_session_reset_passive_so_same_bag_becomes_baseline(tmp_path, monkeypatch):
+    import queue
+    from truediv.engine_commands import CommandsMixin
+    from truediv.engine_sessions import SessionsMixin
+    from truediv.stats import StatsDesk
+    from truediv.store import RunStore
+
+    clock = _Clock()
+    monkeypatch.setattr(engine_capture.time, "monotonic", clock)
+    monkeypatch.setattr(engine_capture, "inventory_is_open", lambda frame: True)
+    monkeypatch.setattr(engine_capture, "art_report", lambda frame: READY)
+
+    class _SessionCaptureEngine(CommandsMixin, CaptureMixin, SessionsMixin):
+        def __init__(self):
+            self.store = RunStore(tmp_path / "truediv.db")
+            self.log_path = tmp_path / "truediv.log"
+            self.tracker = RunTracker()
+            self.costs = type("C", (), {"active_cost": staticmethod(lambda: None), "entry_cost": staticmethod(lambda: None)})()
+            self.stats = StatsDesk(self.store)
+            self.commands = queue.Queue()
+            self.tail = _Tail()
+            self._passive = _Passive()
+            self.reads = 0
+            self.clock = clock
+            self.desktop = _Desktop()
+            self._open_sessions()
+
+        def emit(self, message):
+            pass
+
+        def _persist(self):
+            for run in self.tracker.runs[-2:]:
+                self.store.save(run, self.session_id)
+
+        def log(self, message, *, show=True):
+            pass
+
+        def publish(self, *, force=False):
+            pass
+
+        def _read_grid(self, frame):
+            self.reads += 1
+            return None, INVENTORIES[int(frame[0, 0, 0])], 1.0
+
+        def _snapshot(self, result, source, extras, ms, frame=None, quality=None, capture=None):
+            self.tracker.snapshot(extras, T0)
+
+        def _assess(self, frame, result):
+            return Assessment(Quality.COMPLETE)
+
+    eng = _SessionCaptureEngine()
+    first_session = eng.session_id
+    passive(eng, A)
+    assert eng.tracker.last_inventory == INVENTORIES[10] and eng.reads == 1
+
+    eng.commands.put({"cmd": "session_new", "name": "Nova"})
+    eng._handle_commands()
+    assert eng.tracker.last_inventory is None
+    passive(eng, A)  # mesma grade sem mexer: precisa virar a base da sessão nova
+    assert eng.tracker.last_inventory == INVENTORIES[10] and eng.reads == 2
+
+    eng.commands.put({"cmd": "session_activate", "id": first_session})
+    eng._handle_commands()
+    assert eng.tracker.last_inventory is None
+    passive(eng, A)
+    assert eng.tracker.last_inventory == INVENTORIES[10] and eng.reads == 3
+    eng.store.close()
+
+
+# Selo de qualidade, base fresca e state.capture (frente B, 2026-11-26).
+P = np.full((50, 120, 3), 120, np.uint8)  # volta com ícones sem arte: lida pela metade
+P[20:30, 50:60] = (60, 20, 15)  # célula ocupada sem arte: ícone ainda chegando
+B_ARRIVED = B.copy()  # a mesma grade com o ícone dessa célula já desenhado (a leitura é a de B)
+B_ARRIVED[20:30, 50:60] = (60, 20, 15)
+B_ARRIVED[23:27, 53:57] = 240
+C = np.full((50, 120, 3), 60, np.uint8)  # chaos 10 + divine 10 tirados do baú
+
+
+@pytest.fixture
+def qualities():
+    INVENTORIES.update({120: {}, 60: {"chaos": Stack(10, 0.1), "divine": Stack(10, 1.0)}})
+    QUALITY[120] = Quality.PARTIAL
+    yield
+    for key in (120, 60):
+        INVENTORIES.pop(key, None)
+    QUALITY.clear()
+
+
+def test_inventory_changed_in_hideout_is_read_as_the_new_base(engine, monkeypatch, qualities):
+    passive(engine, A)
+    map_and_back(engine, monkeypatch, 1, A, Outcome.CAPTURED)  # volta completa: base fresca (A)
+    passive(engine, C)  # pegou do baú: grade parada, lida na hora
+    map_and_back(engine, monkeypatch, 2, C, Outcome.CAPTURED)  # sem drops: C já estava na bolsa
+    second = engine.tracker.runs[-1]
+    assert second.loot == {}, "itens do baú não são loot"
+    assert second.missing_segments == 0
+
+
+def test_partial_return_waits_for_the_passive_read(engine, monkeypatch, qualities):
+    passive(engine, A)
+    map_and_back(engine, monkeypatch, 1, P)  # volta parcial: nada lido de verdade
+    assert engine.tracker.runs[-1].loot == {}
+    passive(engine, B)  # usuário abre o inventário no Hideout
+    run = engine.tracker.runs[-1]
+    assert run.loot == {"chaos": Stack(10, 0.1)} and run.missing_segments == 0
+
+
+class _StatusEngine(FakeEngine):
+    """Usa o `_snapshot` de verdade: revelação, state.capture e a ordem das mensagens."""
+
+    def __init__(self):
+        super().__init__()
+        from types import SimpleNamespace
+        self.community = SimpleNamespace(pricing=SimpleNamespace(reprice=lambda inventory: inventory))
+        self.store = SimpleNamespace(loot_revelation_reference=lambda run: 0.0)
+        self.payloads = SimpleNamespace(revelation=lambda run, loot, ref, median: {"type": "loot_revelation",
+                                                                                   "loot": loot})
+        self.messages = []
+        self.read_ids = 0
+
+    def _read_grid(self, frame):
+        from truediv.contracts import SnapshotResult
+        self.reads += 1
+        return SnapshotResult(), INVENTORIES[int(frame[0, 0, 0])], 1.0
+
+    _snapshot = CaptureMixin._snapshot
+
+    def _record_read(self, frame, result, inventory, source, at, skip=frozenset(), *, quantities=None):
+        self.read_ids += 1
+        return self.read_ids
+
+    def _after_read(self, read_id):
+        pass
+
+    def _persist(self):
+        pass
+
+    def emit(self, message):
+        self.messages.append(message)
+
+    def publish(self, *, force=False):
+        self.messages.append({"type": "state", "capture": dict(self.capture_status or {})})
+
+
+def test_failed_return_then_partial_then_complete_passive_with_capture_state(monkeypatch, qualities):
+    clock = _Clock()
+    monkeypatch.setattr(engine_capture.time, "monotonic", clock)
+    monkeypatch.setattr(engine_capture, "inventory_is_open", lambda frame: True)
+    monkeypatch.setattr(engine_capture, "art_report", lambda frame: READY)
+    monkeypatch.setattr(engine_capture, "save_capture", lambda *args, **kwargs: None)
+    monkeypatch.setattr(engine_capture, "median_comparison", lambda store, run: None)
+    eng = _StatusEngine()
+    eng.clock, eng.desktop = clock, _Desktop()
+    passive(eng, A)
+    assert eng.capture_status["phase"] == "base" and eng.capture_status["items"] == 1
+
+    seen = []
+
+    def failing_capture(*args):
+        seen.append(eng.capture_status["phase"])  # o overlay já sabe que a volta está sendo lida
+        return Capture(Outcome.GRID_TIMEOUT)  # a grade não apareceu: a passiva ainda pode recuperar
+
+    at = T0 + timedelta(minutes=10)
+    for event in (AreaGenerated(at, "MapIceCave", 1), AreaLoaded(at, "MapIceCave", 1),
+                  AreaGenerated(at, HIDEOUT, 1), AreaLoaded(at, HIDEOUT, 1)):
+        eng.tracker.feed(event)
+    monkeypatch.setattr(engine_capture, "capture_grid", failing_capture)
+    eng._on_arrival(HideoutArrival(42, "MapIceCave", 1), eng.desktop)
+    assert seen == ["reading"]
+    assert eng.capture_status["phase"] == "failed" and eng.capture_status["reason"] == "grid_timeout"
+    assert eng.tracker.pending
+
+    passive(eng, P)  # passiva pegou a grade pela metade: continua pendente
+    assert eng.capture_status["phase"] == "pending" and eng.capture_status["reason"] == "blank_cells"
+    assert eng.tracker.pending and eng.tracker.runs[-1].loot == {}
+
+    passive(eng, B_ARRIVED)  # leitura completa no Hideout antes do próximo mapa: vale como a volta
+    status = eng.capture_status
+    assert status["phase"] == "done" and status["gained"] == 1 and status["uncertain"] == 0
+    assert isinstance(status["items"], int) and status["base_at"] is not None
+    assert eng.tracker.runs[-1].loot == {"chaos": Stack(10, 0.1)}
+    kinds = [m["type"] for m in eng.messages]
+    last_reveal = len(kinds) - 1 - kinds[::-1].index("loot_revelation")
+    assert eng.messages[last_reveal + 1]["capture"]["phase"] == "done", "state depois da revelação"
+
+
+def test_inventory_moved_while_return_is_pending_never_resolves_it(engine, monkeypatch, qualities):
+    passive(engine, A)
+    map_and_back(engine, monkeypatch, 1, None, Outcome.GRID_TIMEOUT)  # volta não lida: pendente
+    QUALITY[10] = Quality.PARTIAL  # a passiva lê a grade parada A, mas pela metade: segue pendente
+    passive(engine, A)
+    assert engine.tracker.pending
+    passive(engine, C)  # tira divine e chaos do baú: outra grade parada, mesmas células sem arte
+    run = engine.tracker.runs[-1]
+    assert run.loot == {} and run.missing_segments == 1, "inventário mexido não é a volta"
+    assert not engine.tracker.pending and engine.tracker.last_inventory == INVENTORIES[60]
+    assert engine.tracker.last_inventory_fresh  # a leitura vira a base do próximo mapa
+
+
+class _UncertainEngine(FakeEngine):
+    """Selo de verdade: a grade tem uma peça 1x1 que o leitor não classificou."""
+
+    _assess = CaptureMixin._assess
+
+    def _read_grid(self, frame):
+        from truediv.contracts import SnapshotResult
+        from truediv.segmenter import Footprint
+        self.reads += 1
+        self._last_others, self._last_values = ((Footprint(0, 0, 1, 1), False),), ()
+        return SnapshotResult(), INVENTORIES[int(frame[0, 0, 0])], 1.0
+
+
+def test_partial_passive_by_new_uncertain_item_rereads_the_same_still_grid(monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr(engine_capture.time, "monotonic", clock)
+    monkeypatch.setattr(engine_capture, "inventory_is_open", lambda frame: True)
+    monkeypatch.setattr(engine_capture, "art_report", lambda frame: READY)
+    eng = _UncertainEngine()
+    eng.clock, eng.desktop = clock, _Desktop()
+    passive(eng, A)  # 1ª leitura: peça incerta nova, parcial
+    assert eng.reads == 1 and not eng.tracker.last_inventory_fresh
+    for _ in range(3):  # nada muda na tela e o usuário não faz nada
+        clock.now += 2.0
+        eng._passive_check(eng.desktop)
+    assert eng.reads == 2, "relê a mesma grade uma vez e para"
+    assert eng.tracker.last_inventory_fresh and eng.tracker.last_inventory == INVENTORIES[10]

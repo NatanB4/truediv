@@ -1,0 +1,216 @@
+<script setup>
+// Configurações › Dados: relatório de problema local (W4), retenção e proteção das capturas (L12, F10).
+// Nada sai do PC: o relatório fica onde o jogador salvar, e ele decide se manda. Nada apaga capturas sem
+// confirmar: o motor responde com o que sairia (`capture_preview`) e só apaga com `confirm: true`.
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
+import { captureDialog, removedText } from './captureDialog.js';
+import { pill } from './ui.js';
+import { createClickGuard, createPending } from './clickGuard.js';
+
+const props = defineProps({
+  // Respostas do motor: { usage, preview, bundle } (cada uma null até chegar).
+  info: { type: Object, required: true },
+});
+const api = window.truediv;
+const RETENTION = { 0: 'Guardar tudo', 7: '7 dias', 14: '14 dias', 30: '30 dias' };
+
+onMounted(() => api.command('data_usage'));
+const usage = computed(() => props.info.usage);
+const mb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+const kb = (bytes) => (!bytes ? '0 KB' : bytes >= 1024 * 1024 ? mb(bytes) : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+// B2 (QA de abuso da interface): a mesma unidade do diálogo (o par PNG + JSON de uma volta é uma captura).
+const captureCount = (u) => {
+  const n = u.capture_sets ?? u.captures;
+  return `${n} ${n === 1 ? 'captura' : 'capturas'}`;
+};
+
+// O resultado do último "Salvar" só aparece até pedir uma prévia nova.
+const showBundle = ref(false);
+watch(
+  () => props.info.bundle,
+  () => (showBundle.value = true),
+);
+function showPreview() {
+  showBundle.value = false;
+  api.command('support_preview');
+}
+// O pedido vai sem `confirm`: se algo for sair, o motor devolve a prévia e o diálogo abre na linha
+// (foco em "Cancelar"); se nada sair, ele só salva. O rádio fica na escolha salva até confirmar.
+const protectId = useId();
+const protectHelpId = useId();
+const bodyId = useId();
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const handled = ref(null);
+const dialog = computed(() => (props.info.captures && props.info.captures !== handled.value ? captureDialog(props.info.captures, timeZone) : null));
+const cancelButton = ref(null);
+// Duplo clique no "Apagar": a prévia nova pode reabrir embaixo do cursor, e o 2º clique confirmaria um número que
+// ninguém leu. A trava conta de quando o diálogo abre, reabre ou troca, e cada clique travado a renova.
+const guard = createClickGuard();
+let trigger = null;
+function request(cmd, extra, event) {
+  trigger = event?.currentTarget || null;
+  handled.value = props.info.captures; // uma prévia antiga não reabre
+  api.command(cmd, extra);
+}
+watch(dialog, async (next) => {
+  if (!next) return;
+  guard.hold();
+  await nextTick();
+  cancelButton.value?.focus();
+});
+async function closeDialog() {
+  handled.value = props.info.captures;
+  await nextTick();
+  trigger?.focus();
+}
+// Depois de apagar: "N capturas apagadas." quando o uso novo chegar; se o botão que abriu ficou
+// desabilitado (não sobrou captura), o foco vai para essa linha. O número é o que o motor apagou de fato; se ele
+// devolveu a prévia de novo (algo mudou no meio), nada saiu e o diálogo reabre com ela.
+const removed = ref('');
+const removedLine = ref(null);
+function confirmDialog() {
+  const early = guard.blocked();
+  guard.hold();
+  if (early) return;
+  const { cmd, extra } = dialog.value.confirm;
+  removed.value = '';
+  handled.value = props.info.captures;
+  api.command(cmd, extra);
+  nextTick(() => trigger?.focus());
+}
+watch(
+  () => props.info.usage,
+  async (next) => {
+    if (!next?.removed) return;
+    removed.value = removedText(next.removed);
+    await nextTick();
+    if (trigger?.disabled) removedLine.value?.focus();
+  },
+);
+const setRetention = (days, event) => request('data_retention_set', { days }, event);
+// M6 (QA de abuso da interface): um pedido por vez no interruptor; libera com a resposta (uso ou prévia) ou em 3 s.
+const protectLock = createPending({ timeoutMs: 3000 });
+const setProtect = (on, event) => protectLock.start() && request('capture_protect_set', { on }, event);
+// Solta só com a resposta deste pedido: a proteção mudou no uso ou chegou a prévia de desligar.
+watch(
+  () => props.info.usage?.protected,
+  () => protectLock.done(),
+);
+watch(
+  () => props.info.captures,
+  (preview) => preview?.action === 'unprotect' && protectLock.done(),
+);
+const askClear = (event) => usage.value?.captures && request('captures_clear', {}, event);
+</script>
+
+<template>
+  <section class="flex flex-col gap-4">
+    <h3 class="text-[13px] font-semibold text-slate-100">Dados e suporte</h3>
+
+    <div class="flex flex-col gap-2">
+      <span class="label">Relatar um problema</span>
+      <p class="text-[12px] leading-snug text-slate-300">
+        Gera um arquivo .zip no seu PC com o que ajuda a entender uma falha. Nada é enviado: você confere o conteúdo e decide se manda e por onde.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button :class="pill(false)" @click="showPreview">Ver o que vai no relatório</button>
+        <button v-if="info.preview" :class="pill(true)" :disabled="info.savingBundle" @click="info.saveBundle()">
+          {{ info.savingBundle ? 'Salvando…' : 'Salvar o relatório…' }}
+        </button>
+      </div>
+      <ul v-if="info.preview" class="flex flex-col gap-1.5 rounded-lg bg-black/25 ring-1 ring-white/[0.08] p-3" aria-label="Conteúdo do relatório">
+        <li v-for="file in info.preview" :key="file.name" class="flex items-baseline gap-2 text-[12px]">
+          <span class="font-mono text-slate-100 shrink-0">{{ file.name }}</span>
+          <span class="text-slate-300 min-w-0">{{ file.description }}</span>
+          <span class="ml-auto font-mono text-slate-300 shrink-0">{{ kb(file.bytes) }}</span>
+        </li>
+        <li class="pt-1.5 border-t border-white/[0.06] text-[12px] leading-snug text-slate-300">
+          Não vai: o banco de dados, as capturas da tela inteira, o id desta instalação, senhas ou tokens, e o seu nome de usuário do Windows (os caminhos
+          aparecem como &lt;user&gt;).
+        </li>
+      </ul>
+      <p :class="info.bundle && showBundle ? ['text-[12px]', info.bundle.ok ? 'text-emerald-300' : 'text-rose-300'] : 'sr-only'" role="status">
+        <template v-if="info.bundle && showBundle">{{ info.bundle.message }}</template>
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <span class="label">Capturas da volta</span>
+      <p class="text-[12px] leading-snug text-slate-300">
+        A cada volta de mapa o app guarda a imagem do inventário lida, para conferir e melhorar o leitor.
+        <template v-if="usage">Hoje: {{ captureCount(usage) }} ({{ kb(usage.capture_bytes) }}) e {{ usage.crops }} recortes de itens não lidos.</template>
+      </p>
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <span :id="protectId" class="text-[12px] text-slate-100">Proteger as capturas (teste do leitor)</span>
+          <span :id="protectHelpId" class="text-[12px] leading-snug text-slate-300">
+            Ligada (padrão): a retenção e a exclusão de sessão não apagam as capturas. Elas servem para testar o leitor com imagens que ele nunca viu. "Apagar
+            capturas agora" ainda apaga, com confirmação.
+          </span>
+        </div>
+        <button
+          role="switch"
+          :aria-checked="usage?.protected !== false"
+          :aria-labelledby="protectId"
+          :aria-describedby="protectHelpId"
+          :class="[
+            'relative shrink-0 mt-1 w-9 h-5 rounded-full ring-1 transition-colors',
+            usage?.protected !== false ? 'bg-gold/80 ring-gold/40' : 'bg-white/10 ring-white/30 hover:bg-white/15',
+          ]"
+          @click="setProtect(usage?.protected === false, $event)"
+        >
+          <span
+            :class="[
+              'absolute top-0.5 left-0.5 w-4 h-4 rounded-full shadow transition-transform motion-reduce:transition-none',
+              usage?.protected !== false ? 'translate-x-4 bg-ink' : 'bg-slate-300',
+            ]"
+          ></span>
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Guardar as capturas por">
+        <button
+          v-for="days in usage?.choices || [0, 7, 14, 30]"
+          :key="days"
+          role="radio"
+          :aria-checked="usage?.retention_days === days"
+          :class="pill(usage?.retention_days === days)"
+          @click="setRetention(days, $event)"
+        >
+          {{ RETENTION[days] }}
+        </button>
+      </div>
+      <p v-if="usage?.protected !== false && usage?.retention_days" class="text-[12px] leading-snug text-slate-300">
+        A proteção está ligada: a retenção de {{ RETENTION[usage.retention_days] }} só começa a apagar capturas quando você desligá-la.
+      </p>
+      <button :class="[pill(false), 'self-start']" :disabled="!usage?.captures" @click="askClear">Apagar capturas agora</button>
+      <div
+        v-if="dialog"
+        class="flex flex-wrap items-center gap-2 rounded-md bg-rose-500/10 ring-1 ring-rose-400/30 px-3 py-2"
+        role="alertdialog"
+        :aria-label="dialog.title"
+        :aria-describedby="bodyId"
+        @keydown.esc.stop="closeDialog"
+      >
+        <span :id="bodyId" class="flex-1 min-w-[200px] flex flex-col gap-1 text-[12px] leading-snug text-rose-100">
+          <span>{{ dialog.body }}{{ dialog.warning ? ' ' : '' }}</span>
+          <strong v-if="dialog.warning" class="font-semibold text-amber-200">{{ dialog.warning }}</strong>
+        </span>
+        <button
+          ref="cancelButton"
+          type="button"
+          class="h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white hover:bg-white/10 focus:outline-2 focus:outline-offset-2 focus:outline-gold"
+          @click="closeDialog"
+        >
+          Cancelar
+        </button>
+        <button type="button" class="h-7 px-2 rounded-md text-[12px] font-medium bg-rose-500/25 text-rose-100 hover:bg-rose-500/35" @click="confirmDialog">
+          {{ dialog.action }}
+        </button>
+      </div>
+      <p ref="removedLine" :class="removed ? 'text-[12px] text-slate-300 outline-none' : 'sr-only'" role="status" tabindex="-1">{{ removed }}</p>
+      <p class="text-[12px] leading-snug text-slate-300">
+        Ao excluir uma sessão, as leituras e os recortes dos mapas dela também saem. As capturas só saem com a proteção desligada. A confirmação mostra quantos.
+      </p>
+    </div>
+  </section>
+</template>

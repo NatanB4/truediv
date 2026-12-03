@@ -1,0 +1,363 @@
+{
+ "_doc": "Catálogo extra do feed (veja truediv/extra_catalog.py). Cada item: id (unique:/gem:/monetary:/tablet:/waystone:), name, kind, width, height, icon (PNG HTTPS de web.poecdn.com ou repoe-fork.github.io); opcionais: base_type, price_divine, note, source. O poe.ninja sempre vence quando tem o mesmo item.",
+ "items": [
+  {
+   "id": "waystone:Waystone (Tier 1)",
+   "name": "Waystone (Tier 1)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap1.png",
+   "base_type": "Waystone (Tier 1)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 2)",
+   "name": "Waystone (Tier 2)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap2.png",
+   "base_type": "Waystone (Tier 2)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 3)",
+   "name": "Waystone (Tier 3)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap3.png",
+   "base_type": "Waystone (Tier 3)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 4)",
+   "name": "Waystone (Tier 4)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap4.png",
+   "base_type": "Waystone (Tier 4)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 5)",
+   "name": "Waystone (Tier 5)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap5.png",
+   "base_type": "Waystone (Tier 5)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 6)",
+   "name": "Waystone (Tier 6)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap6.png",
+   "base_type": "Waystone (Tier 6)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 7)",
+   "name": "Waystone (Tier 7)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap7.png",
+   "base_type": "Waystone (Tier 7)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 8)",
+   "name": "Waystone (Tier 8)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap8.png",
+   "base_type": "Waystone (Tier 8)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 9)",
+   "name": "Waystone (Tier 9)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap9.png",
+   "base_type": "Waystone (Tier 9)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 10)",
+   "name": "Waystone (Tier 10)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap10.png",
+   "base_type": "Waystone (Tier 10)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 11)",
+   "name": "Waystone (Tier 11)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap11.png",
+   "base_type": "Waystone (Tier 11)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 12)",
+   "name": "Waystone (Tier 12)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap12.png",
+   "base_type": "Waystone (Tier 12)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 13)",
+   "name": "Waystone (Tier 13)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap13.png",
+   "base_type": "Waystone (Tier 13)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 14)",
+   "name": "Waystone (Tier 14)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap14.png",
+   "base_type": "Waystone (Tier 14)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 15)",
+   "name": "Waystone (Tier 15)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap15.png",
+   "base_type": "Waystone (Tier 15)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 16)",
+   "name": "Waystone (Tier 16)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/EndgameMaps/EndgameMap16.png",
+   "base_type": "Waystone (Tier 16)",
+   "note": "sem categoria de preço no poe.ninja PoE 2; reconhecido pelo tier (algarismo romano)",
+   "source": "repoe"
+  },
+  {
+   "id": "gem:Chain I",
+   "name": "Chain I",
+   "kind": "gem",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Gems/New/NewSupport/ChainSupportGem.png",
+   "base_type": "Support Skill Gem",
+   "note": "gema de suporte: não é moeda nem único (identificada no inv05 do gabarito, NCC 0,93)",
+   "source": "repoe"
+  },
+  {
+   "id": "monetary:Inscribed Ultimatum",
+   "name": "Inscribed Ultimatum",
+   "kind": "monetary",
+   "width": 1,
+   "height": 1,
+   "icon": "https://repoe-fork.github.io/poe2/Art/2DItems/Maps/UltimatumTrialItem.png",
+   "base_type": "UltimatumKey",
+   "note": "máscara vermelha com moldura de metal (inv03 nativo, web); NCC 0,84 (poe2db) e visual idêntico; sem cotação conhecida no poe.ninja",
+   "source": "repoe"
+  },
+  {
+   "id": "waystone:Waystone (Tier 1) arte nova",
+   "name": "Waystone (Tier 1)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap1.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 2) arte nova",
+   "name": "Waystone (Tier 2)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap2.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 3) arte nova",
+   "name": "Waystone (Tier 3)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap3.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 4) arte nova",
+   "name": "Waystone (Tier 4)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap4.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 5) arte nova",
+   "name": "Waystone (Tier 5)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap5.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 6) arte nova",
+   "name": "Waystone (Tier 6)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap6.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 7) arte nova",
+   "name": "Waystone (Tier 7)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap7.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 8) arte nova",
+   "name": "Waystone (Tier 8)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap8.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 9) arte nova",
+   "name": "Waystone (Tier 9)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap9.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 10) arte nova",
+   "name": "Waystone (Tier 10)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap10.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 11) arte nova",
+   "name": "Waystone (Tier 11)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap11.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 12) arte nova",
+   "name": "Waystone (Tier 12)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap12.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 13) arte nova",
+   "name": "Waystone (Tier 13)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap13.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 14) arte nova",
+   "name": "Waystone (Tier 14)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap14.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 15) arte nova",
+   "name": "Waystone (Tier 15)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap15.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  },
+  {
+   "id": "waystone:Waystone (Tier 16) arte nova",
+   "name": "Waystone (Tier 16)",
+   "kind": "waystone",
+   "width": 1,
+   "height": 1,
+   "icon": "https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap16.webp",
+   "source": "poe2db",
+   "note": "arte nova (tentáculos); sem preço público"
+  }
+ ]
+}

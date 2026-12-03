@@ -1,0 +1,180 @@
+"""Parte do `Engine` dos dados locais: relatório de problema (W4) e retenção/exclusão (L12)."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+from truediv import retention, support_bundle
+from truediv.app_version import APP_VERSION
+from truediv.capture_health import health
+from truediv.db_trouble import disk_full
+from truediv.quality_store import CellStatus
+
+DATA_COMMANDS = {"support_preview", "support_bundle", "data_usage", "data_retention_set", "captures_clear",
+                 "session_forget_preview", "capture_protect_set"}
+MODELS = Path("data/models")
+# App instalado: o Electron grava o stderr do motor em logs/engine.log da pasta de dados, onde o motor roda (F9).
+ENGINE_LOG = Path("logs/engine.log")
+DISK_FULL_REPORT = "Disco cheio: o relatório não foi salvo. Libere espaço ou escolha outro disco."
+SEED_STATE = Path("data/.seed-state.json")  # carimbo da semente (tools/packaging/seed_sync.py)
+
+
+class DataMixin:
+    """Usa `store`, `quality`, `tracker`, `catalog`, `out` (capturas), `crops`, `log_path`, `capture_log_path`,
+    `capture_status`, `emit` e `log` do `Engine`."""
+
+    def _retention_days(self) -> int:
+        return retention.retention_days(self.store.setting(retention.RETENTION_SETTING))
+
+    def _capture_protected(self) -> bool:
+        return retention.is_protected(self.store.setting(retention.PROTECT_SETTING))
+
+    def _prune_captures(self) -> None:
+        removed = retention.prune_captures(self.out, self._retention_days(), datetime.now(UTC), protect=self._capture_protected())
+        if removed:
+            self.log(f"Capturas antigas apagadas pela retenção: {removed} arquivos.", show=False)
+
+    def _forget_session(self, session_id: int, mark: object = retention.UNCHECKED) -> dict | None:
+        """Exclui a sessão (banco numa transação só) e depois os recortes e capturas dos mapas dela
+        (as capturas ficam com a proteção da prova cega ligada). None: o que sairia não é mais o da marca `mark`."""
+        active = self.session_id == session_id
+        result = retention.forget_session(self.store.db, session_id, self.crops, self.out, protect=self._capture_protected(),
+                                          mark=mark, unsaved=self._unsaved_maps(session_id),
+                                          list_sessions=self.sessions.list if active else None)
+        if result is None:
+            return None
+        forget = getattr(self, "_forget_waiting", None)  # o que esperava o banco nela não volta a ser gravado
+        if forget is not None:
+            forget(session_id)
+        if active:
+            self.session_id = None
+            self.tracker = self._fresh_tracker()
+            self.tracker.unreadable = 0
+            self.session_prompt = self.session_resumed = None
+        failed = f", {result['failed']} arquivos não puderam ser apagados" if result["failed"] else ""
+        self.log(f"Sessão excluída: {result['captures']} capturas e {result['crops']} recortes apagados{failed}.", show=False)
+        self.quality._changed()  # as leituras e as células dos mapas dela saíram: `manual_bases` e `counts` refazem
+        return result
+
+    def _unsaved_maps(self, session_id: int) -> set:
+        """Mapas da sessão que podem ainda não estar no banco: os dois que o motor regrava e os que não gravaram."""
+        runs = [(run, self.session_id) for run in self.tracker.runs[-2:]] + list((self.__dict__.get("_unsaved") or {}).values())
+        return {(run.started_at.isoformat(), run.seed) for run, owner in runs if owner == session_id}
+
+    def _forget_preview(self, session_id: int) -> dict:
+        found = retention.session_targets(self.store.db, session_id, self.crops, self.out, protect=self._capture_protected(),
+                                          unsaved=self._unsaved_maps(session_id))
+        return {**found.counts, "mark": found.mark}
+
+    def _data_usage(self) -> dict:
+        return {"type": "data_usage", "retention_days": self._retention_days(), "protected": self._capture_protected(),
+                "choices": list(retention.RETENTION_CHOICES), **retention.usage(self.out, self.crops)}
+
+    def _agreed(self, message: dict, action: str, days: int | None, files: list, *, always: bool = False) -> bool:
+        """O pedido vale: sem arquivo a sair ele não precisa de confirmação (`always`: precisa assim mesmo); com arquivo,
+        só com `confirm: true` e a marca do que sai agora. Senão devolve a prévia e nada muda."""
+        protected = self._capture_protected()
+        mark = retention.captures_mark(files, action, days, protected)
+        if not files and not always and message.get("confirm", True) is True:
+            return True
+        if message.get("confirm") is True and message.get("mark") == mark:
+            return True
+        self.emit({"type": "capture_preview", "action": action, "days": days, "protected": protected, "mark": mark,
+                   **retention.capture_preview(self.store.db, self.out, days, datetime.now(UTC), files)})
+        return False
+
+    def _remove_agreed(self, files: list) -> dict:
+        """Apaga os arquivos que a confirmação mostrou e devolve o uso, com o que saiu de fato (`removed`: capturas)."""
+        gone = retention.remove_captures(files)
+        if gone:
+            self.log(f"Capturas apagadas a pedido: {len(gone)} de {len(files)} arquivos.", show=False)
+        return {**self._data_usage(), "removed": retention.capture_count(gone), "removed_files": len(gone)}
+
+    def _data_command(self, command: str, message: dict) -> None:
+        if command == "data_usage":
+            self.emit(self._data_usage())
+        elif command == "data_retention_set":
+            days = message.get("days")
+            if type(days) is not int or days not in retention.RETENTION_CHOICES:
+                self.emit({"type": "error", "message": "Escolha uma retenção da lista."})
+                return
+            files = [] if self._capture_protected() else retention.older_than(self.out, days, datetime.now(UTC))
+            if not self._agreed(message, "retention", days, files):
+                return
+            self.store.set_setting(retention.RETENTION_SETTING, str(days))
+            self.emit(self._remove_agreed(files))
+        elif command == "capture_protect_set":
+            on = message.get("on")
+            if not isinstance(on, bool):
+                return
+            # Desligar com a retenção em 7/14/30 apaga já as mais velhas; sem nenhuma, a proteção também só sai confirmada.
+            days = self._retention_days()
+            files = [] if on else retention.older_than(self.out, days, datetime.now(UTC))
+            if not on and not self._agreed(message, "unprotect", days, files, always=True):
+                return
+            self.store.set_setting(retention.PROTECT_SETTING, "1" if on else "0")
+            self.emit(self._remove_agreed(files))
+        elif command == "captures_clear":
+            files = retention.capture_files(self.out)
+            if not self._agreed(message, "clear", None, files):
+                return
+            usage = self._remove_agreed(files)
+            self.emit({"type": "notice", "message": retention.removed_text(usage["removed_files"])})
+            self.emit(usage)
+        elif command == "session_forget_preview":
+            session_id = message.get("id")
+            if isinstance(session_id, int) and not isinstance(session_id, bool):
+                self.emit({"type": "session_forget_preview", "id": session_id, **self._forget_preview(session_id)})
+        elif command == "support_preview":
+            self.emit({"type": "support_preview", "files": support_bundle.preview(self._support_files())})
+        elif command == "support_bundle":
+            self._write_support_bundle(message.get("path"))
+
+    def _write_support_bundle(self, path: object) -> None:
+        """Só o processo principal manda este comando, com o caminho escolhido no "Salvar como"."""
+        target = Path(path) if isinstance(path, str) else None
+        if target is None or not target.is_absolute() or target.suffix.lower() != ".zip":
+            self.emit({"type": "support_bundle", "ok": False, "message": "Escolha um arquivo .zip."})
+            return
+        try:
+            size = support_bundle.write(target, self._support_files())
+        except OSError as error:
+            text = DISK_FULL_REPORT if disk_full(error) else "Não foi possível salvar o relatório. Escolha outra pasta."
+            self.emit({"type": "support_bundle", "ok": False, "message": text})
+            return
+        self.emit({"type": "support_bundle", "ok": True, "bytes": size,
+                   "message": f"Relatório salvo em {target.name} ({max(1, size // 1024)} KB)."})
+
+    def _support_files(self) -> dict[str, bytes]:
+        crops = []
+        for run in self.tracker.runs:
+            for cell in self.quality.cells((run.started_at.isoformat(), run.seed)):
+                if cell["status"] == CellStatus.PENDING:
+                    crops.append(Path(cell["image"]))
+        return support_bundle.build(self._support_info(), self.log_path, self.capture_log_path, crops, datetime.now(UTC),
+                                    engine_log=ENGINE_LOG)
+
+    def _support_info(self) -> dict:
+        snapshot = self.catalog.snapshot()
+        runs = self.tracker.runs
+        last = runs[-1] if runs else None
+        last_info = None
+        if last is not None:
+            payload = self._run(last, datetime.now().astimezone())
+            confidence = payload.get("confidence") or {}
+            last_info = {"area": last.area, "entries": last.entries, "deaths": last.deaths,
+                         "missing_segments": last.missing_segments, "map_seconds": round(payload["seconds"]),
+                         "loot_divine": round(payload["loot_divine"], 4), "confidence": confidence.get("level"),
+                         "reasons": [r["code"] for r in confidence.get("reasons", [])]}
+        return {
+            **support_bundle.system_info(APP_VERSION),
+            "catalog": {"league": snapshot.league, "fetched_at": snapshot.fetched_at, "source": snapshot.source},
+            "models": support_bundle.models_info(MODELS, getattr(self, "unique_reader", None) is not None),
+            "seed": support_bundle.seed_info(SEED_STATE),
+            "settings": support_bundle.settings_info(self.store.setting),
+            "session": {"maps": len(runs), "map_seconds": round(sum(r.map_seconds for r in runs)),
+                        "deaths": sum(r.deaths for r in runs)},
+            "last_map": last_info,
+            # taxa de voltas lidas e motivos de falha (W1), só números e códigos
+            "capture_health": health(self.capture_log_path, None, None, datetime.now(UTC)),
+            "capture": self.capture_status,
+        }

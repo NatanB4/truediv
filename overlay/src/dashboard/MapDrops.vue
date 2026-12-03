@@ -1,0 +1,261 @@
+<script setup>
+// O que cada mapa dá (F6): à esquerda os mapas do período (mais jogados primeiro); à direita,
+// os drops do mapa escolhido: em quantos mapas o item aparece, quanto vem quando aparece, quanto
+// vale por mapa e a fatia do loot. Só itens com 3 aparições ou mais (um item mal lido uma vez
+// não vira "drop"); o resto soma em "Outros itens", e as fatias fecham 100% do valor cotado.
+import { computed, inject, ref, watch } from 'vue';
+import { ChevronDownIcon } from '@heroicons/vue/16/solid';
+import { prefixOf, suffixOf } from '../confidence.js';
+import { div } from '../format.js';
+import { MIN_APPEARANCES } from './mapDrops.js';
+import { outsideTexts } from './mapDropsOutside.js';
+import { ENGINE_WAIT } from '../engineTexts.js';
+import { UNREADABLE_LABEL } from './unreadableRuns.js';
+
+const waitText = inject(ENGINE_WAIT, (loading) => loading);
+const props = defineProps({
+  // Resposta do motor (lista de mapas) ou null enquanto carrega.
+  maps: { type: Array, default: null },
+  // Por que a tabela está vazia ou menor que o histórico (mapDropsOutside.js): { empty: { title, detail }, note } ou null.
+  outside: { type: Object, default: null },
+  hasUnreadable: Boolean,
+});
+defineEmits(['show-unreadable']);
+
+const texts = computed(() => props.outside ?? outsideTexts({ maps: props.maps }));
+
+const selected = ref(null);
+watch(
+  () => props.maps,
+  (maps) => {
+    if (maps && !maps.some((map) => map.area === selected.value)) selected.value = maps[0]?.area ?? null;
+  },
+  { immediate: true },
+);
+const map = computed(() => props.maps?.find((entry) => entry.area === selected.value) || null);
+
+const SORTS = [
+  { key: 'value_per_map', label: 'Valor por mapa' },
+  { key: 'frequency', label: 'Aparece em' },
+  { key: 'share', label: 'Fatia do loot' },
+];
+const sort = ref('value_per_map');
+const items = computed(() => [...(map.value?.items || [])].sort((a, b) => b[sort.value] - a[sort.value] || b.value_per_map - a.value_per_map));
+const pct = (ratio) => {
+  const value = ratio * 100;
+  return value > 0 && value < 1 ? '<1%' : `${Math.round(value)}%`;
+};
+const maxShare = computed(() => Math.max(0.0001, ...items.value.map((item) => item.share)));
+const showShares = computed(() => map.value?.loot_per_map > 0);
+const columns = computed(() => [SORTS[1], { key: 'avg_quantity', label: 'Quando aparece' }, SORTS[0], ...(showShares.value ? [SORTS[2]] : [])]);
+
+const APPROXIMATE = prefixOf({ level: 'approx' });
+const UNKNOWN = suffixOf({ level: 'unknown' });
+const hasUnpriced = (entry) => (entry.unpriced ?? entry.unpriced_runs ?? 0) > 0;
+function hasQuotedUnits(entry, value = entry.value_per_map) {
+  if (entry.quantity != null) return entry.quantity > entry.unpriced;
+  // Resposta de um motor anterior à contagem de unidades.
+  return !hasUnpriced(entry) || value > 0;
+}
+
+function dropValue(entry, value = entry.value_per_map) {
+  if (entry.quantity === 0) return div(0);
+  if (!hasQuotedUnits(entry, value)) return UNKNOWN;
+  return `${hasUnpriced(entry) ? APPROXIMATE : ''}${div(value)}`;
+}
+
+const shareNote = computed(() => {
+  const entry = map.value;
+  if (!entry) return '';
+  if (entry.quantity === 0) return 'Sem fatias porque nenhum drop foi registrado.';
+  const coverage =
+    entry.quantity != null && hasUnpriced(entry)
+      ? ` (${(entry.quantity - entry.unpriced).toLocaleString('pt-BR')} de ${entry.quantity.toLocaleString('pt-BR')} unidades)`
+      : '';
+  if (!showShares.value) {
+    if (entry.quantity == null) return 'Sem fatias porque não há valor cotado disponível para dividir.';
+    return hasQuotedUnits(entry, entry.loot_per_map) ? `Sem fatias porque o valor cotado é zero${coverage}.` : 'Sem fatias porque nenhuma unidade tem cotação.';
+  }
+  if (!hasUnpriced(entry)) return '';
+  if (!coverage) return 'Fatias sobre o valor cotado. O total de unidades cotadas está indisponível.';
+  return `Fatias sobre o valor cotado${coverage}.`;
+});
+
+// Setas ↑↓ na lista de mapas, como uma lista de seleção.
+function onKey(event) {
+  if (!props.maps?.length || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+  event.preventDefault();
+  const index = props.maps.findIndex((entry) => entry.area === selected.value);
+  const next = props.maps[(index + (event.key === 'ArrowDown' ? 1 : -1) + props.maps.length) % props.maps.length];
+  selected.value = next.area;
+  event.currentTarget.querySelector(`[data-area="${next.area}"]`)?.focus();
+}
+const rowLayout = computed(() => [
+  'grid gap-x-3 items-center',
+  showShares.value
+    ? 'grid-cols-[minmax(150px,1.6fr)_minmax(128px,1.2fr)_64px_120px_minmax(100px,0.9fr)]'
+    : 'grid-cols-[minmax(150px,1.6fr)_minmax(128px,1.2fr)_64px_120px]',
+]);
+const plural = (n) => `${n} ${n === 1 ? 'mapa' : 'mapas'}`;
+// Níveis vistos no mapa (mesma leitura do F4): "nível 79" ou "níveis 79–80".
+const levelsText = (levels) => (levels.length === 1 ? `nível ${levels[0]}` : `níveis ${levels[0]}–${levels.at(-1)}`);
+</script>
+
+<template>
+  <div class="flex-1 min-h-0 grid grid-cols-[minmax(180px,240px)_minmax(0,1fr)] min-[1280px]:grid-cols-[minmax(220px,280px)_minmax(0,1fr)] gap-4">
+    <section class="flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
+      <header class="flex items-center gap-2 px-4 h-11 border-b border-white/[0.06] shrink-0">
+        <h2 class="text-[14px] font-semibold text-slate-100">Mapas</h2>
+        <span v-if="maps" class="px-2 rounded bg-white/[0.06] text-[11px] font-mono text-slate-300">{{ maps.length }}</span>
+      </header>
+      <div v-if="!maps" class="flex-1 flex items-center justify-center text-[13px] text-slate-300">{{ waitText('Carregando…') }}</div>
+      <div v-else-if="!maps.length" class="flex-1 flex items-center justify-center px-6 text-center text-[13px] leading-relaxed text-slate-300">
+        {{ texts.empty?.title }}
+      </div>
+      <div v-else class="flex-1 min-h-0 overflow-y-auto py-1" role="listbox" aria-label="Mapa" @keydown="onKey">
+        <button
+          v-for="entry in maps"
+          :key="entry.area"
+          :data-area="entry.area"
+          role="option"
+          :aria-selected="entry.area === selected"
+          :tabindex="entry.area === selected ? 0 : -1"
+          :class="[
+            'w-full flex items-center justify-between gap-3 px-4 py-2 text-left transition-colors outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-gold/60',
+            entry.area === selected ? 'bg-gold/[0.08] shadow-[inset_2px_0_0_#e8b75a]' : 'hover:bg-white/[0.03]',
+          ]"
+          @click="selected = entry.area"
+        >
+          <span class="min-w-0">
+            <span class="block text-[13px] text-slate-100 truncate">{{ entry.area_name }}</span>
+            <span class="block text-[11px] text-slate-300 truncate"
+              >{{ plural(entry.runs) }}<template v-if="entry.levels?.length"> · {{ levelsText(entry.levels) }}</template></span
+            >
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="block font-mono text-[12px] tabular-nums text-slate-200">{{ dropValue(entry, entry.loot_per_map) }}</span>
+            <span class="block text-[11px] text-slate-300">div/mapa</span>
+          </span>
+        </button>
+      </div>
+      <p
+        v-if="maps && texts.note"
+        class="shrink-0 px-4 py-2 border-t border-white/[0.06] text-[12px] leading-snug text-slate-300"
+        role="note"
+        :title="texts.note"
+      >
+        <span class="line-clamp-3">{{ texts.note }}</span>
+      </p>
+      <button
+        v-if="hasUnreadable"
+        type="button"
+        class="px-4 py-2 text-left text-xs text-amber-200 underline underline-offset-2 hover:text-amber-100 focus-visible:outline-gold"
+        @click="$emit('show-unreadable')"
+      >
+        {{ UNREADABLE_LABEL }}
+      </button>
+    </section>
+
+    <section class="flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
+      <header class="flex items-center justify-between gap-3 px-4 h-11 border-b border-white/[0.06] shrink-0">
+        <div class="flex items-baseline gap-2 min-w-0">
+          <h2 class="text-[14px] font-semibold text-slate-100 truncate">{{ map ? `O que ${map.area_name} dá` : 'Drops por mapa' }}</h2>
+          <span v-if="map" class="shrink-0 text-[12px] text-slate-300"
+            >{{ plural(map.runs) }} · loot médio {{ dropValue(map, map.loot_per_map) }} div por mapa</span
+          >
+        </div>
+        <span class="shrink-0 text-[11px] text-slate-300">Só itens com {{ MIN_APPEARANCES }}+ aparições</span>
+      </header>
+      <p v-if="shareNote" class="shrink-0 px-4 py-2 border-b border-white/[0.06] text-[12px] text-slate-300" role="note">{{ shareNote }}</p>
+
+      <div v-if="!map" class="flex-1 flex items-center justify-center px-8 text-center text-[13px] leading-relaxed text-slate-300">
+        <template v-if="!maps">{{ waitText('Carregando…') }}</template>
+        <template v-else>{{ texts.empty?.detail }}</template>
+      </div>
+
+      <div v-else class="flex-1 min-h-0 overflow-auto">
+        <div :class="showShares ? 'min-w-[600px]' : 'min-w-[530px]'" role="table" :aria-label="`Drops de ${map.area_name}`">
+          <div :class="[rowLayout, 'sticky top-0 z-10 h-9 px-4 label bg-card border-b border-white/[0.06]']" role="row">
+            <span role="columnheader">Item</span>
+            <template v-for="column in columns" :key="column.key">
+              <span v-if="column.key === 'avg_quantity'" class="text-right whitespace-normal leading-tight" role="columnheader">{{ column.label }}</span>
+              <span
+                v-else
+                role="columnheader"
+                :aria-sort="sort === column.key ? 'descending' : 'none'"
+                :class="['flex', column.key === 'frequency' ? 'justify-start' : 'justify-end']"
+              >
+                <button
+                  :class="[
+                    'flex items-center gap-1 h-7 -mx-1 px-1 rounded uppercase tracking-[0.08em] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-gold/60',
+                    sort === column.key ? 'text-slate-100' : 'text-slate-300 hover:text-slate-200',
+                  ]"
+                  :title="`Ordenar por ${column.label.toLowerCase()}`"
+                  @click="sort = column.key"
+                >
+                  {{ column.label }}
+                  <ChevronDownIcon :class="['w-3.5 h-3.5', sort !== column.key && 'opacity-0']" aria-hidden="true" />
+                </button>
+              </span>
+            </template>
+          </div>
+
+          <p v-if="!items.length && map.quantity !== 0" class="px-4 py-10 text-center text-[13px] leading-relaxed text-slate-300">
+            Nenhum item apareceu {{ MIN_APPEARANCES }} vezes em {{ map.area_name }} neste recorte.
+          </p>
+
+          <div v-for="item in items" :key="item.id" :class="[rowLayout, 'h-12 px-4 border-b border-white/[0.04] hover:bg-white/[0.02]']" role="row">
+            <span role="cell" class="flex items-center gap-3 min-w-0">
+              <img v-if="item.icon" :src="item.icon" alt="" class="w-7 h-7 shrink-0 object-contain" />
+              <span v-else class="w-7 h-7 shrink-0 rounded bg-white/[0.05]" aria-hidden="true"></span>
+              <span class="min-w-0">
+                <span class="block text-[13px] text-slate-100 truncate" :title="item.name">{{ item.name }}</span>
+                <span v-if="item.id === 'unique_unidentified'" class="block text-[11px] text-amber-200 truncate">sem nome · escolha na aba Mapas</span>
+                <span v-else-if="item.category" class="block text-[11px] text-slate-300 truncate">{{ item.category }}</span>
+              </span>
+            </span>
+            <span role="cell" class="flex items-center gap-3 min-w-0">
+              <span class="relative flex-1 h-1.5 rounded-full bg-white/[0.06]" aria-hidden="true">
+                <span class="absolute inset-y-0 left-0 rounded-full bg-[#338ced]" :style="{ width: `${Math.max(2, item.frequency * 100).toFixed(1)}%` }"></span>
+              </span>
+              <span class="w-[74px] shrink-0 text-right">
+                <span class="font-mono text-[12px] tabular-nums text-slate-100">{{ pct(item.frequency) }}</span>
+                <span class="ml-1 font-mono text-[11px] tabular-nums text-slate-300">{{ item.appearances }}/{{ map.runs }}</span>
+              </span>
+            </span>
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300"
+              >×{{ item.avg_quantity >= 10 ? item.avg_quantity.toFixed(0) : item.avg_quantity.toFixed(1) }}</span
+            >
+            <span role="cell" class="text-right font-mono text-[13px] tabular-nums text-slate-100">{{ dropValue(item) }}</span>
+            <span v-if="showShares" role="cell" class="flex items-center justify-end gap-2">
+              <template v-if="hasQuotedUnits(item)">
+                <span class="relative w-12 h-1.5 rounded-full bg-white/[0.06]" aria-hidden="true">
+                  <span
+                    class="absolute inset-y-0 right-0 rounded-full bg-emerald-400/70"
+                    :style="{ width: `${Math.max(4, (item.share / maxShare) * 100).toFixed(1)}%` }"
+                  ></span>
+                </span>
+                <span class="w-9 text-right font-mono text-[12px] tabular-nums text-slate-200">{{ pct(item.share) }}</span>
+              </template>
+            </span>
+          </div>
+
+          <div v-if="map.others.value_per_map > 0 || map.others.unpriced > 0" :class="[rowLayout, 'h-10 px-4 border-b border-white/[0.04]']" role="row">
+            <span role="cell" class="col-span-3 pl-[38px] text-[12px] italic text-slate-300 truncate"
+              >Outros itens (menos de {{ MIN_APPEARANCES }} aparições)</span
+            >
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300">{{ dropValue(map.others) }}</span>
+            <span v-if="showShares" role="cell" class="pr-0 text-right font-mono text-[12px] tabular-nums text-slate-300">{{
+              hasQuotedUnits(map.others) ? pct(map.others.share) : ''
+            }}</span>
+          </div>
+          <div v-if="items.length" :class="[rowLayout, 'h-10 px-4']" role="row">
+            <span role="cell" class="col-span-3 pl-[38px] text-[12px] font-medium text-slate-200">Loot por mapa</span>
+            <span role="cell" class="text-right font-mono text-[13px] font-semibold tabular-nums text-slate-100">{{ dropValue(map, map.loot_per_map) }}</span>
+            <span v-if="showShares" role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300">100%</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>

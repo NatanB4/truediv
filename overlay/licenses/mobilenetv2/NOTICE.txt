@@ -1,0 +1,12 @@
+O TrueDiv modificou o mobilenetv2-12.onnx do ONNX Model Zoo para gerar
+mobilenetv2-features.onnx, com dimensões espaciais variáveis e saída de
+características no lugar da saída de classificação original. As cabeças
+de classificação do TrueDiv foram treinadas localmente e são distribuídas
+em arquivos separados do extrator.
+
+Modelo de origem:
+https://github.com/onnx/models/blob/main/validated/vision/classification/mobilenet/README.md
+
+O arquivo LICENSE nesta pasta é o texto integral da Apache License 2.0
+do repositório onnx/models (blob d645695673349e3947e8e5ae42332d0ac3164cd7).
+https://github.com/onnx/models/blob/main/LICENSE

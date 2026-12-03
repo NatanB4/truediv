@@ -1,0 +1,334 @@
+"""Correção manual (L6): a base escolhida fica dentro da sessão e toda correção é atômica e idempotente.
+
+- O seletor de base só oferece leituras da sessão do mapa, e só da volta lida anterior para cá.
+- Rotular, desfazer o rótulo e trocar a base gravam a run e a evidência na mesma transação: se o
+  processo morrer no meio (ou a gravação falhar), não sobra "lucro editado com a evidência por
+  atualizar", e aplicar de novo não soma duas vezes.
+"""
+
+from datetime import timedelta
+import json
+import sqlite3
+
+import pytest
+
+from truediv.quality_store import CellStatus
+from truediv.runs import RunTracker, Stack
+from tests.test_quality import FRAG, HIDEOUT, T0, FakeEngine, _frame, _key
+
+EX = 0.002
+
+
+def ex(quantity):
+    return {"exalted": Stack(quantity, EX)}
+
+
+def run_row(engine, key):
+    row = engine.store.db.execute("SELECT loot_json, missing_segments FROM runs WHERE started_at = ? AND seed = ?",
+                                  (key["started_at"], key["seed"])).fetchone()
+    return json.loads(row[0]), row[1]
+
+
+# Escopo das bases possíveis
+def test_base_candidates_never_come_from_another_session(tmp_path):
+    engine = FakeEngine(tmp_path)
+    engine.session_id = 1
+    other = engine.read(ex(10), at=T0 - timedelta(hours=1))  # leitura da sessão anterior
+    engine.session_id, engine.tracker = 2, RunTracker()  # sessão nova: começa do zero
+    engine.go("MapIceCave", 7, T0)  # entrou sem ler o inventário na sessão nova
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+    engine.read(ex(16), at=T0 + timedelta(minutes=5))
+    run = engine.tracker.runs[-1]
+    assert run.missing_segments == 1 and run.loot == {}
+    entry = engine.send("run_check", **_key(run))["entries"][0]
+    assert entry["candidates"] == [], "a grade de outra sessão não é base desta"
+    engine.send("run_base_set", **_key(run), entry=1, read_id=other)
+    assert engine.emitted[-1] == {"type": "error", "message": "Escolha uma das leituras de antes deste mapa."}
+    assert run.loot == {} and run.missing_segments == 1 and run_row(engine, _key(run)) == ({}, 1)
+
+
+def test_base_candidates_stop_at_the_previous_return_read(tmp_path):
+    engine = FakeEngine(tmp_path)
+    before_first = engine.read(ex(10), at=T0 - timedelta(minutes=2))
+    engine.go("MapIceCave", 7, T0)
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+    first_return = engine.read(ex(13), at=T0 + timedelta(minutes=5))  # +3 no mapa 1
+    stash = engine.read(ex(20), at=T0 + timedelta(minutes=6))  # tirou 7 do baú
+    engine.tracker.inventory_changed()  # mexeu de novo e a passiva não leu: o mapa 2 entra sem base
+    engine.go("MapPit", 9, T0 + timedelta(minutes=7))
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=12))
+    engine.read(ex(22), at=T0 + timedelta(minutes=12))
+    second = engine.tracker.runs[-1]
+    assert second.missing_segments == 1
+    offered = [c["read_id"] for c in engine.send("run_check", **_key(second))["entries"][0]["candidates"]]
+    assert offered == [stash, first_return], "a leitura de antes do mapa 1 poria o loot dele (e o do baú) no mapa 2"
+    engine.send("run_base_set", **_key(second), entry=1, read_id=before_first)
+    assert engine.emitted[-1]["type"] == "error" and second.loot == {}
+
+
+def test_base_candidates_stop_at_the_previous_map_when_its_return_was_never_read(tmp_path):
+    engine = FakeEngine(tmp_path)
+    before_first = engine.read(ex(10), at=T0 - timedelta(minutes=2))
+    engine.go("MapIceCave", 7, T0)  # mapa 1: 3 exalted ficam na bolsa
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))  # a volta dele nunca é lida
+    engine.go("MapPit", 9, T0 + timedelta(minutes=7))  # mapa 2 entra sem base
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=12))
+    engine.read(ex(16), at=T0 + timedelta(minutes=12))
+    first, second = engine.tracker.runs
+    assert (first.missing_segments, second.missing_segments, second.loot) == (1, 1, {})
+    entry = engine.send("run_check", **_key(second))["entries"][0]
+    assert entry["candidates"] == [], "a leitura de antes do mapa 1 poria o loot dele no mapa 2"
+    engine.send("run_base_set", **_key(second), entry=1, read_id=before_first)
+    assert engine.emitted[-1] == {"type": "error", "message": "Escolha uma das leituras de antes deste mapa."}
+    assert second.loot == {} and run_row(engine, _key(second)) == ({}, 1)
+
+
+def test_base_candidates_fail_closed_when_the_previous_map_ended_with_an_unread_reentry(tmp_path):
+    """A última entrada do mapa anterior ficou sem leitura e não foi a primeira: não dá para saber
+    quando ela começou, então nenhuma leitura de antes do mapa novo é oferecida."""
+    engine = FakeEngine(tmp_path)
+    engine.read(ex(10), at=T0 - timedelta(minutes=2))
+    engine.go("MapIceCave", 7, T0)
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+    first_return = engine.read(ex(13), at=T0 + timedelta(minutes=5))  # entrada 1 do mapa 1 lida
+    between = engine.read(ex(13), at=T0 + timedelta(minutes=6))  # outra leitura antes de reentrar
+    engine.go("MapIceCave", 7, T0 + timedelta(minutes=7))  # entrada 2 do mapa 1
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=10))  # a volta dela nunca é lida
+    engine.go("MapPit", 9, T0 + timedelta(minutes=12))
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=17))
+    engine.read(ex(20), at=T0 + timedelta(minutes=17))
+    second = engine.tracker.runs[-1]
+    assert engine.send("run_check", **_key(second))["entries"][0]["candidates"] == []
+    for read_id in (between, first_return):  # as duas são de antes da entrada 2 do mapa 1
+        engine.send("run_base_set", **_key(second), entry=1, read_id=read_id)
+        assert engine.emitted[-1]["type"] == "error" and second.loot == {}
+
+
+def test_reentry_whose_previous_entry_was_never_read_still_offers_reads_of_the_same_map(tmp_path):
+    """Reentrada do mesmo mapa: uma leitura de depois do começo dele conta o loot das duas entradas
+    no próprio mapa (não cruza para outro), então continua oferecida; a de antes do mapa, não."""
+    engine = FakeEngine(tmp_path)
+    engine.read(ex(10), at=T0 - timedelta(minutes=2))
+    engine.go("MapIceCave", 7, T0)
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+    engine.go("MapIceCave", 7, T0 + timedelta(minutes=7))  # a volta 1 ficou sem leitura; entrada 2 sem base
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=10))
+    engine.read(ex(15), at=T0 + timedelta(minutes=10))
+    run = engine.tracker.runs[-1]
+    assert (run.entries, run.missing_segments) == (2, 2)
+    assert engine.send("run_check", **_key(run))["entries"][0]["candidates"] == []
+
+
+def test_read_without_a_session_offers_no_base(tmp_path):
+    engine = FakeEngine(tmp_path)
+    engine.session_id = None  # leitura e mapa sem sessão: sem escopo, nenhuma base é oferecida
+    earlier = engine.read(ex(10), at=T0 - timedelta(hours=1))
+    engine.tracker.inventory_changed()
+    engine.go("MapIceCave", 7, T0)
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+    engine.read(ex(16), at=T0 + timedelta(minutes=5))
+    run = engine.tracker.runs[-1]
+    assert run.missing_segments == 1
+    assert engine.send("run_check", **_key(run))["entries"][0]["candidates"] == []
+    engine.send("run_base_set", **_key(run), entry=1, read_id=earlier)
+    assert engine.emitted[-1]["type"] == "error" and run.loot == {}
+    assert engine.quality.last_read_at(None, T0 - timedelta(days=1)) is None
+
+
+# Gravação atômica: o que outra conexão enxerga no meio da correção é o que sobraria numa queda.
+def _watch(engine, tmp_path):
+    """A cada UPDATE na run, na célula ou na leitura, guarda o estado gravado visto por outra conexão."""
+    seen = []
+
+    def probe():
+        other = sqlite3.connect(tmp_path / "truediv.db")
+        try:
+            loot = json.loads(other.execute("SELECT loot_json FROM runs").fetchone()[0])
+            cell = other.execute("SELECT status FROM unknown_cells").fetchone()
+            manual = other.execute("SELECT manual_read_id FROM inventory_reads WHERE run_started_at IS NOT NULL").fetchone()
+            seen.append((loot, cell[0] if cell else None, manual[0] if manual else None))
+        finally:
+            other.close()
+        return 0
+
+    db = engine.store.db
+    db.create_function("probe", 0, probe)
+    for table in ("runs", "unknown_cells", "inventory_reads"):
+        db.execute(f"CREATE TEMP TRIGGER watch_{table} AFTER UPDATE ON {table} BEGIN SELECT probe(); END")
+    return seen
+
+
+def _fail_writes(engine, table):
+    engine.store.db.execute(
+        f"CREATE TEMP TRIGGER fail_{table} BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT, 'disco cheio'); END")
+
+
+def _allow_writes(engine, table):
+    engine.store.db.execute(f"DROP TRIGGER fail_{table}")
+
+
+def _map_with_unknown_cell(engine):
+    """Um mapa com um item não lido na volta; devolve (run, id da célula)."""
+    engine.read({}, _frame({}), [])
+    engine.go("MapIceCave", 7, T0 + timedelta(minutes=1))
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+    engine.read({}, _frame({(1, 3): 9}), [(1, 3)], at=T0 + timedelta(minutes=5))
+    run = engine.tracker.runs[-1]
+    return run, engine.send("run_check", **_key(run))["cells"][0]["id"]
+
+
+@pytest.mark.parametrize("in_tracker", [True, False], ids=["mapa da sessão", "mapa só no banco"])
+def test_label_and_its_evidence_are_never_half_written(tmp_path, in_tracker):
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown_cell(engine)
+    key = _key(run)
+    if not in_tracker:
+        engine.tracker = RunTracker()
+    seen = _watch(engine, tmp_path)
+    engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)
+    engine.send("cell_restore", id=cell)
+    assert seen, "as gravações passaram pelo gatilho"
+    for loot, status, _ in seen:
+        assert (FRAG in loot) == (status == CellStatus.LABELED), f"estado pela metade no banco: {loot} com célula {status}"
+    assert run_row(engine, key) == ({}, 0) and engine.quality.cell(cell)["status"] == CellStatus.PENDING
+
+
+@pytest.mark.parametrize("table", ["unknown_cells", "runs"])
+@pytest.mark.parametrize("in_tracker", [True, False], ids=["mapa da sessão", "mapa só no banco"])
+def test_label_interrupted_by_a_write_error_changes_nothing_and_applies_once_later(tmp_path, table, in_tracker):
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown_cell(engine)
+    key = _key(run)
+    if not in_tracker:
+        engine.tracker = RunTracker()
+    _fail_writes(engine, table)
+    engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)
+    assert engine.emitted[-1] == {"type": "error", "message": "Não foi possível salvar a conferência. Tente de novo."}
+    assert run_row(engine, key) == ({}, 0) and engine.quality.cell(cell)["status"] == CellStatus.PENDING
+    assert run.loot == {}, "a run na memória também não mudou"
+    _allow_writes(engine, table)
+    engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)  # o jogador tenta de novo
+    assert run_row(engine, key) == ({FRAG: [2, 0.8]}, 0), "o item entra uma vez só"
+    assert engine.quality.cell(cell)["status"] == CellStatus.LABELED
+    if in_tracker:
+        assert run.loot == {FRAG: Stack(2, 0.8)}
+
+
+def test_undo_of_a_label_interrupted_by_a_write_error_keeps_both_and_undoes_once(tmp_path):
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown_cell(engine)
+    engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)
+    _fail_writes(engine, "unknown_cells")
+    engine.send("cell_restore", id=cell)
+    assert engine.emitted[-1]["type"] == "error"
+    assert run.loot == {FRAG: Stack(2, 0.8)} and engine.quality.cell(cell)["status"] == CellStatus.LABELED
+    _allow_writes(engine, "unknown_cells")
+    engine.send("cell_restore", id=cell)
+    engine.send("cell_restore", id=cell)  # repetir o desfazer não tira nada a mais
+    assert run.loot == {} and run_row(engine, _key(run)) == ({}, 0)
+
+
+def _map_without_base(engine):
+    """Mapa sem base, com uma leitura da mesma sessão gravada antes dele; devolve (run, id da leitura)."""
+    earlier = engine.quality.add_read(T0 - timedelta(hours=1), "passiva", engine.session_id, ex(10))
+    engine.go("MapIceCave", 7, T0)
+    engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+    engine.read(ex(16), at=T0 + timedelta(minutes=5))
+    return engine.tracker.runs[-1], earlier
+
+
+@pytest.mark.parametrize("in_tracker", [True, False], ids=["mapa da sessão", "mapa só no banco"])
+def test_base_choice_and_its_evidence_are_never_half_written(tmp_path, in_tracker):
+    engine = FakeEngine(tmp_path)
+    run, earlier = _map_without_base(engine)
+    key = _key(run)
+    if not in_tracker:
+        engine.tracker = RunTracker()
+    seen = _watch(engine, tmp_path)
+    engine.send("run_base_set", **key, entry=1, read_id=earlier)
+    assert run_row(engine, key) == ({"exalted": [6, EX]}, 0)
+    engine.send("run_base_reset", **key, entry=1)
+    assert seen
+    for loot, _, manual in seen:
+        assert bool(loot) == (manual is not None), f"estado pela metade no banco: loot {loot} com base manual {manual}"
+    assert run_row(engine, key) == ({}, 1)
+
+
+@pytest.mark.parametrize("table", ["inventory_reads", "runs"])
+def test_base_choice_interrupted_by_a_write_error_changes_nothing_and_applies_once_later(tmp_path, table):
+    engine = FakeEngine(tmp_path)
+    run, earlier = _map_without_base(engine)
+    key = _key(run)
+    _fail_writes(engine, table)
+    engine.send("run_base_set", **key, entry=1, read_id=earlier)
+    assert engine.emitted[-1]["type"] == "error"
+    assert run.loot == {} and run.missing_segments == 1 and run_row(engine, key) == ({}, 1)
+    assert engine.quality.entries((key["started_at"], key["seed"]))[0].manual_read_id is None
+    _allow_writes(engine, table)
+    engine.send("run_base_set", **key, entry=1, read_id=earlier)
+    engine.send("run_base_set", **key, entry=1, read_id=earlier)  # escolher de novo a mesma base não soma outra vez
+    assert run.loot == ex(6) and run.missing_segments == 0 and run_row(engine, key) == ({"exalted": [6, EX]}, 0)
+
+
+def test_correction_already_applied_in_the_database_is_refused_without_touching_the_run(tmp_path):
+    """Guarda no próprio banco: a evidência só muda a partir do estado esperado."""
+    from truediv.quality_store import StaleCorrection
+
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown_cell(engine)
+    writes = []
+    engine.quality.label_cell(cell, T0, FRAG, 2, 0.8, lambda: writes.append("run"))
+    with pytest.raises(StaleCorrection):
+        engine.quality.label_cell(cell, T0, FRAG, 2, 0.8, lambda: writes.append("run"))
+    assert writes == ["run"] and not engine.store.db.in_transaction
+
+
+# Queda de verdade: o processo morre no meio da gravação e o banco é reaberto por outro processo.
+_KILLED = """
+import os, sys
+from datetime import timedelta
+from pathlib import Path
+from truediv.runs import Stack
+from tests.test_quality import FRAG, HIDEOUT, T0, FakeEngine, _frame, _key
+
+engine, correction, table = FakeEngine(Path(sys.argv[1])), sys.argv[2], sys.argv[3]
+if correction == "label":
+    engine.read({}, _frame({}), [])
+else:
+    earlier = engine.quality.add_read(T0 - timedelta(hours=1), "passiva", engine.session_id, {"exalted": Stack(10, 0.002)})
+engine.go("MapIceCave", 7, T0 + timedelta(minutes=1))
+engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
+engine.read({"exalted": Stack(16, 0.002)} if correction == "base" else {}, _frame({(1, 3): 9}), [(1, 3)], at=T0 + timedelta(minutes=5))
+key = _key(engine.tracker.runs[-1])
+cells = engine.send("run_check", **key)["cells"]
+db = engine.store.db
+db.create_function("die", 0, lambda: os._exit(9))  # o processo some no instante desta gravação
+db.execute(f"CREATE TEMP TRIGGER die AFTER UPDATE ON {table} BEGIN SELECT die(); END")
+if correction == "label":
+    engine.send("cell_label", id=cells[0]["id"], item_id=FRAG, quantity=2)
+else:
+    engine.send("run_base_set", **key, entry=1, read_id=earlier)
+os._exit(0)
+"""
+
+
+@pytest.mark.parametrize("correction, table", [("label", "unknown_cells"), ("label", "runs"),
+                                               ("base", "inventory_reads"), ("base", "runs")])
+def test_process_killed_at_either_write_of_a_correction_leaves_nothing_half_written(tmp_path, correction, table):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import truediv
+
+    root = Path(truediv.__file__).resolve().parents[1]  # a árvore do código em teste
+    killed = subprocess.run([sys.executable, "-c", _KILLED, str(tmp_path), correction, table], cwd=root, timeout=120)
+    assert killed.returncode == 9, "o processo morreu na gravação escolhida"
+    db = sqlite3.connect(tmp_path / "truediv.db")  # outro processo reabre o banco depois da queda
+    loot, missing = db.execute("SELECT loot_json, missing_segments FROM runs").fetchone()
+    status = db.execute("SELECT status FROM unknown_cells").fetchone()
+    manual = db.execute("SELECT manual_read_id FROM inventory_reads WHERE run_started_at IS NOT NULL").fetchone()[0]
+    db.close()
+    # Nada pela metade: a correção não entrou e pode ser aplicada de novo, uma vez.
+    assert json.loads(loot) == {} and manual is None and missing == (1 if correction == "base" else 0)
+    assert status is None or status[0] == "pending"

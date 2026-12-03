@@ -1,0 +1,240 @@
+"""Volta com o jogo sem foco: espera sem limite, sem tecla, e cancela só pelos motivos combinados."""
+
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from truediv import engine_capture, engine_focus
+from truediv.capture import Capture, Outcome
+from truediv.engine_capture import CaptureMixin, _Passive
+from truediv.log_watcher import AreaGenerated, AreaLoaded, HideoutArrival
+from truediv.read_quality import Assessment, Quality
+from truediv.runs import RunTracker, Stack
+
+T0 = datetime(2026, 11, 27, 12, 0, tzinfo=timezone.utc)
+ARRIVAL = HideoutArrival(42, "MapIceCave", 7)
+BASE, BACK = np.full((50, 120, 3), 10, np.uint8), np.full((50, 120, 3), 200, np.uint8)
+INVENTORIES = {10: {"chaos": Stack(10, 0.1)}, 200: {"chaos": Stack(25, 0.1)}}
+
+
+class _Clock:
+    now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+class _Desktop:
+    """Jogo falso: foco, processo vivo e inventário aberto pelo jogador. Nenhuma tecla aqui."""
+
+    def __init__(self):
+        self.focus, self.alive, self.open = False, True, False
+        self.frame = BASE
+
+    def focused_window(self, pid):
+        return 1 if self.focus and pid == ARRIVAL.pid else None
+
+    def grab_grid(self, window):
+        return self.frame
+
+    def game_alive(self, pid):
+        return self.alive
+
+    def toggle(self, pid, window):
+        raise AssertionError("nenhuma tecla durante a espera pelo foco")
+
+
+class _Tail:
+    watcher = SimpleNamespace(pid=ARRIVAL.pid)
+
+    def __init__(self):
+        self.arrival = ARRIVAL
+
+    def poll(self):
+        return self.arrival
+
+
+class FakeEngine(CaptureMixin):
+    def __init__(self):
+        self.tracker = RunTracker()
+        self.tail = _Tail()
+        self._passive = _Passive()
+        self.reader = self.out = None
+        self.states, self.logs = [], []
+
+    def log(self, message, *, show=True):
+        self.logs.append(message)
+
+    def _read_grid(self, frame):
+        return None, INVENTORIES[int(frame[0, 0, 0])], 1.0
+
+    def _snapshot(self, result, source, extras, ms, frame=None, quality=None, capture=None):
+        self.tracker.snapshot(extras, T0, complete=True)
+
+    def _assess(self, frame, result):
+        return Assessment(Quality.COMPLETE)
+
+    def publish(self, *, force=False):
+        self.states.append(self.capture_status)
+
+
+@pytest.fixture
+def engine(monkeypatch):
+    clock = _Clock()
+    for module in (engine_capture, engine_focus):
+        monkeypatch.setattr(module.time, "monotonic", clock)
+    monkeypatch.setattr(engine_capture, "save_capture", lambda *args, **kwargs: None)
+    monkeypatch.setattr(engine_capture, "art_report", lambda frame: SimpleNamespace(ready=True, missing=()))
+    open_grid = lambda frame: engine.desktop.open  # noqa: E731
+    monkeypatch.setattr(engine_capture, "inventory_is_open", lambda frame: open_grid(frame))
+    monkeypatch.setattr(engine_focus, "inventory_is_open", lambda frame: open_grid(frame))
+    engine = FakeEngine()
+    engine.clock, engine.desktop, engine.captures = clock, _Desktop(), []
+
+    def fake_capture(desktop, arrival, still, ours=False):
+        engine.captures.append(ours)
+        return Capture(Outcome.CAPTURED, BACK, attempts=2)
+
+    monkeypatch.setattr(engine_capture, "capture_grid", fake_capture)
+    # Base lida antes do mapa e volta ao Hideout (o tracker espera a volta).
+    engine.tracker.snapshot(INVENTORIES[10], T0)
+    engine.tracker.feed(AreaGenerated(T0, "MapIceCave", 7))
+    engine.tracker.feed(AreaLoaded(T0, "MapIceCave", 7))
+    engine.tracker.feed(AreaGenerated(T0 + timedelta(minutes=5), "HideoutRemidusMonastery_", 1))
+    engine.tracker.feed(AreaLoaded(T0 + timedelta(minutes=5), "HideoutRemidusMonastery_", 1))
+    return engine
+
+
+def _wait(engine, seconds, step=0.05):
+    """Loop do motor por `seconds` (o relógio avança como no `Engine.run`)."""
+    for _ in range(int(seconds / step)):
+        if engine._focus_wait is None:
+            return
+        engine.clock.now += step
+        engine._focus_tick(engine.desktop)
+
+
+@pytest.mark.parametrize("seconds", [10, 120])
+def test_unfocused_return_waits_without_limit_and_reads_when_focus_comes_back(engine, seconds):
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    assert engine.capture_status["phase"] == "waiting" and engine.capture_status["reason"] == "game_unfocused"
+    _wait(engine, seconds)
+    assert engine._focus_wait is not None and engine.captures == []  # sem tecla, sem desistir
+    engine.desktop.focus = True
+    _wait(engine, 1)
+    assert engine.captures == [False] and engine._focus_wait is None
+    assert engine.tracker.runs[-1].loot == {"chaos": Stack(15, 0.1)} and not engine.tracker.pending
+
+
+def test_closed_game_cancels_the_wait_without_a_key(engine):
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    _wait(engine, 3)
+    engine.desktop.alive = False
+    _wait(engine, 2)
+    assert engine._focus_wait is None and engine.captures == []
+    assert engine.capture_status["phase"] == "failed" and engine.capture_status["reason"] == "game_closed"
+
+
+def test_leaving_the_hideout_cancels_the_wait(engine):
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    _wait(engine, 3)
+    engine.tail.arrival = None  # nova área no Client.txt
+    _wait(engine, 1)
+    assert engine._focus_wait is None and engine.captures == []
+    assert engine.capture_status["phase"] == "failed" and engine.capture_status["reason"] == "left_hideout"
+
+
+def test_player_opening_the_inventory_is_read_by_the_passive(engine):
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    _wait(engine, 5)
+    engine.desktop.focus, engine.desktop.open, engine.desktop.frame = True, True, BACK  # jogador abriu
+    _wait(engine, 5)
+    assert engine._focus_wait is None and engine.captures == []  # a passiva leu; nada de captura
+    assert engine.tracker.runs[-1].loot == {"chaos": Stack(15, 0.1)} and not engine.tracker.pending
+
+
+def test_focus_lost_mid_capture_waits_and_resumes_owning_the_open_grid(engine, monkeypatch):
+    engine.desktop.focus = True
+    results = iter([Capture(Outcome.NO_FOCUS, None, attempts=1, left_open=True), Capture(Outcome.CAPTURED, BACK, 1)])
+
+    def capture(desktop, arrival, still, ours=False):
+        engine.captures.append(ours)
+        return next(results)
+
+    monkeypatch.setattr(engine_capture, "capture_grid", capture)
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    assert engine.capture_status["phase"] == "waiting" and engine._focus_wait.ours
+    engine.desktop.focus = False
+    _wait(engine, 30)
+    engine.desktop.focus = True
+    _wait(engine, 1)
+    assert engine.captures == [False, True]  # a retomada fecha a grade que o TrueDiv abriu
+    assert not engine.tracker.pending
+
+
+def test_wait_is_logged_as_an_event_not_as_a_failed_return(engine, tmp_path):
+    from truediv.capture_health import read_records, summarize
+
+    engine.capture_log_path = tmp_path / "capture_log.jsonl"
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    engine.desktop.focus = True
+    _wait(engine, 1)
+    records = list(read_records(engine.capture_log_path))
+    assert records[0]["event"] == "wait" and records[0]["reason"] == "game_unfocused"
+    assert summarize(records)["returns"] == len([r for r in records if not r.get("event")])
+
+
+def test_grid_seen_before_focus_loss_is_not_proof_for_a_later_read(engine, monkeypatch):
+    """Regra da L2: a captura mostrou a grade sem certificar um quadro; a leitura depois do foco não vira loot."""
+    engine.desktop.focus = True
+    results = iter([Capture(Outcome.NO_FOCUS, None, attempts=1, left_open=True, seen_open=True),
+                    Capture(Outcome.CAPTURED, BACK, 1)])
+    monkeypatch.setattr(engine_capture, "capture_grid", lambda *args: next(results))
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    engine.desktop.focus = False
+    _wait(engine, 5)
+    engine.desktop.focus = True
+    _wait(engine, 1)
+    run = engine.tracker.runs[-1]
+    assert run.loot == {} and run.missing_segments == 1 and not engine.tracker.pending
+
+
+def test_capture_health_counts_unfocused_with_no_focus():
+    from truediv.capture_health import summarize
+
+    at = T0.isoformat()
+    records = [{"logged_at": at, "trigger": "return", "reason": "no_focus"},
+               {"logged_at": at, "trigger": "return", "reason": "game_unfocused"}]
+    assert summarize(records)["reasons"][0]["code"] == "no_focus" and summarize(records)["reasons"][0]["count"] == 2
+
+
+def test_grid_the_truediv_left_open_is_closed_by_the_resume_not_read_by_the_passive(engine, monkeypatch):
+    engine.desktop.focus = True
+    results = iter([Capture(Outcome.NO_FOCUS, None, attempts=1, left_open=True), Capture(Outcome.CAPTURED, BACK, 1)])
+
+    def capture(desktop, arrival, still, ours=False):
+        engine.captures.append(ours)
+        result = next(results)
+        if result.frame is not None:
+            desktop.open = False  # a retomada fecha a grade com uma tecla
+        return result
+
+    monkeypatch.setattr(engine_capture, "capture_grid", capture)
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    engine.desktop.focus, engine.desktop.open, engine.desktop.frame = False, True, BACK  # a grade ficou aberta
+    _wait(engine, 10)
+    engine.desktop.focus = True
+    _wait(engine, 1)
+    assert engine.captures == [False, True] and not engine.desktop.open
+    assert engine.tracker.runs[-1].loot == {"chaos": Stack(15, 0.1)} and not engine.tracker.pending
+
+
+@pytest.mark.parametrize(("error", "alive"), [(5, True), (87, False), (31, True)])  # 31: outro erro, na dúvida espera
+def test_game_alive_only_reports_closed_for_a_missing_process(monkeypatch, error, alive):
+    from truediv import game_access, windows_capture
+
+    desktop = object.__new__(windows_capture.WindowsInventory)
+    monkeypatch.setattr(game_access, "_windows", lambda: SimpleNamespace(open=lambda pid: (None, error)))
+    assert desktop.game_alive(1234) is alive  # 5 = acesso negado (jogo elevado): segue esperando

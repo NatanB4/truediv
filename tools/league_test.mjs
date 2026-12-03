@@ -1,0 +1,182 @@
+// Testes dos textos da liga (overlay/src/league.js). Rodar: node --test tools/league_test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  leagueChip,
+  leagueOptions,
+  leagueTabs,
+  leagueWarnings,
+  leaguesOf,
+  listText,
+  mixKind,
+  mixedNote,
+  receiptLeagues,
+  runLeagueMark,
+} from '../overlay/src/league.js';
+import { startupChecks } from '../overlay/src/engineHealth.js';
+
+const ALDUR = 'Runes of Aldur';
+const RITES = 'Forbidden Rites';
+const state = (extra) => ({
+  id: ALDUR,
+  name: ALDUR,
+  confirmed: true,
+  chosen_by: 'player',
+  listed: true,
+  available: [],
+  session: [],
+  ...extra,
+});
+
+test('o chip nunca esconde uma liga sem confirmação', () => {
+  assert.equal(leagueChip(null), null); // motor anterior à W7
+  assert.deepEqual([leagueChip(state()).text, leagueChip(state()).tone], [ALDUR, 'ok']);
+  const unconfirmed = leagueChip(state({ confirmed: false, chosen_by: null }));
+  assert.deepEqual([unconfirmed.text, unconfirmed.tone], [`${ALDUR} · confirmar`, 'warn']);
+  assert.match(unconfirmed.title, /ainda não confirmou/);
+  assert.deepEqual([leagueChip(state({ id: null, name: null, confirmed: false })).text], ['Escolher a liga']);
+  assert.equal(leagueChip(state({ listed: false })).tone, 'warn'); // liga encerrada no servidor
+  assert.equal(leagueChip(state({ listed: null })).tone, 'ok'); // sem lista para conferir
+});
+
+test('avisos: liga sem confirmação e sessão com mapas de mais de uma liga', () => {
+  assert.deepEqual(leagueWarnings(null), []);
+  assert.deepEqual(leagueWarnings(state()), []);
+  const [warning] = leagueWarnings(state({ confirmed: false }));
+  assert.deepEqual([warning.kind, warning.action, warning.other], ['unconfirmed', `Confirmar ${ALDUR}`, 'É outra liga']);
+  assert.match(warning.text, /^Os preços em uso são de Runes of Aldur\./);
+  const mixed = leagueWarnings(
+    state({
+      session: [
+        { league: ALDUR, maps: 2 },
+        { league: RITES, maps: 1 },
+        { league: null, maps: 4 },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    mixed.map((w) => w.kind),
+    ['mixed'],
+  );
+  assert.match(mixed[0].text, /Runes of Aldur, Forbidden Rites e Liga não registrada/);
+  // Mapas antigos (sem liga registrada) junto com os de uma liga só: pode ser a mesma economia, sem faixa de alerta.
+  const legacy = state({
+    session: [
+      { league: null, maps: 7 },
+      { league: ALDUR, maps: 1 },
+    ],
+  });
+  assert.deepEqual(leagueWarnings(legacy), []);
+  assert.deepEqual(
+    [mixKind([null, ALDUR]), mixKind([ALDUR, RITES, null]), mixKind([ALDUR, ALDUR]), mixKind([null]), mixKind([])],
+    ['legacy', 'mixed', 'none', 'none', 'none'],
+  );
+  assert.equal(leagueWarnings(state({ id: null, name: null, confirmed: false }))[0].kind, 'missing');
+  // Liga encerrada (saiu da lista do servidor): pede outra, confirmada ou não; sem lista para conferir, nada.
+  for (const confirmed of [true, false]) {
+    const [gone] = leagueWarnings(state({ listed: false, confirmed }));
+    assert.deepEqual([gone.kind, gone.action], ['unlisted', 'Escolher a liga']);
+    assert.match(gone.text, /^Runes of Aldur saiu da lista do servidor de cotações/);
+  }
+  assert.deepEqual(leagueWarnings(state({ listed: null })), []);
+  assert.equal(listText(['A']), 'A');
+  assert.equal(listText(['A', 'B']), 'A e B');
+});
+
+test('marca do mapa: não registrada, não confirmada ou de outra liga', () => {
+  const league = state();
+  assert.equal(runLeagueMark({ name: 'Pit' }, league), null); // payload antigo
+  assert.equal(runLeagueMark({ league: ALDUR, league_confirmed: true }, league), null);
+  assert.deepEqual([runLeagueMark({ league: null }, league).text, runLeagueMark({ league: null }, league).warn], ['liga não registrada', false]);
+  const unconfirmed = runLeagueMark({ league: ALDUR, league_confirmed: false }, league);
+  assert.deepEqual([unconfirmed.text, unconfirmed.warn], ['liga não confirmada', true]);
+  assert.match(unconfirmed.title, /Runes of Aldur/);
+  assert.equal(runLeagueMark({ league: RITES, league_confirmed: false }, league).text, `${RITES} · não confirmada`);
+  assert.equal(runLeagueMark({ league: RITES, league_confirmed: true }, league).text, RITES);
+});
+
+test('lista de mapas que junta ligas avisa que o total soma economias', () => {
+  const runs = [{ league: ALDUR }, { league: ALDUR }, { league: null }, { league: RITES }, { name: 'antigo' }];
+  assert.deepEqual(leaguesOf(runs), [ALDUR, null, RITES]);
+  assert.deepEqual(mixedNote(runs), {
+    warn: true,
+    text: 'Estes mapas são de Runes of Aldur, Liga não registrada e Forbidden Rites: o total soma economias diferentes.',
+    short: 'Soma economias diferentes: Runes of Aldur, Liga não registrada e Forbidden Rites',
+  });
+  assert.equal(mixedNote([{ league: ALDUR }, { league: ALDUR }]), null);
+  // Mapas antigos junto com os de uma liga: informação (pode ser a mesma economia), não alerta.
+  assert.deepEqual(mixedNote([{ league: null }, { league: ALDUR }]), {
+    warn: false,
+    text: 'Parte destes mapas não tem liga registrada (antigos ou feitos sem liga escolhida): o total pode somar economias diferentes.',
+    short: 'Inclui mapas sem liga registrada',
+  });
+  assert.equal(mixedNote([{ league: null }, { league: null }]), null);
+  assert.equal(mixedNote([{ name: 'antigo' }]), null);
+});
+
+test('abas das estatísticas: a liga em uso primeiro, mesmo sem mapas', () => {
+  const buckets = [
+    { league: null, runs: 300 },
+    { league: RITES, runs: 40 },
+  ];
+  const tabs = leagueTabs(buckets, ALDUR, ALDUR);
+  assert.deepEqual(
+    tabs.map((t) => [t.key, t.label, t.runs, t.active, t.current]),
+    [
+      ['current', ALDUR, 0, true, true],
+      ['unknown', 'Liga não registrada', 300, false, false],
+      [RITES, RITES, 40, false, false],
+    ],
+  );
+  assert.equal(leagueTabs(buckets, 'unknown', ALDUR).find((t) => t.active).key, 'unknown');
+  assert.equal(leagueTabs(buckets, RITES, ALDUR).find((t) => t.active).key, RITES);
+  assert.deepEqual(leagueTabs([], null, null), []);
+});
+
+test('recibo e seletor', () => {
+  assert.equal(receiptLeagues([]), '');
+  assert.equal(receiptLeagues([{ league: ALDUR, maps: 3 }]), ALDUR);
+  assert.equal(
+    receiptLeagues([
+      { league: ALDUR, maps: 3 },
+      { league: null, maps: 1 },
+    ]),
+    'Runes of Aldur (3 mapas) e Liga não registrada (1 mapa)',
+  );
+  const available = [
+    { id: RITES, name: RITES, fetched_at: '2026-11-27T12:00:00+00:00' },
+    { id: ALDUR, name: ALDUR, fetched_at: null },
+  ];
+  assert.deepEqual(
+    leagueOptions(state({ available })).map((o) => [o.id, o.listed]),
+    [
+      [RITES, true],
+      [ALDUR, true],
+    ],
+  );
+  // a liga em uso que saiu da lista do servidor continua aparecendo, marcada
+  assert.deepEqual(
+    leagueOptions(state({ id: 'Liga Antiga', name: 'Liga Antiga', available })).map((o) => [o.id, o.listed]),
+    [
+      ['Liga Antiga', false],
+      [RITES, true],
+      [ALDUR, true],
+    ],
+  );
+  assert.deepEqual(leagueOptions(null), []);
+});
+
+test('PC novo, sem liga: a marca do mapa não diz que ele é antigo, e a verificação não diz que a liga chega sozinha', () => {
+  const { title, warn } = runLeagueMark({ league: null }, state());
+  assert.equal(title, 'Mapa sem liga registrada (antigo ou feito sem liga escolhida): não dá para saber de qual economia era o preço.');
+  assert.equal(warn, false);
+  const live = { alive: true, league: { id: null, name: null, confirmed: false, available: [] }, prices: { league: '', loaded: false } };
+  const row = (state) => startupChecks(state, null, 0).find(({ id }) => id === 'league');
+  const none = 'Sem liga definida, os itens ficam sem cotação.';
+  assert.deepEqual([row(live).label, row(live).ok, row(live).detail], ['Liga não definida', null, none]);
+  assert.deepEqual([row({ ...live, league: null }).detail, row({ ...live, prices: null }).detail], [none, none]);
+  assert.equal(row({ alive: false, league: null, prices: null }).detail, 'Aguardando o motor…', 'antes do primeiro estado não se sabe da liga');
+  const chosen = { ...live, league: { id: ALDUR, name: ALDUR, confirmed: true } };
+  assert.equal(row({ ...chosen, prices: { loaded: false } }).detail, 'Ainda sem as cotações do poe.ninja desta liga.');
+  assert.equal(row({ ...chosen, prices: { loaded: true } }).detail, 'É desta liga que vêm as cotações.');
+});

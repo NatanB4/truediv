@@ -1,0 +1,4 @@
+# Semente do clone e do instalador (seed/): bytes exatos. Sem isto, o core.autocrlf do Windows muda os JSON no
+# checkout, e o hash deixa de bater com o seed/manifest.json.
+seed/** -text
+seed/data/** binary

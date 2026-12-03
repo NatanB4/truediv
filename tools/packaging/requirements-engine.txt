@@ -1,0 +1,8 @@
+# Dependências do motor empacotado (só tempo de uso) + PyInstaller. Versões fixas para o build ser reproduzível.
+# Fora daqui de propósito: torch, torchvision e onnx (só preparo/treino dos modelos), pytest e ruff.
+opencv-python==5.1.0.95
+numpy==2.5.5
+mss==10.2.0
+Pillow==13.0.0
+onnxruntime==1.32.0
+pyinstaller==6.22.3

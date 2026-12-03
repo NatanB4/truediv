@@ -1,0 +1,216 @@
+<script setup>
+// Recibo da sessão: aparece ao começar uma sessão nova (a que fechou) ou pelo botão
+// "Recibo" em Configurações › Sessões. Exporta os mapas da sessão em CSV.
+import { computed, ref, useId } from 'vue';
+import { ArrowDownTrayIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { div, durationWords, signed, writable } from '../format.js';
+import { mixKind, receiptLeagues } from '../league.js';
+import { unpricedText } from '../quotes.js';
+import { markedRate } from '../rates.js';
+import { coverageNote } from '../coverage.js';
+import Uncertain from '../components/Uncertain.vue';
+import ConfidenceBadge from './ConfidenceBadge.vue';
+import InfoPopover from './InfoPopover.vue';
+import { LEGEND, LEGEND_LABEL, LEVEL_TEXT, prefixOf, suffixOf } from '../confidence.js';
+import { useDialog, useBackdrop } from './dialog.js';
+
+const props = defineProps({
+  receipt: { type: Object, required: true },
+  // Resultado da exportação ({ ok, message }) para mostrar no rodapé.
+  exported: { type: Object, default: null },
+  exporting: Boolean,
+});
+const emit = defineEmits(['close', 'export']);
+const backdrop = useBackdrop(() => emit('close'));
+
+const panel = ref(null);
+const titleId = useId();
+// A legenda abre sem tapar esta linha, se couber na janela.
+const profitLine = ref(null);
+useDialog(panel, { close: () => emit('close') });
+
+const r = computed(() => props.receipt);
+// Sessão curta: a taxa é extrapolação (régua v2, item 16). O "~" é o dos mapas da conta (`rate_level`).
+const mapRate = computed(() => markedRate(r.value.rate_map, r.value.rate_map_seconds, r.value.rate_level, r.value.coverage?.left_out));
+const realRate = computed(() => markedRate(r.value.rate_real, r.value.rate_real_seconds, r.value.rate_level, r.value.coverage?.left_out));
+// A mediana das anteriores: o motor diz se alguma é estimada ou de pouco tempo. A frase some quando a taxa desta não aparece.
+const medianRate = computed(() => markedRate(r.value.compare.rate_p50, Infinity, r.value.compare.rate_level));
+const medianProfit = computed(() => {
+  const { profit_p50: value, profit_level: level } = r.value.compare;
+  if (!writable(value)) return null;
+  const mark = suffixOf({ level });
+  return {
+    text: `${prefixOf({ level })}${signed(value)}${mark ? ` ${mark}` : ''}`,
+    title: level === 'approx' || level === 'unknown' ? LEVEL_TEXT[level] : undefined,
+  };
+});
+// De quais sessões a frase da taxa fala: as que não têm Div/h (pouco tempo, só mapas "?") não entram nela, e
+// o motor só manda a frase com 3 ou mais.
+const rateGroup = computed(() => {
+  const { sessions: all, rate_sessions: rated = all } = r.value.compare;
+  return rated === all ? 'delas' : `das ${rated} com Div/h`;
+});
+// As taxas usam só os mapas da conta do Div/h (coverage.js): o recibo diz quantos são quando nem todos entram.
+const coverage = computed(() => coverageNote(r.value.coverage));
+const dateTime = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'agora');
+const period = computed(() => `${dateTime(r.value.session.started_at)} – ${dateTime(r.value.session.ended_at)}`);
+const sessions = (n) => `${n} ${n === 1 ? 'sessão anterior' : 'sessões anteriores'}`;
+// Liga(s) dos mapas da sessão (W7). A comparação só usa sessões da mesma liga: cada liga é uma economia.
+const leagues = computed(() => receiptLeagues(r.value.leagues));
+const sameLeague = computed(() => (leagues.value && r.value.leagues.length === 1 ? ' da mesma liga' : ''));
+const unpriced = computed(() => unpricedText(r.value.unpriced_items || 0));
+const compareText = computed(() => {
+  const c = r.value.compare;
+  if (c.mixed) {
+    return mixKind(r.value.leagues.map((row) => row.league)) === 'legacy'
+      ? 'Parte dos mapas desta sessão não tem liga registrada (antigos ou feitos sem liga escolhida): o total pode somar economias diferentes e não é comparado com outras sessões.'
+      : 'Esta sessão tem mapas de mais de uma liga: o total soma economias diferentes e não é comparado com outras sessões.';
+  }
+  if (!c.enough)
+    return c.sessions
+      ? `Com ${sessions(c.sessions)}${sameLeague.value}, ainda é cedo para comparar (a partir de 3).`
+      : `Primeira sessão com mapas${sameLeague.value ? ' nesta liga' : ''}: a comparação começa nas próximas.`;
+  return `Comparado com as suas ${sessions(c.sessions)}${sameLeague.value}:`;
+});
+const profitClass = computed(() => (r.value.profit_divine < 0 ? 'text-rose-300' : 'text-emerald-300'));
+const line = 'flex items-baseline gap-2 text-[12px]';
+const leader = 'flex-1 border-b border-dotted border-white/15 translate-y-[-3px]';
+</script>
+
+<template>
+  <div
+    class="modal absolute inset-0 z-[65] flex items-center justify-center p-6 bg-black/55"
+    @mousedown="backdrop.mousedown"
+    @mouseup="backdrop.mouseup"
+    @click="backdrop.click"
+  >
+    <div
+      ref="panel"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="titleId"
+      class="modal-panel w-[440px] max-w-full max-h-[min(680px,100%)] flex flex-col rounded-xl bg-ink ring-1 ring-white/10 shadow-2xl overflow-hidden"
+    >
+      <header class="flex items-start justify-between gap-3 pl-5 pr-2 pt-3 pb-3 border-b border-dashed border-white/15 shrink-0">
+        <div class="min-w-0">
+          <p class="label">{{ receipt.closed ? 'Sessão encerrada' : 'Recibo da sessão' }}</p>
+          <h2 :id="titleId" class="mt-1 text-[16px] font-semibold text-slate-100 truncate">{{ receipt.session.name }}</h2>
+          <p class="font-mono text-[11px] text-slate-300">{{ period }}</p>
+        </div>
+        <button
+          class="w-8 h-8 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
+          title="Fechar (Esc)"
+          aria-label="Fechar"
+          @click="emit('close')"
+        >
+          <XMarkIcon class="w-4 h-4" />
+        </button>
+      </header>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+        <div class="flex items-end justify-between gap-3">
+          <div>
+            <p class="flex items-center gap-1">
+              <span class="label">Lucro</span
+              ><span class="inline-flex self-center -my-1"><InfoPopover :label="LEGEND_LABEL" :items="LEGEND" :keep="() => profitLine" /></span>
+            </p>
+            <p ref="profitLine" class="mt-1 flex items-baseline gap-2">
+              <span :class="['num-display text-[28px] leading-none', profitClass]"
+                ><Uncertain :confidence="receipt.confidence" mark-size="0.6em">{{ signed(receipt.profit_divine) }}</Uncertain></span
+              >
+              <span class="text-[12px] text-slate-300">div</span>
+            </p>
+            <p class="mt-1 font-mono text-[11px] text-slate-300">loot {{ div(receipt.loot_divine) }} · custo {{ div(receipt.cost_divine) }}</p>
+            <p v-if="unpriced" class="mt-1 text-[11px] text-amber-200" role="status">{{ unpriced }}</p>
+          </div>
+          <ConfidenceBadge v-if="receipt.confidence" :confidence="receipt.confidence" :scope="{ session: receipt.session.id, range: 'all' }" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div v-if="leagues" :class="line">
+            <span class="text-slate-300 shrink-0">{{ receipt.leagues.length > 1 ? 'Ligas' : 'Liga' }}</span><span :class="leader"></span
+            ><span :class="['text-right', receipt.leagues.length > 1 ? 'text-amber-200' : 'text-slate-100']">{{ leagues }}</span>
+          </div>
+          <div :class="line">
+            <span class="text-slate-300">Mapas</span><span :class="leader"></span
+            ><span class="font-mono text-slate-100"
+              >{{ receipt.maps }}<span v-if="coverage" class="ml-1 text-[11px] text-amber-300" :title="coverage.title">· {{ coverage.short }}</span></span
+            >
+          </div>
+          <div :class="line">
+            <span class="text-slate-300">Tempo em mapa</span><span :class="leader"></span
+            ><span class="font-mono text-slate-100">{{ durationWords(receipt.map_seconds) }}</span>
+          </div>
+          <div :class="line">
+            <span class="text-slate-300">Tempo de sessão</span><span :class="leader"></span
+            ><span class="font-mono text-slate-100">{{ durationWords(receipt.session_seconds) }}</span>
+          </div>
+          <div :class="line">
+            <span class="text-slate-300">Div/h em mapa</span><span :class="leader"></span
+            ><span class="font-mono text-slate-100" :title="mapRate.title">{{ mapRate.text }}</span>
+          </div>
+          <div :class="line">
+            <span class="text-slate-300">Div/h com Hideout</span><span :class="leader"></span
+            ><span class="font-mono text-slate-100" :title="realRate.title">{{ realRate.text }}</span>
+          </div>
+          <div :class="line">
+            <span class="text-slate-300">Mortes</span><span :class="leader"></span
+            ><span :class="['font-mono', receipt.deaths ? 'text-rose-300' : 'text-slate-300']">{{ receipt.deaths }}</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2 pt-3 border-t border-dashed border-white/15">
+          <div v-if="receipt.best_map" class="flex items-center justify-between gap-3 text-[12px]">
+            <span class="text-slate-300">Melhor mapa</span>
+            <span class="flex items-baseline gap-2 min-w-0">
+              <span class="text-slate-200 truncate"
+                >{{ receipt.best_map.name }} <span class="text-slate-300">· {{ dateTime(receipt.best_map.started_at) }}</span></span
+              >
+              <span class="font-mono text-emerald-300"
+                ><Uncertain :confidence="receipt.best_map.confidence">{{ signed(receipt.best_map.profit_divine) }}</Uncertain></span
+              >
+            </span>
+          </div>
+          <div v-if="receipt.top_drop" class="flex items-center justify-between gap-3 text-[12px]">
+            <span class="text-slate-300">Maior drop</span>
+            <span class="flex items-center gap-2 min-w-0">
+              <img v-if="receipt.top_drop.icon" :src="receipt.top_drop.icon" alt="" class="w-5 h-5 object-contain shrink-0" />
+              <span class="text-slate-200 truncate"
+                >{{ receipt.top_drop.name }}<span v-if="receipt.top_drop.quantity > 1" class="text-slate-300"> ×{{ receipt.top_drop.quantity }}</span></span
+              >
+              <span class="font-mono text-gold">{{ div(receipt.top_drop.total) }}</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2 pt-3 border-t border-dashed border-white/15 text-[12px]">
+          <p class="text-slate-300">{{ compareText }}</p>
+          <template v-if="receipt.compare.enough">
+            <p class="text-slate-300">
+              Lucro acima de <strong class="text-slate-100">{{ receipt.compare.profit_better_than }}%</strong> delas
+              <span v-if="medianProfit" class="font-mono" :title="medianProfit.title">(mediana {{ medianProfit.text }} div)</span>
+            </p>
+            <p v-if="receipt.compare.rate_better_than != null && mapRate.state !== 'none'" class="text-slate-300">
+              Div/h em mapa acima de <strong class="text-slate-100">{{ receipt.compare.rate_better_than }}%</strong> {{ rateGroup }}
+              <span class="font-mono">(mediana {{ medianRate.text }})</span>
+            </p>
+          </template>
+        </div>
+      </div>
+
+      <footer class="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.06] shrink-0">
+        <span :class="['text-[11px]', exported?.ok === false ? 'text-rose-300' : 'truncate text-slate-300']" role="status">{{ exported?.message || '' }}</span>
+        <span class="flex gap-2 shrink-0">
+          <button
+            class="h-8 pl-3 pr-3 rounded-md flex items-center gap-2 text-[13px] text-slate-200 bg-white/[0.06] ring-1 ring-white/10 enabled:hover:bg-white/10 disabled:opacity-50 disabled:cursor-wait"
+            :disabled="exporting"
+            @click="emit('export', receipt.session.id)"
+          >
+            <ArrowDownTrayIcon class="w-4 h-4" />{{ exporting ? 'Exportando…' : 'Exportar CSV' }}
+          </button>
+          <button data-autofocus class="h-8 px-3 rounded-md text-[13px] font-medium bg-gold/90 text-ink hover:bg-gold" @click="emit('close')">Fechar</button>
+        </span>
+      </footer>
+    </div>
+  </div>
+</template>
