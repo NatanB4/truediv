@@ -1,0 +1,8 @@
+*
+!requirements-feed.txt
+!truediv/
+!truediv/**
+!overlay/
+overlay/**
+!overlay/package.json
+**/__pycache__/

@@ -1,0 +1,86 @@
+# Servidor de preços
+
+## Feed de preços no Railway
+
+O `Dockerfile` da raiz executa `python -m truediv.price_server`. Use uma
+réplica, anexe um volume ao serviço e configure o health check em `/health`.
+O diretório usa `RAILWAY_VOLUME_MOUNT_PATH` por padrão no Railway. Defina
+`TRUEDIV_USER_AGENT` com o nome do aplicativo e um contato real. Em
+`TRUEDIV_LEAGUE=auto`, cada coleta passa por todas as ligas que o poe.ninja
+lista (até 8), cada uma com o seu snapshot. Nomes separados por vírgula fixam
+as economias coletadas. `TRUEDIV_REFRESH_SECONDS` define o intervalo entre
+coletas, com padrão de 3600 segundos. São cerca de 23 chamadas à fonte por
+liga em cada coleta.
+
+O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
+com as ligas coletadas (data e quantidade de cotações de cada uma) e
+`/prices.json?league=<id>` com o snapshot de uma liga. O app sempre pede a liga
+pelo nome: quem escolhe é o jogador, na dashboard. O `/prices.json` sem liga
+traz a primeira da lista e fica só para os clientes antigos; ele só troca
+depois de uma coleta válida da nova liga. Os arquivos têm `ETag`. Uma liga sem
+dados (primeiro dia) não impede a coleta das outras. Cotações ausentes em
+coletas posteriores mantêm a data original, e cada snapshot traz `categories`
+com a cotação mais nova de cada categoria, para a categoria que ficou velha
+aparecer no app.
+
+### Preço comunitário
+
+O mesmo serviço recebe votos em `POST /community/v1/votes` e publica a
+agregação por liga em `GET /community/v1/prices.json?league=<id>`. A cotação
+oficial do snapshot (poe.ninja/poe2scout) é a âncora. O id de instalação é um
+UUID que o próprio cliente inventa, então não serve de identidade: o que conta
+é a origem de rede do voto (o IP do cliente atrás do proxy; no IPv6, o /64).
+Regras (correção da F7 da auditoria de 28/11/2026):
+
+- **Uma voz por rede e item:** vários votos da mesma origem viram uma voz só (o
+  mais recente). `votes` e `networks` no `prices.json` contam redes distintas.
+- **Com cotação oficial:** votos fora de 1/1,5× a 1,5× da cotação são
+  descartados antes de contar (`clamped: true` quando houve descarte). Precisa
+  de 5 redes distintas nos últimos 14 dias; o valor é a mediana aparada (corta
+  20% de cada ponta, e sempre ao menos uma voz de cada lado).
+- **Sem cotação oficial** (`only_source`): precisa de 8 redes, votos acima de
+  100 div são descartados e, se o p75 passar de 4× o p25, não há consenso e o
+  item não sai.
+- **Divine** é a unidade de preço e não recebe voto (`exchange:divine` volta 400).
+- **Limites:** por hora, em memória, 30 votos por instalação e 120 por rede;
+  por dia, no SQLite (valem depois de um restart), 150 votos por instalação,
+  300 por rede e no máximo 5 instalações distintas por rede.
+- **No app:** o valor comunitário usado nunca sai da faixa de 1,5× em volta da
+  cotação oficial que o próprio app tem, mesmo que o servidor mande outra coisa,
+  e item sem cotação oficial só usa o comunitário quando a linha traz `networks`
+  com o quórum. O valor comunitário aparece com o ícone e a legenda
+  "comunitário".
+
+Os votos ficam em `community.sqlite3` no volume. O servidor guarda só HMACs com
+o sal: o do id de instalação e o da origem de rede (nunca o IP em claro). O HMAC
+da origem não troca por dia, para a mesma rede não ganhar uma voz nova a cada
+dia, e é apagado junto com o voto depois de 14 dias. Ao subir esta versão, o
+banco ganha a coluna `network` sozinho na inicialização; os votos antigos, sem
+origem, não contam e expiram em 14 dias.
+
+- `TRUEDIV_COMMUNITY_SALT`: segredo com pelo menos 32 caracteres (ex.:
+  `python -c "import secrets; print(secrets.token_urlsafe(48))"`). Sem ele, as
+  rotas `/community/` respondem 503 e o feed segue normal. Trocar o sal faz os
+  votos antigos deixarem de substituir os novos da mesma instalação e separa as
+  origens antigas das novas.
+- `TRUEDIV_PROXY_HOPS`: quantos proxies confiáveis ficam na frente do serviço
+  (padrão `0`, usa o endereço da conexão). **No Railway é obrigatório `1`**: com
+  `0`, o endereço da conexão é o proxy do Railway, todos os jogadores viram uma
+  rede só e o preço comunitário nunca fecha quórum (o serviço registra um erro
+  na inicialização). Com `1`, o servidor usa a entrada mais à direita do
+  `X-Forwarded-For`, que é a que o Railway escreve, quer ele substitua o
+  cabeçalho, quer acrescente ao do cliente. Um valor maior que o número real de
+  proxies deixa o cliente forjar a origem; uma CDN na frente do Railway pode
+  somar uma entrada. Para conferir sem expor IPs, procure no log a linha
+  `X-Forwarded-For da primeira requisição: N entrada(s)`: o esperado é ao menos
+  `N >= TRUEDIV_PROXY_HOPS`.
+- `TRUEDIV_PROXY_HOPS=1` só é seguro se o serviço for alcançável apenas pelo
+  proxy do Railway (domínio público do Railway). Uma porta aberta direto (TCP
+  proxy, outro domínio sem o proxy) ou outro serviço na rede privada do
+  Railway pode mandar um `X-Forwarded-For` forjado e escolher a própria origem.
+- CGNAT: jogadores atrás do mesmo IP público (operadora móvel, provedor com
+  CGNAT) contam como uma voz só por item e dividem os limites por rede, inclusive
+  o de 5 instalações por dia.
+
+Os limites por hora ficam em memória: valem para uma réplica só e zeram quando
+o serviço reinicia. Os limites por dia ficam no banco.

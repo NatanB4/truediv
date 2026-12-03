@@ -1,0 +1,1245 @@
+"""Leitor passivo de inventário 12x5 por template matching e leitura de stack."""
+
+from __future__ import annotations
+
+import argparse
+from collections import OrderedDict, deque
+import threading
+import traceback
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+import logging
+from pathlib import Path
+import time
+from typing import TypeAlias
+
+import cv2
+import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+from PIL import Image
+
+from truediv.contracts import (
+    CRISIS_FRAGMENT_IDS, Catalog, CatalogItem, DetectedItem, GridRect, SnapshotResult,
+)
+from truediv.currency_twins import TwinResolver
+from truediv.digits import DEFAULT_EXEMPLARS, DigitClassifier
+from truediv.dimmed import DIM_RECHECK_BELOW, DIM_STACKED_MIN, brighten, dimmed_stack, is_dimmed, numeral, prefer_dimmed
+from truediv.icon_matching import IconDetails
+from truediv.level_families import LEVEL, level_of, pick
+from truediv.pixel_cache import PixelLRU, pixel_key
+from truediv.roman import read_level
+from truediv.stack_choice import extend_reading
+from truediv.stack_glyphs import (
+    CornerPlanes,
+    Glyph,
+    _extract_glyphs,
+    _split_into_n_parts,
+    digit_candidates,
+)
+
+logger = logging.getLogger(__name__)
+ImageInput: TypeAlias = np.ndarray | str | Path
+DigitMatch: TypeAlias = tuple[int, float, int, float]
+
+_DIGIT_INNER_H, _DIGIT_INNER_W = 18, 16
+_DIGIT_TMPL_H, _DIGIT_TMPL_W = 20, 18
+_DIGIT_COMP_H, _DIGIT_COMP_W = 22, 20
+_HIST_OFFSETS = np.array([[0, 16, 32]], dtype=np.int32)
+_DEFAULT_DIGITS_DIR = Path(__file__).resolve().parents[1] / "data" / "digits"
+_TIER_PREFIXES = {"Greater ": 2, "Perfect ": 3}
+_DIMMED_MAX_CHANNEL = 125
+_STRONG_CORRELATION = 0.90
+# Glifos memorizados por leitor (o mesmo número se repete em várias células e tentativas de corte).
+_DIGIT_MEMO_SIZE = 512
+CELL_CACHE_SIZE = 2048  # leituras por célula guardadas entre capturas (~1 KB cada)
+_CACHE_MISS = object()
+CELL_ERRORS_KEPT = 60  # erros de célula guardados até o motor registrar (uma grade inteira)
+# Folga da ordenação aproximada dos moldes: quem fica a até isso do melhor é conferido no cv2.
+_DIGIT_RANK_SLACK = 1e-3
+# Glifo aceito quando o molde e o kNN apontam o mesmo dígito: duas evidências independentes
+# concordando valem mais que cada nota isolada (prints reduzidos de 1440p/4K têm traço mais suave).
+_AGREE_MIN_CORRELATION = 0.55
+_AGREE_MIN_SIMILARITY = 0.70
+_DIGIT_MIN_CONFIDENCE = 0.65
+# Corte adaptativo extra (fração do pico de brilho do canto) para dígitos escuros, com leve penalidade.
+_LOW_CUT_FRACTION = 0.80
+_LOW_CUT_PENALTY = 0.02
+# Último glifo que não casa com dígito e é bem mais alto que o primeiro: arte clara grudada no último dígito
+# (Exalted "20" na amostra de medição: 1,3 a 1,4 da altura do "2"). Um dígito de verdade mal casado fica abaixo (o "6"
+# de um "36" no web: 1,2). Corte 1,25; a leitura sem ele perde 0,10 (a penalidade de segmentação).
+_TRAILING_ART_PENALTY = 0.10
+_TRAILING_ART_MIN_HEIGHT = 1.25
+# Fonte larga (cliente do jogo noutro idioma: no tailandês os números vêm em negrito, com a mesma altura e
+# 7–9 px de largura contra ~5,8 dos moldes). O glifo é encaixado no quadro mantendo a proporção, então o
+# largo fica menor que o molde e nem o molde nem o kNN casam (amostra de medição: "49", "8",
+# "6", "4" e "6" lidos como 1; molde 0,43–0,65). Só quando a célula inteira ficou sem pilha lida (e o item já
+# está reconhecido, fora do caminho esmaecido), lê de novo deixando o glifo largo que NÃO casou tentar com a
+# largura reduzida por estes fatores; a leitura assim perde _WIDE_GLYPH_PENALTY.
+_WIDE_GLYPH = 1.2  # largura mínima, em relação à largura média dos moldes na altura do glifo
+_WIDE_GLYPH_SQUEEZE = (0.8, 0.72, 0.65)
+_WIDE_GLYPH_PENALTY = 0.02
+# Regra da haste: um "1" lido no corte alto que, num corte mais baixo, vira um glifo bem mais largo
+# na mesma posição era só a haste de outro dígito (o traço fino sumiu no corte alto).
+_STEM_WIDEN = 1.6
+_STEM_MAX_SCORE_DROP = 0.06
+_STEM_MAX_CENTER_SHIFT = 3
+_AMBIGUOUS_ICON_MARGIN = 0.025
+_DETAIL_MAX_CORRELATION_DROP = 0.18
+# Candidatos a até isso do melhor entram no desempate de gêmeos (glifo de runa, cor de essência/líquido).
+_TWIN_MARGIN = 0.06
+# Gêmeo de verdade tem silhueta quase igual (runas do mesmo tier, essências): 0,966–0,998 nos casos
+# medidos; ícones apenas parecidos (essência × omen) ficam em ~0,8.
+_TWIN_MIN_SILHOUETTE = 0.95
+
+
+@dataclass(frozen=True)
+class VisionConfig:
+    """Parâmetros ajustáveis de visão computacional para calibrar com screenshots reais."""
+
+    canonical_size: int = 48
+    border_fraction: float = 0.06
+    search_margin: int = 2
+    bg_bgr: tuple[int, int, int] = (29, 1, 1)
+    empty_interior_margin: float = 0.14
+    empty_max_mean: float = 34.0
+    empty_max_std: float = 13.0
+    # Piso da correlação, inclusive quando o OCR encontra um stack.
+    min_confidence: float = 0.76
+    prefilter_top_k: int = 16
+    prefilter_early_margin: float = 0.15
+    early_stop_confidence: float = 0.92
+    alpha_threshold: float = 0.08
+    bg_mask_weight: float = 0.70
+    stack_mask_width_frac: float = 0.60
+    stack_mask_height_frac: float = 0.36
+    digits_dir: Path | str | None = _DEFAULT_DIGITS_DIR
+    stack_roi_width_frac: float = 0.73
+    stack_roi_height_frac: float = 0.40
+    digit_threshold: int = 188
+    digit_max_saturation: int = 60
+    digit_min_height_frac: float = 0.28
+    digit_max_height_frac: float = 0.95
+    digit_min_confidence: float = _DIGIT_MIN_CONFIDENCE
+    # Reusa o piso de molde de um dígito. Abaixo dele, só com forma corroborada e arte
+    # confirmada por si só. Se o contador continuar incerto, a célula vai à conferência.
+    quantity_min_score: float = _DIGIT_MIN_CONFIDENCE
+    # Exemplos reais do kNN de dígitos; None desliga e usa só os moldes.
+    digit_exemplars: Path | str | None = DEFAULT_EXEMPLARS
+    # Similaridade mínima para o kNN aceitar um dígito que os moldes recusaram.
+    digit_knn_fallback: float = 0.85
+    # Um canal dominante no interior indica o fundo tingido de uma célula ocupada.
+    occupied_min_channel_gap: int = 12
+    occupied_min_tint_fraction: float = 0.50
+    # Um stack lido no canto superior ajuda a confirmar correspondências mais fracas.
+    unstacked_min_confidence: float = 0.83
+    # Contornos luminosos em itens 1x1 também podem cruzar a divisória.
+    multicell_min_confidence: float = 0.85
+
+    def __post_init__(self) -> None:
+        border_px = max(self.search_margin, round(self.canonical_size * self.border_fraction))
+        if self.canonical_size < 16 or self.canonical_size - 2 * border_px < 8:
+            raise ValueError("canonical_size / border_fraction produzem área útil < 8 px")
+        if not 0.0 <= self.border_fraction < 0.35 or self.search_margin < 0:
+            raise ValueError("border_fraction deve estar em [0.0, 0.35) e search_margin >= 0")
+        if not 0.0 <= self.bg_mask_weight <= 1.0 or not 0.0 <= self.min_confidence <= 1.0:
+            raise ValueError("bg_mask_weight e min_confidence devem estar em [0.0, 1.0]")
+        if not 0.0 <= self.early_stop_confidence <= 1.0 or self.prefilter_early_margin < 0.0:
+            raise ValueError("early_stop_confidence em [0.0, 1.0] e prefilter_early_margin >= 0")
+        if self.prefilter_top_k < 1 or not 0.0 < self.empty_interior_margin < 0.45:
+            raise ValueError("prefilter_top_k >= 1 e empty_interior_margin em (0.0, 0.45)")
+        if not 0 < self.occupied_min_channel_gap <= 255 or not 0.0 < self.occupied_min_tint_fraction <= 1.0:
+            raise ValueError("occupied_min_channel_gap em (0, 255] e occupied_min_tint_fraction em (0, 1]")
+        if not (0.0 <= self.unstacked_min_confidence <= 1.0 and 0.0 <= self.multicell_min_confidence <= 1.0):
+            raise ValueError("unstacked_min_confidence e multicell_min_confidence devem estar em [0.0, 1.0]")
+        if not (0 <= self.digit_threshold <= 255 and 0 <= self.digit_max_saturation <= 255):
+            raise ValueError("digit_threshold e digit_max_saturation devem estar em [0, 255]")
+
+
+def _load_bgr_image(image: ImageInput, rect: GridRect | None = None) -> np.ndarray:
+    """Carrega arquivo ou array como BGR contíguo, recortando a grade quando informada."""
+    if isinstance(image, np.ndarray):
+        if image.ndim != 3 or image.shape[2] not in (3, 4) or image.dtype != np.uint8:
+            raise ValueError(f"Imagem esperada uint8 (H, W, 3|4), recebido {image.shape} {image.dtype}")
+        if rect is not None:
+            _validate_grid_rect(rect, *image.shape[:2])
+            image = image[rect.top : rect.top + rect.height, rect.left : rect.left + rect.width]
+        return np.ascontiguousarray(image[:, :, :3])
+    if isinstance(image, (str, Path)):
+        path = Path(image)
+        if not path.is_file():
+            raise FileNotFoundError(f"Screenshot não encontrado: {path}")
+        with Image.open(path) as pil_img:
+            region = pil_img
+            if rect is not None:
+                _validate_grid_rect(rect, pil_img.height, pil_img.width)
+                region = pil_img.crop((rect.left, rect.top, rect.left + rect.width, rect.top + rect.height))
+            rgb = np.asarray(region.convert("RGB"), dtype=np.uint8)
+        return np.ascontiguousarray(rgb[:, :, ::-1])
+    raise TypeError(f"Tipo de imagem não suportado: {type(image).__name__}")
+
+
+def _validate_grid_rect(rect: GridRect, img_h: int, img_w: int) -> None:
+    if rect.cols <= 0 or rect.rows <= 0 or rect.width < rect.cols or rect.height < rect.rows:
+        raise ValueError(f"GridRect inválido: {rect}")
+    if rect.left < 0 or rect.top < 0 or rect.left + rect.width > img_w or rect.top + rect.height > img_h:
+        raise ValueError(f"GridRect {rect} excede imagem {img_w}x{img_h}")
+
+
+def _grid_edges(start: int, span: int, count: int) -> list[int]:
+    """Calcula bordas inteiras sem acumular erro de arredondamento fracionário."""
+    edges = [start + round(i * span / count) for i in range(count + 1)]
+    edges[-1] = start + span
+    return edges
+
+
+def _resize_image(arr: np.ndarray, size_wh: tuple[int, int]) -> np.ndarray:
+    h, w = arr.shape[:2]
+    tw, th = size_wh
+    if w == tw and h == th:
+        return arr
+    interp = cv2.INTER_AREA if (w > tw or h > th) else cv2.INTER_LINEAR
+    return cv2.resize(arr, (tw, th), interpolation=interp)
+
+
+def _normalize_digit_patch(gray: np.ndarray, canvas_h: int, canvas_w: int) -> np.ndarray | None:
+    """Recorta bbox justo do dígito e centraliza mantendo proporção em canvas fixo."""
+    ys, xs = np.nonzero(gray > 0)
+    if len(ys) == 0:
+        return None
+    crop = gray[int(ys.min()) : int(ys.max()) + 1, int(xs.min()) : int(xs.max()) + 1]
+    ch, cw = crop.shape
+    scale = min(_DIGIT_INNER_H / ch, _DIGIT_INNER_W / cw)
+    nh, nw = max(1, round(ch * scale)), max(1, round(cw * scale))
+    resized = _resize_image(crop, (nw, nh))
+    canvas = np.zeros((canvas_h, canvas_w), dtype=np.float32)
+    y0, x0 = (canvas_h - nh) // 2, (canvas_w - nw) // 2
+    canvas[y0 : y0 + nh, x0 : x0 + nw] = resized.astype(np.float32) / 255.0
+    return canvas
+
+
+def extract_digit_templates(
+    image: ImageInput,
+    rect: GridRect,
+    cell_labels: dict[tuple[int, int], str],
+    out_dir: str | Path,
+    config: VisionConfig | None = None,
+) -> dict[str, Path]:
+    """Auxiliar para recortar templates 0.png..9.png a partir de um screenshot rotulado."""
+    cfg = config or VisionConfig()
+    bgr = _load_bgr_image(image)
+    _validate_grid_rect(rect, bgr.shape[0], bgr.shape[1])
+
+    x_edges = _grid_edges(rect.left, rect.width, rect.cols)
+    y_edges = _grid_edges(rect.top, rect.height, rect.rows)
+    dest_dir = Path(out_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    saved: dict[str, Path] = {}
+
+    for (row, col), text in cell_labels.items():
+        if not (0 <= row < rect.rows and 0 <= col < rect.cols):
+            raise ValueError(f"Célula fora da grade: {(row, col)}")
+        cell_bgr = bgr[y_edges[row] : y_edges[row + 1], x_edges[col] : x_edges[col + 1]]
+        blobs, _, _ = _extract_glyphs(cell_bgr, cfg)
+        if 0 < len(blobs) < len(text):
+            counts = [1] * len(blobs)
+            while sum(counts) < len(text):
+                widest = max(range(len(blobs)), key=lambda i: blobs[i].pixels.shape[1] / counts[i])
+                counts[widest] += 1
+            components: list[np.ndarray] = []
+            for blob, k_parts in zip(blobs, counts):
+                components.extend(_split_into_n_parts(blob.pixels, blob.mask, k_parts))
+        else:
+            components = [blob.pixels for blob in blobs]
+
+        if len(components) != len(text):
+            logger.warning("Célula (%d, %d): %d componentes != '%s'; ignorada.", row, col, len(components), text)
+            continue
+        for comp_gray, ch in zip(components, text):
+            if ch in "0123456789" and ch not in saved:
+                out_file = dest_dir / f"{ch}.png"
+                Image.fromarray(comp_gray, mode="L").save(out_file)
+                saved[ch] = out_file
+    return saved
+
+
+def debug_grid(image: ImageInput, rect: GridRect, out_path: str | Path) -> Path:
+    """Salva uma cópia do screenshot com a grade calibrada desenhada para conferência."""
+    bgr = _load_bgr_image(image)
+    img_h, img_w = bgr.shape[:2]
+    _validate_grid_rect(rect, img_h, img_w)
+
+    canvas = bgr.copy()
+    for x in _grid_edges(rect.left, rect.width, rect.cols):
+        cx = min(x, img_w - 1)
+        cv2.line(canvas, (cx, rect.top), (cx, rect.top + rect.height - 1), (0, 220, 0), 1)
+    for y in _grid_edges(rect.top, rect.height, rect.rows):
+        cy = min(y, img_h - 1)
+        cv2.line(canvas, (rect.left, cy), (rect.left + rect.width - 1, cy), (0, 220, 0), 1)
+    cv2.rectangle(canvas, (rect.left, rect.top), (rect.left + rect.width - 1, rect.top + rect.height - 1), (0, 255, 255), 1)
+
+    dest = Path(out_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.ascontiguousarray(canvas[:, :, ::-1]), mode="RGB").save(dest)
+    return dest
+
+
+def _read_tier(cell_bgr: np.ndarray, *, dimmed: bool = False) -> int:
+    h, w = cell_bgr.shape[:2]
+    corner = cell_bgr[round(h * 0.65) : round(h * 0.92), round(w * 0.60) : round(w * 0.94)]
+    light = corner.min(axis=2)
+    neutral = np.ptp(corner, axis=2) <= (20 if dimmed else 45)
+    cutoff = max(45, round(0.75 * light[neutral].max(initial=0))) if dimmed else 150
+    white = (light >= cutoff) & neutral
+    # Cada traço do numeral ocupa cerca de um quinto da altura da célula.
+    columns = white.sum(axis=0) >= max(3, round(h * 0.15))
+    strokes = np.count_nonzero(columns & ~np.r_[False, columns[:-1]]) if columns.size else 0
+    return int(strokes) if strokes in (2, 3) else 1
+
+
+def _crosses_grid_line(strip: np.ndarray) -> bool:
+    """Procura arte contínua na divisória, com fundo azul de ocupação dos dois lados."""
+    band = strip.shape[1] // 3
+    blue, green, red = strip.astype(np.int16).transpose(2, 0, 1)
+    background = (blue >= 18) & (blue - red >= 12) & (blue - green >= 9)
+    if min(background[:, :band].mean(), background[:, -band:].mean()) < 0.20:
+        return False
+    art = cv2.cvtColor(strip, cv2.COLOR_BGR2GRAY) >= 30
+    crosses = art[:, :band].any(axis=1) & art[:, -band:].any(axis=1)
+    crosses &= art[:, band:-band].sum(axis=1) >= 2
+    return float(crosses.mean()) >= 0.15
+
+
+def _multicell_slots(
+    image: np.ndarray, x_edges: list[int], y_edges: list[int], occupied: np.ndarray, only: set | None = None
+) -> np.ndarray:
+    """Células de itens com mais de 1 célula. Com `only`, testa só as divisas que tocam
+    essas células (o resultado nelas é o mesmo do teste completo)."""
+    multicell = np.zeros_like(occupied)
+    # A transposição permite aplicar o mesmo teste às divisórias horizontais.
+    for pixels, xs, ys, filled, marked, targets in (
+        (image, x_edges, y_edges, occupied, multicell, only),
+        (image.transpose(1, 0, 2), y_edges, x_edges, occupied.T, multicell.T,
+         None if only is None else {(c, r) for r, c in only}),
+    ):
+        rows, cols = np.nonzero(filled[:, :-1] & filled[:, 1:])
+        for row, col in zip(rows, cols):
+            if targets is not None and (row, col) not in targets and (row, col + 1) not in targets:
+                continue
+            x = xs[col + 1]
+            y0, y1 = ys[row], ys[row + 1]
+            cell_width = min(x - xs[col], xs[col + 2] - x)
+            if cell_width < 6 or y1 - y0 < 6:
+                continue
+            radius = max(2, round(cell_width * 0.08))
+            inset = round((y1 - y0) * 0.10)
+            strip = pixels[y0 + inset : y1 - inset, x - radius : x + radius + 1]
+            if _crosses_grid_line(strip):
+                marked[row, col : col + 2] = True
+    return multicell
+
+
+class InventoryReader:
+    """Reconhece itens 1x1 e quantidades em grade calibrada com templates vetorizados em cache."""
+
+    def __init__(self, catalog: Catalog, config: VisionConfig | None = None) -> None:
+        self.catalog = catalog
+        self.config = config or VisionConfig()
+
+        c = self.config.canonical_size
+        self._border_px = max(self.config.search_margin, round(c * self.config.border_fraction))
+        self._tmpl_size = c - 2 * self._border_px
+        self._patch_crop = self._border_px - self.config.search_margin
+        t = self._tmpl_size
+        m = self.config.search_margin
+
+        stack_h = round(c * self.config.stack_mask_height_frac)
+        stack_w = round(c * self.config.stack_mask_width_frac)
+        valid_mask = np.ones((t, t), dtype=bool)
+        valid_mask[: max(0, stack_h - self._patch_crop), : max(0, stack_w - self._patch_crop)] = False
+        self._stack_valid_mask = valid_mask.copy()
+        tier_y = max(0, round(c * 0.67) - self._border_px - m)
+        tier_x = max(0, round(c * 0.66) - self._border_px - m)
+        valid_mask[tier_y:, tier_x:] = False
+        self._tier_valid_mask = valid_mask
+        self._prefilter_flat_idx = np.flatnonzero(valid_mask)
+
+        self._center_shift = (m, m + t, m, m + t)
+        self._shift_slices = [
+            (dy, dy + t, dx, dx + t) for dy in range(2 * m + 1) for dx in range(2 * m + 1)
+        ]
+
+        self._tmpl_items: list[CatalogItem] = []
+        self._tmpl_vectors = np.empty((0, t * t * 3), dtype=np.float32)
+        self._linear_vectors = np.empty_like(self._tmpl_vectors)
+        self._mask_sq_vectors = np.empty((0, t * t), dtype=np.float32)
+        self._mask_sums = np.empty(0, dtype=np.float32)
+        self._descriptors = np.empty((0, 240), dtype=np.float32)
+        self._tier_candidates: dict[int, dict[int, CatalogItem]] = {}
+        self._level_indices: set[int] = set()  # moldes de família por "(Level N)": o romano decide
+        self._background = np.array(self.config.bg_bgr, dtype=np.float32)
+        self._load_catalog_templates()
+        self._digit_mean_width: float | None = None
+        self._digit_mean_height: float | None = None
+        self._digit_templates = self._load_digit_templates()
+        self._complete_ocr = len(self._digit_templates) == 10
+        self._digit_matrix = _template_matrix(self._digit_templates)
+        self._digit_memo: OrderedDict[tuple[tuple[int, ...], bytes], DigitMatch] = OrderedDict()
+        # O leitor pode ser chamado de duas threads ao mesmo tempo (UniqueReader.scan divide as
+        # células): o LRU é o único estado mutável e fica sob trava.
+        self._digit_lock = threading.Lock()
+        # Leituras por célula entre capturas (pixels da célula + vizinhas → resultado), limitadas.
+        self._cell_cache = PixelLRU(CELL_CACHE_SIZE)
+        # Erros inesperados de célula (tipo e pilha), para o motor registrar no truediv.log (_cell_failed).
+        # deque com limite: append e popleft são seguros entre as duas threads do UniqueReader.scan.
+        self.cell_errors: deque[str] = deque(maxlen=CELL_ERRORS_KEPT)
+        exemplars = self.config.digit_exemplars
+        self._digit_knn = self._load_knn(exemplars) if exemplars and self._digit_templates else None
+
+    @staticmethod
+    def _load_knn(exemplars: Path | str) -> DigitClassifier | None:
+        """kNN dos dígitos; um exemplars.npz que não abre (truncado, vazio, chave faltando) desliga só o kNN, com o
+        tipo e a pilha no log: a pilha segue lida pelos moldes (R8 da revisão do leitor, 28/11)."""
+        try:
+            return DigitClassifier.load(exemplars)
+        except Exception as error:  # noqa: BLE001 - arquivo corrompido levanta tipos variados (BadZipFile, EOFError, KeyError...)
+            logger.error("Exemplos dos dígitos não carregaram (%s): kNN desligado.", type(error).__name__, exc_info=error)
+            return None
+
+    def _icon_signal(self, bgr: np.ndarray) -> np.ndarray:
+        """Realça silhueta e cor, reduzindo o peso de brilhos e animações na arte."""
+        color = np.maximum(bgr.astype(np.float32) - self._background, 0)
+        strength = color.max(axis=2, keepdims=True)
+        silhouette = np.minimum(strength / 44, 1)
+        chroma = color / (strength + 2)
+        return cv2.GaussianBlur(silhouette * (0.4 + 0.6 * chroma), (0, 0), 0.75)
+
+    def _compute_descriptor(self, bgr_uint8: np.ndarray) -> np.ndarray:
+        """Descritor barato de cor e posição com os cantos de texto mascarados."""
+        masked = bgr_uint8.copy()
+        masked[~self._tier_valid_mask] = 0
+        grid = cv2.resize(masked, (8, 8), interpolation=cv2.INTER_AREA).astype(np.float32).ravel()
+        if (gn := float(np.linalg.norm(grid))) > 1e-6:
+            grid /= gn
+
+        pixels = bgr_uint8.reshape(-1, 3)[self._prefilter_flat_idx]
+        bins = (pixels >> 4).astype(np.int32) + _HIST_OFFSETS
+        hist = np.bincount(bins.ravel(), minlength=48).astype(np.float32)
+        if (hn := float(np.linalg.norm(hist))) > 1e-6:
+            hist /= hn
+
+        vec = np.concatenate((0.75 * grid, 0.25 * hist)).astype(np.float32)
+        if (vn := float(np.linalg.norm(vec))) > 1e-6:
+            vec /= vn
+        return vec
+
+    def _catalog_art(self) -> list[tuple[np.ndarray, dict[int, CatalogItem], bool]]:
+        """(ícone, membros por tier ou nível, família por nível?) de cada arte distinta do catálogo. Moedas
+        Greater/Perfect com a arte da base: {tier: item}. Itens "(Level N)" de ícone igual, de qualquer
+        categoria (level_families): {nível: item}, mesmo com um membro só (o romano ainda decide)."""
+        families: dict[str | tuple[str, bytes], tuple[np.ndarray, dict[int, CatalogItem], bool]] = {}
+        for item in self.catalog.items():
+            icon_path = Path(item.icon_path)
+            if not icon_path.is_file():
+                logger.warning("Ícone ausente no cache para '%s': %s", item.id, icon_path)
+                continue
+            try:
+                with Image.open(icon_path) as pil_icon:
+                    rgba = np.asarray(pil_icon.convert("RGBA"), dtype=np.uint8)
+            except OSError as exc:
+                logger.warning("Falha ao ler ícone '%s': %s", icon_path, exc)
+                continue
+
+            key: str | tuple[str, bytes] = item.id
+            tier = 1
+            by_level = (level := level_of(item.name)) is not None
+            if by_level:
+                key, tier = (LEVEL.sub("", item.name), sha256(rgba.tobytes()).digest()), level
+            elif item.category == "Currency":
+                prefix, tier = next(
+                    ((prefix, tier) for prefix, tier in _TIER_PREFIXES.items() if item.name.startswith(prefix)),
+                    ("", 1),
+                )
+                key = item.name.removeprefix(prefix), sha256(rgba.tobytes()).digest()
+            _, variants, _ = families.setdefault(key, (rgba, {}, by_level))
+            variants[tier] = item
+        return list(families.values())
+
+    def _load_catalog_templates(self) -> None:
+        c, b, w_bg = self.config.canonical_size, self._border_px, self.config.bg_mask_weight
+
+        items: list[CatalogItem] = []
+        tmpl_vecs: list[np.ndarray] = []
+        linear_vecs: list[np.ndarray] = []
+        detail_art: list[tuple[np.ndarray, np.ndarray]] = []
+        mask_sq_vecs: list[np.ndarray] = []
+        descriptors: list[np.ndarray] = []
+        twin_icons: list[np.ndarray] = []
+
+        for rgba, variants, by_level in self._catalog_art():
+            bgr = cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGR).astype(np.float32)
+            alpha = rgba[:, :, 3:4].astype(np.float32) / 255.0
+            composited = bgr * alpha + self._background * (1.0 - alpha)
+
+            canonical = _resize_image(composited, (c, c))
+            tmpl_f32 = self._icon_signal(canonical)[b : c - b, b : c - b]
+            alpha_crop = _resize_image(alpha.squeeze(axis=2), (c, c))[b : c - b, b : c - b]
+            alpha_clamped = np.clip(alpha_crop, 0.0, 1.0)
+            mask_2d = np.where(
+                alpha_clamped >= self.config.alpha_threshold,
+                w_bg + (1.0 - w_bg) * alpha_clamped,
+                w_bg,
+            ).astype(np.float32)
+            shared_art = len(variants) > 1 or by_level  # o canto do romano fica fora da correlação
+            valid_mask = self._tier_valid_mask if shared_art else self._stack_valid_mask
+            mask_sq = mask_2d ** 2 * valid_mask
+            weight = mask_sq[:, :, None]
+            weight_sum = float(mask_sq.sum())
+            if weight_sum < 1e-6:
+                continue
+            vector = self._weighted_template(tmpl_f32, weight, weight_sum)
+            if vector is None:
+                continue
+            linear_icon = self._linear_signal(canonical)
+            linear = linear_icon[b : c - b, b : c - b]
+            linear_vector = self._weighted_template(linear, weight, weight_sum)
+            if linear_vector is None:
+                linear_vector = np.zeros_like(vector)
+
+            if shared_art:
+                self._tier_candidates[len(items)] = variants
+                if by_level:
+                    self._level_indices.add(len(items))
+            items.append(next(iter(variants.values())))
+            tmpl_vecs.append(vector)
+            linear_vecs.append(linear_vector)
+            detail_art.append((tmpl_f32, linear_icon))
+            mask_sq_vecs.append(mask_sq.reshape(-1).astype(np.float32))
+            twin_icons.append(rgba)
+            descriptors.append(self._compute_descriptor(canonical[b : c - b, b : c - b].astype(np.uint8)))
+
+        self._tmpl_items = items
+        self._tier_family = {it.id: v for v in self._tier_candidates.values() for it in v.values()}
+        self._level_ids = {it.id for i in self._level_indices for it in self._tier_candidates[i].values()}
+        self._twins = TwinResolver(twin_icons, self._background)
+        self._icon_details = IconDetails(detail_art, self._tier_valid_mask, b, self._patch_crop, self._shift_slices)
+        if items:
+            self._tmpl_vectors = np.stack(tmpl_vecs, axis=0)
+            self._linear_vectors = np.stack(linear_vecs, axis=0)
+            self._mask_sq_vectors = np.stack(mask_sq_vecs, axis=0)
+            self._mask_sums = self._mask_sq_vectors.sum(axis=1)
+            self._descriptors = np.stack(descriptors, axis=0).astype(np.float32)
+
+    @staticmethod
+    def _weighted_template(signal: np.ndarray, weight: np.ndarray, weight_sum: float) -> np.ndarray | None:
+        centered = signal - np.sum(signal * weight, axis=(0, 1)) / weight_sum
+        norm = float(np.sqrt(np.sum(centered ** 2 * weight)))
+        return (centered * weight / norm).reshape(-1) if norm >= 1e-6 else None
+
+    @staticmethod
+    def _linear_signal(bgr: np.ndarray) -> np.ndarray:
+        # A correlação centrada tolera a atenuação e o fundo constante quando o sinal é proporcional ao BGR.
+        return cv2.GaussianBlur(bgr.astype(np.float32) / 255, (0, 0), 0.9)
+
+    def _load_digit_templates(self) -> dict[str, np.ndarray]:
+        if self.config.digits_dir is None:
+            return {}
+        digits_path = Path(self.config.digits_dir)
+        if not digits_path.is_dir():
+            return {}
+
+        loaded: dict[str, np.ndarray] = {}
+        widths: list[int] = []
+        heights: list[int] = []
+        for digit in "0123456789":
+            file_path = digits_path / f"{digit}.png"
+            if not file_path.is_file():
+                continue
+            with Image.open(file_path) as pil_img:
+                rgba = np.asarray(pil_img.convert("RGBA"), dtype=np.uint8)
+            gray = cv2.cvtColor(rgba, cv2.COLOR_RGBA2GRAY).astype(np.float32)
+            gray *= rgba[:, :, 3].astype(np.float32) / 255.0
+            clean = np.where(gray >= 64.0, gray, 0.0).astype(np.uint8)
+            ys, xs = np.nonzero(clean > 0)
+            if len(ys) > 0:
+                heights.append(int(ys.max() - ys.min() + 1))
+                widths.append(int(xs.max() - xs.min() + 1))
+            if (norm := _normalize_digit_patch(clean, _DIGIT_TMPL_H, _DIGIT_TMPL_W)) is not None:
+                loaded[digit] = norm
+        if widths:
+            self._digit_mean_width = float(np.mean(widths))
+            self._digit_mean_height = float(np.mean(heights))
+        return loaded
+
+    def _is_empty_cell(self, cell_bgr: np.ndarray) -> bool:
+        h, w = cell_bgr.shape[:2]
+        my = min(h // 3, round(h * self.config.empty_interior_margin))
+        mx = min(w // 3, round(w * self.config.empty_interior_margin))
+        interior = cell_bgr[my : h - my, mx : w - mx]
+        if interior.size == 0:
+            interior = cell_bgr
+        gray = cv2.cvtColor(interior, cv2.COLOR_BGR2GRAY)
+        if float(gray.mean()) >= self.config.empty_max_mean or float(gray.std()) >= self.config.empty_max_std:
+            return False
+        channels = interior.astype(np.int16)
+        for dominant, other1, other2 in ((0, 1, 2), (1, 0, 2), (2, 0, 1)):
+            gap = channels[:, :, dominant] - np.maximum(channels[:, :, other1], channels[:, :, other2])
+            if (gap >= self.config.occupied_min_channel_gap).mean() >= self.config.occupied_min_tint_fraction:
+                return False
+        return True
+
+    def read_quantity(self, cell_bgr: np.ndarray) -> int | None:
+        """Quantidade de uma célula já reconhecida por outro leitor (ex.: MoneyReader).
+
+        Lê só o canto superior esquerdo, com todas as tentativas de corte (o ícone já foi
+        confirmado, então vale o mesmo `retry` das células reconhecidas). Sem contador: 1.
+        Contador sem leitura confiável ou moldes incompletos: None.
+        """
+        if not self._complete_ocr:
+            return None
+        key = pixel_key(cell_bgr, "pilha")
+        cached = self._cell_cache.get(key, _CACHE_MISS)
+        if cached is _CACHE_MISS:
+            min_score = self.config.quantity_min_score
+            if is_dimmed(cell_bgr):  # item esmaecido (dimmed.py): a melhor das três leituras
+                cached = dimmed_stack(cell_bgr, lambda img, max_digits=None: self._read_stack(
+                    img, retry=True, min_score=min_score, max_digits=max_digits, scored=True))
+            else:
+                reading = self._read_stack(cell_bgr, retry=True, min_score=min_score, scored=True)
+                cached = self._confirmed_quantity(cell_bgr, *reading, try_wide=True)
+            self._cell_cache.put(key, cached)
+        return cached
+
+    def _read_stack(
+        self, cell_bgr: np.ndarray, *, retry: bool, corroborate_dimmed: bool = False, min_score: float = 0.0,
+        max_digits: int | None = None, scored: bool = False, narrow: bool = False,
+    ) -> tuple[int, bool] | tuple[int, bool, float]:
+        """`max_digits`: leituras com mais dígitos ficam fora (vale a melhor entre as que cabem).
+        `scored`: devolve também a nota da leitura escolhida. `narrow`: o glifo largo que não casa é
+        comparado de novo com a largura reduzida."""
+        if not self._complete_ocr:  # leitura parcial não serve como evidência para aceitar a arte
+            return (1, False, 0.0) if scored else (1, False)
+        cfg = self.config
+        attempts = [(cfg.digit_threshold, cfg.stack_roi_height_frac)]
+        adaptive_attempt = None
+        low_cut = None
+        planes = CornerPlanes(cell_bgr)  # cinza e saturação do canto uma vez para todas as tentativas
+        if retry:
+            h, w = cell_bgr.shape[:2]
+            peak = np.percentile(planes.get(max(1, round(h * 0.27)), max(1, round(w * 0.24)))[0], 95)
+            short_roi = min(cfg.stack_roi_height_frac, 0.30)
+            if peak >= cfg.digit_threshold - 50:
+                higher = min(255, cfg.digit_threshold + max(12, round((peak - cfg.digit_threshold) / 2)))
+                thresholds = (higher, max(0, cfg.digit_threshold - 30))
+            else:
+                thresholds = (max(35, round(peak * 0.72)), max(35, round(peak * 0.60)))
+            attempts.extend(
+                (threshold, height)
+                for height in (short_roi, cfg.stack_roi_height_frac)
+                for threshold in thresholds
+            )
+            low_cut = max(35, round(peak * _LOW_CUT_FRACTION))
+            if low_cut < thresholds[1] - 4 or peak < cfg.digit_threshold:
+                attempts.extend((low_cut, height) for height in (short_roi, cfg.stack_roi_height_frac))
+            else:
+                low_cut = None
+            # Um corte intermediário preserva traços que somem no corte alto sem juntar a arte.
+            intermediate = max(round(peak * 0.90), cfg.digit_threshold - 10 if peak >= 120 else 35)
+            adaptive_attempt = (intermediate, cfg.stack_roi_height_frac)
+            if adaptive_attempt not in attempts:
+                attempts.append(adaptive_attempt)
+            else:
+                adaptive_attempt = None
+
+        quantity, best_score, best_glyphs = 1, 0.0, None
+        readings: list[tuple[int, float, list[Glyph]]] = []
+        corroborated = set()
+        cache = {}
+        for attempt, (threshold, height) in enumerate(dict.fromkeys(attempts)):
+            floor = cfg.digit_min_confidence if attempt == 0 else max(0.71, cfg.digit_min_confidence)
+            extra = _LOW_CUT_PENALTY if threshold == low_cut else 0.0
+            for glyphs, segmentation_penalty in digit_candidates(
+                cell_bgr, cfg, self._digit_mean_width, self._digit_mean_height, threshold, height, planes,
+            ):
+                value, score = self._match_digits(glyphs, floor, segmentation_penalty + extra, cache, narrow)
+                if max_digits is not None and value >= 10**max_digits:
+                    continue
+                if score > 0:
+                    readings.append((value, score, glyphs))
+                if score > best_score:
+                    quantity, best_score, best_glyphs = value, score, glyphs
+                if corroborate_dimmed and score > 0 and (value >= 10 or (threshold, height) != adaptive_attempt):
+                    corroborated.add(value)
+        if best_glyphs is not None:
+            quantity, best_score, best_glyphs = extend_reading(quantity, best_score, best_glyphs, readings)
+            quantity = _recover_stems(quantity, best_score, best_glyphs, readings)
+        supported = best_score > max(0.0, min_score)
+        if not supported and best_glyphs is not None and quantity > 1:
+            supported = self._stack_shape_confirms(quantity, best_glyphs, cache)
+        # Um único glifo, isolado só pelo corte adaptativo mais alto, pode ser arte do ícone.
+        stack_read = supported and (not corroborate_dimmed or quantity in corroborated)
+        return (quantity, stack_read, best_score) if scored else (quantity, stack_read)
+
+    def _stack_shape_confirms(self, quantity: int, glyphs: list[Glyph], cache: dict) -> bool:
+        """Uma pilha penalizada pelo recorte pode ter glifos legíveis (Wisdom 30, nota 0,597 após −0,26).
+
+        Cada posição precisa do seu dígito. Um glifo isolado pede molde e kNN concordantes,
+        com o piso de molde de um dígito. Em sequência, cada posição já tem a linha de base
+        das demais, então também vale molde ou kNN forte.
+        """
+        digits = str(quantity)
+        if len(digits) != len(glyphs):
+            return False
+        for char, glyph in zip(digits, glyphs):
+            match = cache.get((glyph.pixels.shape, glyph.pixels.tobytes()))
+            if match is None:
+                return False
+            digit = int(char)
+            template, correlation, neighbor, similarity = match
+            agrees = template == neighbor == digit and similarity >= _AGREE_MIN_SIMILARITY
+            if len(digits) == 1:
+                return agrees and correlation >= self.config.digit_min_confidence
+            if template == digit and correlation >= self.config.digit_min_confidence:
+                continue
+            if neighbor == digit and (
+                similarity >= self.config.digit_knn_fallback or (agrees and correlation >= _AGREE_MIN_CORRELATION)
+            ):
+                continue
+            return False
+        return True
+
+    def _match_digits(
+        self,
+        glyphs: list[Glyph],
+        floor: float,
+        segmentation_penalty: float,
+        cache: dict[tuple[tuple[int, ...], bytes], DigitMatch],
+        narrow: bool = False,
+    ) -> tuple[int, float]:
+        digits, scores = [], []
+        dropped = 0.0
+        for index, glyph in enumerate(glyphs):
+            pixels = glyph.pixels
+            key = (pixels.shape, pixels.tobytes())
+            if key not in cache:
+                cache[key] = self._match_digit(pixels)
+            template, correlation, neighbor, similarity = cache[key]
+            agree = (
+                template == neighbor
+                and correlation >= _AGREE_MIN_CORRELATION
+                and similarity >= _AGREE_MIN_SIMILARITY
+            )
+            if narrow and correlation < floor and similarity < self.config.digit_knn_fallback and not agree:
+                narrowed = self._narrowed_match(pixels, floor)
+                if narrowed is not None:  # fonte larga: o glifo casa com a largura reduzida
+                    template, correlation, neighbor, similarity = narrowed
+                    agree = template == neighbor
+                    dropped = max(dropped, _WIDE_GLYPH_PENALTY)
+            if correlation < floor and similarity < self.config.digit_knn_fallback and not agree:
+                if (  # último glifo, mais alto que o número e sem casar com dígito: arte grudada no último dígito
+                    digits and index == len(glyphs) - 1
+                    and pixels.shape[0] >= _TRAILING_ART_MIN_HEIGHT * glyphs[0].pixels.shape[0]
+                ):
+                    dropped = _TRAILING_ART_PENALTY
+                    glyphs = glyphs[:-1]
+                    break
+                return 1, 0.0
+            # Um vizinho ruim não deve trocar um dígito reconhecido por um molde.
+            digit = template if agree else neighbor if similarity >= 0.77 or correlation < floor else template
+            if not digits and digit == 0:
+                # pilha não começa com zero: no glifo largo, o "8" e o "6" da fonte larga casam com o molde do 0
+                narrowed = self._narrowed_match(pixels, floor) if narrow else None
+                if narrowed is None or narrowed[0] == 0:
+                    return 1, 0.0
+                digit, correlation, _, similarity = narrowed
+                dropped = max(dropped, _WIDE_GLYPH_PENALTY)
+            digits.append(str(digit))
+            if similarity:
+                scores.append(0.45 * correlation + 0.55 * similarity)
+            else:
+                scores.append(correlation)
+        weakest = (min(scores) + sum(scores) / len(scores)) / 2
+        line_height = max(glyph.pixels.shape[0] for glyph in glyphs)
+        baseline_spread = max(glyph.bottom for glyph in glyphs) - min(glyph.bottom for glyph in glyphs)
+        height_spread = line_height - min(glyph.pixels.shape[0] for glyph in glyphs)
+        misalignment = 0.25 * max(0, max(baseline_spread, height_spread) - 1) / line_height
+        # Mais dígitos trazem evidência, mas não compensam uma forma ruim ou cortada.
+        quantity = int("".join(digits))
+        # Um traço vertical isolado costuma sobreviver ao corte de uma sequência incompleta.
+        stroke_penalty = 0.12 if quantity == 1 else 0.0
+        quality = weakest + 0.075 * min(len(digits) - 1, 3) - segmentation_penalty - misalignment - stroke_penalty - dropped
+        return quantity, quality
+
+    def _confirmed_quantity(self, cell_bgr: np.ndarray, quantity: int, stack_read: bool, score: float,
+                            *, try_wide: bool) -> int | None:
+        """Resolve a pilha de uma arte confirmada, com a segunda chance para a fonte larga."""
+        if not self._complete_ocr:
+            return None
+        min_score = self.config.quantity_min_score
+        if try_wide and (not stack_read or quantity == 1 and score < min_score) and self._has_wide_glyph(cell_bgr):
+            wide, wide_read, wide_score = self._read_stack(
+                cell_bgr, retry=True, min_score=min_score, narrow=True, scored=True,
+            )
+            if wide_read:
+                return wide
+            score = max(score, wide_score)
+        if stack_read:
+            return quantity
+        return None if score > 0 else 1
+
+    def _has_wide_glyph(self, cell_bgr: np.ndarray) -> bool:
+        """Filtro barato antes da nova leitura da fonte larga: o canto tem, no corte padrão, um componente
+        alinhado como número, com altura de dígito e largo (_WIDE_GLYPH)? Uma segmentação só, sem casar dígito.
+        Sem ele, toda célula reconhecida sem número refazia a leitura inteira do canto: 40 vezes nos 12 nativos,
+        nenhuma com pilha, +9,6 ms por inventário na comparação de desempenho (2026-11-27)."""
+        if not self._digit_mean_width or not self._digit_mean_height:
+            return False
+        blobs, _, _ = _extract_glyphs(cell_bgr, self.config)
+        wide = _WIDE_GLYPH * self._digit_mean_width / self._digit_mean_height
+        return any(blob.pixels.shape[1] >= wide * blob.pixels.shape[0] for blob in blobs)
+
+    def _narrowed_match(self, pixels: np.ndarray, floor: float) -> DigitMatch | None:
+        """Casamento do glifo largo com a largura reduzida (_WIDE_GLYPH_SQUEEZE): o primeiro fator em que o molde
+        e o kNN dão o mesmo dígito com as notas mínimas de concordância e o molde passa do piso; None se o glifo
+        não é largo ou nenhum fator serve."""
+        height, width = pixels.shape[:2]
+        if not self._digit_mean_width or not self._digit_mean_height:
+            return None
+        if width < _WIDE_GLYPH * self._digit_mean_width * height / self._digit_mean_height:
+            return None
+        for factor in _WIDE_GLYPH_SQUEEZE:
+            narrow = cv2.resize(pixels, (max(2, round(width * factor)), height), interpolation=cv2.INTER_AREA)
+            match = self._match_digit(narrow)
+            template, correlation, neighbor, similarity = match
+            if template == neighbor and correlation >= floor and similarity >= _AGREE_MIN_SIMILARITY:
+                return match
+        return None
+
+    def _match_digit(self, pixels: np.ndarray) -> DigitMatch:
+        """Dígito do glifo (molde + kNN). Função pura dos pixels: memorizada num LRU pequeno."""
+        key = (pixels.shape, pixels.tobytes())
+        memo = self._digit_memo
+        with self._digit_lock:
+            hit = memo.get(key)
+            if hit is not None:
+                memo.move_to_end(key)
+                return hit
+        hit = self._match_digit_uncached(pixels)  # fora da trava: função pura dos pixels
+        with self._digit_lock:
+            memo[key] = hit
+            if len(memo) > _DIGIT_MEMO_SIZE:
+                memo.popitem(last=False)
+        return hit
+
+    def _match_digit_uncached(self, pixels: np.ndarray) -> DigitMatch:
+        canvas = _normalize_digit_patch(pixels, _DIGIT_COMP_H, _DIGIT_COMP_W)
+        if canvas is None:
+            return 0, 0.0, 0, 0.0
+        # Os 10 moldes numa multiplicação só ordenam os candidatos; a nota final vem do
+        # cv2.matchTemplate nos que ficam perto do melhor, para o resultado ser o mesmo de antes.
+        digits, (th, tw), matrix = self._digit_matrix
+        windows = sliding_window_view(canvas.astype(np.float64), (th, tw)).reshape(-1, th * tw)
+        centered = windows - windows.mean(axis=1, keepdims=True)
+        norms = np.linalg.norm(centered, axis=1)
+        approx = ((centered @ matrix.T) / np.where(norms > 1e-12, norms, np.inf)[:, None]).max(axis=0)
+        near = [d for d, v in zip(digits, approx) if v >= approx.max() - _DIGIT_RANK_SLACK]
+        correlation, digit = max(
+            (float(cv2.matchTemplate(canvas, self._digit_templates[d], cv2.TM_CCOEFF_NORMED).max()), d)
+            for d in near
+        )
+        found = self._digit_knn.classify(pixels) if self._digit_knn is not None else None
+        neighbor, similarity = found if found is not None else (0, 0.0)
+        return int(digit), correlation, neighbor, similarity
+
+    def _score_templates(
+        self,
+        cand_idx: np.ndarray,
+        patch_f32: np.ndarray,
+        patch_sq: np.ndarray,
+        shifts: list[tuple[int, int, int, int]],
+        templates: np.ndarray,
+    ) -> np.ndarray:
+        """Correlações centradas por canal com pesos de alpha e cantos mascarados."""
+        pixels = np.stack(
+            [patch_f32[y0:y1, x0:x1].reshape(-1, 3) for y0, y1, x0, x1 in shifts], axis=2
+        )
+        energy = np.stack(
+            [patch_sq[y0:y1, x0:x1].reshape(-1) for y0, y1, x0, x1 in shifts],
+            axis=1,
+        )
+        weights = self._mask_sq_vectors[cand_idx]
+        weighted_sums = (weights @ pixels.reshape(len(pixels), -1)).reshape(len(cand_idx), 3, len(shifts))
+        variance = weights @ energy - np.sum(weighted_sums ** 2, axis=1) / self._mask_sums[cand_idx, None]
+        # O produto com o template já centrado dispensa subtrair a média do patch.
+        num = templates[cand_idx] @ pixels.reshape(-1, len(shifts))
+        return np.clip(
+            np.divide(num, np.sqrt(np.maximum(variance, 0)), out=np.zeros_like(num), where=variance > 1e-8),
+            0.0,
+            1.0,
+        )
+
+    def _resolve_tier(self, index: int, cell_bgr: np.ndarray, *, dimmed: bool) -> CatalogItem | None:
+        variants = self._tier_candidates.get(index)
+        if variants is None:
+            return self._tmpl_items[index]
+        if index in self._level_indices:
+            return self._level_member(variants, read_level(cell_bgr, dimmed=dimmed))
+        return variants.get(_read_tier(cell_bgr, dimmed=dimmed))
+
+    def _level_member(self, variants: dict[int, CatalogItem], level: int | None) -> CatalogItem | None:
+        """Membro de uma família por "(Level N)" (level_families): o do nível lido, None se o catálogo de moedas
+        não tem esse nível, ou o mais barato pela cotação atual se o romano não leu."""
+        tie = getattr(self.catalog, "tie_price", None)
+        return pick(variants, level, lambda item: tie(item.id) if tie else (self.catalog.get(item.id) or item).value_divine)
+
+    def _family_member(self, family: dict[int, CatalogItem], cell: np.ndarray) -> CatalogItem | None:
+        """Membro de uma família pelo romano da célula esmaecida (dimmed.numeral): o nível nas famílias por
+        "(Level N)", o tier (Greater = II, Perfect = III) nas outras."""
+        if any(item.id in self._level_ids for item in family.values()):
+            return self._level_member(family, numeral(cell, read_level, lambda c: read_level(c, dimmed=True)))
+        return family.get(numeral(cell, _read_tier, lambda c: _read_tier(c, dimmed=True)))
+
+    def _match_cell(
+        self, cell_bgr: np.ndarray, *, linear: bool = False, dimmed_tier: bool = False,
+    ) -> tuple[CatalogItem | None, float]:
+        """Melhor ícone do catálogo e a correlação (sem a lista de gêmeos)."""
+        matched, score, _ = self._match_ranked(cell_bgr, linear=linear, dimmed_tier=dimmed_tier)
+        return matched, score
+
+    def _match_ranked(
+        self, cell_bgr: np.ndarray, *, linear: bool = False, dimmed_tier: bool = False,
+    ) -> tuple[CatalogItem | None, float, list[int]]:
+        """Melhor ícone, correlação e os gêmeos próximos (índices, o vencedor primeiro; [] sem disputa).
+        A lista volta com o resultado, não fica no leitor: o leitor de moedas roda em duas threads ao mesmo
+        tempo (UniqueReader._read_coins_split), e a lista guardada na instância podia vir da outra célula."""
+        n_templates = len(self._tmpl_items)
+        if n_templates == 0:
+            return None, 0.0, []
+
+        c, b, pc = self.config.canonical_size, self._border_px, self._patch_crop
+        cell_canon = _resize_image(cell_bgr, (c, c))
+        signal = self._linear_signal(cell_canon) if linear else self._icon_signal(cell_canon)
+        patch_f32 = signal[pc : c - pc, pc : c - pc]
+        patch_sq = np.sum(patch_f32 ** 2, axis=2)
+        templates = self._linear_vectors if linear else self._tmpl_vectors
+
+        k = min(self.config.prefilter_top_k, n_templates)
+        early_stop = max(
+            self.config.early_stop_confidence,
+            self.config.min_confidence,
+            self.config.unstacked_min_confidence,
+            self.config.multicell_min_confidence,
+        )
+        if k >= n_templates:
+            cand_idx = np.arange(n_templates, dtype=np.intp)
+        else:
+            coarse = self._descriptors @ self._compute_descriptor(cell_canon[b : c - b, b : c - b])
+            top_k = np.argpartition(coarse, -k)[-k:]
+            order = np.argsort(coarse[top_k])[::-1]
+            cand_idx = top_k[order]
+
+            if k >= 2 and float(coarse[cand_idx[0]] - coarse[cand_idx[1]]) >= self.config.prefilter_early_margin:
+                best_score = float(self._score_templates(
+                    cand_idx[:1], patch_f32, patch_sq, [self._center_shift], templates,
+                )[0, 0])
+                if best_score >= early_stop:
+                    return self._resolve_tier(int(cand_idx[0]), cell_bgr, dimmed=dimmed_tier), best_score, []
+
+        peak_scores = self._score_templates(cand_idx, patch_f32, patch_sq, [self._center_shift], templates)[:, 0]
+        if peak_scores.max() < early_stop and self.config.search_margin > 0:
+            peak_scores = self._score_templates(cand_idx, patch_f32, patch_sq, self._shift_slices, templates).max(axis=1)
+        best_row = int(np.argmax(peak_scores))
+        best_idx, best_score = int(cand_idx[best_row]), float(peak_scores[best_row])
+        if best_score < self.config.min_confidence:
+            return None, best_score, []
+        if best_score >= self.config.unstacked_min_confidence and np.count_nonzero(
+            peak_scores >= best_score - _AMBIGUOUS_ICON_MARGIN
+        ) >= 2:
+            linear_cell = signal if linear else self._linear_signal(cell_canon)
+            challenger = self._icon_details.challenger(best_idx, linear_cell)
+            if challenger is not None:
+                # O detalhe pode recuperar um ícone excluído pela triagem de cor.
+                # A correlação global ainda precisa confirmar a arte e sustentar a confiança final.
+                score = float(self._score_templates(
+                    np.array([challenger]), patch_f32, patch_sq, self._shift_slices, templates,
+                ).max())
+                if score >= max(self.config.min_confidence, best_score - _DETAIL_MAX_CORRELATION_DROP):
+                    best_idx, best_score = challenger, score
+        close = [int(cand_idx[i]) for i in np.argsort(-peak_scores) if peak_scores[i] >= best_score - _TWIN_MARGIN]
+        ranked = [best_idx] + [i for i in close if i != best_idx]
+        return self._resolve_tier(best_idx, cell_bgr, dimmed=dimmed_tier), best_score, ranked
+
+    def _read_occupied_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
+        first = self._read_lit_cell(cell, multicell)
+        item, score = first[:2]
+        family = item is None or item.id in self._tier_family
+        # Item esmaecido pelo filtro de busca (dimmed.py): segunda leitura com o brilho de volta só quando a
+        # primeira não leu, leu um membro de família (o romano some no esmaecido) ou leu com nota baixa
+        # (DIM_RECHECK_BELOW: a arte com 1/4 do contraste perde para uma parecida).
+        if multicell or (not family and score >= DIM_RECHECK_BELOW) or not is_dimmed(cell):
+            return first
+        bright = brighten(cell)
+        # Esticar o brilho também esticou o ruído: um "1" achado na arte esticada aceitava ícone de fora do
+        # catálogo a 0,77. A segunda leitura exige a correlação de item sem pilha, ou pilha de 2 dígitos ou mais
+        # (DIM_STACKED_MIN); o casamento sozinho decide antes da leitura completa (célula escura comum para aqui).
+        minimum = self.config.unstacked_min_confidence
+        probe, probe_score, _ = self._match_ranked(bright)
+        if not family and (probe is None or probe.id == item.id or probe_score <= score):
+            return first  # nota baixa, mas a célula clara confirma a leitura (ou não lê melhor)
+        second = (None, 0.0, 1)
+        if probe_score >= self.config.min_confidence:
+            second = self._read_lit_cell(bright, False)
+            # Abaixo da correlação de item sem pilha, só com pilha de 2 dígitos ou mais lida na célula clara (o
+            # falso de 0,77 se apoiava num "1" achado na arte esticada; Scroll de pilha 26 na amostra de medição: 0,825).
+            if second[1] < minimum and (second[2] or 0) < DIM_STACKED_MIN:
+                second = (None, 0.0, second[2])
+        matched, confidence = prefer_dimmed(first[:2], second[:2], self._tier_family,
+                                            lambda family: self._family_member(family, cell))
+        if matched is None:
+            # Membro lido pela primeira leitura, mas o romano da célula clara aponta um tier que o catálogo de
+            # moedas não tem (Greater Orb of Transmutation): a célula fica para o leitor monetário.
+            return (None, first[1], first[2] or 1) if item is not None else first
+        if item is not None and not family and matched.id == item.id:
+            return first  # a mesma leitura, com a pilha que ela já leu
+        return matched, confidence, self.read_quantity(cell)
+
+    def _read_lit_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
+        matched, confidence, quantity, ranked = self._accept_cell(cell, multicell)
+        if matched is not None and len(ranked) >= 2 and matched == self._resolve_tier(ranked[0], cell, dimmed=False):
+            # Só depois de aceito: o desempate escolhe entre gêmeos, nunca decide se a célula tem item.
+            twin = self._twins.resolve(cell, ranked)
+            if twin != ranked[0]:
+                matched = self._resolve_tier(twin, cell, dimmed=False) or matched
+        return matched, confidence, quantity
+
+    def _accept_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None, list[int]]:
+        """(item aceito ou None, correlação, pilha, gêmeos do 1º casamento para o desempate; [] se rejeitada)."""
+        matched, confidence, ranked = self._match_ranked(cell)
+        h, w = cell.shape[:2]
+        dy, dx = round(h * 0.14), round(w * 0.14)
+        dark = cell[dy : h - dy, dx : w - dx].max(initial=0) <= _DIMMED_MAX_CHANNEL
+        linear_match = None
+        if multicell and (matched is None or confidence < self.config.multicell_min_confidence):
+            return None, 0.0, 1, []
+        minimum = self.config.unstacked_min_confidence
+        recover_dimmed = dark and not multicell and (matched is None or confidence < minimum)
+        quantity, stack_read, stack_score = self._read_stack(
+            cell, retry=matched is not None or dark, corroborate_dimmed=recover_dimmed,
+            min_score=self.config.quantity_min_score, scored=True,
+        )
+        stack_confirms_icon = stack_read and stack_score > self.config.quantity_min_score
+        if recover_dimmed:
+            linear_match = self._match_cell(cell, linear=True, dimmed_tier=True)
+            candidate, score = linear_match
+            # Um contador corroborado ajuda quando a arte linear já tem NCC forte.
+            if candidate is not None and score > confidence and (
+                (candidate == matched and score >= _STRONG_CORRELATION)
+                or (stack_read and quantity > 1 and score >= 0.92)
+            ):
+                matched, confidence = candidate, score
+
+        if not stack_confirms_icon and confidence < minimum:
+            return None, confidence, quantity if stack_read else 1, []
+        if matched is not None and not stack_confirms_icon and confidence < _STRONG_CORRELATION:
+            # Uma semelhança moderada sem contador precisa concordar nas duas representações da arte.
+            if linear_match is None:
+                linear_match = self._match_cell(cell, linear=True, dimmed_tier=dark)
+            candidate, score = linear_match
+            # Discordar só entre gêmeos próximos (runas, essências) ainda é concordar sobre a arte;
+            # o desempate escolhe o nome depois.
+            twins = {
+                self._resolve_tier(i, cell, dimmed=False) for i in ranked[1:]
+                if self._icon_details.silhouette_similarity(ranked[0], i) >= _TWIN_MIN_SILHOUETTE
+            }
+            if score < minimum or (candidate != matched and candidate not in twins):
+                return None, confidence, quantity if stack_read else 1, []
+        if matched is None:
+            return None, confidence, quantity if stack_read else 1, []
+        return matched, confidence, self._confirmed_quantity(cell, quantity, stack_read, stack_score,
+                                                              try_wide=not dark), ranked
+
+    def _cell_failed(self, row: int, col: int, error: Exception) -> None:
+        """Célula que levantou um erro inesperado: vira célula não lida. O tipo e a pilha vão para o log do
+        módulo e para `cell_errors`, que o motor esvazia no truediv.log depois de cada leitura."""
+        logger.error("Célula (%d, %d) não lida: %s", row, col, type(error).__name__, exc_info=error)
+        stack = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+        self.cell_errors.append(f"Célula ({row}, {col}) não lida: {type(error).__name__}.\n{stack.rstrip()}")
+
+    def read(self, image: ImageInput, rect: GridRect) -> SnapshotResult:
+        """Lê todas as células de um GridRect e retorna um SnapshotResult."""
+        return self._read(image, rect, None)
+
+    def read_positions(self, image: ImageInput, rect: GridRect, positions) -> SnapshotResult:
+        """Lê só as células (linha, coluna) pedidas, com o mesmo resultado que `read` dá
+        nelas: a ocupação é medida nelas e nas vizinhas, e o teste de item de várias
+        células só nas divisas que as tocam. Usado depois do contorno, nas peças 1x1."""
+        return self._read(image, rect, set(positions))
+
+    def _read(self, image: ImageInput, rect: GridRect, wanted: set | None) -> SnapshotResult:
+        t0 = time.perf_counter()
+        bgr = _load_bgr_image(image, rect)
+        x_edges = _grid_edges(0, rect.width, rect.cols)
+        y_edges = _grid_edges(0, rect.height, rect.rows)
+        cells = [
+            [bgr[y0:y1, x0:x1] for x0, x1 in zip(x_edges, x_edges[1:])]
+            for y0, y1 in zip(y_edges, y_edges[1:])
+        ]
+        # Leitura por posições: cada célula pedida sai do cache se os pixels dela e das 4
+        # vizinhas (ocupação e teste de várias células olham só para elas) já foram lidos.
+        keys, readings = {}, {}
+        if wanted is not None:
+            for r, c in wanted:
+                around = [cells[rr][cc] if 0 <= rr < rect.rows and 0 <= cc < rect.cols else None
+                          for rr, cc in ((r, c), (r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1))]
+                keys[(r, c)] = pixel_key(*around)
+                cached = self._cell_cache.get(keys[(r, c)])
+                if cached is not None:
+                    readings[(r, c)] = cached
+        todo = None if wanted is None else {rc for rc in wanted if rc not in readings}
+        if todo is None:
+            occupied = np.array([[not self._is_empty_cell(cell) for cell in row] for row in cells])
+        else:
+            occupied = np.zeros((rect.rows, rect.cols), bool)
+            near = todo | {(r + dr, c + dc) for r, c in todo for dr, dc in ((0, 1), (0, -1), (1, 0), (-1, 0))}
+            for r, c in near:
+                if 0 <= r < rect.rows and 0 <= c < rect.cols:
+                    occupied[r, c] = not self._is_empty_cell(cells[r][c])
+        multicell = _multicell_slots(bgr, x_edges, y_edges, occupied, todo) if todo is None or todo else occupied
+        if todo is not None:
+            occupied = occupied & np.array([[(r, c) in todo for c in range(rect.cols)] for r in range(rect.rows)])
+        failed = set()
+        for row, col in zip(*np.nonzero(occupied)):
+            row, col = int(row), int(col)
+            try:
+                readings[(row, col)] = (True, *self._read_occupied_cell(cells[row][col], multicell[row, col]))
+            except Exception as error:  # noqa: BLE001 - erro inesperado numa célula não derruba a leitura da grade
+                readings[(row, col)] = (True, None, 0.0, 1)  # ocupada e não lida
+                failed.add((row, col))
+                self._cell_failed(row, col, error)
+        if todo is not None:
+            for rc in todo:
+                readings.setdefault(rc, (False, None, 0.0, 0))  # célula vazia
+                if rc not in failed:  # a falha não fica guardada: a próxima captura tenta de novo
+                    self._cell_cache.put(keys[rc], readings[rc])
+        items: list[DetectedItem] = []
+        unrecognized_cells = 0
+        total_divine = total_exalted = 0.0
+
+        for (row, col) in sorted(readings):
+            is_occupied, matched, confidence, quantity = readings[(row, col)]
+            if not is_occupied:
+                continue
+            if matched is None:
+                unrecognized_cells += 1
+                items.append(DetectedItem(row, col, None, None, quantity, confidence, 0.0, 0.0, 0.0))
+                continue
+            if matched.id in CRISIS_FRAGMENT_IDS:
+                quantity = 1
+            if quantity is None:
+                unrecognized_cells += 1
+                items.append(DetectedItem(row, col, None, matched.name, None, confidence, None, None, None,
+                                          pending_item_id=matched.id))
+                continue
+            priced = self.catalog.get(matched.id) or matched  # preço sempre da cotação atual
+            val_div, val_exa = priced.value_divine * quantity, priced.value_exalted * quantity
+            total_divine += val_div
+            total_exalted += val_exa
+            items.append(
+                DetectedItem(row, col, matched.id, matched.name, quantity, confidence, priced.value_divine, val_div, val_exa)
+            )
+
+        return SnapshotResult(
+            items=items,
+            empty_cells=(rect.rows * rect.cols if wanted is None else len(wanted)) - len(items),
+            unrecognized_cells=unrecognized_cells,
+            total_divine=total_divine,
+            total_exalted=total_exalted,
+            elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        )
+
+
+def _parse_rect(raw: str) -> GridRect:
+    parts = [p.strip() for p in raw.split(",")]
+    if len(parts) not in (4, 6):
+        raise argparse.ArgumentTypeError("Formato esperado para --rect: L,T,W,H")
+    try:
+        vals = [int(p) for p in parts]
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Coordenadas de --rect devem ser inteiras") from exc
+    if len(vals) == 4:
+        return GridRect(left=vals[0], top=vals[1], width=vals[2], height=vals[3])
+    return GridRect(left=vals[0], top=vals[1], width=vals[2], height=vals[3], cols=vals[4], rows=vals[5])
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Lê um screenshot de inventário 12x5 do PoE 2.")
+    parser.add_argument("screenshot", type=Path, help="Caminho do arquivo de screenshot")
+    parser.add_argument("--rect", type=_parse_rect, help="Retângulo L,T,W,H (padrão: automático)")
+    parser.add_argument("--cache", type=Path, default=Path("data/cache"), help="Pasta do catálogo")
+    parser.add_argument("--digits", type=Path, default=_DEFAULT_DIGITS_DIR, help="Pasta com 0.png..9.png")
+    parser.add_argument("--debug-grid", type=Path, default=None, help="Salva imagem com grade")
+    args = parser.parse_args(argv)
+
+    from truediv.catalog import LocalCatalog  # import tardio exigido pela arquitetura
+    from truediv.layout import grid_rect_for_image
+
+    try:
+        rect = args.rect if args.rect is not None else grid_rect_for_image(args.screenshot, align=True)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        parser.error("Screenshot ilegível ou fora da calibração.")
+    reader = InventoryReader(LocalCatalog(args.cache), VisionConfig(digits_dir=args.digits))
+    if args.debug_grid is not None:
+        debug_grid(args.screenshot, rect, args.debug_grid)
+    result = reader.read(args.screenshot, rect)
+    print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+    return 0
+
+
+
+def _recover_stems(quantity: int, score: float, glyphs: list[Glyph], readings: list[tuple[int, float, list[Glyph]]]) -> int:
+    """Troca um "1" que era só a haste de outro dígito pela leitura de um corte mais baixo.
+
+    Um "1" de verdade continua fino quando o limiar desce; se na mesma posição surge um
+    glifo bem mais largo lido como outro dígito, e o resto da leitura bate, fica essa.
+    """
+    digits = str(quantity)
+    if "1" not in digits or len(digits) != len(glyphs):
+        return quantity
+    for value, other_score, other_glyphs in readings:
+        other = str(value)
+        if value == quantity or len(other) != len(digits) or len(other_glyphs) != len(other):
+            continue
+        if other_score < score - _STEM_MAX_SCORE_DROP:
+            continue
+        compatible = True
+        for d_best, g_best, d_other, g_other in zip(digits, glyphs, other, other_glyphs):
+            if d_best == d_other:
+                continue
+            center_best = (g_best.x + g_best.right) / 2
+            center_other = (g_other.x + g_other.right) / 2
+            if (
+                d_best != "1"
+                or abs(center_best - center_other) > _STEM_MAX_CENTER_SHIFT
+                or g_other.pixels.shape[1] < _STEM_WIDEN * g_best.pixels.shape[1]
+            ):
+                compatible = False
+                break
+        if compatible:
+            return value
+    return quantity
+
+
+def _template_matrix(templates: dict[str, np.ndarray]):
+    """Moldes de dígito centrados e normalizados, empilhados para a correlação de uma vez."""
+    if not templates:
+        return [], (0, 0), np.zeros((0, 0))
+    digits = list(templates)
+    shape = templates[digits[0]].shape
+    matrix = np.stack([templates[d].reshape(-1).astype(np.float64) for d in digits])
+    matrix -= matrix.mean(axis=1, keepdims=True)
+    matrix /= np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-12)
+    return digits, shape, matrix
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

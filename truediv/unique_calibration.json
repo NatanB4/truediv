@@ -1,0 +1,15 @@
+{
+  "_doc": "Como o jogo desenha o ícone do item no inventário (medido em capturas nativas): o PNG do catálogo tem 47 px por célula e aparece esticado pela escala do tamanho, centralizado no retângulo. O NCC roda em meia resolução, com folga de 2 px nativos em volta (deslocamento de ±1 px). Sockets: votos 18 e sockets com runa também mascarados (em uma avaliação: 14 perde uma tábua, 22 perde Calgyra's Arc no NCC em cinza; aqui 18 e 22 empatam, mas 18 + runa alarga a folga).",
+  "pixels_per_cell": 47,
+  "half": 0.5,
+  "pad": 2,
+  "scales": {"1x1": 1.076, "2x1": 1.08, "1x2": 1.09, "1x3": 1.08, "2x2": 1.102, "2x3": 1.11, "1x4": 1.10, "2x4": 1.104},
+  "default_scale": 1.09,
+  "alpha_min": 160,
+  "min_mask_pixels": 30,
+  "socket_votes": 18,
+  "mask_rune_sockets": true,
+  "flask_liquid": true,
+  "unique_min": 0.68,
+  "unique_min_doc": "Limite do NCC absoluto do melhor único, calibrado no gabarito nativo (12 inventários, 77 únicos): meio da folga entre o comum mais alto (0,583) e o único de nome conhecido mais baixo (0,771). Recalcule com tools/unique_experiment/exp_integration/e2e_app.py ao mudar a cabeça, a escala ou as máscaras."
+}

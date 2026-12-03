@@ -1,0 +1,210 @@
+/* DS v1.2.0 do designer, aplicado como está no Storybook. A classe `ds12` fica na raiz da dashboard, do overlay e
+   dos popovers (que saem para o body). O fundo e a cor da raiz continuam nos componentes: o overlay é transparente. */
+
+@font-face {
+  font-family: 'Geist Pixel';
+  src: url('./assets/fonts/GeistPixel-Square.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('./assets/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./assets/fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+.ds12 {
+  /* Tipografia pixel + Geist (100% offline via pacote oficial `geist`) */
+  --font-display: 'Geist Pixel', 'Geist Mono', monospace;
+  --font-serif: var(--font-display);
+  --font-sans: 'Geist', 'Segoe UI Variable Text', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+
+  /* Surfaces em cinzas neutros puros + branco alto contraste como cor principal */
+  --color-ink: #09090b; /* L0 — Canvas */
+  --color-card: #111114; /* L1 — Card / Sidebar */
+  --color-surface: #18181c; /* L2 — Superfície elevada / inputs */
+  --color-surface-high: #222228; /* L3 — Controles ativos / hover */
+  --color-bone: #ffffff; /* Cor principal: branco alto contraste (botões principais e foco) */
+  --color-gold: #ffffff; /* Sobrescreve o dourado/bege global: foco e CTAs em branco puro */
+  --color-profit-neutral: #ffffff;
+  --color-profit-loss: #d98c8c;
+  --color-profit-celebration: #ffffff;
+
+  /* Escala de cinzas neutros puros */
+  --color-slate-100: #ffffff;
+  --color-slate-200: #d4d4d8;
+  --color-slate-300: #a1a1aa;
+  --color-slate-400: #71717a;
+  --color-slate-500: #52525b;
+
+  /* Semânticas contidas para dados financeiros */
+  --color-emerald-200: #b7dec8;
+  --color-emerald-300: #86c5a3;
+  --color-emerald-400: #5ea680;
+  --color-rose-200: #ebb9b9;
+  --color-rose-300: #d98c8c;
+  --color-rose-400: #c46a6a;
+  --color-amber-100: #f0e6cc;
+  --color-amber-200: #e2d1a7;
+  --color-amber-300: #d4be8a;
+  --color-amber-400: #bfa468;
+  --color-sky-200: #cbd5e1;
+  --color-sky-300: #a3b3c6;
+  --color-sky-400: #7f94ad;
+
+  font-family: var(--font-sans);
+}
+
+/* Títulos de destaque com estética pixel (Geist Pixel Square) */
+.ds12 h1,
+.ds12 h2,
+.ds12 .title-serif,
+.ds12 .font-pixel {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.ds12 h1 {
+  font-size: 1.75rem;
+  line-height: 1.1;
+}
+
+.ds12 h2 {
+  font-size: 1.3rem;
+  line-height: 1.15;
+}
+
+/* Números de destaque e gráficos: DM Mono (monoespaçada editorial, não de código) */
+.ds12 .num-display {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+/* Rótulos editoriais neutros (sem uppercase nem tracking largo) */
+.ds12 .label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #a1a1aa;
+}
+
+/* ---- Dividers em 2 tons (efeito sulco/volume: 1px escuro + 1px claro) ---- */
+.ds12 .divider-h,
+.ds12 hr {
+  height: 2px;
+  width: 100%;
+  border: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.82) 0 1px, rgba(255, 255, 255, 0.07) 1px 2px);
+}
+
+.ds12 .divider-v {
+  width: 2px;
+  align-self: stretch;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.82) 0 1px, rgba(255, 255, 255, 0.06) 1px 2px);
+}
+
+/* Bordas que cortam seções ganham automaticamente o efeito 2 tons (sulco + luz) */
+.ds12 .border-b {
+  border-bottom-color: rgba(0, 0, 0, 0.78);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.ds12 .border-t {
+  border-top-color: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.78);
+}
+
+.ds12 .border-r {
+  border-right-color: rgba(0, 0, 0, 0.78);
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Surfaces bem definidas com volume sutil no topo */
+.ds12 .surface-l1 {
+  background-color: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.ds12 .surface-l2 {
+  background-color: #18181c;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Barras de abas e pílulas (ativo em branco neutro #f4f4f5) */
+.ds12 [role='tablist'],
+.ds12 nav[aria-label='Período'] {
+  border-radius: 9999px;
+  background-color: #141418;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.ds12 [role='tab'],
+.ds12 nav[aria-label='Período'] button {
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Foco visível em branco alto contraste */
+.ds12 :focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.ds12 [role='tab'][aria-selected='true'] {
+  background-color: #ffffff;
+  color: #09090b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Utilitários auxiliares exclusivos da proposta v1.2.0 */
+.ds12 .bg-bone {
+  background-color: #ffffff;
+}
+
+.ds12 .bg-surface {
+  background-color: #18181c;
+}
+
+.ds12 .bg-surface-high {
+  background-color: #222228;
+}
+
+.ds12 .font-serif {
+  font-family: var(--font-serif);
+}
+
+/* Mascote Breu (DS v1.2.0): contorno em cinza neutro puro, sem tom azulado */
+.ds12 .mascot {
+  background-image: url('./assets/mascot/mascot-sprite-v12.png') !important;
+}
+
+.ds12 .mascot.is-blinking::after {
+  background-image: url('./assets/mascot/mascot-blink-v12.png') !important;
+}

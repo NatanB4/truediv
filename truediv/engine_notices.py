@@ -1,0 +1,53 @@
+"""Parte do `Engine` da saúde da captura e da caixa de avisos (W1). Só lê o log e o estado."""
+
+from datetime import UTC, datetime
+import sqlite3
+
+from truediv.capture_health import health
+from truediv.payloads import display_area
+from truediv.quality_store import CellStatus, RunKey
+
+NOTICE_COMMANDS = {"capture_health", "notice_dismiss"}
+
+
+class NoticesMixin:
+    """Usa `notices` (NoticeDesk), `tracker`, `quality`, `sessions`, `session_id`, `capture_log_path` e `emit`."""
+
+    def _notices_state(self) -> dict:
+        """Observa a fase atual da captura e monta a caixa de avisos da sessão ativa."""
+        runs = self.tracker.runs
+        last = runs[-1] if runs else None
+        key = (last.started_at.isoformat(), last.seed) if last else None
+        self.notices.observe(self.capture_status, key, self.session_id)
+        waiting = self.tracker.current if self.tracker.pending else None
+        current = self.tracker.current
+        by_key = {}
+        for r in runs:
+            run_key = (r.started_at.isoformat(), r.seed)
+            closed = r is not current and r is not waiting
+            by_key[run_key] = {"name": display_area(r.area), "missing": r.missing_segments,
+                               "at": r.started_at.astimezone(UTC).isoformat(), "pending": r is waiting, "open": not closed,
+                               # escolher a base pede o mapa fechado e uma leitura gravada da volta dele
+                               "can_rebase": closed and self._has_entries(run_key)}
+        counts = self.quality.counts()
+        pending = {k: counts.get(k, {}).get(CellStatus.PENDING, 0) for k in by_key}
+        return self.notices.payload(self.session_id, by_key, pending)
+
+    def _has_entries(self, run_key: RunKey) -> bool:
+        try:
+            return bool(self.quality.entries(run_key))
+        except sqlite3.DataError:  # leitura ilegível: a escolha da base seria recusada
+            return False
+
+    def _notice_command(self, command: str, message: dict) -> None:
+        if command == "notice_dismiss":
+            if self.notices.dismiss(message.get("id"), self.session_id):
+                self.publish(force=True)
+            return
+        session = message.get("session")
+        session_id = session if isinstance(session, int) and not isinstance(session, bool) else self.session_id
+        meta = self.sessions.get(session_id) if session_id is not None else None
+        start = datetime.fromisoformat(meta["started_at"]) if meta else None
+        end = datetime.fromisoformat(meta["ended_at"]) if meta and meta["ended_at"] else None
+        self.emit({"type": "capture_health", "session_id": session_id,
+                   **health(self.capture_log_path, start, end, datetime.now(UTC))})

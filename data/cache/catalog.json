@@ -1,0 +1,3555 @@
+{
+  "snapshot": {
+    "league": "Runes of Aldur",
+    "fetched_at": "2026-11-24T11:00:25.165712+00:00",
+    "exalted_per_divine": 563.2,
+    "source": "poe.ninja"
+  },
+  "items": [
+    {
+      "id": "adaptive-alloy",
+      "name": "Adaptive Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/0ad4a8850f4bcab92f3453678a657e3d0dedffb24cb92324ecd08e8e7de1de96.png",
+      "value_divine": 3.0,
+      "value_exalted": 1706.3999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQ2hpcHBlZFZlcmlzaXVtIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5795b74448/ChippedVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "adaptive-catalyst",
+      "name": "Adaptive Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/0a30b346fb566d69c2720905b5243ad7d34f97ce3986acc4a4ab9776675854e8.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0QXR0cmlidXRlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/015f6c9ac8/BreachCatalystAttribute.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "adept-rune",
+      "name": "Adept Rune",
+      "category": "Runes",
+      "icon_path": "icons/3c4133e6d6ef17f468ad26831bf08bc8a55ef09576fc49e75ddd945d53a74555.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRGV4UnVuZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/efa54e5585/DexRune.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "alch",
+      "name": "Orb of Alchemy",
+      "category": "Currency",
+      "icon_path": "icons/03c451800684107cb38a33e00e6daedd0449313c8515130d201ec901a28cdfa9.png",
+      "value_divine": 0.0001405,
+      "value_exalted": 0.0799164,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "aldurs-legacy",
+      "name": "Aldur's Legacy",
+      "category": "Runes",
+      "icon_path": "icons/bccdd67db7cc02a6bbef0970e696e23efd71e8553d24544e72cc58825d5d2114.png",
+      "value_divine": 266.7,
+      "value_exalted": 151698.96,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lVW5pcXVlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/0eca412563/GameWarpRuneUnique.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "aldurs-saga",
+      "name": "Aldur's Saga",
+      "category": "Expedition",
+      "icon_path": "icons/8c60c84eafe57615ca425379ba48fed178f138b30bd05aaaf39dfabe1820ed29.png",
+      "value_divine": 50.35,
+      "value_exalted": 28639.079999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU3BlY2lhbEV4cGVkaXRpb25QYWdlNSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e4e66b1f57/SpecialExpeditionPage5.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "altered-collarbone",
+      "name": "Altered Collarbone",
+      "category": "Abyss",
+      "icon_path": "icons/45f2c060463c5a15d53d8a06a3ad822dbc361c1ae872db878357f9887274a5b6.png",
+      "value_divine": 4.54,
+      "value_exalted": 2582.352,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaERlc2VjcmF0aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/7f4a69e367/BreachDesecration.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-collarbone",
+      "name": "Ancient Collarbone",
+      "category": "Abyss",
+      "icon_path": "icons/d3005f98460d00f082a784687b16525b397981c85d9ef67183221ec0a1705230.png",
+      "value_divine": 4.81,
+      "value_exalted": 2735.9279999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvQW5jaWVudENsYXZpY2xlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/86b2c7a29a/AncientClavicle.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-concentrated-liquid-isolation",
+      "name": "Ancient Concentrated Liquid Isolation",
+      "category": "Delirium",
+      "icon_path": "icons/bcc34f14140f3e449f256e137a03392bf89a72eb0af9d0ff7644dfe05bf4ccf0.png",
+      "value_divine": 0.5,
+      "value_exalted": 282.65,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "ancient-concentrated-liquid-suffering",
+      "name": "Ancient Concentrated Liquid Suffering",
+      "category": "Delirium",
+      "icon_path": "icons/06172fb115f31049792352c843fc4df009dbb113f41076cf98debd1e8cb9f42d.png",
+      "value_divine": 0.4316,
+      "value_exalted": 243.98347999999996,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "ancient-crisis-fragment",
+      "name": "Ancient Crisis Fragment",
+      "category": "Fragments",
+      "icon_path": "icons/ba80ee35470dc48e90f6c2095472352806e024a51b3e6dce35f29320739ab55c.png",
+      "value_divine": 0.7647,
+      "value_exalted": 430.67904000000004,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUXVlc3RJdGVtcy9QaW5uYWNsZUtleTEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ef329c74d1/PinnacleKey1.png",
+      "price_updated_at": "2026-11-24T11:00:25.165712+00:00"
+    },
+    {
+      "id": "ancient-infuser",
+      "name": "Ancient Infuser",
+      "category": "Vaal",
+      "icon_path": "icons/95de4602f210853856ab3375176d2d0baa45458f0bb4aff9ae72d6b7cf08f9af.png",
+      "value_divine": 0.9487,
+      "value_exalted": 539.62056,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkFuY2llbnRJbmZ1c2lvbiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/7d23730590/IncursionAncientInfusion.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-jawbone",
+      "name": "Ancient Jawbone",
+      "category": "Abyss",
+      "icon_path": "icons/1cc0e976bd5f691eb56a91dbbe301f5880ddc5e9ee64bfe4c6ef77c6f7aa3f6d.png",
+      "value_divine": 3.68,
+      "value_exalted": 2093.1839999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvQW5jaWVudEphd2JvbmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/bff68187a6/AncientJawbone.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-liquid-paranoia",
+      "name": "Ancient Liquid Paranoia",
+      "category": "Delirium",
+      "icon_path": "icons/e929938aa36b3935e508e959f4619d826de56fcc03d409cb7b86a890b570317b.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVGltZWxvc3REaXN0aWxsZWRQYXJhbm9pYSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/ad46b5868c/TimelostDistilledParanoia.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-potent-liquid-contempt",
+      "name": "Ancient Potent Liquid Contempt",
+      "category": "Delirium",
+      "icon_path": "icons/2df2ec17b2bfc8f3cda4e1648a43d54590373584750b1c52db4fea3076c46e40.png",
+      "value_divine": 9.76,
+      "value_exalted": 5551.487999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVGltZWxlc3NVbmlxdWVCZWFzdEVtb3Rpb24iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9a1f8acc0e/TimelessUniqueBeastEmotion.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-potent-liquid-melancholy",
+      "name": "Ancient Potent Liquid Melancholy",
+      "category": "Delirium",
+      "icon_path": "icons/f176afa90dc49bb20ce0da2993e464e2a5f6cc2b6ec3b3a07a960e277b94b50e.png",
+      "value_divine": 0.3611,
+      "value_exalted": 205.39367999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVGltZWxlc3NVbmlxdWVIdW1hbnNFbW90aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/34b9461ae7/TimelessUniqueHumansEmotion.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-rib",
+      "name": "Ancient Rib",
+      "category": "Abyss",
+      "icon_path": "icons/e88afbeeb9f13dae35aedd49f03171f6b567318ec7746e9463b94a84e4bdabc0.png",
+      "value_divine": 2.77,
+      "value_exalted": 1575.5759999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvQW5jaWVudFJpYnMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/0c779c5d3f/AncientRibs.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-rune-of-splinters",
+      "name": "Ancient Rune of Splinters",
+      "category": "Runes",
+      "icon_path": "icons/7be64cf730355240bd72557a549fcab924743ad80c35297b4ea58392ea1cf713.png",
+      "value_divine": 0.02669,
+      "value_exalted": 15.181271999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRW5kZ2FtZVJ1bmUxIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c42839c4a9/EndgameRune1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ancient-rune-of-the-horde",
+      "name": "Ancient Rune of the Horde",
+      "category": "Runes",
+      "icon_path": "icons/59b97c994b0e43bda323f8f7c388946f68a69c71a3f31c38cb98eb85bfed2bd2.png",
+      "value_divine": 0.07076,
+      "value_exalted": 40.000628,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "annul",
+      "name": "Orb of Annulment",
+      "category": "Currency",
+      "icon_path": "icons/f723d9d35a8d7b94f02957895bc20ec97b255c60df5441c7342cc3022ed7b673.png",
+      "value_divine": 0.402,
+      "value_exalted": 228.6576,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQW5udWxsT3JiIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2daba8ccca/AnnullOrb.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "architects-orb",
+      "name": "Architect's Orb",
+      "category": "Vaal",
+      "icon_path": "icons/29f1b8fff663793dfbaeb2283e5d240d8cb4819fc446ab3ad0508bb324d2d1da.png",
+      "value_divine": 8.48,
+      "value_exalted": 4823.424,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkdyZWF0ZXJWYWFsT3JiIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/7ba6f79f63/IncursionGreaterVaalOrb.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "artificers",
+      "name": "Artificer's Orb",
+      "category": "Currency",
+      "icon_path": "icons/ef12ac840bd4e008aaaeedab692daead1a75dd49f268542579769576c321796f.png",
+      "value_divine": 0.01205,
+      "value_exalted": 6.8540399999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRFcXVpcG1lbnRTb2NrZXQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/5131fd4774/CurrencyAddEquipmentSocket.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "astrids-creativity",
+      "name": "Astrid's Creativity",
+      "category": "Runes",
+      "icon_path": "icons/0f19b0e5aa0f47c085b4905ece2203c6630a1745c0e3dbece21916116eda8f66.png",
+      "value_divine": 2.07,
+      "value_exalted": 1177.4159999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/96e9eecf72/GameWarpRune1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "atmohuas-soul-core-of-retreat",
+      "name": "Atmohua's Soul Core of Retreat",
+      "category": "Vaal",
+      "icon_path": "icons/c73398238f16edfe650b6a796e1f3d182daabeb50cdf3a02759fd4b41a6ca8a3.png",
+      "value_divine": 4.0,
+      "value_exalted": 2275.2,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlRW5lcmd5U2hpZWxkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/10e16bc3ea/NewSoulCoreEnergyShield.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "atziris-soul-core-of-alacrity",
+      "name": "Atziri's Soul Core of Alacrity",
+      "category": "Vaal",
+      "icon_path": "icons/31f4dfaaba9ea38fd685a9d32fd4ce7d5316bcf334d8beb507d7c6d04fc0fc13.png",
+      "value_divine": 3.0,
+      "value_exalted": 1706.3999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1NvdWxDb3JlU3BlY2lhbEdsb3ZlcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/bfd1353fac/SoulCoreSpecialGloves.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "atziris-soul-core-of-devotion",
+      "name": "Atziri's Soul Core of Devotion",
+      "category": "Vaal",
+      "icon_path": "icons/ecb629c21c46dfbc6e2be380b27b7d561952659a71822be607f0cfd4c4b74256.png",
+      "value_divine": 25.67,
+      "value_exalted": 14511.251,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "atziris-soul-core-of-inoculation",
+      "name": "Atziri's Soul Core of Inoculation",
+      "category": "Vaal",
+      "icon_path": "icons/5ddeaeb1aabb327371528b2c3cfdee6cc0d8720adc67e9dda759bb038e2dfac8.png",
+      "value_divine": 3.0,
+      "value_exalted": 1695.8999999999999,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "atziris-soul-core-of-vitality",
+      "name": "Atziri's Soul Core of Vitality",
+      "category": "Vaal",
+      "icon_path": "icons/4c43c8de18aaf981500c68c609e3759b37504e378ceea36a975900add886b534.png",
+      "value_divine": 39.0,
+      "value_exalted": 22046.699999999997,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "aug",
+      "name": "Orb of Augmentation",
+      "category": "Currency",
+      "icon_path": "icons/7fbf6e75133d6612157fae6ee80b0d3d780399b6101b40d090fd3fcbd2b011a6.png",
+      "value_divine": 0.001465,
+      "value_exalted": 0.8332919999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb01hZ2ljIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c8ad0ddc84/CurrencyAddModToMagic.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "bauble",
+      "name": "Glassblower's Bauble",
+      "category": "Currency",
+      "icon_path": "icons/ecbc0a85dee917f4df5851a716a5b620b3587c6bfc5b4971a5146f7d1399f67e.png",
+      "value_divine": 0.01437,
+      "value_exalted": 8.173656,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lGbGFza1F1YWxpdHkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1cec279e01/CurrencyFlaskQuality.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "bear-idol",
+      "name": "Bear Idol",
+      "category": "Ritual",
+      "icon_path": "icons/b2d8c87462a96fd042e7eb55a4cb4da03c3fc3b6fbc75c113fe5bf6472cb22f1.png",
+      "value_divine": 0.0003235,
+      "value_exalted": 0.1840068,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZUJlYXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2d494d1054/AzmeriSocketableBear.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "betrayal-of-aldur",
+      "name": "Betrayal of Aldur",
+      "category": "Runes",
+      "icon_path": "icons/01a05d3eb066f79ca8470e1b05702b175b98536010117facf5e07be522ab7bea.png",
+      "value_divine": 0.1221,
+      "value_exalted": 69.02313,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "blazing-flux",
+      "name": "Blazing Flux",
+      "category": "Expedition",
+      "icon_path": "icons/e04cc863b6ab47c82511b1d4a0979fee4729bf8696d7c4ebd9d975bc2ceee28a.png",
+      "value_divine": 0.03305,
+      "value_exalted": 18.79884,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQXJjYW5lRmx1eEZpcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/5894d96668/ArcaneFluxFire.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "boar-idol",
+      "name": "Boar Idol",
+      "category": "Ritual",
+      "icon_path": "icons/909dad4400ca069231ec98f1d28af4fba3f36fca92eb016d388b97988246caee.png",
+      "value_divine": 0.05882,
+      "value_exalted": 33.250946,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "breach-splinter",
+      "name": "Breach Splinter",
+      "category": "Breach",
+      "icon_path": "icons/c332fdd768b1426e0b2c2ab3eba23ecde538d0f45d1cad552b6da7f953a1c62a.png",
+      "value_divine": 0.001204,
+      "value_exalted": 0.6848352,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaHN0b25lU3BsaW50ZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/4abb17ea8e/BreachstoneSplinter.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "cadigans-epiphany",
+      "name": "Cadigan's Epiphany",
+      "category": "Runes",
+      "icon_path": "icons/2cd0a231c8b2cd16035e26b651901900ca808f5c052903a0cbcc6d2ab9708d87.png",
+      "value_divine": 1.44,
+      "value_exalted": 819.0719999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lMyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/884c6d6f83/GameWarpRune3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "call-of-the-shadows",
+      "name": "Call of the Shadows",
+      "category": "Ritual",
+      "icon_path": "icons/5ba0444a688d84ef0a3b39a8a3208bdc7b845d579fd3bf65c210cb91dfff8e2b.png",
+      "value_divine": 0.2719,
+      "value_exalted": 153.13408,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUml0dWFsL1JpdHVhbEVmZmlneVBpZWNlcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6fb287c8f4/RitualEffigyPieces.png",
+      "price_updated_at": "2026-11-24T11:00:25.165712+00:00"
+    },
+    {
+      "id": "carapace-catalyst",
+      "name": "Carapace Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/c4831f8cfad856fe80e4c8615fce305648844d970e5544c868d941dab804b0c8.png",
+      "value_divine": 0.1538,
+      "value_exalted": 87.48143999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0RGVmZW5jZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/568ca70b04/BreachCatalystDefences.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "cat-idol",
+      "name": "Cat Idol",
+      "category": "Ritual",
+      "icon_path": "icons/32b6bd323791e4932112cfea23191b69bdb2e76ea2a1d91a6e1aa1debd92ef01.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZUNhdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3d5bc70405/AzmeriSocketableCat.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "celestial-alloy",
+      "name": "Celestial Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/f3b1516479aee35196c3fb54d29ff5b199a6b9a0f9951200d4114535751e1764.png",
+      "value_divine": 8.29,
+      "value_exalted": 4715.351999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQWxsb3k0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/df21374115/Alloy4.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "chance",
+      "name": "Orb of Chance",
+      "category": "Currency",
+      "icon_path": "icons/6cb09fe72a3471a776f9dbb8509fa5befe73e878f23dd71be79d24ec90c1b9db.png",
+      "value_divine": 0.05814,
+      "value_exalted": 33.070032,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9VbmlxdWUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/93c6cc8d5b/CurrencyUpgradeToUnique.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "chance-shard",
+      "name": "Chance Shard",
+      "category": "Currency",
+      "icon_path": "icons/c75f53ce724701db1ff8280017b71efc07cc968ecc291b21df90dc9d0c138a51.png",
+      "value_divine": 0.001758,
+      "value_exalted": 0.9999503999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9VbmlxdWVTaGFyZCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9828a70270/CurrencyUpgradeToUniqueShard.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "chaos",
+      "name": "Chaos Orb",
+      "category": "Currency",
+      "icon_path": "icons/5d5bddb577102d0a960bcf6fea9050c10fe5e9feddcb5c2170ccab872db9ee87.png",
+      "value_divine": 0.1325,
+      "value_exalted": 75.366,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "charging-rune",
+      "name": "Charging Rune",
+      "category": "Runes",
+      "icon_path": "icons/18579c6902299be41b3c179e72022f3a477424f24be9bff6a3f861abbcd7fc5a.png",
+      "value_divine": 10.0,
+      "value_exalted": 5688.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvV2FyZFJlZ2VuZXJhdGlvbk5vcm1hbCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2c850d510c/WardRegenerationNormal.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "chayulas-catalyst",
+      "name": "Chayula's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/e9c015a2aac2763d7d835be0ed56d3ebdd76138635c664e12a1712b8942eea0c.png",
+      "value_divine": 0.05804,
+      "value_exalted": 33.013152,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0Q2hhb3MiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/c80d8d7b1b/BreachCatalystChaos.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "chilling-flux",
+      "name": "Chilling Flux",
+      "category": "Expedition",
+      "icon_path": "icons/f75e58a4b518b91fa19f1fafc590356b4d79c76d0b6afcfb5b7ad359103ce98d.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQXJjYW5lRmx1eENvbGQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8be4ea67ff/ArcaneFluxCold.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "citaqualotls-soul-core-of-foulness",
+      "name": "Citaqualotl's Soul Core of Foulness",
+      "category": "Vaal",
+      "icon_path": "icons/db9136b23e0f6d6d8d13c536069335a7649490650e083221042521dbc9089718.png",
+      "value_divine": 0.1306,
+      "value_exalted": 74.28527999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlQ2hhb3MyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/002059f8f5/NewSoulCoreChaos2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "concentrated-liquid-fear",
+      "name": "Concentrated Liquid Fear",
+      "category": "Delirium",
+      "icon_path": "icons/922767f59fef2d39ad3bd2c24312516240b344fc7a6f4a2040ad679ee8c46f47.png",
+      "value_divine": 0.01779,
+      "value_exalted": 10.118952,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkRmVhciIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2c3300fcdf/ConcentratedDistilledFear.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "concentrated-liquid-isolation",
+      "name": "Concentrated Liquid Isolation",
+      "category": "Delirium",
+      "icon_path": "icons/af80c744d2fed030d033aeb765cae83f3665e3961719a669a7d7559ce9ee1fcf.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkSXNvbGF0aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/44ca2d19b9/ConcentratedDistilledIsolation.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "concentrated-liquid-suffering",
+      "name": "Concentrated Liquid Suffering",
+      "category": "Delirium",
+      "icon_path": "icons/65cf77048e50c1b55875b3c1409f572e7d0618f25d85e6a15169e5b9f3f0db42.png",
+      "value_divine": 0.5833,
+      "value_exalted": 331.78104,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvQ29uY2VudHJhdGVkRGlzdGlsbGVkU3VmZmVyaW5nIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/10b12c3875/ConcentratedDistilledSuffering.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "core-destabiliser",
+      "name": "Core Destabiliser",
+      "category": "Vaal",
+      "icon_path": "icons/2987f0da5ea01ecc5263effe59b8a84deee2cb4ce6831c119468c818d4862bb3.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkNvcmVEZXN0YWJsaXNlciIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e613c14ed7/IncursionCoreDestabliser.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "countess-seskes-rune-of-archery",
+      "name": "Countess Seske's Rune of Archery",
+      "category": "Runes",
+      "icon_path": "icons/768fd5bce38feaab03c690d057e08e3deb4c1422b174796a35c462a44bafb477.png",
+      "value_divine": 0.6667,
+      "value_exalted": 376.88550999999995,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "crackling-flux",
+      "name": "Crackling Flux",
+      "category": "Expedition",
+      "icon_path": "icons/a4ee2be12c5739a6b954d70d058daa130631ac3fe4e0fe553b3ca431ea76c8d4.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQXJjYW5lRmx1eExpZ2h0bmluZyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6f9758e0a3/ArcaneFluxLightning.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "craiceanns-rune-of-recovery",
+      "name": "Craiceann's Rune of Recovery",
+      "category": "Runes",
+      "icon_path": "icons/394de63a7e760b8acdb2c69a1e6a5f496a62d0e4e7acbb3e42bde17e58412e4a.png",
+      "value_divine": 0.07118,
+      "value_exalted": 40.48718399999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTEwIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/96c722e7d3/NewRune10.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "craiceanns-rune-of-warding",
+      "name": "Craiceann's Rune of Warding",
+      "category": "Runes",
+      "icon_path": "icons/78ae4875c3a77e105e43cd05b40cdaa79e7be100454f12e11ca4b80d1c32531d.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTYiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/677fca20e0/NewRune6.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "crystallised-corruption",
+      "name": "Crystallised Corruption",
+      "category": "Vaal",
+      "icon_path": "icons/e901ec258efa400944c85ece238867c767118f9e755166809485a7efc9b76771.png",
+      "value_divine": 4.07,
+      "value_exalted": 2315.016,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkNyeXN0YWxsaXNlZENvcnJ1cHRpb24iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7bb759396f/IncursionCrystallisedCorruption.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "cyclonic-alloy",
+      "name": "Cyclonic Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/314c72fdcbd31b0119443a01a082c47be847c01fa0348589fd7e184ebd27c136.png",
+      "value_divine": 0.8,
+      "value_exalted": 455.03999999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvSW1idWVkVmVyaXNpdW0iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/083dc3c30d/ImbuedVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "diluted-liquid-greed",
+      "name": "Diluted Liquid Greed",
+      "category": "Delirium",
+      "icon_path": "icons/74efaae54a65a7c7d9628e1633b01647cbd83a34a2a3fffaac6d7116b90cb97f.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZEdyZWVkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ddec210bbb/DilutedDistilledGreed.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "diluted-liquid-guilt",
+      "name": "Diluted Liquid Guilt",
+      "category": "Delirium",
+      "icon_path": "icons/a22772de52061a0ed7de10733f3c50fe47cbac2cdf2f772c63fcd1292fe2a199.png",
+      "value_divine": 0.0003169,
+      "value_exalted": 0.18025271999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZEd1aWx0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ddbd513a9b/DilutedDistilledGuilt.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "diluted-liquid-ire",
+      "name": "Diluted Liquid Ire",
+      "category": "Delirium",
+      "icon_path": "icons/c72fe1c58e40d392f15b53917e2d4999c9c125c09e5184d2847875f3ad7bf4db.png",
+      "value_divine": 0.0003559,
+      "value_exalted": 0.20243591999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlsdXRlZERpc3RpbGxlZElyZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/623d6e522b/DilutedDistilledIre.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "divine",
+      "name": "Divine Orb",
+      "category": "Currency",
+      "icon_path": "icons/8647ed424daa9acffd1fa33e26a5d1bfb6fac5933788c65f0cb907c3ed40f4fd.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "emergent-protection",
+      "name": "Emergent Protection",
+      "category": "Expedition",
+      "icon_path": "icons/1f77a8b8fbda2db03981c782667c4743e4b845ec052e27204d5bab0dbdde8fba.png",
+      "value_divine": 15.0,
+      "value_exalted": 8532.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvblZhbG9yQW5jaWVudEF1Z21lbnQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/17ab658563/ExpeditionValorAncientAugment.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "eshs-catalyst",
+      "name": "Esh's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/1062676ccfed629fad2489d89133062d1480e6e9cf0cbfe2b5e077956774a21f.png",
+      "value_divine": 0.02965,
+      "value_exalted": 16.864919999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0TGlnaHRuaW5nIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/299e62fc33/BreachCatalystLightning.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-delirium",
+      "name": "Essence of Delirium",
+      "category": "Essences",
+      "icon_path": "icons/7dd3fe247d8a6aeadd298010013bae426bde2900ec79c742924ab8762e60cead.png",
+      "value_divine": 1.5,
+      "value_exalted": 853.1999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db3JydXB0ZWRFc3NlbmNlRGVsaXJpdW0iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/d67329e6ed/CorruptedEssenceDelirium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-flames",
+      "name": "Essence of Flames",
+      "category": "Essences",
+      "icon_path": "icons/2b813a9dc9c45d56aa3a258e3dfad4f16ff7b29706134ce8c76d600f30b9a200.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9GaXJlRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/add6c12f64/FireEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-horror",
+      "name": "Essence of Horror",
+      "category": "Essences",
+      "icon_path": "icons/3bf4e55111d53e7dccdb122fecab32d3a67822bf13b1019aa4758f38f2da9be2.png",
+      "value_divine": 0.2,
+      "value_exalted": 113.75999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db3JydXB0ZWRFc3NlbmNlSG9ycm9yIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6b3b256279/CorruptedEssenceHorror.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-hysteria",
+      "name": "Essence of Hysteria",
+      "category": "Essences",
+      "icon_path": "icons/7da2c437075e2c9de39439dc626b10adc6649ea20042ea46eaa79c30cb4ad510.png",
+      "value_divine": 0.7333,
+      "value_exalted": 417.10103999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db3JydXB0ZWRFc3NlbmNlSHlzdGVyaWEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/91e94f1413/CorruptedEssenceHysteria.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-ice",
+      "name": "Essence of Ice",
+      "category": "Essences",
+      "icon_path": "icons/7ba4f74078e83a0804e7ea894c15f0affcdadbcff764a3b781d901d14fb2b547.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db2xkRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/73d9fd8619/ColdEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-insanity",
+      "name": "Essence of Insanity",
+      "category": "Essences",
+      "icon_path": "icons/7e390a357f841d0e4d04105dac1c06a4f65b386a2ae13ce5c7b40712fc9c8f34.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db3JydXB0ZWRFc3NlbmNlSW5zYW5pdHkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2231419c93/CorruptedEssenceInsanity.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-seeking",
+      "name": "Essence of Seeking",
+      "category": "Essences",
+      "icon_path": "icons/a84a655470418963624089baf5f9dfc576cdabc56958a0d3c9ad0aa4ebffeecd.png",
+      "value_divine": 0.08897,
+      "value_exalted": 50.60613599999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Dcml0aWNhbEVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/febf231da7/CriticalEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-the-abyss",
+      "name": "Essence of the Abyss",
+      "category": "Essences",
+      "icon_path": "icons/a0ca2114d4bd83325ad823e2249d3706bfad59ee5d4f48dceb577d887573ddf0.png",
+      "value_divine": 0.05,
+      "value_exalted": 28.439999999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9BYnlzc2FsRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3a286394d4/AbyssalEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-the-body",
+      "name": "Essence of the Body",
+      "category": "Essences",
+      "icon_path": "icons/1934f014a9a052858258f5dd526a36f2fdcf58f3d3395bc3142c47b7f53bf1ee.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9MaWZlRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/638d6c4cbe/LifeEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-the-breach",
+      "name": "Essence of the Breach",
+      "category": "Essences",
+      "icon_path": "icons/9c464bd8763b2d5287b9ca7ef27ee4433295427660acdcd06644d5d683a2b081.png",
+      "value_divine": 0.4,
+      "value_exalted": 227.51999999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9CcmVhY2hFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/60e81fa5eb/BreachEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "essence-of-the-mind",
+      "name": "Essence of the Mind",
+      "category": "Essences",
+      "icon_path": "icons/68e6536eb29a921760ae0c9a23cba8ddb8543430785153ecfcbf926db9393bf2.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9NYW5hRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c881e6273c/ManaEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "estazuntis-soul-core-of-convalescence",
+      "name": "Estazunti's Soul Core of Convalescence",
+      "category": "Vaal",
+      "icon_path": "icons/f4e90245666b80c6c80a70cdad98671f740e561a7052f79a129b09c71bb69df1.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlVGltZVNsb3ciLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/c32a5b3a47/NewSoulCoreTimeSlow.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "etcher",
+      "name": "Arcanist's Etcher",
+      "category": "Currency",
+      "icon_path": "icons/40bc0a4fb58f5d430605827d7b26018fde8aa31ff55c95bb345580162fd77712.png",
+      "value_divine": 0.00419,
+      "value_exalted": 2.383272,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lXZWFwb25NYWdpY1F1YWxpdHkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/516e8f1131/CurrencyWeaponMagicQuality.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "exalted",
+      "name": "Exalted Orb",
+      "category": "Currency",
+      "icon_path": "icons/c8dc432b1f8fb444e53ac98286111c0ae108e73f10639fbc6fb75b269ac45858.png",
+      "value_divine": 0.001758,
+      "value_exalted": 0.9999503999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "exceptional-verisium",
+      "name": "Exceptional Verisium",
+      "category": "Verisium",
+      "icon_path": "icons/afb0efcd69dd7bef096aa7e763f00b185b093a3c30de6193446461e6742e1fdb.png",
+      "value_divine": 0.04478,
+      "value_exalted": 25.470864,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUGVyZmVjdFZlcmlzaXVtIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/fce9475fdb/PerfectVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "expansive-alloy",
+      "name": "Expansive Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/b7400aa45cceae6a049c654aaebaeefab01805ce27423d32142136a0ebb8fcbc.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU3RhbmRhcmRWZXJpc2l1bSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4ee9afb77c/StandardVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "expedition-logbook",
+      "name": "Expedition Logbook",
+      "category": "Expedition",
+      "icon_path": "icons/e2d041c8afddfcd98d72cf7128f6ec22d2e35545eb64c70e90dba3c55c637f1e.png",
+      "value_divine": 0.7263,
+      "value_exalted": 413.11943999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvbkxvZ2Jvb2s1Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/841a5e9622/ExpeditionLogbook5.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "faded-crisis-fragment",
+      "name": "Faded Crisis Fragment",
+      "category": "Fragments",
+      "icon_path": "icons/500ca439ddbcdc2ee6defb40c1d83c9ced08c54f642385506020ada00091b7a2.png",
+      "value_divine": 3.04,
+      "value_exalted": 1712.1280000000002,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUXVlc3RJdGVtcy9QaW5uYWNsZUtleTIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/5709c39ee7/PinnacleKey2.png",
+      "price_updated_at": "2026-11-24T11:00:25.165712+00:00"
+    },
+    {
+      "id": "farruls-rune-of-the-chase",
+      "name": "Farrul's Rune of the Chase",
+      "category": "Runes",
+      "icon_path": "icons/fb3e3200ca67ceb1b43b2c8142e7a5168b8f0aaa5e51351a1aafe0826beb8c8f.png",
+      "value_divine": 0.4571,
+      "value_exalted": 259.99848,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/5029b70d64/NewRune5.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "farruls-rune-of-the-hunt",
+      "name": "Farrul's Rune of the Hunt",
+      "category": "Runes",
+      "icon_path": "icons/8df90d986b774d1356592def57da192b9fb1d2c310e673222ab211cb68aa9828.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8040a2785b/NewRune9.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "fenumus-rune-of-agony",
+      "name": "Fenumus' Rune of Agony",
+      "category": "Runes",
+      "icon_path": "icons/4aedf1ce47a65f196cdf3a7886aa55b28a12c37beda767524e90494b2369c0bb.png",
+      "value_divine": 0.1424,
+      "value_exalted": 80.99712,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b8711ef6c2/NewRune3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "fenumus-rune-of-draining",
+      "name": "Fenumus' Rune of Draining",
+      "category": "Runes",
+      "icon_path": "icons/2e38ebd45b1f6395311780d2150a4ab9eea7a13e141d6623a3f49be4853a92ae.png",
+      "value_divine": 0.6529,
+      "value_exalted": 371.36951999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTE2Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/4753a65a2a/NewRune16.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "fenumus-rune-of-spinning",
+      "name": "Fenumus' Rune of Spinning",
+      "category": "Runes",
+      "icon_path": "icons/fa8503a9d049b96a5b56ab4f0454bbce9b89ebb082f250690f8734076da0d704.png",
+      "value_divine": 0.008897,
+      "value_exalted": 5.0606136,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTEzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d0e9100877/NewRune13.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "flesh-catalyst",
+      "name": "Flesh Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/8e0aac9a4bb9b6e6fd76d4d3fc6da25aa74640b21ed97127efedf65cc22664f4.png",
+      "value_divine": 0.0008991,
+      "value_exalted": 0.5114080799999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0TGlmZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/06ec489870/BreachCatalystLife.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "fox-idol",
+      "name": "Fox Idol",
+      "category": "Ritual",
+      "icon_path": "icons/bf36d2dd2e156bbfdbbdd69d1dc036be1bb5d358d92866ab1c5552159d08fd1c.png",
+      "value_divine": 3.67,
+      "value_exalted": 2087.4959999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZUZveCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9d48a79d56/AzmeriSocketableFox.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "fracturing-orb",
+      "name": "Fracturing Orb",
+      "category": "Currency",
+      "icon_path": "icons/4fe75a38e797ce90849b8638db47235e7464fc8c0d18ff2cd2e02101c8fa7891.png",
+      "value_divine": 6.36,
+      "value_exalted": 3617.5679999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRnJhY3R1cmluZ09yYiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8b85ed1dc2/FracturingOrb.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "gcp",
+      "name": "Gemcutter's Prism",
+      "category": "Currency",
+      "icon_path": "icons/3347d0bdd97e6df866abddb2c3de496bbf1ad77d74745b688e70bc73bba31d8c.png",
+      "value_divine": 0.032,
+      "value_exalted": 18.2016,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f4bace18d7/CurrencyGemQuality.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "glacial-rune",
+      "name": "Glacial Rune",
+      "category": "Runes",
+      "icon_path": "icons/7d70e512cbca90622d2dde561d0cef22f677b71f946c71856f6656c34cb5c98a.png",
+      "value_divine": 0.2847,
+      "value_exalted": 161.93735999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvQ29sZFJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/499bfe179a/ColdRune.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "gnawed-jawbone",
+      "name": "Gnawed Jawbone",
+      "category": "Abyss",
+      "icon_path": "icons/ea87b625ac4d70613f839aa3fea94bc7e4be9465fe193b6017d3c717e13db5a6.png",
+      "value_divine": 0.01406,
+      "value_exalted": 7.9973279999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvR25hd2VkSmF3Ym9uZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6d343a5e8d/GnawedJawbone.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-adept-rune",
+      "name": "Greater Adept Rune",
+      "category": "Runes",
+      "icon_path": "icons/a08128e3819b7eaea9a570de4b7724cf056ff700dcf85eee9cf85bbe4f174294.png",
+      "value_divine": 0.01602,
+      "value_exalted": 9.112176,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRGV4UnVuZVRpZXIzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/cf55763192/DexRuneTier3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-body-rune",
+      "name": "Greater Body Rune",
+      "category": "Runes",
+      "icon_path": "icons/a92461d22ee410b12a41fba0982981fb58d1fc141a3482be7f09ca799b839aa2.png",
+      "value_divine": 0.007118,
+      "value_exalted": 4.048718399999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlmZVJ1bmVUaWVyMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c553b97136/LifeRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-chaos-orb",
+      "name": "Greater Chaos Orb",
+      "category": "Currency",
+      "icon_path": "icons/83db0fceac8e85e95c1298e52ca42bb96038301f10566ce0f955b09dd2ac45e7.png",
+      "value_divine": 0.3812,
+      "value_exalted": 216.82655999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-desert-rune",
+      "name": "Greater Desert Rune",
+      "category": "Runes",
+      "icon_path": "icons/51d0955312116492f33089e130a0ee07e7bb68eb1346499711cec870ad1843e3.png",
+      "value_divine": 0.00258,
+      "value_exalted": 1.4675039999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRmlyZVJ1bmVUaWVyMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2c6986b94c/FireRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-abrasion",
+      "name": "Greater Essence of Abrasion",
+      "category": "Essences",
+      "icon_path": "icons/707ff047d987f46a103b1c4f5ed8e84a0244ed185b15dbafea2df5b02dca051f.png",
+      "value_divine": 0.02669,
+      "value_exalted": 15.181271999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyUGh5c2ljYWxFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a28c932def/GreaterPhysicalEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-command",
+      "name": "Greater Essence of Command",
+      "category": "Essences",
+      "icon_path": "icons/3e5a6b675987a17cf16b545d277f46be091ec9dcb0c0e831abf05eeeb2187fc8.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQWxseUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/55b6ba3361/GreaterAllyEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-electricity",
+      "name": "Greater Essence of Electricity",
+      "category": "Essences",
+      "icon_path": "icons/76a48c60fc94707c22998e73bab5d09dcd725a8560838c5c5918f5e52977efb2.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyTGlnaHRuaW5nRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c6df464bb9/GreaterLightningEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-enhancement",
+      "name": "Greater Essence of Enhancement",
+      "category": "Essences",
+      "icon_path": "icons/32ce95aeb69778655d08b3857611420f5025a4601bde91a186310d723f8d2a8b.png",
+      "value_divine": 0.04353,
+      "value_exalted": 24.759863999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyRGVmZW5jZXNFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a0ed2df82c/GreaterDefencesEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-grounding",
+      "name": "Greater Essence of Grounding",
+      "category": "Essences",
+      "icon_path": "icons/850597dd0a24cbaaeaacca6a9aaa0a4133f4988ff30693ad3e7885c3881403e1.png",
+      "value_divine": 0.02653,
+      "value_exalted": 14.997409,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "greater-essence-of-ice",
+      "name": "Greater Essence of Ice",
+      "category": "Essences",
+      "icon_path": "icons/a79c6d326e29456d92dd912f895efcb924ad01136bf38f322becf506e2bc8cb1.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ29sZEVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e5224bace0/GreaterColdEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-insulation",
+      "name": "Greater Essence of Insulation",
+      "category": "Essences",
+      "icon_path": "icons/6af092f4a823f91aa920ad49cc68174f44bee8377ec25de5da532cc7a004dfb7.png",
+      "value_divine": 0.1312,
+      "value_exalted": 74.16736,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "greater-essence-of-opulence",
+      "name": "Greater Essence of Opulence",
+      "category": "Essences",
+      "icon_path": "icons/4f9ef2596816d327036a6d6d32efee2c848fed8b83d64966785f3d5c9385f43c.png",
+      "value_divine": 0.08756,
+      "value_exalted": 49.497668,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "greater-essence-of-ruin",
+      "name": "Greater Essence of Ruin",
+      "category": "Essences",
+      "icon_path": "icons/54e1ab94dcb233574abb0f231845db6a65091827b5e9fc22929159aae7824ec3.png",
+      "value_divine": 0.01424,
+      "value_exalted": 8.099711999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ2hhb3NFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5c71ec7418/GreaterChaosEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-seeking",
+      "name": "Greater Essence of Seeking",
+      "category": "Essences",
+      "icon_path": "icons/6814ed49b543a59c5c1048d959d6756865ce4f39f2ddb534b5d982299b131ba4.png",
+      "value_divine": 0.06529,
+      "value_exalted": 37.136952,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ3JpdGljYWxFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/db4eadee00/GreaterCriticalEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-sorcery",
+      "name": "Greater Essence of Sorcery",
+      "category": "Essences",
+      "icon_path": "icons/5972580155f046b4e2e1e58555025a082a59306966d27b135cf8b3b5702be7b4.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ2FzdGVyRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/14b7e4c8ef/GreaterCasterEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-thawing",
+      "name": "Greater Essence of Thawing",
+      "category": "Essences",
+      "icon_path": "icons/240a50504c08bebc11c20994faa2b8a63f33dc84110fb946423734f349163b2d.png",
+      "value_divine": 0.03203,
+      "value_exalted": 18.218664,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQ29sZFJlc2lzdGFuY2VFc3NlbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/acdbacca0f/GreaterColdResistanceEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-the-body",
+      "name": "Greater Essence of the Body",
+      "category": "Essences",
+      "icon_path": "icons/c571e89eeb223d48fc523499350206e1e8a40197f774e9d7011b08c1914c30ad.png",
+      "value_divine": 0.0003559,
+      "value_exalted": 0.20243591999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyTGlmZUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8906b401fe/GreaterLifeEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-the-infinite",
+      "name": "Greater Essence of the Infinite",
+      "category": "Essences",
+      "icon_path": "icons/8fe6285580f54609de19663f16b5243d78499ff6abd6ecb213fa690b89ff415c.png",
+      "value_divine": 0.0001779,
+      "value_exalted": 0.10118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyQXR0cmlidXRlRXNzZW5jZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8a8cb823af/GreaterAttributeEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-essence-of-the-mind",
+      "name": "Greater Essence of the Mind",
+      "category": "Essences",
+      "icon_path": "icons/773df743b1ff1ff1ffcea3fb89fa7e2b36fdc26d5084814bde9a425e75214920.png",
+      "value_divine": 0.0001779,
+      "value_exalted": 0.10118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9HcmVhdGVyTWFuYUVzc2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f9e17e6d47/GreaterManaEssence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-exalted-orb",
+      "name": "Greater Exalted Orb",
+      "category": "Currency",
+      "icon_path": "icons/bad209a9d695fcc3b97c6ef5907d81b61233e22c69242d11b35f6294062cef51.png",
+      "value_divine": 0.02026,
+      "value_exalted": 11.523888,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-glacial-rune",
+      "name": "Greater Glacial Rune",
+      "category": "Runes",
+      "icon_path": "icons/e87fd86a9e96586bda7c40c03180edab8518c799a683fae51117568883f2e83a.png",
+      "value_divine": 0.006228,
+      "value_exalted": 3.5424863999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvQ29sZFJ1bmVUaWVyMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9770dc929d/ColdRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-inspiration-rune",
+      "name": "Greater Inspiration Rune",
+      "category": "Runes",
+      "icon_path": "icons/265f80b0ff61b70088ba9ab5c30483ac36312cb6ef570787b918348858b551e8.png",
+      "value_divine": 0.0007626,
+      "value_exalted": 0.43376687999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTWFuYVJlY292ZXJ5UnVuZVRpZXIyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9c6cc572d8/ManaRecoveryRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-iron-rune",
+      "name": "Greater Iron Rune",
+      "category": "Runes",
+      "icon_path": "icons/8b261db00753b161bfd467b718e959193530b8d6e5ddc65a6c96ed0073f318db.png",
+      "value_divine": 0.01779,
+      "value_exalted": 10.118952,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRW5oYW5jZVJ1bmVUaWVyMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/5fdc6a72ed/EnhanceRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-jewellers-orb",
+      "name": "Greater Jeweller's Orb",
+      "category": "Currency",
+      "icon_path": "icons/25658c1cb7719a735ec44fa1ee9bb88281b22b70b7a65a124bdfb9aa2a6d9287.png",
+      "value_divine": 0.0736,
+      "value_exalted": 41.863679999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7dd6ee75be/CurrencyRerollSocketNumbers02.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-mind-rune",
+      "name": "Greater Mind Rune",
+      "category": "Runes",
+      "icon_path": "icons/c80e8a05f3ef5a7eec80561c080bf2668be18aa2da2ff9d2cb4ca958ca71b984.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTWFuYVJ1bmVUaWVyMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/49619b701f/ManaRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-orb-of-augmentation",
+      "name": "Greater Orb of Augmentation",
+      "category": "Currency",
+      "icon_path": "icons/ed9a796a171750bec7641785ce631a3dcfbe5c3fc55e0e548fe030303b50a75e.png",
+      "value_divine": 0.002775,
+      "value_exalted": 1.5687075,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "greater-rebirth-rune",
+      "name": "Greater Rebirth Rune",
+      "category": "Runes",
+      "icon_path": "icons/18b4d8aea0bd2c0776f1992753cb135311ead66dcfcc27d21118fa1c3b92b937.png",
+      "value_divine": 0.004422,
+      "value_exalted": 2.4997565999999996,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "greater-regal-orb",
+      "name": "Greater Regal Orb",
+      "category": "Currency",
+      "icon_path": "icons/fcb53bd1e7c2fdb426baa35eef31c1c5af90e90bd6db299050a95008dc176664.png",
+      "value_divine": 0.04,
+      "value_exalted": 22.752,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlTWFnaWNUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e8fb148e80/CurrencyUpgradeMagicToRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-resolve-rune",
+      "name": "Greater Resolve Rune",
+      "category": "Runes",
+      "icon_path": "icons/433d0325ff8cc792948f8b10dcbd7fe1e9ce4abccd28baf349527699af93cc10.png",
+      "value_divine": 0.01779,
+      "value_exalted": 10.118952,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvSW50UnVuZVRpZXIzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/badef31810/IntRuneTier3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-robust-rune",
+      "name": "Greater Robust Rune",
+      "category": "Runes",
+      "icon_path": "icons/7a1fc2ac20d91209bbdc9bcbbe133134c6598c9fc94ca84a7c4e3912eab96789.png",
+      "value_divine": 0.01068,
+      "value_exalted": 6.074783999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvU3RyZW5ndGhSdW5lVGllcjMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/bb0d433340/StrengthRuneTier3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-rune-of-leadership",
+      "name": "Greater Rune of Leadership",
+      "category": "Runes",
+      "icon_path": "icons/a9d093a3f186d2940ec11232f50c4bd4d07ce191ca474ca2052da0efeb10f5dc.png",
+      "value_divine": 3.0,
+      "value_exalted": 1706.3999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZVNwZWNpYWwxIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/81a3fe75a5/LightningRuneSpecial1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-rune-of-nobility",
+      "name": "Greater Rune of Nobility",
+      "category": "Runes",
+      "icon_path": "icons/2a26c9bd9f18354324c79b833d1af26bd60daceb77e5a6ad9db56792438aa265.png",
+      "value_divine": 0.4,
+      "value_exalted": 226.12,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "greater-rune-of-tithing",
+      "name": "Greater Rune of Tithing",
+      "category": "Runes",
+      "icon_path": "icons/ad34888bd9810c3473e36e562faacbd9e8ef14c5cf27fc208daa843c359abd66.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZVNwZWNpYWwyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/369dd670ba/LightningRuneSpecial2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-storm-rune",
+      "name": "Greater Storm Rune",
+      "category": "Runes",
+      "icon_path": "icons/429f4c5048b849dbac508f6f1d6b9c8c831400bb463a830c0b4d2b8710f073a3.png",
+      "value_divine": 0.008008,
+      "value_exalted": 4.554950399999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZVRpZXIyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/47c9eb3f9e/LightningRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "greater-vision-rune",
+      "name": "Greater Vision Rune",
+      "category": "Runes",
+      "icon_path": "icons/9a3aec7cb3ee8b72617415398f8be8a5ef66baa4358a3fa69d181d87d3abaff4.png",
+      "value_divine": 0.007955,
+      "value_exalted": 4.524804,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvQWNjdXJhY3lSdW5lVGllcjIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/88ab9b96b4/AccuracyRuneTier2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "hayoxis-soul-core-of-heatproofing",
+      "name": "Hayoxi's Soul Core of Heatproofing",
+      "category": "Vaal",
+      "icon_path": "icons/65963c95fe20b2fce3e07735d5731022438cfe1e69eaeae26dac9eea49620cb5.png",
+      "value_divine": 0.1306,
+      "value_exalted": 74.28527999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlSWNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6d8455bff0/NewSoulCoreIce.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "hedgewitch-assandras-rune-of-wisdom",
+      "name": "Hedgewitch Assandra's Rune of Wisdom",
+      "category": "Runes",
+      "icon_path": "icons/74ac286f5a1650fd7c446a61d283620d07f48bafeddba53312fc7739bef58849.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ea21196cfb/NewRune1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "hinekoras-lock",
+      "name": "Hinekora's Lock",
+      "category": "Currency",
+      "icon_path": "icons/b7d7bbaab1af8a5bdf21359e606eee408eced0a5f9ea0efc6e3a44fbd5cfc8d1.png",
+      "value_divine": 2910.0,
+      "value_exalted": 1655207.9999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSGluZWtvcmFzTG9jayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/ab2163ae06/HinekorasLock.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-alira",
+      "name": "Idol of Alira",
+      "category": "Ritual",
+      "icon_path": "icons/a088bdae411424bb66a6d0995eb48dc63a0a844d99956dec8b1ab768acbf2374.png",
+      "value_divine": 0.2612,
+      "value_exalted": 148.57055999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvSWRvbG9BbGlyYSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e42de4138f/IdoloAlira.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-eeshta",
+      "name": "Idol of Eeshta",
+      "category": "Ritual",
+      "icon_path": "icons/27b8b8c3af03951884cd4cc55395c91ac0fcac105e736e1406fba55efd47568e.png",
+      "value_divine": 4.5,
+      "value_exalted": 2559.6,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZU93bFNwZWNpYWwiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8965465ce6/AzmeriSocketableOwlSpecial.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-egrin",
+      "name": "Idol of Egrin",
+      "category": "Ritual",
+      "icon_path": "icons/751d20d75e989eba7cf9210f571fde98b38e8ee59ac44b616fc2e53f64fb7210.png",
+      "value_divine": 2.0,
+      "value_exalted": 1130.6,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "idol-of-eramir",
+      "name": "Idol of Eramir",
+      "category": "Ritual",
+      "icon_path": "icons/c25607fbc85f9a4974627f1137b70c04b21e3d12c42a9ddda5c13fb7a76cfdcb.png",
+      "value_divine": 2.0,
+      "value_exalted": 1137.6,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvSWRvbG9mRXJhbWlyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/16c654b06e/IdolofEramir.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-greust",
+      "name": "Idol of Greust",
+      "category": "Ritual",
+      "icon_path": "icons/7d0dd1c5cc1111b99e07481aa75a7bd4bb26bdd847d4da9d29c8754b20736e6f.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvSWRvbG9mR3JldXN0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/04513fa428/IdolofGreust.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-grold",
+      "name": "Idol of Grold",
+      "category": "Ritual",
+      "icon_path": "icons/0d82ab53158c74610e811816cb5dd3d7c3e6a6dd062bee56c6df36590561d2a3.png",
+      "value_divine": 0.1306,
+      "value_exalted": 74.28527999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZUJlYXJTcGVjaWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/363a2de335/AzmeriSocketableBearSpecial.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-kraityn",
+      "name": "Idol of Kraityn",
+      "category": "Ritual",
+      "icon_path": "icons/9aa156bb6b730f54e3abf603e04f768795ce69429de30e354366b4ba918faf07.png",
+      "value_divine": 0.3333,
+      "value_exalted": 188.41448999999997,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "idol-of-maxarius",
+      "name": "Idol of Maxarius",
+      "category": "Ritual",
+      "icon_path": "icons/3a160cd3bd5c6f3fe75a83cc67c41e82b1feae184d904c6317f7ba51e04ff227.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZVN0YWdTcGVjaWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f012409342/AzmeriSocketableStagSpecial.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-oak",
+      "name": "Idol of Oak",
+      "category": "Ritual",
+      "icon_path": "icons/2b3e592cedf8f006cf6ab45f1de275749a7d01022930c8341ab6d2b33375026d.png",
+      "value_divine": 0.5224,
+      "value_exalted": 297.14111999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvSWRvbG9mT2FrIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/3b899a4269/IdolofOak.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-ralakesh",
+      "name": "Idol of Ralakesh",
+      "category": "Ritual",
+      "icon_path": "icons/b10d19b5fc7e6b9f6cde6d718a87d3ebea1c8873f3432f6062f23cc9c389b597.png",
+      "value_divine": 3.0,
+      "value_exalted": 1706.3999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZU1vbmtleVNwZWNpYWwiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8ffc9986a0/AzmeriSocketableMonkeySpecial.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-silk",
+      "name": "Idol of Silk",
+      "category": "Ritual",
+      "icon_path": "icons/3951c73d88bc6d913bedc172f52e3e42b1bc0673b0ec6c72220a1da00c80b4f1.png",
+      "value_divine": 0.2,
+      "value_exalted": 113.06,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "idol-of-sirrius",
+      "name": "Idol of Sirrius",
+      "category": "Ritual",
+      "icon_path": "icons/307f83011b4505bb4a38a5094b432c3ebe9c416c9e4c42a19a5bcf26a0d76f00.png",
+      "value_divine": 0.04449,
+      "value_exalted": 25.305912,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZVdvbGZTcGVjaWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/53db9f9ba3/AzmeriSocketableWolfSpecial.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-the-martyr",
+      "name": "Idol of the Martyr",
+      "category": "Ritual",
+      "icon_path": "icons/1f7fa1d63f59196caa9f07a4baa3b27b9faf922d80f44d2044c784871c1d32e3.png",
+      "value_divine": 0.2,
+      "value_exalted": 113.06,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "idol-of-the-pharisee",
+      "name": "Idol of the Pharisee",
+      "category": "Ritual",
+      "icon_path": "icons/b4b262dfe1d518117523eb9e9d656877d107d49b63e5f1f016d0c7c2ad0c70db.png",
+      "value_divine": 0.3333,
+      "value_exalted": 189.58103999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvUml0dWFsQ29ycnVwdGVkSWRvbDMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8555a2a109/RitualCorruptedIdol3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-the-sycophant",
+      "name": "Idol of the Sycophant",
+      "category": "Ritual",
+      "icon_path": "icons/ac04724cd48065cd81e3d15df20ee17388f4d753d93471e111138a2f03987dc0.png",
+      "value_divine": 0.6667,
+      "value_exalted": 376.88550999999995,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "idol-of-thruldana",
+      "name": "Idol of Thruldana",
+      "category": "Ritual",
+      "icon_path": "icons/ce57e5d8f2d791f96c8f6b6e2822ab15b3cafa687b31f0c3cfbf53ad5f072e1f.png",
+      "value_divine": 2.0,
+      "value_exalted": 1137.6,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZVNuYWtlU3BlY2lhbCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f44ebc01aa/AzmeriSocketableSnakeSpecial.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "idol-of-yeena",
+      "name": "Idol of Yeena",
+      "category": "Ritual",
+      "icon_path": "icons/4d81b750f16947b4fedc1da5fd0d06fe242e58e3cafcc444ccffa3651b7b94d2.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvSWRvbG9mWWVlbmEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f9671c2da7/IdolofYeena.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "iron-rune",
+      "name": "Iron Rune",
+      "category": "Runes",
+      "icon_path": "icons/612c97ec29308b392aa3f83eabecdda88a1fd22e97b853f901caf9bf1c0a1d71.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRW5oYW5jZVJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cfeb426ee0/EnhanceRune.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "jiquanis-soul-core-of-malediction",
+      "name": "Jiquani's Soul Core of Malediction",
+      "category": "Vaal",
+      "icon_path": "icons/b35471bf330b470eb98c64d7cac481fde6f267dbfb55a8c924f435c7ecacbaed.png",
+      "value_divine": 0.1306,
+      "value_exalted": 74.28527999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1JhcmVTb3VsQ29yZUN1cnNlcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1c32444d33/RareSoulCoreCurses.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "jiquanis-soul-core-of-quaking",
+      "name": "Jiquani's Soul Core of Quaking",
+      "category": "Vaal",
+      "icon_path": "icons/74b8ca53974a1d0de18bcf2ee40a18f3cb83a69913d45965449941d9b25d014f.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1JhcmVTb3VsQ29yZVNsYW1zIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/69ad233e77/RareSoulCoreSlams.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "jiquanis-soul-core-of-rallying",
+      "name": "Jiquani's Soul Core of Rallying",
+      "category": "Vaal",
+      "icon_path": "icons/b6a6b7d56f2d40043fc586af92d0dc7b7a6b62ef741335d13afe834557e402be.png",
+      "value_divine": 2.0,
+      "value_exalted": 1130.6,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "jiquanis-soul-core-of-rippling",
+      "name": "Jiquani's Soul Core of Rippling",
+      "category": "Vaal",
+      "icon_path": "icons/2ebe9c88ce9d3fed30eaafca866830436d90104906072bf038d762250f0271e8.png",
+      "value_divine": 4.0,
+      "value_exalted": 2261.2,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "jiquanis-soul-core-of-severing",
+      "name": "Jiquani's Soul Core of Severing",
+      "category": "Vaal",
+      "icon_path": "icons/13e72a1885a240ab4cc45619bdd0d422d428a8a81fd3a8d0b918351814e98147.png",
+      "value_divine": 3.0,
+      "value_exalted": 1695.8999999999999,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "jiquanis-soul-core-of-squalls",
+      "name": "Jiquani's Soul Core of Squalls",
+      "category": "Vaal",
+      "icon_path": "icons/5d4651d9c411c471e7ca0a1e8e15c4c25be8e1384843cb119a23f59e717473cd.png",
+      "value_divine": 4.0,
+      "value_exalted": 2261.2,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "kamasas-orb-of-sacrifice",
+      "name": "Kamasa's Orb of Sacrifice",
+      "category": "Vaal",
+      "icon_path": "icons/bf5b56ba823aa6a266c4e123f07ae57f1c4908b4c33bff627f123d9e229c0a0c.png",
+      "value_divine": 3.71,
+      "value_exalted": 2110.2479999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkNvcnJ1cHRpb25PcmIzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/00e0cd1060/IncursionCorruptionOrb3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "kolrs-hunt",
+      "name": "Kolr's Hunt",
+      "category": "Runes",
+      "icon_path": "icons/ab2b133e289e76b562c8ffd7a3f4dc6092dd817ae5f4133aa0b6f10d851eb14e.png",
+      "value_divine": 0.75,
+      "value_exalted": 426.59999999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lRGV4Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/27b68d6b1e/GameWarpRuneDex.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "kopecs-orb-of-sacrifice",
+      "name": "Kopec's Orb of Sacrifice",
+      "category": "Vaal",
+      "icon_path": "icons/e64cfeb30eea41325178a74bc479116e059e4157191d6e3ebb0d8a49b1bdaa24.png",
+      "value_divine": 2.0,
+      "value_exalted": 1137.6,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkNvcnJ1cHRpb25PcmIyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/911b28ea18/IncursionCorruptionOrb2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lady-hestras-rune-of-winter",
+      "name": "Lady Hestra's Rune of Winter",
+      "category": "Runes",
+      "icon_path": "icons/cbe894872e000b8ec3e0a91a2db0a59a976f650b0b37d8de20f9356bb74bfb8f.png",
+      "value_divine": 0.008897,
+      "value_exalted": 5.0606136,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTE4Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/709f1d7a0e/NewRune18.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-desert-rune",
+      "name": "Lesser Desert Rune",
+      "category": "Runes",
+      "icon_path": "icons/6e26a021d4d69ba843c755d59b5c94f49e3da4f7ab1624750ac4cadb35c3da83.png",
+      "value_divine": 0.01769,
+      "value_exalted": 10.000157,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "lesser-essence-of-haste",
+      "name": "Lesser Essence of Haste",
+      "category": "Essences",
+      "icon_path": "icons/bba67014ca2d05eb5e0962950a7631de7160be9f2b742cc9b9ea4b51eef5f8aa.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9TcGVlZEVzc2VuY2VMZXNzZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e01693a14c/SpeedEssenceLesser.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-essence-of-insulation",
+      "name": "Lesser Essence of Insulation",
+      "category": "Essences",
+      "icon_path": "icons/284873340dccb83fed976be45ac493214df64255322fa6fceb0a2075067a746a.png",
+      "value_divine": 0.05872,
+      "value_exalted": 33.399936,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9GaXJlUmVzaXN0YW5jZUVzc2VuY2VMZXNzZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/82eb38b617/FireResistanceEssenceLesser.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-essence-of-seeking",
+      "name": "Lesser Essence of Seeking",
+      "category": "Essences",
+      "icon_path": "icons/04ffb278fb3b75c210b6a1f08894443bf14b25ef40bdcbb4cd98862447736adb.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Dcml0aWNhbEVzc2VuY2VMZXNzZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/beef996420/CriticalEssenceLesser.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-essence-of-sorcery",
+      "name": "Lesser Essence of Sorcery",
+      "category": "Essences",
+      "icon_path": "icons/ae7e15fa4151d94fae77a01e7142fdf069c01bbe466ff8c18ed1a0d55cd8aa3a.png",
+      "value_divine": 0.0008897,
+      "value_exalted": 0.5060613599999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9DYXN0ZXJFc3NlbmNlTGVzc2VyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/8b5c055fc7/CasterEssenceLesser.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-essence-of-thawing",
+      "name": "Lesser Essence of Thawing",
+      "category": "Essences",
+      "icon_path": "icons/2ee049f7e0f9ccf354421ac87e6e5af36dbcab3125050bfed6115c063ccdb85a.png",
+      "value_divine": 0.2491,
+      "value_exalted": 141.68807999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db2xkUmVzaXN0YW5jZUVzc2VuY2VMZXNzZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/5d324717c4/ColdResistanceEssenceLesser.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-essence-of-the-infinite",
+      "name": "Lesser Essence of the Infinite",
+      "category": "Essences",
+      "icon_path": "icons/3dff5ef01780e441e52a016a62b33aa24abb9f742ad52c4a7d303cbc95015869.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9BdHRyaWJ1dGVFc3NlbmNlTGVzc2VyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6110d3af93/AttributeEssenceLesser.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-iron-rune",
+      "name": "Lesser Iron Rune",
+      "category": "Runes",
+      "icon_path": "icons/0f0913c569fc37865b3ef274884cab07107e686db833d02139e1272a6964169b.png",
+      "value_divine": 0.2224,
+      "value_exalted": 126.50111999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRW5oYW5jZVJ1bmVUaWVyMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/719e7a07b9/EnhanceRuneTier1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-jewellers-orb",
+      "name": "Lesser Jeweller's Orb",
+      "category": "Currency",
+      "icon_path": "icons/27d0f3ff86991f881f80cdb45975f05971a46baf1db14e0b4873a389894a02d2.png",
+      "value_divine": 0.002649,
+      "value_exalted": 1.5067511999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b0b9a43ed8/CurrencyRerollSocketNumbers01.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-stone-rune",
+      "name": "Lesser Stone Rune",
+      "category": "Runes",
+      "icon_path": "icons/0faad82a17db790616bb8cddf57cd854ffe74d83bb1dc6f166eaff95fe697c19.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvU3R1blJ1bmVUaWVyMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/904db23238/StunRuneTier1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-storm-rune",
+      "name": "Lesser Storm Rune",
+      "category": "Runes",
+      "icon_path": "icons/48d2fcee51d4741e2213eef11ccda108cedad0bf6bcf49a8d34486e796600ca5.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZVRpZXIxIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c84f26f318/LightningRuneTier1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "lesser-vision-rune",
+      "name": "Lesser Vision Rune",
+      "category": "Runes",
+      "icon_path": "icons/ab6d421c1c665c6ac6cbd99a4c4664003c2aedc2df82be235294263048cdc6a8.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvQWNjdXJhY3lSdW5lVGllcjEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2a3b508ed5/AccuracyRuneTier1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "liquid-despair",
+      "name": "Liquid Despair",
+      "category": "Delirium",
+      "icon_path": "icons/8c1669923085d79039159c7bbae36472a08ee38db1d67c8ba7206a317600880d.png",
+      "value_divine": 0.2,
+      "value_exalted": 113.75999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRGVzcGFpciIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c676bf7dae/DistilledDespair.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "liquid-disgust",
+      "name": "Liquid Disgust",
+      "category": "Delirium",
+      "icon_path": "icons/3ac0c1fcd416b548ea51901a64127596ad24d9355bc13d314c9e9d33522e988c.png",
+      "value_divine": 0.01705,
+      "value_exalted": 9.698039999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRGlzZ3VzdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f462426de0/DistilledDisgust.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "liquid-envy",
+      "name": "Liquid Envy",
+      "category": "Delirium",
+      "icon_path": "icons/7ab0c1093bcbb1840131bca31347d9e91262c5e87e958a8b8ceb9d8c4840c772.png",
+      "value_divine": 0.008897,
+      "value_exalted": 5.0606136,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkRW52eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/abf219916e/DistilledEnvy.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "liquid-paranoia",
+      "name": "Liquid Paranoia",
+      "category": "Delirium",
+      "icon_path": "icons/ea483bac5f3a86675eba96631f42693dacd79b099d99d5289d9363d15a762d34.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkUGFyYW5vaWEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/279e807e8f/DistilledParanoia.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "liquid-verisium",
+      "name": "Liquid Verisium",
+      "category": "Verisium",
+      "icon_path": "icons/5aba82563dd0b1e3edde1977e785e29e8f51a044cd23b98c0aaef7540af19c9d.png",
+      "value_divine": 0.03772,
+      "value_exalted": 21.455135999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvTGlxdWlkTWV0YWxWZXJpc2l1bSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/af9a074e38/LiquidMetalVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "masterwork-rune",
+      "name": "Masterwork Rune",
+      "category": "Runes",
+      "icon_path": "icons/0dae86ebc73f9f7b926260a655941f02416e3bce61c59eb508f149758f396924.png",
+      "value_divine": 0.7115,
+      "value_exalted": 404.7012,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvVXBncmFkZVJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3f224b0821/UpgradeRune.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "medveds-crest-of-the-circle",
+      "name": "Medved's Crest of the Circle",
+      "category": "Verisium",
+      "icon_path": "icons/afee262310b115e32008c2fda60747faa28571a54c90c04898eb85aa96bfc986.png",
+      "value_divine": 0.000879,
+      "value_exalted": 0.49997519999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvVWh0cmVkQ3Jlc3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/273a9b8731/UhtredCrest.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "medveds-saga",
+      "name": "Medved's Saga",
+      "category": "Expedition",
+      "icon_path": "icons/28bc9d5c6db5afb0db7a65ba6a971193e8d4e3969109f389de5be9a1eec56f36.png",
+      "value_divine": 0.1538,
+      "value_exalted": 87.48143999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU3BlY2lhbEV4cGVkaXRpb25QYWdlMyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9eb5b576fc/SpecialExpeditionPage3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "medveds-tending",
+      "name": "Medved's Tending",
+      "category": "Runes",
+      "icon_path": "icons/b52f9efc902e8b45187509502a176ed8a09c84bab3fcb7a7fdc6e5ea25c90c9b.png",
+      "value_divine": 1.31,
+      "value_exalted": 740.543,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "mirror",
+      "name": "Mirror of Kalandra",
+      "category": "Currency",
+      "icon_path": "icons/00154761637ca746c354a6d9cfbf1da1a92e79afa6bb127bb8a1c434e9c73170.png",
+      "value_divine": 5510.0,
+      "value_exalted": 3134087.9999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "mystic-alloy",
+      "name": "Mystic Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/3e322343730eb94c1188794b2e6e106ecc0e2363259d6a0d6f198edc34bad89b.png",
+      "value_divine": 0.1518,
+      "value_exalted": 86.34383999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQ2VsZXN0aWFsVmVyaXNpdW0iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1478b03254/CelestialVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "necrotic-catalyst",
+      "name": "Necrotic Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/71907e8b404e400dc1ae95b7f15a2211adaa7761b4731361173a189c4c0bfa09.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0TmVjcm90aWMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/5e20b43820/BreachCatalystNecrotic.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "neural-catalyst",
+      "name": "Neural Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/ebcefd3119bcfc2f1b7cf3712577eb77fcd1718f814146aa033886b76ca36809.png",
+      "value_divine": 0.03704,
+      "value_exalted": 21.068351999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0TWFuYSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/61d3a7a832/BreachCatalystMana.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "olroths-crest-of-the-sun",
+      "name": "Olroth's Crest of the Sun",
+      "category": "Verisium",
+      "icon_path": "icons/a26874c75024c28782483bfdd5ba4b3cf61f4f3f699cdbaa081a6ece49f87764.png",
+      "value_divine": 0.7948,
+      "value_exalted": 452.08223999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvT2xyb3RoQ3Jlc3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7af5ff0fcb/OlrothCrest.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "olroths-saga",
+      "name": "Olroth's Saga",
+      "category": "Expedition",
+      "icon_path": "icons/786c1bf26be29f35bb0b9e35c12eb72a0b97abb18266eb34642d94a8c7536dd8.png",
+      "value_divine": 0.2778,
+      "value_exalted": 158.01263999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU3BlY2lhbEV4cGVkaXRpb25QYWdlMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e4b423d772/SpecialExpeditionPage1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-abyssal-echoes",
+      "name": "Omen of Abyssal Echoes",
+      "category": "Ritual",
+      "icon_path": "icons/1ed6fa3bb838692b0f6e9a30b475aca30d548209a79089c90661e977dd30bd00.png",
+      "value_divine": 0.07975,
+      "value_exalted": 45.361799999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQWJ5c3NSZXJvbGxPcHRpb25zIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9690f99016/OmenOnAbyssRerollOptions.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-amelioration",
+      "name": "Omen of Amelioration",
+      "category": "Ritual",
+      "icon_path": "icons/73a1b5c362c11635aceff1eca41a208592134b301baf2a36ab8c4baa0510c370.png",
+      "value_divine": 0.1301,
+      "value_exalted": 74.00088,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzQmx1ZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b5ee965352/VoodooOmens3Blue.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-bartering",
+      "name": "Omen of Bartering",
+      "category": "Ritual",
+      "icon_path": "icons/fe7a41af636aa207bc18c7e63576ebd6439fc119e8ac2bc34141b0bab11f0d3c.png",
+      "value_divine": 0.1141,
+      "value_exalted": 64.90007999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lblNlbGxWZW5kb3JSYW5kb21pc2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/12ef99da8b/OmenSellVendorRandomise.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-catalysing-exaltation",
+      "name": "Omen of Catalysing Exaltation",
+      "category": "Ritual",
+      "icon_path": "icons/0ce64a63bac9ed16e26f171a05166ec39bd06e206406107987c32432b0d4f729.png",
+      "value_divine": 0.1304,
+      "value_exalted": 74.17151999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uRXhhbHRDb25zdW1lUXVhbGl0eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/ca4d0db767/OmenOnExaltConsumeQuality.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-chance",
+      "name": "Omen of Chance",
+      "category": "Ritual",
+      "icon_path": "icons/b4602c99c71a92f1ee8113fdfb3a6b902579fdcd6648ca1b0ace8ac0b5ccd606.png",
+      "value_divine": 7.83,
+      "value_exalted": 4453.704,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQ2hhbmNlTm90RGVzdHJveSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/461b794959/OmenOnChanceNotDestroy.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-chaotic-effectiveness",
+      "name": "Omen of Chaotic Effectiveness",
+      "category": "Ritual",
+      "icon_path": "icons/72296cd4b78027f4e990c2c40fc736dd5cb3217f756cdda0d370fcb4a9ba9db1.png",
+      "value_divine": 0.06944,
+      "value_exalted": 39.497471999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQ2hhb3NNYXBNb25zdGVyRWZmZWN0aXZlbmVzcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1dc9f3dea9/OmenOnChaosMapMonsterEffectiveness.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-chaotic-monsters",
+      "name": "Omen of Chaotic Monsters",
+      "category": "Ritual",
+      "icon_path": "icons/2eb5efdbda3a2e48dd07e8aa28317c550ef66f40b30ded6dfed6436d18c78d8e.png",
+      "value_divine": 0.1447,
+      "value_exalted": 82.30536,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQ2hhb3NNYXBJdGVtUXVhbnRpdHkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/dcd21d0252/OmenOnChaosMapItemQuantity.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-chaotic-quantity",
+      "name": "Omen of Chaotic Quantity",
+      "category": "Ritual",
+      "icon_path": "icons/d76f9ab1ba5b3823ec54fafce73505a3f23400a5245a4ddd80776a2a440be5f4.png",
+      "value_divine": 0.1567,
+      "value_exalted": 89.13096,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQ2hhb3NNYXBQYWNrU2l6ZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9ea6c86009/OmenOnChaosMapPackSize.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-chaotic-rarity",
+      "name": "Omen of Chaotic Rarity",
+      "category": "Ritual",
+      "icon_path": "icons/cc8c50c76de21096c5d99da6f8b0ec764b598c527cc97bb97c5320e66787051b.png",
+      "value_divine": 0.2212,
+      "value_exalted": 125.81855999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQ2hhb3NNYXBJdGVtUmFyaXR5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/e7d9f8657d/OmenOnChaosMapItemRarity.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-dextral-annulment",
+      "name": "Omen of Dextral Annulment",
+      "category": "Ritual",
+      "icon_path": "icons/574d53b9be6c25cfd0f0239ededf5d3ed0eaca16380b7da95891df5cc98561fa.png",
+      "value_divine": 8.41,
+      "value_exalted": 4783.607999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzUHVycGxlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d901658529/VoodooOmens3Purple.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-dextral-crystallisation",
+      "name": "Omen of Dextral Crystallisation",
+      "category": "Ritual",
+      "icon_path": "icons/687d7803db1f8001d02c82787ee6ed069e71e54cee916dbbe0fa469942abb0ed.png",
+      "value_divine": 0.3333,
+      "value_exalted": 189.58103999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uUGVyZmVjdEVzc2VuY2VTdWZmaXgiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7ec019819e/OmenOnPerfectEssenceSuffix.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-dextral-erasure",
+      "name": "Omen of Dextral Erasure",
+      "category": "Ritual",
+      "icon_path": "icons/0889c9a73f61a787d6c74d514d2ef27df77fc388a17b8cb8a398a64c4c50faa9.png",
+      "value_divine": 12.44,
+      "value_exalted": 7075.871999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6e2bb52963/VoodooOmens3Dark.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-dextral-exaltation",
+      "name": "Omen of Dextral Exaltation",
+      "category": "Ritual",
+      "icon_path": "icons/a627277e1f608d9abc6bbb1b996de8f77a2ed7bce676d49ee23b19055e96f9ec.png",
+      "value_divine": 0.03448,
+      "value_exalted": 19.612223999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMzWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ed7cf06fa4/VoodooOmens3Yellow.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-dextral-necromancy",
+      "name": "Omen of Dextral Necromancy",
+      "category": "Ritual",
+      "icon_path": "icons/7da7f466ba3b73e0686c1dfb9aec197e95d28635b340b3bbe92e83ca2f99ec11.png",
+      "value_divine": 0.007618,
+      "value_exalted": 4.333118399999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQWJ5c3NBZGRTdWZmaXhlcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/93e1dd20ce/OmenOnAbyssAddSuffixes.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-gambling",
+      "name": "Omen of Gambling",
+      "category": "Ritual",
+      "icon_path": "icons/3d7acc2b6de9817a445bf5abbc759d0038ff3b11e48dd9bca3c60c6a0c9462b9.png",
+      "value_divine": 0.0001758,
+      "value_exalted": 0.09999504,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbkdhbWJsZU5vR29sZENvc3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/90225aff24/OmenGambleNoGoldCost.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-greater-exaltation",
+      "name": "Omen of Greater Exaltation",
+      "category": "Ritual",
+      "icon_path": "icons/57ab43ba06ff2009cb53437232ecd32cdd83b99f59d507bcd527a37708494fc0.png",
+      "value_divine": 0.02205,
+      "value_exalted": 12.542039999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMxWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/22d9b6478d/VoodooOmens1Yellow.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-light",
+      "name": "Omen of Light",
+      "category": "Ritual",
+      "icon_path": "icons/a243bc6186d8d6651afb1fe7d81f832c448c3353fdb260466f473dcfd5397f93.png",
+      "value_divine": 7.67,
+      "value_exalted": 4362.696,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQW5udWxSZW1vdmVBYnlzc01vZCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/eb39bcb3d7/OmenOnAnnulRemoveAbyssMod.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-putrefaction",
+      "name": "Omen of Putrefaction",
+      "category": "Ritual",
+      "icon_path": "icons/bfec29b4cd54b2bc724ccbe5906ccd3af7f9ccec3a55ab82417ff18039e9bccb.png",
+      "value_divine": 1.758e-05,
+      "value_exalted": 0.009999504,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQWJ5c3NWZWlsQWxsQW5kQ29ycnVwdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8c706ec466/OmenOnAbyssVeilAllAndCorrupt.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-refreshment",
+      "name": "Omen of Refreshment",
+      "category": "Ritual",
+      "icon_path": "icons/1d31a89973693dc443ded84444c58a02f3197d465b5a8595d770d0c077ad707c.png",
+      "value_divine": 0.02625,
+      "value_exalted": 14.839124999999997,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "omen-of-resurgence",
+      "name": "Omen of Resurgence",
+      "category": "Ritual",
+      "icon_path": "icons/bc0529f760b2e9737398eff88769cedea53556523232242af82ebe6feb914758.png",
+      "value_divine": 0.02153,
+      "value_exalted": 12.246264,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyQmx1ZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/044d5086da/VoodooOmens2Blue.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-sanctification",
+      "name": "Omen of Sanctification",
+      "category": "Ritual",
+      "icon_path": "icons/7142c1df0f3f3bd250c386fff0d5e7df1605971fa57070e73c9fff69088addee.png",
+      "value_divine": 1.8,
+      "value_exalted": 1023.8399999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uRGl2aW5lU2FuY3RpZnkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/895416b2b9/OmenOnDivineSanctify.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-sinistral-annulment",
+      "name": "Omen of Sinistral Annulment",
+      "category": "Ritual",
+      "icon_path": "icons/23fbfca1a89f61bf097cd7d5130de17ef8d43e0f02b53e590eed183137bb34b1.png",
+      "value_divine": 21.17,
+      "value_exalted": 12041.496,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyUHVycGxlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b9eaf38592/VoodooOmens2Purple.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-sinistral-crystallisation",
+      "name": "Omen of Sinistral Crystallisation",
+      "category": "Ritual",
+      "icon_path": "icons/fc4e88b1c33f52d73efa74e9ee2811ce8b1b76860043ee2e4b43e4507f9f737e.png",
+      "value_divine": 0.2727,
+      "value_exalted": 155.11175999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uUGVyZmVjdEVzc2VuY2VQcmVmaXgiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/75263d6201/OmenOnPerfectEssencePrefix.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-sinistral-erasure",
+      "name": "Omen of Sinistral Erasure",
+      "category": "Ritual",
+      "icon_path": "icons/50ad062b02bd4036ea960c2ded45327ce776269b6e891e387f6a49e4fc435665.png",
+      "value_divine": 33.1,
+      "value_exalted": 18827.28,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0cfa6959be/VoodooOmens2Dark.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-sinistral-exaltation",
+      "name": "Omen of Sinistral Exaltation",
+      "category": "Ritual",
+      "icon_path": "icons/54908760ad6656ba5943a633d21def1b3cbae924a8dd5255da6a88fe830465e7.png",
+      "value_divine": 0.075,
+      "value_exalted": 42.66,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMyWWVsbG93Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6d316b47ee/VoodooOmens2Yellow.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-sinistral-necromancy",
+      "name": "Omen of Sinistral Necromancy",
+      "category": "Ritual",
+      "icon_path": "icons/8fe12f781377315cfb5e7d3639e80d8a405a8f02851ae02248c29e2e094de1dd.png",
+      "value_divine": 0.02649,
+      "value_exalted": 15.067511999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQWJ5c3NBZGRQcmVmaXhlcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1c0a646414/OmenOnAbyssAddPrefixes.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-the-ancients",
+      "name": "Omen of the Ancients",
+      "category": "Ritual",
+      "icon_path": "icons/18bd68ceedd8507072d5f0573cf771ae715d99bf2471835a9b3535d442d9a6e0.png",
+      "value_divine": 0.1562,
+      "value_exalted": 88.84656,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQ2hhbmNlQW5jaWVudE9yYiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6392c12c6d/OmenOnChanceAncientOrb.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-the-blackblooded",
+      "name": "Omen of the Blackblooded",
+      "category": "Ritual",
+      "icon_path": "icons/2e2204934e87bf30746556721be279fd7d12dfd6870465c5e966858469ecb610.png",
+      "value_divine": 0.001758,
+      "value_exalted": 0.9999503999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uQWJ5c3NHdWFyZW50ZWVkTGljaFR5cGVNb2QzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/7fe7335409/OmenOnAbyssGuarenteedLichTypeMod3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-the-blessed",
+      "name": "Omen of the Blessed",
+      "category": "Ritual",
+      "icon_path": "icons/c70cef542a6b03dba624fb62da8b81ad27982de20c6fec366add5f0c4ff89e9f.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvT21lbk9uRGl2aW5lUmVyb2xsSW1wbGljaXRzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d910191d85/OmenOnDivineRerollImplicits.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-the-hunt",
+      "name": "Omen of the Hunt",
+      "category": "Ritual",
+      "icon_path": "icons/d8e13b3da8e2e77140fd8f9357af4d9f86903596289962d4b3e14b74ea5de270.png",
+      "value_divine": 14.0,
+      "value_exalted": 7963.199999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnM0R3JlZW4iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/4800eedd0e/VoodooOmens4Green.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "omen-of-the-liege",
+      "name": "Omen of the Liege",
+      "category": "Ritual",
+      "icon_path": "icons/1d16a74149d04df9c6298f26c0ee9e35dd869fcca8d8102b7d40c39e7a87e5dd.png",
+      "value_divine": 0.0003538,
+      "value_exalted": 0.20000313999999997,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "omen-of-the-sovereign",
+      "name": "Omen of the Sovereign",
+      "category": "Ritual",
+      "icon_path": "icons/743f2f0a9b3345f3762bf5605938655c4442f1ecbab58528d76b2723774bce0e.png",
+      "value_divine": 8.423e-05,
+      "value_exalted": 0.04761521899999999,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "omen-of-whittling",
+      "name": "Omen of Whittling",
+      "category": "Ritual",
+      "icon_path": "icons/3b79cf36f94e846a72e5e23c513f9ef77473725ee943cd6131ef8bf699b3d916.png",
+      "value_divine": 14.93,
+      "value_exalted": 8492.184,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT21lbnMvVm9vZG9vT21lbnMxRGFyayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2dea0999d5/VoodooOmens1Dark.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "orb-of-extraction",
+      "name": "Orb of Extraction",
+      "category": "Vaal",
+      "icon_path": "icons/948322ed30c1fdce3ec34bd689f4604de920e9580fe60309d8f5526c46d9fde3.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvblNvY2tldGFibGVFeHRyYWN0b3JDdXJyZW5jeSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/dae9dfbb5e/IncursionSocketableExtractorCurrency.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "owl-idol",
+      "name": "Owl Idol",
+      "category": "Ritual",
+      "icon_path": "icons/da1d3b7de3e5c4eb7f6d713165312f6597d65aa3b856f292007924f2afc6620e.png",
+      "value_divine": 0.25,
+      "value_exalted": 141.325,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "ox-idol",
+      "name": "Ox Idol",
+      "category": "Ritual",
+      "icon_path": "icons/ac6798dc772886b952b9d2983b19a5dd43e20b94d08eb6cfb9d1e046419abdf3.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZU94Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5ebdb092f5/AzmeriSocketableOx.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "passion-of-aldur",
+      "name": "Passion of Aldur",
+      "category": "Runes",
+      "icon_path": "icons/e14868d2c8332ddbe6d2c5c9f7a87c3c7fb28ce3769a69f11b9a3e75ff5fcab5.png",
+      "value_divine": 0.03538,
+      "value_exalted": 20.000314,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-adept-rune",
+      "name": "Perfect Adept Rune",
+      "category": "Runes",
+      "icon_path": "icons/501ea2dd898d0970e23f904121a9bca289f8dc7fc6a110716f4ae7eb6c4071b3.png",
+      "value_divine": 5.0,
+      "value_exalted": 2826.5,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-body-rune",
+      "name": "Perfect Body Rune",
+      "category": "Runes",
+      "icon_path": "icons/728566864bd8e0ff75900b1dad6de45c90cd7f5438ddb950301d508d1e2e6f90.png",
+      "value_divine": 5.0,
+      "value_exalted": 2826.5,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-chaos-orb",
+      "name": "Perfect Chaos Orb",
+      "category": "Currency",
+      "icon_path": "icons/c06d4676974fa0983d0f582cfc5347487f49eab5660875fbc71972185d0d4cd8.png",
+      "value_divine": 6.1,
+      "value_exalted": 3469.6799999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-desert-rune",
+      "name": "Perfect Desert Rune",
+      "category": "Runes",
+      "icon_path": "icons/87a4b66332aa6767f026e93875095e5bb289353a64ae3fa2087753addf0683a9.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVGaXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b398960637/PerfectRuneFire.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-abrasion",
+      "name": "Perfect Essence of Abrasion",
+      "category": "Essences",
+      "icon_path": "icons/c6424627cb905939c4ca447da51ecdf9c713b74f1ccb2abc8f198e18d6970341.png",
+      "value_divine": 0.3,
+      "value_exalted": 170.64,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9QaHlzaWNhbEVzc2VuY2VQZXJmZWN0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9690e5eb39/PhysicalEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-battle",
+      "name": "Perfect Essence of Battle",
+      "category": "Essences",
+      "icon_path": "icons/06f4aa5d2b194f9aaed97bd99a7a5c3e1ff0c85d7d82355e135c40a9ca737a49.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9BdHRhY2tFc3NlbmNlUGVyZmVjdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4e86ee5d8d/AttackEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-electricity",
+      "name": "Perfect Essence of Electricity",
+      "category": "Essences",
+      "icon_path": "icons/50a693892831bcaa7611b79c86e3a72d6854cd1cb35b85583fd0df284d4eeedc.png",
+      "value_divine": 0.01769,
+      "value_exalted": 10.000157,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-essence-of-enhancement",
+      "name": "Perfect Essence of Enhancement",
+      "category": "Essences",
+      "icon_path": "icons/bf7ed02591bfb81feb5407719bfa06ac4f76cfb99c1021e320c719d49bf82d14.png",
+      "value_divine": 0.05534,
+      "value_exalted": 31.477392,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9EZWZlbmNlc0Vzc2VuY2VQZXJmZWN0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/dd5b00f215/DefencesEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-flames",
+      "name": "Perfect Essence of Flames",
+      "category": "Essences",
+      "icon_path": "icons/f5876a1d4a716f47e01bf8b6aa604a18b46ff94661d4c739f2a189ca10ce7f39.png",
+      "value_divine": 0.02669,
+      "value_exalted": 15.181271999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9GaXJlRXNzZW5jZVBlcmZlY3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/d5669e7c9c/FireEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-ice",
+      "name": "Perfect Essence of Ice",
+      "category": "Essences",
+      "icon_path": "icons/46a8f3f22b0c198aec0749b86f51f1492752a80266c425e08b84005cdf112758.png",
+      "value_divine": 0.03559,
+      "value_exalted": 20.243591999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db2xkRXNzZW5jZVBlcmZlY3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f4d0008973/ColdEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-insulation",
+      "name": "Perfect Essence of Insulation",
+      "category": "Essences",
+      "icon_path": "icons/d9643b0686c4edab003a701d85706f6ac6ef16ef1606ba68bc2f77c4aef3b51d.png",
+      "value_divine": 0.007118,
+      "value_exalted": 4.048718399999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9GaXJlUmVzaXN0YW5jZUVzc2VuY2VQZXJmZWN0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/133d10b42e/FireResistanceEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-opulence",
+      "name": "Perfect Essence of Opulence",
+      "category": "Essences",
+      "icon_path": "icons/d4681828c1002fc6ddccfa43c5d0de2f7889a77fff3593bb64c1108c5368cf6e.png",
+      "value_divine": 0.1312,
+      "value_exalted": 74.16736,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-essence-of-sorcery",
+      "name": "Perfect Essence of Sorcery",
+      "category": "Essences",
+      "icon_path": "icons/2556c8fcd739a0e6154fbe36ee2dd2905fc41874b882a7571ef2f1b890be8a54.png",
+      "value_divine": 0.01866,
+      "value_exalted": 10.613807999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9DYXN0ZXJFc3NlbmNlUGVyZmVjdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/5aa3698010/CasterEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-the-body",
+      "name": "Perfect Essence of the Body",
+      "category": "Essences",
+      "icon_path": "icons/65d04b7ed3a79aab01bc94931ce86550a7c5ce0ece161be00b683eac10bf5d80.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9MaWZlRXNzZW5jZVBlcmZlY3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/09083af8bb/LifeEssencePerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-essence-of-the-infinite",
+      "name": "Perfect Essence of the Infinite",
+      "category": "Essences",
+      "icon_path": "icons/9ee92b1094e074dd56c72ee7c9938ed4fbc5951840218a8ba5ba0dd1674dc083.png",
+      "value_divine": 0.3333,
+      "value_exalted": 188.41448999999997,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-exalted-orb",
+      "name": "Perfect Exalted Orb",
+      "category": "Currency",
+      "icon_path": "icons/0e8e3de99acdb169826e691415fa7ac4e1ca640d92df4bd78711ef2a34d135c9.png",
+      "value_divine": 2.6,
+      "value_exalted": 1478.8799999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-flux",
+      "name": "Perfect Flux",
+      "category": "Expedition",
+      "icon_path": "icons/f428af1907efe190f2a70b42acf4f6b145a3f28929aa305d7d170ed06440a778.png",
+      "value_divine": 53.6,
+      "value_exalted": 30487.679999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvbkdlbUN1cnJlbmN5UG93ZXJmdWwiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/43be23e971/ExpeditionGemCurrencyPowerful.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-glacial-rune",
+      "name": "Perfect Glacial Rune",
+      "category": "Runes",
+      "icon_path": "icons/5ae6fa88ea6ec45e860e1dadc9904b38b8d535e9366300827c667fd93a671cb2.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVDb2xkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5f8f2f9b29/PerfectRuneCold.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-inspiration-rune",
+      "name": "Perfect Inspiration Rune",
+      "category": "Runes",
+      "icon_path": "icons/b3aff731aaac88913b36a4b965167bd19352d2056789e4705850d12d1dcd097b.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVNYW5hUmVjb3ZlcnkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/0941528f57/PerfectRuneManaRecovery.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-iron-rune",
+      "name": "Perfect Iron Rune",
+      "category": "Runes",
+      "icon_path": "icons/f9e0eaaf7f2d2f39da23cc53ffcd389b5ef4d28356a8b2ee9821683c83c1bd26.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVFbmhhbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/4e46d225f8/PerfectRuneEnhance.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-jewellers-orb",
+      "name": "Perfect Jeweller's Orb",
+      "category": "Currency",
+      "icon_path": "icons/cb7562df4338ab56fc0e75cb9a7efde9b58f24f24769d6af46ff0f7547480446.png",
+      "value_divine": 0.6981,
+      "value_exalted": 397.07928,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ac6398e6a0/CurrencyRerollSocketNumbers03.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-mind-rune",
+      "name": "Perfect Mind Rune",
+      "category": "Runes",
+      "icon_path": "icons/63acd5976f8ac967a1805d6ac624639f0a592c0eba426e32666fdee28d581cfe.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVNYW5hIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/96a5dfe7d6/PerfectRuneMana.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-orb-of-augmentation",
+      "name": "Perfect Orb of Augmentation",
+      "category": "Currency",
+      "icon_path": "icons/5ca3d170d3248683432a53c94e1a153e6b23ae332ae29125f68c7ca29750908b.png",
+      "value_divine": 0.08069,
+      "value_exalted": 45.896471999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb01hZ2ljIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c8ad0ddc84/CurrencyAddModToMagic.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-orb-of-transmutation",
+      "name": "Perfect Orb of Transmutation",
+      "category": "Currency",
+      "icon_path": "icons/f3f113a6f7fd404327e3981e30e46ca892e98f37d4c5c5cc38c321b434419802.png",
+      "value_divine": 0.07143,
+      "value_exalted": 40.629383999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9NYWdpYyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2f8e1ff9f8/CurrencyUpgradeToMagic.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-regal-orb",
+      "name": "Perfect Regal Orb",
+      "category": "Currency",
+      "icon_path": "icons/338c2c521356ee292758b55531a22726bdf1f6ebfd947141b3de84aa8f644030.png",
+      "value_divine": 0.07801,
+      "value_exalted": 44.37208799999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlTWFnaWNUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e8fb148e80/CurrencyUpgradeMagicToRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-resolve-rune",
+      "name": "Perfect Resolve Rune",
+      "category": "Runes",
+      "icon_path": "icons/a7385649855167d83b9063401c052016682b30f691c068fd022a63adbca71c94.png",
+      "value_divine": 5.0,
+      "value_exalted": 2844.0,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVJbnRlbGxpZ2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9c387ac5f1/PerfectRuneIntelligence.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "perfect-stone-rune",
+      "name": "Perfect Stone Rune",
+      "category": "Runes",
+      "icon_path": "icons/787f52b571af33f1772106589357a809fa6f6b2db41269bf5bfd2694ad5d1d43.png",
+      "value_divine": 6.0,
+      "value_exalted": 3391.7999999999997,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-storm-rune",
+      "name": "Perfect Storm Rune",
+      "category": "Runes",
+      "icon_path": "icons/90a44c99c8076fa38bacdf0e2407636b6bbf6b2388636ef3328f8811f49c3814.png",
+      "value_divine": 5.0,
+      "value_exalted": 2826.5,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-vision-rune",
+      "name": "Perfect Vision Rune",
+      "category": "Runes",
+      "icon_path": "icons/d95b37eec5ecfb6b7827cd9466abdbc2fa1f56aba125099f4aab33e5e0ac95b7.png",
+      "value_divine": 5.0,
+      "value_exalted": 2826.5,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "perfect-ward-rune",
+      "name": "Perfect Ward Rune",
+      "category": "Runes",
+      "icon_path": "icons/d0415a71c8d97e55ad105f6063e459ab34f2fb21afbc8bae5354134421915004.png",
+      "value_divine": 3.0,
+      "value_exalted": 1706.3999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQWRkZWRXYXJkUGVyZmVjdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/aea05784dd/AddedWardPerfect.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "potent-liquid-contempt",
+      "name": "Potent Liquid Contempt",
+      "category": "Delirium",
+      "icon_path": "icons/a815633466c6aeff8b2d1b75b20e563f62811ec20fd3745739a2d425e60c7690.png",
+      "value_divine": 4.22,
+      "value_exalted": 2400.336,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlQmVhc3RFbW90aW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d126680055/UniqueBeastEmotion.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "potent-liquid-ferocity",
+      "name": "Potent Liquid Ferocity",
+      "category": "Delirium",
+      "icon_path": "icons/f36ff7b660cfde6ab729f5ffd18a038a9e21fc22fc72256540d9ae507e7581b5.png",
+      "value_divine": 5.73,
+      "value_exalted": 3259.224,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlQ29uc3RydWN0c0Vtb3Rpb24iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/c4ddf1e927/UniqueConstructsEmotion.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "potent-liquid-melancholy",
+      "name": "Potent Liquid Melancholy",
+      "category": "Delirium",
+      "icon_path": "icons/637138f316b53f8f985b6a7bf797501febbc6f8c56d4fd6e291824b308b37353.png",
+      "value_divine": 0.01602,
+      "value_exalted": 9.112176,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvVW5pcXVlSHVtYW5zRW1vdGlvbiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/68f4574c82/UniqueHumansEmotion.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "preserved-collarbone",
+      "name": "Preserved Collarbone",
+      "category": "Abyss",
+      "icon_path": "icons/44e55b55020be8bc535c3079d144016746fd135da7dba21844ff52eb751d2bf2.png",
+      "value_divine": 0.3809,
+      "value_exalted": 216.65591999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvUHJlc2VydmVkQ2FsdmljbGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/6f63f7462d/PreservedCalvicle.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "preserved-cranium",
+      "name": "Preserved Cranium",
+      "category": "Abyss",
+      "icon_path": "icons/07b3258b513a7dd96ce082f2468ec4e583b6b49ac51c90894edd3f0038a310b5.png",
+      "value_divine": 9.33,
+      "value_exalted": 5306.9039999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvUHJlc2VydmVkQ3Jhbml1bSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/791fdae503/PreservedCranium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "preserved-jawbone",
+      "name": "Preserved Jawbone",
+      "category": "Abyss",
+      "icon_path": "icons/95300def00c1ee3b6b5c41edec5e0770cbfe48bb9a51a78a40b71c6c4a790391.png",
+      "value_divine": 0.006812,
+      "value_exalted": 3.8746655999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvUHJlc2VydmVkSmF3Ym9uZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2bb7939b21/PreservedJawbone.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "preserved-rib",
+      "name": "Preserved Rib",
+      "category": "Abyss",
+      "icon_path": "icons/fcaf5929162f8b23a5b7cd9389d363b9557612fc5f7db29a647b289ba3d5b61a.png",
+      "value_divine": 0.0118,
+      "value_exalted": 6.71184,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQWJ5c3MvUHJlc2VydmVkUmlicyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3676729ba0/PreservedRibs.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "primate-idol",
+      "name": "Primate Idol",
+      "category": "Ritual",
+      "icon_path": "icons/b58dab31520894fe4a2f4d8797ef9de29a7776675984356b73c3f1512f99f706.png",
+      "value_divine": 0.07474,
+      "value_exalted": 42.512111999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZU1vbmtleSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/77a4554895/AzmeriSocketableMonkey.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "prismatic-alloy",
+      "name": "Prismatic Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/a2f57b855b662a43be0c38e7e8766463f2076d2828281709cf1da014a1496f5e.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU292ZXJlaWduVmVyaXNpdW0iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3565edc5d4/SovereignVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "protective-alloy",
+      "name": "Protective Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/226a9ed4f071ba035322a63082f94a3f69f891c452b8c8e4d375855fe8521634.png",
+      "value_divine": 0.04395,
+      "value_exalted": 24.99876,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvSW1wdXJlVmVyaXNpdW0iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/240b446d85/ImpureVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "quipolatls-soul-core-of-flow",
+      "name": "Quipolatl's Soul Core of Flow",
+      "category": "Vaal",
+      "icon_path": "icons/c822e438dba36e3d5ae987b5aba4934a037eea0635c698f626c9887c3cbcf4ab.png",
+      "value_divine": 2.0,
+      "value_exalted": 1137.6,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlVGltZUNvb2xkb3duIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/dab6d943f3/NewSoulCoreTimeCooldown.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rabbit-idol",
+      "name": "Rabbit Idol",
+      "category": "Ritual",
+      "icon_path": "icons/fbefb4f66a4e2507b842a5d7a3cf8e0ce1fafd7a3332542f194e8b3bd2a4fd65.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZVJhYmJpdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/d578d6d700/AzmeriSocketableRabbit.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "raven-touched-shard",
+      "name": "Raven-Touched Shard",
+      "category": "Ritual",
+      "icon_path": "icons/47e6447d694154e369cb5d4c566bc967a21edfc1136ab32905d89130ad377018.png",
+      "value_divine": 98.0,
+      "value_exalted": 55742.399999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGVsaXJpdW0vRGVsaXJpdW1FbmRnYW1lU29ja2V0YWJsZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8ad4972b7b/DeliriumEndgameSocketable.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "reaver-catalyst",
+      "name": "Reaver Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/3bf56fff155b2c4e4afd5c65302678d517fb1d2f3157272b532073d9741ae4b2.png",
+      "value_divine": 0.3878,
+      "value_exalted": 220.58063999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0QXR0YWNrIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ccc363f502/BreachCatalystAttack.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-adaptive-catalyst",
+      "name": "Refined Adaptive Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/bdd4f4e750e73f2942e523a04b34be6f0bb62c3d0afcaeb583ef4e73c98869c1.png",
+      "value_divine": 0.3333,
+      "value_exalted": 189.58103999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RBdHRyaWJ1dGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/6fba81f1c7/JewelCatalystAttribute.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-carapace-catalyst",
+      "name": "Refined Carapace Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/b52133cdfa01b5c89131dcd2638f6f50897883cc0e79c5a8d7beb9ddfec800aa.png",
+      "value_divine": 0.1957,
+      "value_exalted": 111.31416,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3REZWZlbmNlcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/a4d02de8e3/JewelCatalystDefences.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-chayulas-catalyst",
+      "name": "Refined Chayula's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/6807b4c3faccb64acaf4395d458e90ae8f39f88a39e624d69970f3a0fc87c978.png",
+      "value_divine": 0.1,
+      "value_exalted": 56.879999999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RDaGFvcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/162124aa67/JewelCatalystChaos.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-eshs-catalyst",
+      "name": "Refined Esh's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/1b4862abee2b1445494acb322d2603478a336a7c0b22967172c8b2e2458dd820.png",
+      "value_divine": 0.08897,
+      "value_exalted": 50.60613599999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RMaWdodG5pbmciLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/55ca761293/JewelCatalystLightning.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-flesh-catalyst",
+      "name": "Refined Flesh Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/f48385e295f8d52840c6161f572de76e2e657b7abf40800cb34a8a90f6358b30.png",
+      "value_divine": 0.3333,
+      "value_exalted": 189.58103999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RMaWZlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b210729498/JewelCatalystLife.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-necrotic-catalyst",
+      "name": "Refined Necrotic Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/a05b74f067edb71413ed1b2b7e6832001e6234f80506ad58ea0e73b3ca6772a3.png",
+      "value_divine": 1.0,
+      "value_exalted": 565.3,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "refined-neural-catalyst",
+      "name": "Refined Neural Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/77ccc9d2ddaef9332b9771e07ff6a3d2f4d241c48ca2c041ef338c5b973db60f.png",
+      "value_divine": 0.3333,
+      "value_exalted": 189.58103999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RNYW5hIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/141d460ed9/JewelCatalystMana.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-reaver-catalyst",
+      "name": "Refined Reaver Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/3d4ffcd25b132f572fad96cc0dfb9448d190de08e5ca4ee0b58547159c3b2f9a.png",
+      "value_divine": 11.16,
+      "value_exalted": 6347.808,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RBdHRhY2siLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9c13494ea8/JewelCatalystAttack.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-sibilant-catalyst",
+      "name": "Refined Sibilant Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/33ddf1e743e2ed84a1b3fe778782733e34ed929094f4ba418f94e9cf6fba8b99.png",
+      "value_divine": 11.81,
+      "value_exalted": 6717.527999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RDYXN0ZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/280306d9e0/JewelCatalystCaster.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-skittering-catalyst",
+      "name": "Refined Skittering Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/8c54cdae6350b961506e4c4a76576d2cabc530d69c1ba9c576247442091b7995.png",
+      "value_divine": 2.0,
+      "value_exalted": 1137.6,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RTcGVlZCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/680cbc13b1/JewelCatalystSpeed.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-tuls-catalyst",
+      "name": "Refined Tul's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/03d82b8370f5b738cb754a8aea6e416dc93f04727f3647977cfae2356315a720.png",
+      "value_divine": 0.75,
+      "value_exalted": 426.59999999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RDb2xkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/1b256097c6/JewelCatalystCold.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-uul-netols-catalyst",
+      "name": "Refined Uul-Netol's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/d01c4ccd81172cf845c783496bee7bb3954a3da1da58d2b2d1e5e9b3ce4f7d1d.png",
+      "value_divine": 0.125,
+      "value_exalted": 71.1,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RQaHlzaWNhbCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/af62c7f7d8/JewelCatalystPhysical.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "refined-xophs-catalyst",
+      "name": "Refined Xoph's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/251491abb93c5275ae933cf23884dcbc51bc6de61ea5b77cfb1369af3069acbf.png",
+      "value_divine": 0.5323,
+      "value_exalted": 302.77223999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0pld2VsQ2F0YWx5c3RGaXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d584c5922b/JewelCatalystFire.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "regal",
+      "name": "Regal Orb",
+      "category": "Currency",
+      "icon_path": "icons/44d980dac0286a43e3e56ee6efe536c89af79e582643df99bff6c23f9156fbd8.png",
+      "value_divine": 0.0005587,
+      "value_exalted": 0.31778855999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlTWFnaWNUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e8fb148e80/CurrencyUpgradeMagicToRare.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rune-of-accumulation",
+      "name": "Rune of Accumulation",
+      "category": "Runes",
+      "icon_path": "icons/0ad9dc0d240a54b213d3d8e359197006213958530cd2f59e11049b2233c8bba1.png",
+      "value_divine": 3.0,
+      "value_exalted": 1706.3999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRWFybHlNeXRoaWNSdW5lNiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b26a551271/EarlyMythicRune6.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rune-of-acrobatics",
+      "name": "Rune of Acrobatics",
+      "category": "Runes",
+      "icon_path": "icons/6d9a5c7ad20c2c1a0bfc95d9c948cbdcb123daa03fe3665bd06f52c7361eb3a8.png",
+      "value_divine": 2.0,
+      "value_exalted": 1137.6,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRWFybHlNeXRoaWNSdW5lMyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/88b5625697/EarlyMythicRune3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rune-of-consistency",
+      "name": "Rune of Consistency",
+      "category": "Runes",
+      "icon_path": "icons/fb149ee28e2423cbfb0410e1d846192e655dea0aa0e1738f7f69d957de5b3df6.png",
+      "value_divine": 0.09091,
+      "value_exalted": 51.391422999999996,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "rune-of-foundations",
+      "name": "Rune of Foundations",
+      "category": "Runes",
+      "icon_path": "icons/41ba2f91c6e9c876909b18ad24d13dfc84af76f5d3632761e435d84d1aea6ac6.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRWFybHlNeXRoaWNSdW5lNyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3798b31b1e/EarlyMythicRune7.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rune-of-reach",
+      "name": "Rune of Reach",
+      "category": "Runes",
+      "icon_path": "icons/91f2b4730c6c7c1f5dbc495dfe36ef4483ead47d8f29cdaa6042509fdfe9a702.png",
+      "value_divine": 3.53,
+      "value_exalted": 2007.8639999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRWFybHlNeXRoaWNSdW5lMTEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7da4b6b2b3/EarlyMythicRune11.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rune-of-renown",
+      "name": "Rune of Renown",
+      "category": "Runes",
+      "icon_path": "icons/4027928eaffd25bebb61ff9e02b573c60d7721530de673b36d75a055f0c3b80e.png",
+      "value_divine": 0.001769,
+      "value_exalted": 1.0000156999999998,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "rune-of-the-blossom",
+      "name": "Rune of the Blossom",
+      "category": "Runes",
+      "icon_path": "icons/bdd5d9a8978585ef7a3bf98bb6a0894170c15d2c86ec905768cfe6bcaadff4f4.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRWFybHlNeXRoaWNSdW5lOSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b36a935747/EarlyMythicRune9.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rune-of-the-hunt",
+      "name": "Rune of the Hunt",
+      "category": "Runes",
+      "icon_path": "icons/14434ad6c991cc8c6eabcad9b2097b3c9e59c2c5d541fe94a5988d86551bd595.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRWFybHlNeXRoaWNSdW5lMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/5247f756b7/EarlyMythicRune2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "rune-of-the-prism",
+      "name": "Rune of the Prism",
+      "category": "Runes",
+      "icon_path": "icons/5f6a474a9f64c14b6f49819927c343c618a7c27c4c0b35c27bd295405b4cdea2.png",
+      "value_divine": 0.007076,
+      "value_exalted": 4.000062799999999,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "rune-of-vitality",
+      "name": "Rune of Vitality",
+      "category": "Runes",
+      "icon_path": "icons/71cf6ac7967041c729f63b9c769323414cf09761cd97a84e163b910adf6e6866.png",
+      "value_divine": 0.005338,
+      "value_exalted": 3.0362544,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRWFybHlNeXRoaWNSdW5lMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6c7659e613/EarlyMythicRune1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "runic-alloy",
+      "name": "Runic Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/ea76190c104bc2289603c587d51eca552ffb5b3d80b1f559e448bb6fe3b12d57.png",
+      "value_divine": 0.5,
+      "value_exalted": 284.4,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU2NyYXBWZXJpc2l1bSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/a16ffa5970/ScrapVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "saqawals-rune-of-erosion",
+      "name": "Saqawal's Rune of Erosion",
+      "category": "Runes",
+      "icon_path": "icons/057a8a17abb9d0a493df05f0b276470986f0a2d6f2b4d1548527b5b32d5758a7.png",
+      "value_divine": 0.5338,
+      "value_exalted": 303.62544,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTgiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/63347aa4f1/NewRune8.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "saqawals-rune-of-the-sky",
+      "name": "Saqawal's Rune of the Sky",
+      "category": "Runes",
+      "icon_path": "icons/59cb91b3631498fd50ca6b1fbecd90d5d6a5e0dd4c0592fdea3550b23dde880b.png",
+      "value_divine": 0.5224,
+      "value_exalted": 297.14111999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7c3f68cf1c/NewRune2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "scrap",
+      "name": "Armourer's Scrap",
+      "category": "Currency",
+      "icon_path": "icons/b0cfc539e460fe94c3fb78542eaa1bdc6cbb578b4900952d8a16c83f7ccfcdbc.png",
+      "value_divine": 0.01395,
+      "value_exalted": 7.93476,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBcm1vdXJRdWFsaXR5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d5868f596d/CurrencyArmourQuality.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "serles-triumph",
+      "name": "Serle's Triumph",
+      "category": "Runes",
+      "icon_path": "icons/90dbdb6f9257456dac6a0f20cbcdab2974cc1884b3fac92c92decdecd29f6d32.png",
+      "value_divine": 7.67,
+      "value_exalted": 4335.851,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "sibilant-catalyst",
+      "name": "Sibilant Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/a54e98a6fa59b8ab7fdd99989e6fcd411b76ebbd5d1924311995fcf14db43f25.png",
+      "value_divine": 0.1584,
+      "value_exalted": 90.09792,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0Q2FzdGVyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/51dc6bc317/BreachCatalystCaster.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "simulacrum-splinter",
+      "name": "Simulacrum Splinter",
+      "category": "Delirium",
+      "icon_path": "icons/28b54fc131f848e527da780badd5acae2146bf2d6689f748cae1f5bece215156.png",
+      "value_divine": 0.005952,
+      "value_exalted": 3.3521664,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9EZWxpcml1bVNwbGludGVyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/81906b3522/DeliriumSplinter.png",
+      "price_updated_at": "2026-11-24T11:00:25.165712+00:00"
+    },
+    {
+      "id": "skittering-catalyst",
+      "name": "Skittering Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/479d75f75dbab095074a2c7244cdf1443476d00e3ad73f771618f01e61278f1b.png",
+      "value_divine": 0.003559,
+      "value_exalted": 2.0243591999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0U3BlZWQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/14b5db3c3c/BreachCatalystSpeed.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "snake-idol",
+      "name": "Snake Idol",
+      "category": "Ritual",
+      "icon_path": "icons/0e0df1a6bc79c4908d2a34b68fdb85ba8bda33e6b65b271afd133142a500bcce.png",
+      "value_divine": 0.025,
+      "value_exalted": 14.1325,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "soul-core-of-atmohua",
+      "name": "Soul Core of Atmohua",
+      "category": "Vaal",
+      "icon_path": "icons/8553d372a6b0302c5649830747282864c23cb15584476287701db06414e9cf4e.png",
+      "value_divine": 0.01068,
+      "value_exalted": 6.074783999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVN0cmVuZ3RoIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/1b37135049/GreaterSoulCoreStrength.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-azcapa",
+      "name": "Soul Core of Azcapa",
+      "category": "Vaal",
+      "icon_path": "icons/3facf1dda792ae5170b273192abda80d27730b1d90ef11fa3ce715d70b0328a2.png",
+      "value_divine": 3.0,
+      "value_exalted": 1706.3999999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVdlYWx0aFJhcml0eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6a69033a04/GreaterSoulCoreWealthRarity.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-cholotl",
+      "name": "Soul Core of Cholotl",
+      "category": "Vaal",
+      "icon_path": "icons/2423ba15b5538cf2cabdf98f56a34e7f60666d44180b1da09e2efb2ba6ab3731.png",
+      "value_divine": 4.0,
+      "value_exalted": 2275.2,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZURleCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c732c8a579/GreaterSoulCoreDex.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-citaqualotl",
+      "name": "Soul Core of Citaqualotl",
+      "category": "Vaal",
+      "icon_path": "icons/2b7bd67db153d3ac9d108b6c8cec3df55b238925eedefd731dbb1288a187f649.png",
+      "value_divine": 0.5017,
+      "value_exalted": 285.36696,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZUVsZW1lbnRhbFJlc2lzdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b8926e8826/GreaterSoulCoreElementalResist.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-jiquani",
+      "name": "Soul Core of Jiquani",
+      "category": "Vaal",
+      "icon_path": "icons/9c639337ee5dbcffdf3dcbe9f501e2bfca084f8eccfae53182448ad2b89d6d6a.png",
+      "value_divine": 0.7835,
+      "value_exalted": 445.65479999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZUxpZmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/bb83a9f337/GreaterSoulCoreLife.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-opiloti",
+      "name": "Soul Core of Opiloti",
+      "category": "Vaal",
+      "icon_path": "icons/0b8550e4062eeb196aee0408191da50cdf9951c32dfcfc3c589dc093b1390f72.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVBoeXNpY2FsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/366f87b8f2/GreaterSoulCorePhysical.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-quipolatl",
+      "name": "Soul Core of Quipolatl",
+      "category": "Vaal",
+      "icon_path": "icons/15b4d948937b108075a4fdded3fe566d55bfd8f9b80d6dddd074017640d30892.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVNwZWVkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d4967ad0f1/GreaterSoulCoreSpeed.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-tacati",
+      "name": "Soul Core of Tacati",
+      "category": "Vaal",
+      "icon_path": "icons/c85eaf82d2f8e9f5a1a2976a77ae38b297745b7a1b2fe30d941611fb5d782a3f.png",
+      "value_divine": 0.4615,
+      "value_exalted": 262.5012,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZUNoYW9zIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/cd9c4fb0a7/GreaterSoulCoreChaos.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-ticaba",
+      "name": "Soul Core of Ticaba",
+      "category": "Vaal",
+      "icon_path": "icons/c3f746da04b62ec0d2a7c422a43eb0086b383c46c63c4b568333861ee7382632.png",
+      "value_divine": 0.5,
+      "value_exalted": 282.65,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "soul-core-of-topotante",
+      "name": "Soul Core of Topotante",
+      "category": "Vaal",
+      "icon_path": "icons/d3d6a7ae77bd4245e2a11aee66578259fd4a6c5a8bea4b4fea3c7e7b0c481dd8.png",
+      "value_divine": 0.01779,
+      "value_exalted": 10.118952,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVRyaUVsZW1lbnQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ae7a949b3a/GreaterSoulCoreTriElement.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "soul-core-of-zalatl",
+      "name": "Soul Core of Zalatl",
+      "category": "Vaal",
+      "icon_path": "icons/99b3f23d3488d826585fa12d3ffcf19d815effb94f27d1f9abd3e0c7cf01e63f.png",
+      "value_divine": 0.3333,
+      "value_exalted": 189.58103999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZU1hbmEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1437190de2/GreaterSoulCoreMana.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "sovereign-alloy",
+      "name": "Sovereign Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/bfdb5f909a98c8bf5cf29adef4eab67bea52fe9c39499945ef0e2d36f27a9b98.png",
+      "value_divine": 1.67,
+      "value_exalted": 949.8959999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQWxsb3kxIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/34231c4ea8/Alloy1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "stag-idol",
+      "name": "Stag Idol",
+      "category": "Ritual",
+      "icon_path": "icons/cd78fb9c64ac84cfdfa69aca85cd41cf14cf48c35ffe9d6d6f3de3d4f0f6c9c9.png",
+      "value_divine": 0.07143,
+      "value_exalted": 40.37937899999999,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "stone-rune",
+      "name": "Stone Rune",
+      "category": "Runes",
+      "icon_path": "icons/ae52a7dd4c704abdffccb26c5fab9896399ecb37ab4302ddaa41ab0181066585.png",
+      "value_divine": 0.0008897,
+      "value_exalted": 0.5060613599999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvU3R1blJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f7830fb594/StunRune.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "swift-alloy",
+      "name": "Swift Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/a5162909b90ec3871a470cb4d972cee0e699586a440f908f391552361a0b2fa2.png",
+      "value_divine": 0.1325,
+      "value_exalted": 75.366,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUHVyZVZlcmlzaXVtIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/8418cd5cc3/PureVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "thane-girts-rune-of-wildness",
+      "name": "Thane Girt's Rune of Wildness",
+      "category": "Runes",
+      "icon_path": "icons/9209248b6030c0a91bbac1db964a5e56936d0179239db9fc5064e961bbb35a57.png",
+      "value_divine": 0.2046,
+      "value_exalted": 116.37647999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTE1Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d76b01cd40/NewRune15.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "thane-grannells-rune-of-mastery",
+      "name": "Thane Grannell's Rune of Mastery",
+      "category": "Runes",
+      "icon_path": "icons/7ef3b60d8e046047b806e8ab0b824785edbb898bd48f33b82b8aa1935883677d.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTEyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/8fddac42a1/NewRune12.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "thaumaturgic-flux-12",
+      "name": "Thaumaturgic Flux (Level 12)",
+      "category": "Expedition",
+      "icon_path": "icons/e7a35ea1e4433161d871d67e59b138bee34d4670c23b4ac69dd7bf4c743f9628.png",
+      "value_divine": 1.44,
+      "value_exalted": 814.0319999999999,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "thaumaturgic-flux-15",
+      "name": "Thaumaturgic Flux (Level 15)",
+      "category": "Expedition",
+      "icon_path": "icons/05b9e9fdf523de85da0ff5123a388d26d75ead641137ae8403e15541760af783.png",
+      "value_divine": 0.5,
+      "value_exalted": 282.65,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "thaumaturgic-flux-17",
+      "name": "Thaumaturgic Flux (Level 17)",
+      "category": "Expedition",
+      "icon_path": "icons/50b31cf5144f6979e42dd06f17c2a1d2cfa6e858580db5062c99c43c49b18aef.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvbkdlbUN1cnJlbmN5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/51fec6d0d5/ExpeditionGemCurrency.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "thaumaturgic-flux-18",
+      "name": "Thaumaturgic Flux (Level 18)",
+      "category": "Expedition",
+      "icon_path": "icons/0abe12c0c350dc27860b7638ac826d41ee62c42801ffc6123946fa5f6c5cf079.png",
+      "value_divine": 0.04131,
+      "value_exalted": 23.497127999999996,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvbkdlbUN1cnJlbmN5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/51fec6d0d5/ExpeditionGemCurrency.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "thaumaturgic-flux-19",
+      "name": "Thaumaturgic Flux (Level 19)",
+      "category": "Expedition",
+      "icon_path": "icons/70a0c093cd39472318b5e993029f19d0e96f90529f520d3786bd0147a8ca83ff.png",
+      "value_divine": 0.01846,
+      "value_exalted": 10.500048,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvbkdlbUN1cnJlbmN5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/51fec6d0d5/ExpeditionGemCurrency.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "thaumaturgic-flux-20",
+      "name": "Thaumaturgic Flux (Level 20)",
+      "category": "Expedition",
+      "icon_path": "icons/d9bd7b3a08068c846d56ff54b90bc176cccd8065cd467f6f5b3ad80b368dd9a7.png",
+      "value_divine": 2.67,
+      "value_exalted": 1518.696,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvbkdlbUN1cnJlbmN5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/51fec6d0d5/ExpeditionGemCurrency.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "the-greatwolfs-rune-of-claws",
+      "name": "The Greatwolf's Rune of Claws",
+      "category": "Runes",
+      "icon_path": "icons/c59420fa7b02892721ae1205c6a4eebbcb553962ba88f105c3cb76114c1818a9.png",
+      "value_divine": 0.001779,
+      "value_exalted": 1.0118951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTIwIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ae83a7c954/NewRune20.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "the-greatwolfs-rune-of-willpower",
+      "name": "The Greatwolf's Rune of Willpower",
+      "category": "Runes",
+      "icon_path": "icons/d79ea677d018dbffa701f2a3d04f9fb33212ca79c9e7f614fb39e04d5d9da557.png",
+      "value_divine": 0.1068,
+      "value_exalted": 60.74784,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTmV3UnVuZTIxIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6228f14146/NewRune21.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "the-runebinders-alloy",
+      "name": "The Runebinder's Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/c4adac074e13ffca8ba2e0d0caa95e382c879b678a9cec2b7480ee56371af864.png",
+      "value_divine": 0.001758,
+      "value_exalted": 0.9999503999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQWxsb3kyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/e0ba7ace00/Alloy2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "the-runefathers-alloy",
+      "name": "The Runefather's Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/e7fd9e70ae400d9b08d4f68ef1f4c583b2d76cf493df943d2c60db9ab1c242c8.png",
+      "value_divine": 0.4219,
+      "value_exalted": 239.97671999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQWxsb3kzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/226e099997/Alloy3.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "thruds-might",
+      "name": "Thrud's Might",
+      "category": "Runes",
+      "icon_path": "icons/95fc671c258eaae83a710bd04f179da21db32e13b146f38df7010066dfa2f904.png",
+      "value_divine": 0.4,
+      "value_exalted": 227.51999999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lRmlyZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4e68367277/GameWarpRuneFire.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "topotantes-soul-core-of-dampening",
+      "name": "Topotante's Soul Core of Dampening",
+      "category": "Vaal",
+      "icon_path": "icons/aed8bb8d0847573fb914c233c286d8f923178eb287aa75849f4e733a4f9369d0.png",
+      "value_divine": 1.0,
+      "value_exalted": 568.8,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlRmlyZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3657368a8c/NewSoulCoreFire.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "transcendent-alloy",
+      "name": "Transcendent Alloy",
+      "category": "Verisium",
+      "icon_path": "icons/d8d78986f609b4855b8eaaebbee01bc0d0fe8cb9f71c90cc94258e15216d7b08.png",
+      "value_divine": 0.6,
+      "value_exalted": 341.28,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQWxsb3k1Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/4ffca7b84e/Alloy5.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "transmute",
+      "name": "Orb of Transmutation",
+      "category": "Currency",
+      "icon_path": "icons/af0e6100f2188c2c690e92522cf9242af5b39212cec26868ec8cb3ba713dc593.png",
+      "value_divine": 0.0007331,
+      "value_exalted": 0.41442143,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "tuls-catalyst",
+      "name": "Tul's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/f27a68ef7c7434e6bc5ec3184830b0ac33b8f75e01bbfddaddc70f674a47c729.png",
+      "value_divine": 0.01961,
+      "value_exalted": 11.154167999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0Q29sZCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c3bc9abf43/BreachCatalystCold.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "tzamotos-soul-core-of-ferocity",
+      "name": "Tzamoto's Soul Core of Ferocity",
+      "category": "Vaal",
+      "icon_path": "icons/51ab8a886b5b49a875e817dfbb290c7b2074eb4317c08026d32168fa5f16762d.png",
+      "value_divine": 0.09016,
+      "value_exalted": 51.283007999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlUmFnZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/7bbacc1706/NewSoulCoreRage.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "uhtreds-crest-of-the-chalice",
+      "name": "Uhtred's Crest of the Chalice",
+      "category": "Verisium",
+      "icon_path": "icons/e58a249f6b71aaecc3b1834528680afc65fe29f8901fcf2171ead48c4abe9a7c.png",
+      "value_divine": 0.25,
+      "value_exalted": 142.2,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvTWVkdmVkQ3Jlc3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/75a8fb110a/MedvedCrest.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "uhtreds-saga",
+      "name": "Uhtred's Saga",
+      "category": "Expedition",
+      "icon_path": "icons/fe13a9c2bf33c41008804e735d3652e960bd7cc1545cf6c00aad077654ae2618.png",
+      "value_divine": 0.617,
+      "value_exalted": 350.9496,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU3BlY2lhbEV4cGVkaXRpb25QYWdlNCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0470c24911/SpecialExpeditionPage4.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "uhtreds-sidereus",
+      "name": "Uhtred's Sidereus",
+      "category": "Runes",
+      "icon_path": "icons/9369c7d642cefe34a455d8168c50e251282db7b252800e639f03665dad10b592.png",
+      "value_divine": 0.9187,
+      "value_exalted": 519.34111,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "uul-netols-catalyst",
+      "name": "Uul-Netol's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/e8fffca92c2e8681f640d7de792a5d373eb39a80dec6a75af4df535c6933f953.png",
+      "value_divine": 0.03226,
+      "value_exalted": 18.349487999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0UGh5c2ljYWwiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/bc9406c106/BreachCatalystPhysical.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "vaal",
+      "name": "Vaal Orb",
+      "category": "Currency",
+      "icon_path": "icons/7116e4add3d2edf760113938284c8b90e1c160724949b4ec5f102189fc92d435.png",
+      "value_divine": 0.01298,
+      "value_exalted": 7.383024,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lWYWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/72bc84396c/CurrencyVaal.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "vaal-arcanists-infuser",
+      "name": "Vaal Arcanist's Infuser",
+      "category": "Vaal",
+      "icon_path": "icons/748c0f3b52ab2fae03555ef2bd823eb6b9a9fb06a476b8e5524719b72b050d45.png",
+      "value_divine": 0.1165,
+      "value_exalted": 66.2652,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL1ZhYWxBcmNhbmlzdHNFdGNoZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3eb344ecc5/VaalArcanistsEtcher.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "vaal-armourers-infuser",
+      "name": "Vaal Armourer's Infuser",
+      "category": "Vaal",
+      "icon_path": "icons/62d8a2f2295145bc980427aafb7daaa5f776200a8091d2bc3bb1cac254d396f6.png",
+      "value_divine": 0.8507,
+      "value_exalted": 483.87816,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL1ZhYWtBcm1vdXJlcnNTY3JhcCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f9e1c7e389/VaakArmourersScrap.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "vaal-blacksmiths-infuser",
+      "name": "Vaal Blacksmith's Infuser",
+      "category": "Vaal",
+      "icon_path": "icons/500cc34c05618a7993b35cdd0ec7d1296837d27c6beacd3a6a54903e6a2f5111.png",
+      "value_divine": 0.2535,
+      "value_exalted": 144.1908,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL1ZhYWxCbGFja3NtaXRoc1doZXRzdG9uZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/193a2f8085/VaalBlacksmithsWhetstone.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "vaal-catalysing-infuser",
+      "name": "Vaal Catalysing Infuser",
+      "category": "Vaal",
+      "icon_path": "icons/c75cadc59bb2ebf37e9537222e18b7c5b766c4084864d7a07117fbfce1a85b20.png",
+      "value_divine": 5.8,
+      "value_exalted": 3299.0399999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL1ZhYWxDYXRhbHlzdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1c9f7be28c/VaalCatalyst.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "vaal-cultivation-orb",
+      "name": "Vaal Cultivation Orb",
+      "category": "Vaal",
+      "icon_path": "icons/e5d26f5cf1af6569b485c8447ab4035c32446e6fc5acc36274622b9b4be925c1.png",
+      "value_divine": 1.48,
+      "value_exalted": 841.824,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkhpc3RvcmljVmFhbE9yYiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/07d4d75931/IncursionHistoricVaalOrb.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "veridical-starlit-ore",
+      "name": "Veridical Starlit Ore",
+      "category": "Verisium",
+      "icon_path": "icons/aed2fa78fc17fbaf06135a97196002ae75f0aa8e08b55aef4c7883263a455387.png",
+      "value_divine": 0.01656,
+      "value_exalted": 9.419327999999998,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3JhZnRpbmcvVmVyaXNpdW0vVmVyaXNpdW1PcmVfU3RhcmxpdF8xeDEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8811af0254/VerisiumOre_Starlit_1x1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "verisium",
+      "name": "Verisium",
+      "category": "Verisium",
+      "icon_path": "icons/10c9310a4f0b82e3bde2d2b979962049cd9659b028e70bb4ec51fc248dcee2b8.png",
+      "value_divine": 6.534e-05,
+      "value_exalted": 0.03716539199999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUmVmaW5lZFZlcmlzaXVtIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/35616acb9f/RefinedVerisium.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "void-flux",
+      "name": "Void Flux",
+      "category": "Expedition",
+      "icon_path": "icons/5f2a4084d100ea72e04baaee396ff226c0b768d0e4003166682b6fca00b9f75a.png",
+      "value_divine": 0.25,
+      "value_exalted": 142.2,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQXJjYW5lRmx1eCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/05c5ace7f7/ArcaneFlux.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "voranas-crest-of-the-scythe",
+      "name": "Vorana's Crest of the Scythe",
+      "category": "Verisium",
+      "icon_path": "icons/513a5f2c04a143f75277005ffb620c6893e84a7d94438c8934964c28b18372c9.png",
+      "value_divine": 0.000879,
+      "value_exalted": 0.49997519999999995,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvVm9yYW5hQ3Jlc3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/af46d3f422/VoranaCrest.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "voranas-saga",
+      "name": "Vorana's Saga",
+      "category": "Expedition",
+      "icon_path": "icons/d8490e1b8997a3558242dccada901a812dd546923c8c66094ea3c4b11c5f1f04.png",
+      "value_divine": 0.1111,
+      "value_exalted": 63.19368,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvU3BlY2lhbEV4cGVkaXRpb25QYWdlMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/057899d625/SpecialExpeditionPage2.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "ward-rune",
+      "name": "Ward Rune",
+      "category": "Runes",
+      "icon_path": "icons/7dc9a4e4f447bb26edb50f9dd594714d6a31aa5b71d449508548d28132ef4b0a.png",
+      "value_divine": 0.1401,
+      "value_exalted": 79.19852999999999,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "warding-rune-of-heart",
+      "name": "Warding Rune of Heart",
+      "category": "Runes",
+      "icon_path": "icons/16b9ab4d0698257761db5e7ea8a9dc4d032bed84354419bb56a5f4acb80fb968.png",
+      "value_divine": 0.5224,
+      "value_exalted": 297.14111999999994,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUnVuaWNXYXJkMTQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/eafc6ac83e/RunicWard14.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "warding-rune-of-hollowing",
+      "name": "Warding Rune of Hollowing",
+      "category": "Runes",
+      "icon_path": "icons/391a74035e0548f413a9a3fe400853cb70006c62b390b31e883ebdade5e1e406.png",
+      "value_divine": 0.1306,
+      "value_exalted": 74.28527999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUnVuaWNXYXJkMjQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1248d249b1/RunicWard24.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "warding-rune-of-reinforcement",
+      "name": "Warding Rune of Reinforcement",
+      "category": "Runes",
+      "icon_path": "icons/876750a2cea5ebbb57f0f69db5ad4ecd76398cd14b7e59bf7debba93af026e15.png",
+      "value_divine": 0.6667,
+      "value_exalted": 379.2189599999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUnVuaWNXYXJkMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9dad170d35/RunicWard1.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "weathered-crisis-fragment",
+      "name": "Weathered Crisis Fragment",
+      "category": "Fragments",
+      "icon_path": "icons/0a9bb2ec7658fa9c9b4f44e0038bf054681294c704751e6a77471b6135ee3d53.png",
+      "value_divine": 0.2941,
+      "value_exalted": 165.63712,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUXVlc3RJdGVtcy9QaW5uYWNsZUtleTMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/32e6544250/PinnacleKey3.png",
+      "price_updated_at": "2026-11-24T11:00:25.165712+00:00"
+    },
+    {
+      "id": "whetstone",
+      "name": "Blacksmith's Whetstone",
+      "category": "Currency",
+      "icon_path": "icons/b614ab83edd0f6dfe6eefa4a3c18fd08b8731b42b6eb24f4e35163654fc0cfbd.png",
+      "value_divine": 0.01,
+      "value_exalted": 5.688,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lXZWFwb25RdWFsaXR5Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/18715ea7be/CurrencyWeaponQuality.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "wisdom",
+      "name": "Scroll of Wisdom",
+      "category": "Currency",
+      "icon_path": "icons/7c68b70cea5555e5419f4bf32b38a9b7700a2c7e1d466d644878afcd48a867ec.png",
+      "value_divine": 0.0001614,
+      "value_exalted": 0.09180432,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lJZGVudGlmaWNhdGlvbiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/884f7bc58b/CurrencyIdentification.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "wolf-idol",
+      "name": "Wolf Idol",
+      "category": "Ritual",
+      "icon_path": "icons/1b80b8831edb7e61499c3ae6bf54d943eb585ea68bbb16f8ea7da5261ed4cbe7.png",
+      "value_divine": 0.07692,
+      "value_exalted": 43.482876,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "xipocados-soul-core-of-dominion",
+      "name": "Xipocado's Soul Core of Dominion",
+      "category": "Vaal",
+      "icon_path": "icons/a745f9c5fff778ba33a28863651f884e21f2fab597da2e8446f8538a4525d5f6.png",
+      "value_divine": 0.1779,
+      "value_exalted": 101.18951999999999,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlTWluaW9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b1e7975db2/NewSoulCoreMinion.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "xopecs-soul-core-of-power",
+      "name": "Xopec's Soul Core of Power",
+      "category": "Vaal",
+      "icon_path": "icons/759900f84741ef0726ff4f84f171fed1064d3d5198e79e9d62cb062fca461be4.png",
+      "value_divine": 6.67,
+      "value_exalted": 3793.8959999999997,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlUG93ZXJDaGFyZ2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/083d39a63b/NewSoulCorePowerCharge.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "xophs-catalyst",
+      "name": "Xoph's Catalyst",
+      "category": "Breach",
+      "icon_path": "icons/9aaf016b654a00b29a90e045591bd9ca858af1b273858b431d4910d0acc5184c.png",
+      "value_divine": 0.005338,
+      "value_exalted": 3.0362544,
+      "icon_source": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0RmlyZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/05b1999374/BreachCatalystFire.png",
+      "price_updated_at": "2026-11-23T18:28:08.908968+00:00"
+    },
+    {
+      "id": "yaomacs-orb-of-sacrifice",
+      "name": "Yaomac's Orb of Sacrifice",
+      "category": "Vaal",
+      "icon_path": "icons/aefff67e9ea400ad4794266cff8581c04716f582ca1410c09637fb92d59496a2.png",
+      "value_divine": 0.001769,
+      "value_exalted": 1.0000156999999998,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    },
+    {
+      "id": "yuguls-orb-of-sacrifice",
+      "name": "Yugul's Orb of Sacrifice",
+      "category": "Vaal",
+      "icon_path": "icons/24b6df1f130f23661867a74fe28ee3e2d21aca3ac1c004a9cffcaf001bd16e6a.png",
+      "value_divine": 0.1312,
+      "value_exalted": 74.16736,
+      "price_updated_at": "2026-11-23T06:42:15.045583+00:00"
+    }
+  ]
+}

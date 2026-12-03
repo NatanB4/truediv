@@ -1,0 +1,185 @@
+"""Serve os snapshots do TrueDiv e atualiza a fonte num único worker."""
+
+from hashlib import sha256
+import json
+from typing import Callable
+from datetime import UTC, datetime, timedelta
+import logging
+import os
+from pathlib import Path
+import signal
+from threading import Event, Thread
+from time import monotonic
+from urllib.parse import parse_qs
+
+from . import app_version, community_prices, label_intake, net_guard
+from .currency_exchange import CurrencyExchange
+from .extra_catalog import fetch_repoe_uniques, load_extras, repoe_uniques
+from .price_feed import PoeNinja, _ERRORS, _read, league_key, refresh
+from .trade_static import TradeStatic
+
+_REPOE_SECONDS = 24 * 3600  # dados do jogo mudam por patch: uma consulta por dia basta
+# Teto de memória por pedido (o padrão do waitress é 1 GiB de corpo). A folga é larga de propósito: quem recusa o
+# corpo grande demais é a rota, com o 400 dela; daqui só sai 413 para o absurdo. O waitress recusa a partir do valor
+# exato e, em chunked, conta também a moldura dos blocos.
+MAX_REQUEST_BODY = 4 * max(label_intake.MAX_BODY_BYTES, community_prices.MAX_BODY_BYTES)
+MAX_REQUEST_HEADER = 64 * 1024
+# Opções do waitress. `channel_timeout`: corpo lento não prende a conexão por 2 min.
+# `clear_untrusted_proxy_headers=False`: por padrão o waitress 3 apaga o X-Forwarded-For de quem não é
+# `trusted_proxy`, e aí o TRUEDIV_PROXY_HOPS não teria o que ler (todos viravam o IP do proxy). Quem decide
+# em que entrada confiar é o `net_guard.client_ip`, pela contagem de proxies.
+SERVER_OPTIONS = {"threads": 4, "channel_timeout": 30, "clear_untrusted_proxy_headers": False,
+                  "max_request_body_size": MAX_REQUEST_BODY, "max_request_header_size": MAX_REQUEST_HEADER}
+
+_LOG = logging.getLogger(__name__)
+
+
+def application(directory: Path, diagnostics: Callable[[], dict] | None = None, community: Callable | None = None,
+                exchange: Callable[[], dict] | None = None, labels: Callable | None = None):
+    community = community or community_prices.disabled
+    labels = labels or label_intake.disabled
+
+    def serve(environ, start_response):
+        method = environ["REQUEST_METHOD"]
+        path = environ["PATH_INFO"]
+        if path.startswith("/community/"):
+            return community(environ, start_response)
+        if path == "/labels" or path.startswith("/labels/"):
+            return labels(environ, start_response)
+        if method not in {"GET", "HEAD"}:
+            start_response("405 Method Not Allowed", [("Allow", "GET, HEAD")])
+            return [b""]
+        if path == "/health":
+            start_response("200 OK", [("Content-Type", "text/plain")])
+            return [b"ok\n"] if method == "GET" else []
+        if path == "/status.json" and diagnostics is not None:  # diagnóstico sem acesso aos logs
+            found = {"trade_static": diagnostics()}
+            if exchange is not None:  # mostra se o Railway consegue baixar a Currency Exchange da GGG
+                found["currency_exchange"] = exchange()
+            body = json.dumps(found, ensure_ascii=False).encode()
+            start_response("200 OK", [("Content-Type", "application/json; charset=utf-8"),
+                                      ("Cache-Control", "no-store"), ("Content-Length", str(len(body)))])
+            return [body] if method == "GET" else []
+        # `/leagues.json`: as ligas com snapshot, para o jogador escolher a dele no app.
+        if path not in {"/catalog.json", "/prices.json", "/leagues.json"}:
+            start_response("404 Not Found", [])
+            return [b""]
+
+        target = directory / path[1:]
+        league = parse_qs(environ.get("QUERY_STRING", "")).get("league", [None])[0]
+        if path == "/prices.json" and league:
+            target = directory / "leagues" / f"{league_key(league)}.json"
+        try:
+            payload = target.read_bytes()
+        except FileNotFoundError:
+            status = "404 Not Found" if league else "503 Service Unavailable"
+            start_response(status, [("Cache-Control", "no-store")])
+            return [b""]
+        etag = '"' + sha256(payload).hexdigest() + '"'
+        headers = [("ETag", etag), ("Cache-Control", "public, max-age=300")]
+        if environ.get("HTTP_IF_NONE_MATCH") == etag:
+            start_response("304 Not Modified", headers)
+            return []
+        start_response("200 OK", [
+            *headers, ("Content-Type", "application/json; charset=utf-8"),
+            ("Content-Length", str(len(payload))),
+        ])
+        return [payload] if method == "GET" else []
+
+    return serve
+
+
+class Extras:
+    """Catálogo extra (arquivo versionado) + únicos do RePoE ausentes do poe.ninja."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+        self.repoe: dict | None = None
+        self.fetched_at = -_REPOE_SECONDS
+
+    def __call__(self) -> list[dict]:
+        try:
+            rows = load_extras()
+        except (OSError, ValueError, KeyError, TypeError) as error:  # arquivo com erro não derruba a coleta
+            _LOG.error("extra_catalog.json inválido (%s): %s", type(error).__name__, error)
+            rows = []
+        if monotonic() - self.fetched_at >= _REPOE_SECONDS:
+            try:
+                self.repoe, self.fetched_at = fetch_repoe_uniques(), monotonic()
+            except _ERRORS as error:  # sem o RePoE, segue com o último que deu certo
+                _LOG.warning("RePoE indisponível (%s)", type(error).__name__)
+        if self.repoe:
+            items = _read(self.directory / "catalog.json", {"items": {}})["items"].values()
+            known = {i["name"] for i in items if i.get("source") not in {"repoe", "manual"}}
+            rows += repoe_uniques(self.repoe, known | {r["name"] for r in rows})
+        return rows
+
+
+def main() -> None:
+    from waitress import create_server
+
+    logging.basicConfig(level=logging.INFO)
+    raw_directory = os.environ.get("TRUEDIV_DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH") or ".cache/prices"
+    directory = Path(raw_directory)
+    selection = os.environ.get("TRUEDIV_LEAGUE", "auto").strip()
+    user_agent = os.environ.get("TRUEDIV_USER_AGENT", "").strip() or app_version.USER_AGENT
+    interval = int(os.environ.get("TRUEDIV_REFRESH_SECONDS", "3600"))
+    port = int(os.environ.get("PORT", "8080"))
+    if not selection or interval < 300 or not 1 <= port <= 65535:
+        raise SystemExit("Confira TRUEDIV_LEAGUE, TRUEDIV_REFRESH_SECONDS e PORT.")
+    directory.mkdir(parents=True, exist_ok=True)
+    proxy_hops = net_guard.load_proxy_hops(os.environ)
+    salt = community_prices.load_salt(os.environ)
+    community = community_prices.CommunityPrices(directory, salt, proxy_hops=proxy_hops) if salt else None
+    labels = label_intake.LabelIntake(directory, salt, admin_token=label_intake.load_admin_token(os.environ),
+                                      proxy_hops=proxy_hops) if salt else None
+    source = PoeNinja(user_agent)
+    extras = Extras(directory)
+    trade = TradeStatic(directory)  # catálogo oficial de monetários da GGG: 1x/dia e na troca de liga
+    exchange = CurrencyExchange(directory)  # faixa das moedas: Currency Exchange oficial, 1x por hora
+    stop = Event()
+    http = create_server(application(directory, trade.status, community, exchange.status, labels), host="0.0.0.0",
+                         port=port, **SERVER_OPTIONS)
+    _LOG.info("Feed iniciado | seleção=%s | intervalo=%ss | porta=%s", selection, interval, port)
+
+    def collect():
+        while not stop.is_set():
+            started = monotonic()
+            _LOG.info("Coleta iniciada | seleção=%s", selection)
+            try:
+                result = refresh(source, selection, directory, extras(), trade, exchange)
+                if result.previous_league and result.previous_league != result.league:
+                    _LOG.info("Liga alterada | anterior=%s | atual=%s", result.previous_league, result.league)
+                _LOG.info(
+                    "Coleta concluída | ligas=%s | sem coleta=%s | primeira=%s | status=%s | cotações=%s | itens=%s"
+                    " | snapshot=%s | duração=%.1fs",
+                    len(result.collected), ", ".join(result.failed) or "nenhuma", result.league,
+                    "atualizado" if result.changed else "sem mudanças",
+                    result.quote_count, result.item_count, result.fetched_at, monotonic() - started,
+                )
+            except _ERRORS:
+                _LOG.exception("Coleta falhou | último snapshot preservado | duração=%.1fs", monotonic() - started)
+            if not stop.is_set():
+                next_run = datetime.now(UTC) + timedelta(seconds=interval)
+                _LOG.info("Próxima coleta | horário=%s | em=%ss", next_run.isoformat(timespec="seconds"), interval)
+            stop.wait(interval)
+
+    def shutdown(_signum, _frame):
+        stop.set()
+        raise KeyboardInterrupt  # o waitress trata no próprio laço: encerra o dispatcher e fecha os sockets
+
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
+    worker = Thread(target=collect, daemon=True)
+    worker.start()
+    try:
+        http.run()
+    finally:
+        stop.set()
+        http.close()
+        worker.join(timeout=10)
+    _LOG.info("Encerrado")
+
+
+if __name__ == "__main__":
+    main()

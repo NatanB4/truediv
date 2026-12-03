@@ -1,0 +1,144 @@
+{
+  "name": "truediv-overlay",
+  "private": true,
+  "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
+  "description": "Overlay do TrueDiv para Path of Exile 2",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "vite build",
+    "dist": "vite build && electron-builder --win nsis --publish never",
+    "electron": "electron .",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "lint": "eslint .",
+    "prepare": "cd .. && husky overlay/.husky",
+    "preview:mascot": "vite --port 5199 --strictPort --open /mascot-preview.html",
+    "start": "vite build && electron .",
+    "test": "node --test ../tools/mascot_test.mjs ../tools/mascot_gestures_test.mjs ../tools/mascot_player_test.mjs ../tools/mascot_sound_test.mjs ../tools/mascot_guide_test.mjs ../tools/window_controls_test.mjs ../tools/stock_test.mjs ../tools/league_test.mjs ../tools/quotes_test.mjs ../tools/costs_test.mjs ../tools/engine_health_test.mjs ../tools/coverage_test.mjs ../tools/capture_view_test.mjs ../tools/engine_runtime_test.mjs ../tools/engine_supervisor_test.mjs ../tools/command_fields_test.mjs ../tools/capture_dialog_test.mjs ../tools/client_log_test.mjs ../tools/dashboard_interactions_test.mjs ../tools/engine_exit_test.mjs ../tools/engine_recovery_test.mjs ../tools/engine_order_test.mjs ../tools/engine_window_test.mjs ../tools/qa_baixos_views_test.mjs ../tools/inventory_value_test.mjs ../tools/median_line_test.mjs ../tools/backup_integrity_test.mjs ../tools/unreadable_runs_test.mjs ../tools/cell_review_test.mjs ../tools/license_test.mjs ../tools/profit_effects_test.mjs"
+  },
+  "dependencies": {
+    "@heroicons/vue": "^2.2.0",
+    "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2",
+    "prettier": "3.10.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.3.8"
+  },
+  "build": {
+    "appId": "app.truediv.overlay",
+    "productName": "TrueDiv",
+    "directories": {
+      "output": "release",
+      "buildResources": "installer"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      {
+        "from": "installer",
+        "to": "electron",
+        "filter": [
+          "icon.png"
+        ]
+      },
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../build/engine/truediv-engine",
+        "to": "engine",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../LICENSE",
+        "to": "licenses/LICENSE"
+      },
+      {
+        "from": "../LICENSE-EXCEPTION",
+        "to": "licenses/LICENSE-EXCEPTION"
+      },
+      {
+        "from": "THIRD_PARTY.md",
+        "to": "licenses/THIRD_PARTY.md"
+      },
+      {
+        "from": "src/assets/fonts/GEIST-OFL.txt",
+        "to": "licenses/src/assets/fonts/GEIST-OFL.txt"
+      },
+      {
+        "from": "src/assets/icons/pixel/LICENSE.txt",
+        "to": "licenses/src/assets/icons/pixel/LICENSE.txt"
+      },
+      {
+        "from": "licenses/ffmpeg/NOTICE.txt",
+        "to": "licenses/ffmpeg/NOTICE.txt"
+      },
+      {
+        "from": "licenses/mobilenetv2/LICENSE",
+        "to": "licenses/mobilenetv2/LICENSE"
+      },
+      {
+        "from": "licenses/mobilenetv2/NOTICE.txt",
+        "to": "licenses/mobilenetv2/NOTICE.txt"
+      },
+      {
+        "from": "../build/licenses/engine",
+        "to": "licenses/engine"
+      }
+    ],
+    "afterPack": "installer/check-package.cjs",
+    "asar": true,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "TrueDiv-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TrueDiv",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "packElevateHelper": false
+    }
+  }
+}

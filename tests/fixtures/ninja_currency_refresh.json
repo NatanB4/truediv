@@ -1,0 +1,11 @@
+{
+  "core": {"primary": "divine", "rates": {"exalted": 500}},
+  "lines": [
+    {"id": "chaos", "primaryValue": 0.125},
+    {"id": "alch", "primaryValue": 0.01}
+  ],
+  "items": [
+    {"id": "chaos", "name": "Chaos Orb", "image": "/icons/chaos.png", "category": "Currency"},
+    {"id": "alch", "name": "Alchemy Orb", "image": "/icons/alchemy.png", "category": "Currency (new)"}
+  ]
+}

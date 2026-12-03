@@ -1,0 +1,3 @@
+# Ferramentas de desenvolvimento (não vão para produção). O hook de pré-commit do overlay
+# roda `ruff check --fix` nos .py staged com o Python da .venv.
+ruff==0.17.6

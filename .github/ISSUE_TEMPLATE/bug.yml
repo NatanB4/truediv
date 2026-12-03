@@ -1,0 +1,57 @@
+name: Bug
+description: Algo saiu errado / Something went wrong
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Não anexe / Do not attach:** `Client.txt`, banco de dados / database, print sem recorte / uncropped screenshot, log, relatório de problema / problem report.
+        Esconda nome de personagem, conta e chat. / Hide character name, account and chat.
+        Falha de segurança: veja o SECURITY.md. / Security issue: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu e o que você esperava / What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos / Steps
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão do TrueDiv e do Windows / TrueDiv and Windows version
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Resolução, modo de tela e idioma do jogo / Resolution, display mode and game language
+  - type: dropdown
+    id: mark
+    attributes:
+      label: Marca no lucro / Mark on profit
+      options:
+        - Não se aplica / Not applicable
+        - Sem marca (firme) / No mark (firm)
+        - "~"
+        - "?"
+  - type: textarea
+    id: item
+    attributes:
+      label: Item lido errado (opcional) / Misread item (optional)
+      description: Nome certo, nome e quantidade que o app mostrou. Imagem, se quiser, só da célula do item. / Right name, name and quantity shown. If you add an image, only the item's cell.
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Privacidade / Privacy
+      options:
+        - label: Conferi que não há dado pessoal nem arquivo do jogo aqui. / I checked there is no personal data or game file here.
+          required: true

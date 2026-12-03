@@ -1,0 +1,63 @@
+// Desenha componentes .vue de verdade, sem navegador, para testar o que cada um liga (tools/rate_components.mjs).
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const overlay = fileURLToPath(new URL('../overlay/', import.meta.url));
+const require = createRequire(path.join(overlay, 'package.json'));
+const load = (name) => import(pathToFileURL(require.resolve(name)).href);
+const ENTRY = '\0render-entry';
+
+const exportsFor = (components) => Object.entries(components).map(([name, file]) => `export { default as ${name} } from '@src/${file}';`);
+
+async function bundle(entry, ssr) {
+  const { build } = await load('vite');
+  const { default: vue } = await load('@vitejs/plugin-vue');
+  const { output } = await build({
+    configFile: false,
+    root: overlay,
+    logLevel: 'error',
+    plugins: [vue(), { name: 'render-entry', resolveId: (id) => (id === ENTRY ? id : null), load: (id) => (id === ENTRY ? entry.join('\n') : null) }],
+    resolve: { alias: [{ find: '@src', replacement: path.join(overlay, 'src') }] },
+    ssr: { noExternal: true },
+    build: { ssr, write: false, minify: false, rollupOptions: { input: ENTRY, preserveEntrySignatures: 'strict' } },
+  });
+  const code = output.find((chunk) => chunk.type === 'chunk' && chunk.isEntry).code;
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+}
+
+export function clientRenderer(components) {
+  return bundle(["export { createRenderer, h, nextTick, ref } from 'vue';", ...exportsFor(components)], false);
+}
+
+// `components`: { Nome: 'pasta/Nome.vue' } a partir de overlay/src. Devolve `draw(nome, props)` => { html, text }.
+export async function renderer(components) {
+  const media = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const storage = { getItem: () => null, setItem() {} };
+  Object.assign(globalThis, { localStorage: storage, sessionStorage: storage, matchMedia: media });
+  globalThis.window ??= {
+    matchMedia: media,
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {},
+    truediv: {},
+    innerWidth: 1600,
+    innerHeight: 900,
+  };
+  const page = await bundle(
+    ["export { createSSRApp, h } from 'vue';", "export { renderToString } from 'vue/server-renderer';", ...exportsFor(components)],
+    true,
+  );
+  return async (name, props) => {
+    const app = page.createSSRApp({ render: () => page.h(page[name], props) });
+    app.config.warnHandler = () => {};
+    const html = await page.renderToString(app);
+    const text = html
+      .replace(/<!--.*?-->/gs, '')
+      .replace(/<svg.*?<\/svg>/gs, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ');
+    return { html, text: text.trim() };
+  };
+}

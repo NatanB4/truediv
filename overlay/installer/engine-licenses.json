@@ -1,0 +1,9 @@
+{
+  "cpython/LICENSE.txt": { "path": "LICENSE.txt" },
+  "opencv/LICENSE.txt": { "wheel": "opencv-python", "distInfo": "LICENSE.txt" },
+  "opencv/LICENSE-3RD-PARTY.txt": { "wheel": "opencv-python", "distInfo": "LICENSE-3RD-PARTY.txt" },
+  "onnxruntime/LICENSE": { "wheel": "onnxruntime", "path": "onnxruntime/LICENSE" },
+  "onnxruntime/ThirdPartyNotices.txt": { "wheel": "onnxruntime", "path": "onnxruntime/ThirdPartyNotices.txt" },
+  "pillow/LICENSE": { "wheel": "Pillow", "distInfo": "licenses/LICENSE" },
+  "mss/LICENSE.txt": { "wheel": "mss", "distInfo": "licenses/LICENSE.txt" }
+}

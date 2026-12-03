@@ -1,0 +1,25 @@
+O wheel Windows x64 do opencv-python 5.1.0.95 inclui o FFmpeg 9.0.2
+(tag n9.0.2) na DLL opencv_videoio_ffmpeg510_64.dll. O FFmpeg é distribuído
+sob a GNU Lesser General Public License, versão 2.1 ou posterior. O texto
+integral acompanha este pacote em engine/opencv/LICENSE-3RD-PARTY.txt,
+relativo à pasta resources/licenses.
+
+Código-fonte do opencv-python 5.1.0.95 e metadados do wheel:
+https://github.com/opencv/opencv-python
+https://pypi.org/project/opencv-python/5.1.0.95/#files
+
+O código-fonte correspondente à DLL, incluindo FFmpeg n9.0.2, wrapper,
+dependências e scripts de compilação, está anexado à mesma release do
+GitHub que contém o instalador, com o nome:
+opencv_3rdparty-7e0f58e459a06b8a9ae6247923d619d24582fe79.tar.gz
+
+Links de origem:
+https://github.com/opencv/opencv_3rdparty/commit/7e0f58e459a06b8a9ae6247923d619d24582fe79
+https://github.com/opencv/opencv_3rdparty/archive/7e0f58e459a06b8a9ae6247923d619d24582fe79.tar.gz
+
+A configuração do OpenCV 5.1.0 identifica o binário e seu hash:
+https://github.com/opencv/opencv/blob/5.1.0/3rdparty/ffmpeg/ffmpeg.cmake
+
+Você pode modificar e substituir a DLL por uma versão compatível e fazer
+engenharia reversa para depurar essas modificações, conforme a LGPL 2.1.
+A DLL fica em resources/engine/_internal/cv2/ na instalação.

@@ -1,0 +1,59 @@
+/* Escala de rótulos, alto contraste e entrada dos números no DS v1.2. */
+
+/* Mantém a escala da fonte escolhida pelo usuário nos rótulos do overlay (12 px × --ov-scale). */
+.ov.ds12 .label {
+  font-size: calc(12px * var(--ov-scale, 1));
+}
+
+.ov.ds12 .accent-gold {
+  accent-color: var(--color-gold, #ffffff);
+}
+
+/* Alto contraste do Windows: garante legibilidade dos novos tons neutros da paleta DS12. */
+.ov.hc .text-slate-400,
+.ov.hc .text-\[\#71717a\],
+.ov.hc .text-\[\#a1a1aa\],
+.ov.hc .text-\[\#d4d4d8\],
+.ov.hc .text-\[\#e4e4e7\],
+.ov.hc .text-\[\#f4f4f5\] {
+  color: rgb(241 245 249);
+}
+
+/* A mesma entrada numérica atende o overlay e as prévias de Configurações. */
+.t-digit-group {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.t-digit-group.is-animating .t-digit {
+  animation: number-arrive 214ms cubic-bezier(0.14, 0.65, 0.32, 1) both;
+}
+.t-digit-group.is-animating .t-digit[data-stagger='1'] {
+  animation-delay: 19ms;
+}
+.t-digit-group.is-animating .t-digit[data-stagger='2'] {
+  animation-delay: 38ms;
+}
+
+@keyframes number-arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(0.2em) scaleY(0.91);
+  }
+  62% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.motion-reduced .t-digit-group.is-animating .t-digit {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-digit-group.is-animating .t-digit {
+    animation: none;
+  }
+}

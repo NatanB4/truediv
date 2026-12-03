@@ -1,0 +1,31 @@
+<script setup>
+import { computed } from 'vue';
+import { div, signed } from '../format.js';
+import { isUnpriced, recordTitle } from '../quotes.js';
+
+const props = defineProps({
+  // Mapa em foco (atual ou último mapa no Hideout); mostra no máximo os 3 maiores drops.
+  run: { type: Object, default: null },
+});
+
+const items = computed(() => (props.run?.loot || []).slice(0, 3));
+</script>
+
+<template>
+  <section class="border-t border-white/[0.08] px-[0.75em] py-[0.45em] space-y-[0.22em]">
+    <div
+      v-for="item in items"
+      :key="item.id"
+      :title="`${recordTitle(item, div)}\nAbra a dashboard para sugerir preço`"
+      class="flex items-center justify-between gap-2 text-[0.75em]"
+    >
+      <span class="text-[#e4e4e7] truncate">
+        {{ item.name }} <span class="text-[#71717a] font-mono">×{{ item.quantity }}</span>
+      </span>
+      <!-- Sem cotação não é 0: fica fora da soma e mostra o aviso no lugar do valor. -->
+      <span v-if="isUnpriced(item)" class="font-mono text-amber-200 tabular-nums shrink-0">s/ cotação</span>
+      <span v-else class="font-mono text-[#f4f4f5] tabular-nums shrink-0">{{ signed(item.total) }}</span>
+    </div>
+    <div v-if="!items.length" class="text-[0.75em] text-[#71717a]">–</div>
+  </section>
+</template>

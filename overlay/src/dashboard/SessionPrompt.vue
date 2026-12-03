@@ -1,0 +1,100 @@
+<script setup>
+// Pergunta da abertura do app: continuar a sessão anterior ou começar uma nova, zerada.
+// Foco inicial e Esc ficam no caminho seguro (continuar); Tab fica preso no diálogo.
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { REASONS } from '../confidence.js';
+import { signed } from '../format.js';
+import { useDialog } from './dialog.js';
+import { useSessionPrompt } from './useSessionPrompt.js';
+
+const props = defineProps({
+  // { id, name, maps, profit_divine, unreadable } da sessão anterior, vindo do motor.
+  prompt: { type: Object, required: true },
+  // Estado do motor (useEngineHealth). Sem motor que responda, o diálogo não vira beco sem saída: o botão principal e o Esc
+  // saem sem responder, e "Tentar de novo" aparece quando o supervisor desistiu (engineTexts.js, sessionPromptView).
+  engine: { type: Object, required: true },
+  restarting: Boolean,
+});
+const emit = defineEmits(['answer', 'retry', 'dismiss']);
+// `remember`: caixa "Não perguntar de novo". `view`: aviso e botões.
+const { remember, view, proceed, startNew, release } = useSessionPrompt({ engine: () => props.engine, restarting: () => props.restarting, emit });
+onBeforeUnmount(release);
+
+const panel = ref(null);
+const titleId = useId();
+const textId = useId();
+// Desistiu com o foco num botão travado: o foco vai para a saída.
+const retryButton = ref(null);
+watch(
+  () => props.engine.gaveUp,
+  async (on) => {
+    if (!on) return;
+    await nextTick();
+    retryButton.value?.focus();
+  },
+  { immediate: true },
+);
+useDialog(panel, { close: proceed });
+const maps = (count) => `${count} ${count === 1 ? 'mapa' : 'mapas'}`;
+</script>
+
+<template>
+  <div class="modal absolute inset-0 z-[70] flex items-center justify-center p-6 bg-black/55">
+    <div
+      ref="panel"
+      role="alertdialog"
+      aria-modal="true"
+      :aria-labelledby="titleId"
+      :aria-describedby="textId"
+      class="modal-panel w-[440px] max-w-full flex flex-col gap-4 rounded-xl bg-ink ring-1 ring-white/10 shadow-2xl p-5 text-[13px]"
+    >
+      <h2 :id="titleId" class="text-[14px] font-semibold text-slate-100">Sessão anterior</h2>
+      <p :id="textId" class="text-slate-300">
+        Continuar <strong class="text-slate-100">“{{ props.prompt.name }}”</strong> (<span class="whitespace-nowrap">{{ maps(props.prompt.maps) }}</span
+        >,
+        <span class="whitespace-nowrap"
+          >{{ signed(props.prompt.profit_divine) }} div<span v-if="props.prompt.unreadable > 0" class="font-bold text-amber-300" aria-hidden="true">
+            ?</span
+          ></span
+        >
+        <template v-if="props.prompt.unreadable > 0"> · {{ REASONS.unreadable(props.prompt.unreadable) }}</template
+        >) ou começar uma sessão nova, do zero?
+      </p>
+      <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+        <input v-model="remember" type="checkbox" class="accent-gold w-4 h-4" />
+        Não perguntar de novo
+      </label>
+      <span class="text-[12px] text-slate-300 -mt-2">Dá para trocar depois em Configurações › Sessões.</span>
+      <p :class="view.text ? 'text-[12px] text-amber-200' : 'sr-only'" role="status">
+        {{ view.text }}
+      </p>
+      <div class="flex justify-end gap-2">
+        <button
+          v-if="view.retry"
+          ref="retryButton"
+          type="button"
+          class="mr-auto h-8 px-3 rounded-md text-[13px] font-medium bg-amber-300/20 text-amber-50 hover:bg-amber-300/30 aria-disabled:opacity-50"
+          :aria-disabled="view.retry.locked"
+          @click="!view.retry.locked && emit('retry')"
+        >
+          {{ view.retry.label }}
+        </button>
+        <button
+          class="h-8 px-3 rounded-md text-[13px] text-slate-200 bg-white/[0.06] ring-1 ring-white/10 hover:bg-white/10 aria-disabled:opacity-50"
+          :aria-disabled="view.fresh.locked"
+          @click="startNew()"
+        >
+          {{ view.fresh.label }}
+        </button>
+        <button
+          data-autofocus
+          class="h-8 px-3 rounded-md text-[13px] font-medium bg-gold/90 text-ink hover:bg-gold aria-disabled:opacity-50"
+          :aria-disabled="view.proceed.locked"
+          @click="proceed()"
+        >
+          {{ view.proceed.label }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>

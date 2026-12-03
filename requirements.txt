@@ -1,0 +1,8 @@
+# As mesmas versões do instalador (tools/packaging/requirements-engine.txt; tests/test_repo_seed.py confere): outra
+# versão de biblioteca pode ler um item diferente. Mude os dois juntos.
+opencv-python==5.1.0.95
+numpy==2.5.5
+mss==10.2.0
+Pillow==13.0.0
+onnxruntime==1.32.0
+pytest>=8.0

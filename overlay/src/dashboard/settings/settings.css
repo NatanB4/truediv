@@ -1,0 +1,120 @@
+/* Feedback curto e contido para as superfícies da dashboard. */
+.settings-preview-host::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 20% 18%, rgba(34, 34, 40, 0.55), transparent 60%), linear-gradient(155deg, #18181c 0%, #111114 55%, #09090b 100%);
+}
+
+.settings-dialog-enter-active {
+  --settings-dialog-motion: 236ms cubic-bezier(0.18, 0.68, 0.33, 1);
+}
+.settings-dialog-leave-active {
+  --settings-dialog-motion: 124ms cubic-bezier(0.61, 0.04, 0.86, 0.48);
+}
+:is(.settings-dialog-enter-active, .settings-dialog-leave-active) {
+  transition: opacity var(--settings-dialog-motion);
+}
+:is(.settings-dialog-enter-active, .settings-dialog-leave-active) .settings-modal {
+  transition: transform var(--settings-dialog-motion);
+}
+:is(.settings-dialog-enter-from, .settings-dialog-leave-to) {
+  opacity: 0;
+}
+.settings-dialog-enter-from .settings-modal {
+  transform: translateY(12px) scale(0.985);
+}
+.settings-dialog-leave-to .settings-modal {
+  transform: translateY(5px) scale(0.995);
+}
+
+.t-dropdown-enter-active {
+  --settings-menu-time: 168ms;
+  --settings-menu-curve: cubic-bezier(0.16, 0.72, 0.38, 1);
+}
+.t-dropdown-leave-active {
+  --settings-menu-time: 104ms;
+  --settings-menu-curve: ease-in;
+}
+:is(.t-dropdown-enter-active, .t-dropdown-leave-active) {
+  transition:
+    opacity var(--settings-menu-time) var(--settings-menu-curve),
+    transform var(--settings-menu-time) var(--settings-menu-curve);
+}
+.t-dropdown-enter-from {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.t-dropdown-leave-to {
+  opacity: 0;
+  transform: translateY(-2px);
+}
+
+.t-panel-enter-active {
+  animation: settings-panel-arrive 196ms cubic-bezier(0.2, 0.57, 0.36, 1) both;
+}
+.t-panel-leave-active {
+  transition: opacity 83ms linear;
+}
+.t-panel-leave-to {
+  opacity: 0;
+}
+@keyframes settings-panel-arrive {
+  from {
+    opacity: 0;
+    filter: brightness(0.84);
+  }
+  to {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+.t-text-swap-enter-active {
+  transition:
+    opacity 131ms ease-out,
+    transform 147ms cubic-bezier(0.21, 0.64, 0.4, 1);
+}
+.t-text-swap-leave-active {
+  transition: opacity 72ms ease-in;
+}
+.t-text-swap-enter-from {
+  opacity: 0;
+  transform: translateX(-3px);
+}
+.t-text-swap-leave-to {
+  opacity: 0;
+}
+
+.t-toggle[data-on='true'] .t-toggle-thumb {
+  /* A área interna mede 36 px e o botão mede 20 px. */
+  transform: translateX(1rem);
+}
+.t-toggle.is-init .t-toggle-thumb {
+  transition: transform 184ms cubic-bezier(0.36, 0.12, 0.31, 1);
+}
+
+.t-resize {
+  transform-origin: top left;
+  transition: transform 226ms cubic-bezier(0.19, 0.62, 0.39, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-dialog-enter-active,
+  .settings-dialog-leave-active,
+  :is(.settings-dialog-enter-active, .settings-dialog-leave-active) .settings-modal,
+  .t-dropdown-enter-active,
+  .t-dropdown-leave-active,
+  .t-panel-leave-active,
+  .t-text-swap-enter-active,
+  .t-text-swap-leave-active,
+  .t-toggle.is-init .t-toggle-thumb,
+  .t-resize {
+    transition: none !important;
+  }
+
+  .t-panel-enter-active {
+    animation: none !important;
+  }
+}

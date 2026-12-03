@@ -1,0 +1,12 @@
+{
+  "_doc": "Correções de dado do catálogo de únicos (truediv/unique_catalog_fixes.py). 'sizes': o item ocupa na grade do jogo um tamanho diferente do que o catálogo traz ('top': px do ícone entre o topo do quadro novo e o topo do ícone; sem ele, centrado). Cada entrada precisa do motivo e de onde foi visto. O ícone do catálogo fica como está; a arte no tamanho certo entra como arte nova (protótipo), sem tirar a antiga.",
+  "sizes": [
+    {
+      "name": "Threaded Light",
+      "size": [2, 3],
+      "top": 18,
+      "why": "O catálogo traz Woven Focus e Runemastered Woven Focus como 2x2 (ícone de 94x94); no jogo o item ocupa 2x3 células. A arte aparece na mesma escala do ícone (melhor casamento em 1,00, NCC 0,96), com o quadro do ícone 18 px abaixo do topo das 3 células (centrado seriam 23; medido no único print em que o item aparece).",
+      "seen": "Quadro 2×3 conferido por inspeção visual."
+    }
+  ]
+}

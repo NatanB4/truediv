@@ -1,0 +1,55 @@
+<script setup>
+// Aviso com "Desfazer" por alguns segundos (ex.: item marcado como "não foi drop").
+// Fica no canto inferior direito, fora da tabela de mapas e da paginação (perto do loot), anuncia por leitor de tela e não rouba o foco; o mouse em cima pausa o tempo.
+import { onBeforeUnmount, onMounted, watch } from 'vue';
+
+const SECONDS = 8;
+const props = defineProps({
+  // { text, undo, action? }: `undo` é o comando mandado de volta pelo evento; `action`, o rótulo do botão.
+  notice: { type: Object, required: true },
+  // Desfazer anteriores na fila (A1): desfeito este, o anterior volta para o aviso.
+  more: { type: Number, default: 0 },
+});
+const emit = defineEmits(['undo', 'close']);
+
+let timer = null;
+let hovering = false;
+const start = () => {
+  clearTimeout(timer);
+  if (hovering) return; // com o mouse ou o foco em cima, o prazo não corre (nem quando o aviso troca)
+  timer = setTimeout(() => emit('close'), SECONDS * 1000);
+};
+const pause = () => {
+  hovering = true;
+  clearTimeout(timer);
+};
+const resume = () => {
+  hovering = false;
+  start();
+};
+onMounted(start);
+watch(() => props.notice, start);
+onBeforeUnmount(pause);
+</script>
+
+<template>
+  <div
+    role="status"
+    class="absolute right-4 bottom-10 z-[55] flex items-center gap-3 pl-4 pr-2 py-2 rounded-lg bg-[#1a2130] ring-1 ring-white/15 shadow-xl text-[13px] text-slate-100"
+    @mouseenter="pause"
+    @mouseleave="resume"
+    @focusin="pause"
+    @focusout="resume"
+  >
+    <span
+      >{{ notice.text }}<span v-if="more" class="text-slate-400"> · mais {{ more }} para desfazer</span></span
+    >
+    <button
+      type="button"
+      class="h-7 px-3 rounded-md font-medium text-gold hover:bg-gold/15 focus-visible:ring-2 focus-visible:ring-gold/60"
+      @click="emit('undo', notice.undo)"
+    >
+      {{ notice.action || 'Desfazer' }}
+    </button>
+  </div>
+</template>

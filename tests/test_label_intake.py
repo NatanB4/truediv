@@ -1,0 +1,288 @@
+"""Envio de recortes rotulados: servidor real em localhost, cliente com transporte falso (sem rede externa)."""
+
+import base64
+import json
+from pathlib import Path
+from threading import Thread
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import pytest
+from waitress import create_server
+
+from tools import import_labels
+from truediv import label_format as fmt
+from truediv.label_intake import LabelIntake
+from truediv.label_upload import FAILED, REJECTED, SENT, LabelSample, LabelUploader
+from truediv.price_server import application
+
+SALT = "s" * 40
+TOKEN = "t" * 40
+INSTALL = "11111111-1111-4111-8111-111111111111"
+
+
+def _pixels(seed: int) -> bytes:
+    return bytes((seed + i) % 256 for i in range(fmt.PIXEL_BYTES))
+
+
+def _sample(seed: int = 1, **over) -> LabelSample:
+    fields = dict(label_id=f"id{seed}", pixels=_pixels(seed), item_id="chaos", quantity=7,
+                  catalog_version="2026-11-25", resolution="1920x1080", source="passive")
+    return LabelSample(**{**fields, **over})
+
+
+def _body(seed: int = 1, **over) -> dict:
+    body = {"install_id": INSTALL, "item_id": "chaos", "quantity": 7, "catalog_version": "2026-11-25",
+            "resolution": "1920x1080", "source": "passive", "pixels_b64": base64.b64encode(_pixels(seed)).decode()}
+    return {**body, **over}
+
+
+class Server:
+    def __init__(self, directory: Path, **options) -> None:
+        directory.mkdir(exist_ok=True)
+        (directory / "catalog.json").write_text(json.dumps({"items": {"exchange:chaos": {"name": "Chaos Orb"}}}))
+        options.setdefault("disk_usage", lambda _p: (100, 10, 90))  # o disco real da máquina não pode mudar o teste
+        self.intake = LabelIntake(directory, SALT, admin_token=TOKEN, **options)
+        self.http = create_server(application(directory, labels=self.intake), host="127.0.0.1", port=0, threads=2)
+        self.base = f"http://127.0.0.1:{self.http.effective_port}"
+        Thread(target=self.http.run, daemon=True).start()
+
+    def call(self, path: str, data: bytes | None = None, headers: dict | None = None, method: str | None = None):
+        request = Request(self.base + path, data=data, headers=headers or {}, method=method)
+        try:
+            with urlopen(request, timeout=5) as response:
+                return response.status, response.read(), dict(response.headers)
+        except HTTPError as error:
+            with error:
+                return error.code, error.read(), dict(error.headers)
+
+    def send(self, body: dict | bytes):
+        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        return self.call("/labels", raw, {"Content-Type": "application/json"}, "POST")[0]
+
+    def admin(self, path: str, token: str | None = TOKEN):
+        return self.call(path, headers={"Authorization": f"Bearer {token}"} if token else {})
+
+    def transport(self):
+        """Cliente falso: troca o https de produção pelo servidor local; nunca sai da máquina."""
+        def post(url: str, body: dict):
+            assert url.startswith("https://feed.invalid/")
+            status, _body, headers = self.call(
+                url.removeprefix("https://feed.invalid"), json.dumps(body).encode(),
+                {"Content-Type": "application/json"}, "POST")
+            return status, headers
+        return post
+
+
+@pytest.fixture
+def server(tmp_path):
+    instance = Server(tmp_path / "feed")
+    yield instance
+    instance.http.close()
+    instance.intake.store.close()
+
+
+def _wait(uploader: LabelUploader, label_id: str, wanted: str) -> None:
+    for _ in range(200):
+        if uploader.status(label_id) == wanted:
+            return
+        uploader.stop.wait(0.05)
+    raise AssertionError(f"{label_id}: {uploader.status(label_id)} != {wanted}")
+
+
+def test_upload_roundtrip_export_and_import(server, tmp_path):
+    uploader = LabelUploader("https://feed.invalid", INSTALL, enabled=lambda: True, post=server.transport(),
+                             sleep=lambda _s: False)
+    for n in (1, 2):
+        uploader.submit(_sample(n))
+        _wait(uploader, f"id{n}", SENT)
+    uploader.submit(_sample(1))  # mesmo label_id: não duplica
+    uploader.close()
+    assert server.send(_body(2)) == 202  # mesmo conteúdo reenviado por fora: dedup no servidor
+    assert json.loads(server.admin("/labels/count")[1]) == {"total": 2}
+
+    status, raw, headers = server.admin("/labels/export")
+    assert status == 200 and headers["Content-Type"] == "application/x-ndjson"
+    export = tmp_path / "export.jsonl"
+    export.write_bytes(raw)
+    out = tmp_path / "inbox"
+    assert import_labels.import_file(export, out) == (2, 0, 0)
+    assert import_labels.import_file(export, out) == (0, 2, 0)  # repetido não regrava
+    pngs = list(out.glob("*.png"))
+    assert len(pngs) == 2 and all(p.read_bytes().startswith(b"\x89PNG") for p in pngs)
+    assert all(fmt.HEX64.match(p.stem) for p in pngs)  # nome gerado localmente: só o sha256
+
+
+@pytest.mark.parametrize("pixels", [b"", _pixels(1)[:-3], _pixels(1) + b"\0\0\0"])
+def test_wrong_pixel_size_is_rejected(server, pixels):
+    assert server.send(_body(pixels_b64=base64.b64encode(pixels).decode())) == 400
+
+
+@pytest.mark.parametrize("item", ["../../etc/passwd", "<script>alert(1)</script>", "Chaos", "chaos/../x", "", "x" * 65,
+                                  "no-such-item"])
+def test_item_id_allowlist_and_catalog(server, item):
+    assert server.send(_body(item_id=item)) == 400
+
+
+@pytest.mark.parametrize("over", [
+    {"extra": "x"}, {"quantity": 10000}, {"quantity": -1}, {"quantity": True}, {"quantity": 1.5},
+    {"resolution": "1234x567"}, {"source": "other"}, {"catalog_version": "../v"}, {"install_id": "abc"},
+])
+def test_strict_schema(server, over):
+    assert server.send(_body(**over)) == 400
+
+
+def test_missing_field_and_bad_json(server):
+    body = _body()
+    del body["source"]
+    assert server.send(body) == 400
+    assert server.send(b"{not json") == 400
+    assert server.send(b'{"a":' + b"[" * 15000 + b"}") == 400  # profundidade
+    assert server.send(b"[" * 15000) == 400
+
+
+def test_giant_body_is_refused_before_reading(server):
+    assert server.send(b"{" + b" " * 100_000) == 400
+    assert json.loads(server.admin("/labels/count")[1]) == {"total": 0}
+
+
+def test_daily_install_quota(tmp_path):
+    instance = Server(tmp_path / "feed", install_day_limit=2)
+    try:
+        assert [instance.send(_body(n)) for n in (1, 2, 3)] == [202, 202, 429]
+        other = _body(4, install_id="22222222-2222-4222-8222-222222222222")
+        assert instance.send(other) == 202  # a cota é por instalação
+    finally:
+        instance.http.close()
+        instance.intake.store.close()
+
+
+def test_global_quota_and_full_disk(tmp_path):
+    full = Server(tmp_path / "a", disk_usage=lambda _p: (100, 81, 19))
+    capped = Server(tmp_path / "b", max_labels=1)
+    try:
+        assert full.send(_body()) == 503
+        assert [capped.send(_body(n)) for n in (1, 2)] == [202, 503]
+    finally:
+        for instance in (full, capped):
+            instance.http.close()
+            instance.intake.store.close()
+
+
+def test_admin_needs_bearer_header_never_query(server, tmp_path):
+    server.send(_body())
+    assert server.admin("/labels/count", token=None)[0] == 401
+    assert server.admin("/labels/count", token="wrong")[0] == 401
+    assert server.call(f"/labels/count?token={TOKEN}")[0] == 400  # token na query: recusado
+    assert server.call(f"/labels/export?access_token={TOKEN}", headers={"Authorization": f"Bearer {TOKEN}"})[0] == 400
+    assert server.admin("/labels/count")[0] == 200
+    assert server.call("/labels", method="GET")[0] == 405
+
+
+def test_admin_off_without_token(tmp_path):
+    (tmp_path / "feed").mkdir()
+    intake = LabelIntake(tmp_path / "feed", SALT, admin_token=None)
+    http = create_server(application(tmp_path / "feed", labels=intake), host="127.0.0.1", port=0)
+    Thread(target=http.run, daemon=True).start()
+    try:
+        request = Request(f"http://127.0.0.1:{http.effective_port}/labels/count",
+                          headers={"Authorization": "Bearer "})
+        with pytest.raises(HTTPError) as caught:
+            urlopen(request, timeout=5)
+        assert caught.value.code == 404
+        caught.value.close()
+    finally:
+        http.close()
+        intake.store.close()
+
+
+def test_labels_disabled_without_salt(tmp_path):
+    http = create_server(application(tmp_path), host="127.0.0.1", port=0)
+    Thread(target=http.run, daemon=True).start()
+    try:
+        request = Request(f"http://127.0.0.1:{http.effective_port}/labels", data=b"{}", method="POST")
+        with pytest.raises(HTTPError) as caught:
+            urlopen(request, timeout=5)
+        assert caught.value.code == 503
+        caught.value.close()
+    finally:
+        http.close()
+
+
+def test_store_keeps_no_ip_and_only_hmac_voter(server):
+    server.send(_body())
+    columns = [row[1] for row in server.intake.store.connection.execute("PRAGMA table_info(labels)")]
+    assert "ip" not in columns and "install_id" not in columns
+    voter = server.intake.store.connection.execute("SELECT voter FROM labels").fetchone()[0]
+    assert voter != INSTALL and len(voter) == 64
+
+
+def _record(seed: int = 1, **over) -> bytes:
+    label, pixels = fmt.check_label({k: v for k, v in _body(seed).items() if k != "install_id"})
+    record = {"id": fmt.label_id(label, pixels), **label, "pixels_b64": base64.b64encode(pixels).decode()}
+    return json.dumps({**record, **over}).encode()
+
+
+def test_import_rejects_tampered_records(tmp_path):
+    good = _record(1)
+    tampered = [
+        _record(2, quantity=8),  # rótulo mudou, id não
+        _record(2, pixels_b64=base64.b64encode(_pixels(9)).decode()),  # pixels mudaram, id não
+        _record(3, pixels_b64=base64.b64encode(_pixels(3)[:-3]).decode()),  # tamanho errado
+        _record(4, extra="x"),  # campo desconhecido
+        _record(5, id="../../evil"),  # id fora do formato (path traversal)
+        _record(6, item_id="<script>"),
+        b"[" * 100 + b"]" * 100,
+        b"x" * (fmt.MAX_BODY_BYTES * 2),
+    ]
+    source = tmp_path / "in.jsonl"
+    source.write_bytes(b"\n".join([good, *tampered]) + b"\n")
+    out = tmp_path / "inbox"
+    assert import_labels.import_file(source, out) == (1, 0, len(tampered))
+    assert [p.suffix for p in sorted(out.iterdir())] == [".json", ".png"]  # só o registro bom, com nome do sha
+
+
+def test_uploader_is_noop_without_consent_or_off(server):
+    calls = []
+
+    def post(url, body):
+        calls.append(url)
+        return 202, {}
+
+    LabelUploader("https://feed.invalid", INSTALL, post=post).submit(_sample())  # opt-in desligado (padrão)
+    LabelUploader("off", INSTALL, enabled=lambda: True, post=post).submit(_sample())
+    LabelUploader("", INSTALL, enabled=lambda: True, post=post).submit(_sample())
+    assert calls == []
+
+
+def test_uploader_retries_with_backoff_then_sends():
+    answers = iter([OSError("rede"), (503, {"Retry-After": "5"}), (429, {}), (202, {})])
+    waits, changes = [], []
+
+    def post(_url, _body):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    uploader = LabelUploader("https://feed.invalid", INSTALL, enabled=lambda: True, post=post,
+                             sleep=lambda s: waits.append(s) or False, on_change=lambda i, s: changes.append((i, s)))
+    uploader.submit(_sample())
+    _wait(uploader, "id1", SENT)
+    uploader.close()
+    assert waits[:3] == [2.0, 8.0, 30.0] and changes[0] == ("id1", "queued")
+
+
+def test_uploader_gives_up_and_marks_rejected():
+    uploader = LabelUploader("https://feed.invalid", INSTALL, enabled=lambda: True,
+                             post=lambda *_: (503, {}), sleep=lambda _s: False)
+    uploader.submit(_sample(1))
+    _wait(uploader, "id1", FAILED)
+    uploader.close()
+    refused = LabelUploader("https://feed.invalid", INSTALL, enabled=lambda: True, post=lambda *_: (400, {}),
+                            sleep=lambda _s: False)
+    refused.submit(_sample(2))
+    _wait(refused, "id2", REJECTED)
+    refused.submit(_sample(3, pixels=b"short"))  # inválido: nem chega à rede
+    assert refused.status("id3") == REJECTED
+    refused.close()
