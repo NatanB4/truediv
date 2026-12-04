@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.1
+
+- Captura confere os ícones de novo antes de ler e espera enquanto eles chegam; sem tempo, guarda a captura e deixa a
+  leitura pendente em vez de ignorá-la. / Capture checks the icons again before reading and waits while they arrive;
+  if time runs out, it keeps the capture and leaves it pending instead of skipping it.
+- Barra de categorias do Loot volta a aparecer em português. / The Loot category bar shows again in Portuguese.
+- Categorias, "Único a confirmar" e nomes automáticos de sessão no idioma escolhido; nomes digitados não mudam. /
+  Categories, "Unconfirmed unique" and automatic session names in the chosen language; typed names don't change.
+- Tabela de Mapas sem rolagem horizontal no tamanho padrão da janela; controles do cabeçalho cabem em janelas menores. /
+  Maps table without horizontal scrolling at the default window size; header controls fit in smaller windows.
+
 ## v1.1.0
 
 - Overlay, dashboard, falas do Breu e avisos do motor em português (Brasil), inglês e japonês. / Overlay, dashboard,

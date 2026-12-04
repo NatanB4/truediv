@@ -19,7 +19,7 @@ from truediv.run_check import READABLE, aware, unreadable
 from truediv.runs import RunTracker
 from truediv.sessions import (ACTIVE_SETTING, MAX_NAME, OPEN_CHOICES, OPEN_MODES, OPEN_RECENT_CHOICES,
                               OPEN_RECENT_DEFAULT, OPEN_RECENT_SETTING, OPEN_SETTING, SessionError, SessionStore,
-                              default_name, log_boundaries, migrate)
+                              log_boundaries, migrate, session_identity)
 
 SESSION_COMMANDS = {"sessions", "session_new", "session_rename", "session_activate", "session_delete",
                     "session_open_choice", "session_open_mode", "session_open_recent"}
@@ -50,7 +50,7 @@ class SessionsMixin:
         if previous is None or (previous["maps"] == 0 and previous["ended_at"] is None):
             with self._session_change(close=False):
                 now = _now()
-                session_id = previous["id"] if previous else self.sessions.create(default_name(now), now, self._league_now())
+                session_id = previous["id"] if previous else self.sessions.create(None, now, self._league_now())
                 self.store.set_setting(ACTIVE_SETTING, str(session_id))
             self.session_id = session_id
             return
@@ -64,9 +64,9 @@ class SessionsMixin:
             last = self._last_activity(previous["id"])
             recent = self.open_recent
             if recent and last is not None and _now() - last < timedelta(minutes=recent):
-                self.session_resumed = {"id": previous["id"], "name": previous["name"], "last_at": last.isoformat()}
+                self.session_resumed = {**session_identity(previous), "last_at": last.isoformat()}
                 return
-            self.session_prompt = {"id": previous["id"], "name": previous["name"], **self._active_session_numbers()}
+            self.session_prompt = {**session_identity(previous), **self._active_session_numbers()}
 
     def _active_session_numbers(self) -> dict:
         # Como na tela da sessão, soma o mapa em andamento por cima do subtotal dos mapas fechados.
@@ -99,7 +99,7 @@ class SessionsMixin:
     def session_info(self) -> dict | None:
         if self.session_id is None:
             return None
-        return {"id": self.session_id, "name": self.sessions.name(self.session_id), "open_mode": self.open_mode,
+        return {**self.sessions.identity(self.session_id), "open_mode": self.open_mode,
                 "open_recent": self.open_recent}
 
     def _league_now(self) -> str | None:
@@ -157,7 +157,7 @@ class SessionsMixin:
         """Fecha a sessão ativa (se `close`) e abre uma nova, zerada."""
         with self._session_change(close=close):
             now = _now()
-            session_id = self.sessions.create(name or default_name(now), now, self._league_now())
+            session_id = self.sessions.create(name, now, self._league_now())
             self.store.set_setting(ACTIVE_SETTING, str(session_id))
             if remember:
                 self.store.set_setting(OPEN_SETTING, "new")

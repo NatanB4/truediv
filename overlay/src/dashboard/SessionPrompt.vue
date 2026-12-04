@@ -9,9 +9,10 @@ import { REASONS } from '../confidence.js';
 import { signed } from '../format.js';
 import { useDialog } from './dialog.js';
 import { useSessionPrompt } from './useSessionPrompt.js';
+import { sessionName } from './sessions.js';
 
 const props = defineProps({
-  // { id, name, maps, profit_divine, unreadable } da sessão anterior, vindo do motor.
+  // Dados da sessão anterior vindos do motor.
   prompt: { type: Object, required: true },
   // Estado do motor (useEngineHealth). Sem motor que responda, o diálogo não vira beco sem saída: o botão principal e o Esc
   // saem sem responder, e "Tentar de novo" aparece quando o supervisor desistiu (engineTexts.js, sessionPromptView).
@@ -61,7 +62,7 @@ const question = computed(() =>
       <p :id="textId" class="text-slate-300">
         <LocalizedText :message="question">
           <template #name
-            ><strong class="text-slate-100">{{ prompt.name }}</strong></template
+            ><strong class="text-slate-100">{{ sessionName(prompt) }}</strong></template
           >
           <template #unreadable>
             <LocalizedText v-if="reason" :message="t('dashboard.sessionPrompt.unreadableDetail', { reason })">

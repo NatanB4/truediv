@@ -8,6 +8,7 @@ import { isCommunity } from '../prices.js';
 import { isUnpriced, partMark, recordTitle, totalText, unitText, unpricedItems, unpricedText } from '../quotes.js';
 import { div, writable, percent } from '../format.js';
 import { distribution } from './categories.js';
+import { itemLabel, UNIDENTIFIED_UNIQUE } from '../itemLabels.js';
 import ExcludedLoot from './ExcludedLoot.vue';
 import { ENGINE_WAIT } from '../engineTexts.js';
 
@@ -30,8 +31,7 @@ const props = defineProps({
 const emit = defineEmits(['clear', 'select', 'not-drop', 'focused', 'identify', 'restore']);
 // Único que o leitor viu sem nome confiável (truediv/contracts.py): sem valor até o jogador escolher o nome.
 // Com um mapa escolhido o card abre a escolha; no período inteiro o selo diz para abrir o mapa.
-const UNIDENTIFIED = 'unique_unidentified';
-const unnamed = (item) => item.id === UNIDENTIFIED;
+const unnamed = (item) => item.id === UNIDENTIFIED_UNIQUE;
 const canName = (item) => unnamed(item) && props.canExclude;
 function open(item) {
   if (canName(item)) emit('identify', item);
@@ -135,9 +135,9 @@ watch(
       <div class="relative flex h-2 gap-0.5" @mouseleave="hover = null">
         <div
           v-for="group in groups"
-          :key="group.name"
+          :key="group.id"
           class="h-full first:rounded-l last:rounded-r cursor-default transition-opacity"
-          :style="{ width: pct(group.share), background: group.color, opacity: hover && hover !== group ? 0.45 : 1 }"
+          :style="{ width: `${(group.share * 100).toFixed(1)}%`, background: group.color, opacity: hover && hover !== group ? 0.45 : 1 }"
           @mouseenter="hover = group"
         ></div>
         <div
@@ -149,17 +149,17 @@ watch(
         </div>
       </div>
       <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-        <span v-for="group in groups" :key="group.name" class="flex items-center gap-1 text-[11px] text-slate-300">
+        <span v-for="group in groups" :key="group.id" class="flex items-center gap-1 text-[11px] text-slate-300">
           <span class="w-2 h-2 rounded-sm" :style="{ background: group.color }"></span>
           {{ group.name }} <span class="font-mono text-slate-300">{{ pct(group.share) }}</span>
         </span>
       </div>
     </div>
 
-    <div v-if="items.length" class="flex items-center justify-between gap-3 px-4 pt-1 pb-2 text-[11px] text-slate-300">
-      <span class="truncate">{{ t('dashboard.lootPanel.clickItemSeePriceSourceSuggest') }}</span>
-      <span v-if="unpricedNote" class="shrink-0 text-amber-200" role="status">{{ unpricedNote }}</span>
-      <span v-else-if="anyCommunity" class="flex items-center gap-1 shrink-0">
+    <div v-if="items.length" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-1 pb-2 text-[11px] text-slate-300">
+      <span class="min-w-0 flex-[1_1_12rem] break-words">{{ t('dashboard.lootPanel.clickItemSeePriceSourceSuggest') }}</span>
+      <span v-if="unpricedNote" class="text-amber-200" role="status">{{ unpricedNote }}</span>
+      <span v-else-if="anyCommunity" class="flex items-center gap-1">
         <UserGroupIcon class="w-2.5 h-2.5 text-sky-300/70" />{{ t('dashboard.lootPanel.communityPrice') }}
       </span>
     </div>
@@ -170,7 +170,7 @@ watch(
             v-if="confirming === item.id"
             class="h-full min-h-[52px] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 pl-3 pr-2 rounded-lg ring-1 ring-rose-400/40 bg-rose-500/[0.08] text-[12px]"
             role="group"
-            :aria-label="t('dashboard.lootPanel.removeMapSLoot', { name: item.name })"
+            :aria-label="t('dashboard.lootPanel.removeMapSLoot', { name: itemLabel(item) })"
             data-not-drop-confirm
             @keydown.esc.stop.prevent="cancelNotDrop(item)"
           >
@@ -208,13 +208,15 @@ watch(
             @click="open(item)"
           >
             <div class="relative w-9 h-9 rounded-md bg-black/30 ring-1 ring-white/10 flex items-center justify-center shrink-0">
-              <img v-if="item.icon" :src="item.icon" :alt="item.name" class="w-7 h-7 object-contain" />
+              <img v-if="item.icon" :src="item.icon" :alt="itemLabel(item)" class="w-7 h-7 object-contain" />
               <span v-else class="text-[13px] font-semibold text-slate-400" aria-hidden="true">?</span>
               <span class="absolute -bottom-1 -right-1 px-1 rounded bg-black/90 font-mono text-[11px] leading-[14px] text-slate-200">{{ item.quantity }}</span>
             </div>
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="text-[12px] text-slate-100 truncate">{{ item.name }}</span>
+              <div :class="['flex items-center gap-x-1.5 gap-y-0.5 min-w-0', unnamed(item) && 'flex-wrap']">
+                <span :class="['text-[12px] text-slate-100', unnamed(item) ? 'min-w-0 max-w-full break-words whitespace-normal' : 'truncate']">{{
+                  itemLabel(item)
+                }}</span>
                 <span
                   v-if="unnamed(item)"
                   :class="[
@@ -250,7 +252,7 @@ watch(
             type="button"
             :data-not-drop="item.id"
             class="absolute top-1/2 -translate-y-1/2 right-1.5 w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-200 hover:bg-rose-500/20 opacity-60 group-hover/card:opacity-100 focus-visible:opacity-100"
-            :aria-label="t('dashboard.lootPanel.drop2', { name: item.name })"
+            :aria-label="t('dashboard.lootPanel.drop2', { name: itemLabel(item) })"
             :title="t('dashboard.lootPanel.dropTradePurchaseItemStash')"
             @click="askNotDrop(item)"
           >

@@ -203,13 +203,15 @@ def test_focus_lost_while_icons_load_reports_no_focus():
     assert len(game.keys) == 1  # sem foco não fecha (a tecla iria para outra janela)
 
 
-def test_partial_grid_is_refused_and_retried_three_times():
+def test_partial_grid_is_forwarded_after_quick_retries_with_one_open_and_close():
+    weak = _inventory(ALL[18:])  # cantos sem arte e sem contador, sinal fraco
     clock = Clock()
-    game = Game(clock, loading=((0.0, PARTIAL),))
+    game = Game(clock, loading=((0.0, weak),))
     result = _run(clock, game)
-    assert result.outcome is Outcome.NO_ICONS and result.reason == "no_icons" and result.frame is None
-    assert result.blank_cells == 18 and result.tries == 3
-    assert [opened for _, opened in game.keys] == [False, True] * 3  # cada abertura foi fechada
+    assert result.outcome is Outcome.CAPTURED and result.reason is None and result.frame is weak
+    assert result.blank_cells == 18 and result.tries == 1
+    assert result.timings["stable"] == pytest.approx(510)
+    assert [opened for _, opened in game.keys] == [False, True]
     assert not game.open
 
 
@@ -221,13 +223,22 @@ def test_grid_that_never_opens_gets_a_single_key():
     assert len(game.keys) == 1 and result.attempts == 1 and result.tries == 2  # 2ª só esperou
 
 
-def test_no_icons_is_retried_three_times_with_its_reason():
+def test_no_icons_reaches_the_settling_cap_and_forwards_the_grid():
     clock = Clock()
     game = Game(clock, loading=((0.0, NO_ART),))
     result = _run(clock, game)
-    assert result.outcome is Outcome.NO_ICONS and result.tries == 3
-    gaps = [b[0] - a[0] for a, b in zip(game.keys[::2], game.keys[2::2])]
-    assert len(game.keys) == 6 and min(gaps) >= 0.3 + 0.5  # espaçadas: pausa + Hideout parado
+    assert result.outcome is Outcome.CAPTURED and result.tries == 1 and result.frame is NO_ART
+    assert result.timings["stable"] == pytest.approx(2500)
+    assert len(game.keys) == 2 and not game.open
+
+
+def test_player_closed_the_grid_during_settling_and_it_is_never_reopened():
+    clock = Clock()
+    game = Game(clock, is_open=True)
+    game.pending.append(0.2)  # só o jogador fechou o inventário
+    result = _run(clock, game)
+    assert result.outcome is Outcome.GRID_TIMEOUT and result.frame is None and result.seen_open
+    assert game.keys == [] and not game.open and result.tries == 1
 
 
 def test_capture_waits_for_a_second_matching_frame():
@@ -266,9 +277,6 @@ def test_failed_capture_says_whether_the_grid_was_ever_in_sight():
     """Sem quadro, `seen_open` diz se o inventário ficou à vista da captura: é o que decide se uma
     leitura feita depois ainda prova a chegada (tests/test_late_read.py)."""
     clock = Clock()
-    result = _run(clock, Game(clock, loading=((0.0, PARTIAL),)))  # abriu, mas os ícones não completaram
-    assert result.outcome is Outcome.NO_ICONS and result.seen_open
-    clock = Clock()
     result = _run(clock, Game(clock, loading=((0.0, PARTIAL),), focus=lambda t: t < 0.75))  # sem foco com a grade aberta
     assert result.outcome is Outcome.NO_FOCUS and result.seen_open
     clock = Clock()
@@ -292,8 +300,8 @@ def test_stash_open_with_items_moving_on_arrival_gives_no_frame_and_reports_the_
     frames = tuple((round(0.2 * i, 1), FULL if i % 2 == 0 else other) for i in range(60))
     game = Game(clock, is_open=True, loading=frames)
     result = _run(clock, game)
-    assert result.outcome is Outcome.NO_ICONS and result.frame is None and result.seen_open
-    assert game.keys == [] and game.open and result.tries == 3  # nenhuma tecla: o inventário é do jogador
+    assert result.outcome is Outcome.GRID_TIMEOUT and result.frame is None and result.seen_open
+    assert game.keys == [] and game.open and result.tries == 1  # nenhuma tecla: o inventário é do jogador
 
 
 LIVE = Path("data/experiment/flow_audit/live_0300")
@@ -318,13 +326,15 @@ def _erase_icon(frame, row, col):
 
 
 @pytest.mark.skipif(not LIVE.is_dir(), reason="capturas reais ficam fora do git")
-def test_real_capture_with_one_icon_missing_is_waited_out():
+def test_real_capture_waits_for_the_icon_behind_a_visible_counter():
     full = cv2.imread(str(next(LIVE.glob("20261126T090410_*.png"))))
     partial = _erase_icon(full, 1, 3)  # a pilha "40" sem o ícone, como na 090349
-    clock = Clock()
-    game = Game(clock, loading=((0.0, partial), (0.6, full)))
-    result = _run(clock, game)
-    assert result.outcome is Outcome.CAPTURED and result.frame is full
+    for icon_at in (0.45, 0.60, 1.10):
+        clock = Clock()
+        game = Game(clock, loading=((0.0, partial), (icon_at, full)))
+        result = _run(clock, game)
+        assert result.outcome is Outcome.CAPTURED, f"icon_at={icon_at:.2f}s: {result.outcome.name}"
+        assert result.frame is full, f"icon_at={icon_at:.2f}s: expected the fully drawn frame"
 
 
 def test_unconfirmed_key_gives_its_own_reason_and_sends_nothing():

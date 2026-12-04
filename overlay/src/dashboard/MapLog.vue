@@ -3,7 +3,7 @@ import { t } from '../i18n/index.js';
 
 import { computed, inject, ref, watch } from 'vue';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline';
-import { InformationCircleIcon, SparklesIcon } from '@heroicons/vue/16/solid';
+import { ExclamationTriangleIcon, GlobeAltIcon, InformationCircleIcon, SparklesIcon } from '@heroicons/vue/16/solid';
 import { div, duration, entriesText, signed, staleText, number, clock, date } from '../format.js';
 import { runLeagueMark } from '../league.js';
 import { unpricedText } from '../quotes.js';
@@ -88,7 +88,7 @@ const shownCount = computed(() => props.runs.length);
 const truncated = computed(() => props.total > props.runs.length);
 const page = ref(0);
 const pages = computed(() => Math.max(1, Math.ceil(props.runs.length / PAGE)));
-const visible = computed(() => props.runs.slice(page.value * PAGE, (page.value + 1) * PAGE));
+const visible = computed(() => props.runs.slice(page.value * PAGE, (page.value + 1) * PAGE).map((run) => ({ run, mark: runLeagueMark(run, props.league) })));
 watch(
   () => props.runs.length,
   () => (page.value = Math.min(page.value, pages.value - 1)),
@@ -104,8 +104,8 @@ const rate = (run) => mapRateText(run);
 
 const cols = computed(() =>
   props.compact
-    ? 'grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]'
-    : 'grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]',
+    ? 'grid-cols-[minmax(0,3.25fr)_repeat(2,minmax(64px,1fr))_minmax(70px,1.15fr)_repeat(2,minmax(56px,1fr))]'
+    : 'grid-cols-[minmax(0,3.25fr)_minmax(56px,0.75fr)_minmax(44px,0.75fr)_repeat(2,minmax(64px,1fr))_minmax(70px,1.15fr)_repeat(2,minmax(56px,1fr))]',
 );
 const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : '');
 </script>
@@ -126,8 +126,8 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
     </header>
     <!-- Largura mínima com rolagem horizontal própria: em janela estreita os cabeçalhos não se sobrepõem. -->
     <div class="flex-1 min-h-0 overflow-x-auto flex flex-col">
-      <div :class="[compact ? 'min-w-[520px]' : 'min-w-[680px]', 'flex-1 min-h-0 flex flex-col']">
-        <div :class="['grid gap-2 items-end px-4 py-2 label border-b border-white/[0.06]', cols]">
+      <div :class="[compact ? 'min-w-[520px]' : 'min-w-[600px]', 'flex-1 min-h-0 flex flex-col']">
+        <div :class="['grid gap-1.5 items-end px-3 py-2 label border-b border-white/[0.06]', cols]">
           <span>{{ t('dashboard.maps.mapTime') }}</span>
           <template v-if="!compact"
             ><span class="text-right">{{ t('dashboard.maps.entries') }}</span
@@ -143,10 +143,10 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
         </div>
         <div class="flex-1 overflow-y-auto min-h-0">
           <button
-            v-for="run in visible"
+            v-for="{ run, mark } in visible"
             :key="keyOf(run)"
             :class="[
-              'w-full grid gap-2 items-center px-4 py-2 text-left border-b border-white/[0.04] transition-colors',
+              'w-full grid gap-1.5 items-center px-3 py-2 text-left border-b border-white/[0.04] transition-colors',
               cols,
               selected === keyOf(run) ? 'bg-gold/[0.08] shadow-[inset_2px_0_0_#e8b75a]' : 'hover:bg-white/[0.03]',
             ]"
@@ -170,18 +170,15 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
                 </template>
                 <span v-if="run.active" class="shrink-0 ml-1 text-[11px] text-emerald-300">{{ t('dashboard.maps.now') }}</span>
               </span>
-              <span class="block font-mono text-[11px] text-slate-300"
-                ><span class="whitespace-nowrap"
-                  >{{ day(run.started_at) }} {{ clock(run.started_at) }}<span v-if="run.area_level != null" aria-hidden="true"> ·</span></span
-                ><template v-if="run.area_level != null"
-                  >{{ ' ' }}<span class="whitespace-nowrap">{{ t('dashboard.maps.level', { area_level: run.area_level }) }}</span></template
-                ><template v-if="runLeagueMark(run, league)"
-                  >{{ ' · '
-                  }}<span :class="['whitespace-nowrap', runLeagueMark(run, league).warn && 'text-amber-200']" :title="runLeagueMark(run, league).title">{{
-                    runLeagueMark(run, league).text
-                  }}</span></template
-                ></span
-              >
+              <span class="flex items-center gap-1 whitespace-nowrap font-mono text-[11px] text-slate-300">
+                <span class="min-w-0 truncate">
+                  {{ day(run.started_at) }} {{ clock(run.started_at) }}
+                  <template v-if="run.area_level != null"> · {{ t('dashboard.maps.level', { area_level: run.area_level }) }}</template>
+                </span>
+                <span v-if="mark" :class="['inline-flex shrink-0', mark.warn && 'text-amber-200']" :title="mark.title" role="img" :aria-label="mark.text">
+                  <component :is="mark.warn ? ExclamationTriangleIcon : GlobeAltIcon" class="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </span>
             </span>
             <template v-if="!compact">
               <span class="text-right font-mono text-[12px] text-slate-300" :title="run.entries > 1 ? entriesText(run.entries) : ''">

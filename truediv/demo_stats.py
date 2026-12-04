@@ -7,6 +7,9 @@ from datetime import datetime, timedelta
 
 from truediv.coverage import per_hour
 
+T15_BREACH = "T15 Breach"
+BREACH = "Breach"
+
 
 def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
     """Exemplo do campo `stats` (o motor real calcula em stats.py): vê a tela sem jogar. A taxa da sessão é a do motor:
@@ -36,16 +39,16 @@ def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
 
     everything = {
         "by_map": [
-            row("MapIceCave", "Ice Cave", 1, "T15 juicado", 8, 0.42, 1.35, 2.8, 1.1, 2, 17.4, level=79),
-            row("MapIceCave", "Ice Cave", 1, "T15 juicado", 6, 0.8, 1.9, 3.1, 1.6, 0, 21.2, level=80),
+            row("MapIceCave", "Ice Cave", 1, T15_BREACH, 8, 0.42, 1.35, 2.8, 1.1, 2, 17.4, level=79),
+            row("MapIceCave", "Ice Cave", 1, T15_BREACH, 6, 0.8, 1.9, 3.1, 1.6, 0, 21.2, level=80),
             row("MapIceCave", "Ice Cave", None, None, 3),
-            row("MapPit", "Pit", 1, "T15 juicado", 9, -0.35, 0.9, 1.9, 0.8, 1, 11.2, level=79),
-            row("MapPit", "Pit", 2, "Breach barato", 6, 0.1, 0.55, 1.05, 0.5, 0, 9.8, level=79),
+            row("MapPit", "Pit", 1, T15_BREACH, 9, -0.35, 0.9, 1.9, 0.8, 1, 11.2, level=79),
+            row("MapPit", "Pit", 2, BREACH, 6, 0.1, 0.55, 1.05, 0.5, 0, 9.8, level=79),
         ],
         "strategies": [
-            strategy(1, "T15 juicado", 23, 1.2, 0.98, 15.1, 0.13, 0.31, ci=(0.62, 1.74)),
-            strategy(2, "Breach barato", 6, 0.55, 0.5, 9.8, 0.0, 0.06, ci=(0.08, 1.02)),
-            strategy(None, "Sem estratégia", 3),
+            strategy(1, T15_BREACH, 23, 1.2, 0.98, 15.1, 0.13, 0.31, ci=(0.62, 1.74)),
+            strategy(2, BREACH, 6, 0.55, 0.5, 9.8, 0.0, 0.06, ci=(0.08, 1.02)),
+            strategy(None, None, 3),
         ],
         "by_level": [
             {"level": 79, "runs": 23, "maps": 2, "p25": 0.2, "p50": 0.95, "p75": 2.1,
@@ -57,7 +60,7 @@ def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
             {"level": None, "runs": 3, "maps": 1, "p25": None, "p50": None, "p75": None,
              "div_per_hour_map": None, "div_per_hour_real": None},
         ],
-        "noise": {"first": 1, "second": 2, "first_name": "T15 juicado", "second_name": "Breach barato",
+        "noise": {"first": 1, "second": 2, "first_name": T15_BREACH, "second_name": BREACH,
                   "status": "noise", "maps_needed": 14, "over_limit": False},
         "map_noise": {"first": {"area": "MapIceCave", "area_level": 80, "profile_id": 1},
                       "second": {"area": "MapIceCave", "area_level": 79, "profile_id": 1},
@@ -71,18 +74,18 @@ def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
     }
     week = {
         "by_map": [
-            row("MapIceCave", "Ice Cave", 1, "T15 juicado", 8, 0.5, 1.4, 2.6, 1.2, 1, 18.1, level=80),
-            row("MapPit", "Pit", 2, "Breach barato", 5, 0.12, 0.6, 1.0, 0.6, 0, 10.2, level=79),
+            row("MapIceCave", "Ice Cave", 1, T15_BREACH, 8, 0.5, 1.4, 2.6, 1.2, 1, 18.1, level=80),
+            row("MapPit", "Pit", 2, BREACH, 5, 0.12, 0.6, 1.0, 0.6, 0, 10.2, level=79),
         ],
-        "strategies": [strategy(1, "T15 juicado", 8, 1.4, 1.2, 18.1, 0.13, 0.3, ci=(1.1, 2.2)),
-                       strategy(2, "Breach barato", 5, 0.6, 0.6, 10.2, 0.0, 0.06, ci=(0.2, 0.9))],
+        "strategies": [strategy(1, T15_BREACH, 8, 1.4, 1.2, 18.1, 0.13, 0.3, ci=(1.1, 2.2)),
+                       strategy(2, BREACH, 5, 0.6, 0.6, 10.2, 0.0, 0.06, ci=(0.2, 0.9))],
         "by_level": [
             {"level": 79, "runs": 5, "maps": 1, "p25": 0.12, "p50": 0.6, "p75": 1.0,
              "div_per_hour_map": 10.2, "div_per_hour_real": 8.4},
             {"level": 80, "runs": 8, "maps": 1, "p25": 0.5, "p50": 1.4, "p75": 2.6,
              "div_per_hour_map": 18.1, "div_per_hour_real": 14.8},
         ],
-        "noise": {"first": 1, "second": 2, "first_name": "T15 juicado", "second_name": "Breach barato",
+        "noise": {"first": 1, "second": 2, "first_name": T15_BREACH, "second_name": BREACH,
                   "status": "real", "maps_needed": None, "over_limit": False},
         "map_noise": {"first": {"area": "MapIceCave", "area_level": 80, "profile_id": 1},
                       "second": {"area": "MapPit", "area_level": 79, "profile_id": 2},
@@ -94,8 +97,8 @@ def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
         "overall": {"runs": 13, "p25": 0.3, "p50": 1.1, "p75": 2.4},
     }
     today = {
-        "by_map": [row("MapIceCave", "Ice Cave", 1, "T15 juicado", 4, level=80)],
-        "strategies": [strategy(1, "T15 juicado", 4)],
+        "by_map": [row("MapIceCave", "Ice Cave", 1, T15_BREACH, 4, level=80)],
+        "strategies": [strategy(1, T15_BREACH, 4)],
         "by_level": [{"level": 80, "runs": 4, "maps": 1, "p25": None, "p50": None, "p75": None,
                       "div_per_hour_map": None, "div_per_hour_real": None}],
         "noise": None, "map_noise": None, "level_noise": None,

@@ -197,10 +197,10 @@ class CommandsMixin(PeriodTotalsMixin):
         self.stats.invalidate()  # o lucro do mapa mudou; o histórico refaz a run sozinho (linha mudou)
         name = self.payloads.items({item_id: Stack(1, 0.0)})[0]["name"]
         if command == "loot_exclude":
-            self.emit({"type": "notice", **say("engine.loot.excluded", name=name),
+            self.emit({"type": "notice", "item_id": item_id, **say("engine.loot.excluded", name=name),
                        "undo": {"cmd": "loot_restore", "started_at": started_at, "seed": seed, "item_id": item_id}})
         else:
-            self.emit({"type": "notice", **say("engine.loot.restored", name=name)})
+            self.emit({"type": "notice", "item_id": item_id, **say("engine.loot.restored", name=name)})
         self.publish(force=True)
 
     def _cost_command(self, command: str, message: dict) -> None:

@@ -1,4 +1,5 @@
 export default {
+  'dashboard.sessionsPanel.earlierSession': '以前のセッション',
   'dashboard.sessionPrompt.unreadableDetail': ' {mark} · {reason}',
   'dashboard.sessionPrompt.continueQuestion': '「{name}」（{maps}、{profit}{unreadable}）を続けますか？ それとも新しいセッションを最初から始めますか？',
   'dashboard.captureDialog.allReturnCapturesKeptBecauseCapture': 'キャプチャ保護がオンのため、帰還時のキャプチャ {captures} 件は保持します。',

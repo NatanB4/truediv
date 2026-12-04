@@ -11,6 +11,7 @@ import OverlayToggle from './OverlayToggle.vue';
 import ViewTabs from './ViewTabs.vue';
 import { useOverlayVisibility } from '../useOverlayVisibility.js';
 import { ranges, SHORT_RANGES } from './dashboardRanges.js';
+import { sessionName } from './sessions.js';
 
 defineProps({
   live: { type: Object, required: true },
@@ -35,38 +36,40 @@ const winButton = 'w-8 h-8 rounded-md flex items-center justify-center text-slat
 
 <template>
   <header
-    class="drag flex items-center justify-between gap-3 h-12 pl-4 pr-2 border-b border-white/[0.06] shrink-0 max-[1099px]:h-auto max-[1099px]:flex-wrap max-[1099px]:gap-y-1 max-[1099px]:py-1.5"
+    class="drag grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 pl-4 pr-2 py-1.5 border-b border-white/[0.06] shrink-0 min-[1440px]:grid-cols-[auto_minmax(0,1fr)_auto] min-[1440px]:h-12 min-[1440px]:py-0"
   >
-    <div class="flex items-center gap-2 min-w-0">
-      <img v-if="live.divine_icon" :src="live.divine_icon" alt="" class="w-[18px] h-[18px] object-contain translate-y-px" />
-      <span class="text-[14px] font-semibold tracking-wide text-slate-100 max-[1099px]:sr-only">TrueDiv</span>
+    <div class="col-start-1 row-start-1 flex items-center gap-2 min-w-0">
+      <img v-if="live.divine_icon" :src="live.divine_icon" alt="" class="w-[18px] h-[18px] object-contain translate-y-px shrink-0" />
+      <span class="shrink-0 text-[14px] font-semibold tracking-wide text-slate-100">TrueDiv</span>
       <span
-        class="ml-1 mr-2 shrink-0 flex items-center gap-2 pl-2 pr-3 max-[1099px]:pr-2 py-1 whitespace-nowrap rounded-full bg-white/[0.05] ring-1 ring-white/10 text-[11px] text-slate-300"
+        class="ml-1 mr-2 shrink-0 flex items-center gap-2 pl-2 pr-3 py-1 whitespace-nowrap rounded-full bg-white/[0.05] ring-1 ring-white/10 text-[11px] text-slate-300"
         :title="statusText"
       >
         <span
           :class="['w-1.5 h-1.5 rounded-full', live.location === 'map' ? 'bg-emerald-400 animate-pulse' : live.alive ? 'bg-sky-400' : 'bg-slate-500']"
         ></span>
-        <span class="max-[1099px]:sr-only">{{ statusText }}</span>
+        <span>{{ statusText }}</span>
       </span>
-      <CaptureStatus class="no-drag ml-1 max-w-[220px] text-[11px] max-[1099px]:hidden" :capture="live.capture" :stale="captureStale" variant="chip" />
+      <CaptureStatus class="no-drag ml-1 max-w-[220px] text-[11px] max-[1100px]:hidden" :capture="live.capture" :stale="captureStale" variant="chip" />
     </div>
-    <div class="no-drag flex items-center gap-2 max-[1099px]:order-last max-[1099px]:w-full">
-      <ViewTabs v-model:view="view" />
+    <div
+      class="no-drag col-start-1 col-span-2 row-start-2 flex items-center gap-2 min-w-0 overflow-x-auto px-1 py-0.5 min-[1440px]:col-start-2 min-[1440px]:col-span-1 min-[1440px]:row-start-1 min-[1440px]:justify-center-safe"
+    >
+      <ViewTabs v-model:view="view" class="shrink-0" />
       <label v-if="live.session_info" class="sr-only" for="session-picker">{{ t('dashboard.dashboardHeader.displayedSession') }}</label>
       <select
         v-if="live.session_info"
         id="session-picker"
         data-guide="session"
         v-model="session"
-        class="h-9 max-w-[200px] max-[1099px]:max-w-[140px] truncate rounded-lg bg-black/30 ring-1 ring-white/[0.06] px-2 text-[13px] text-slate-200"
+        class="h-9 shrink-0 max-w-[200px] max-[1100px]:max-w-[140px] truncate rounded-lg bg-black/30 ring-1 ring-white/[0.06] px-2 text-[13px] text-slate-200"
         :title="t('dashboard.dashboardHeader.displayedSessionPlayPeriodStrategy')"
       >
-        <option value="active">{{ t('dashboard.dashboardHeader.active', { name: live.session_info.name }) }}</option>
-        <option v-for="s in otherSessions" :key="s.id" :value="s.id">{{ s.name }}</option>
+        <option value="active">{{ t('dashboard.dashboardHeader.active', { name: sessionName(live.session_info) }) }}</option>
+        <option v-for="s in otherSessions" :key="s.id" :value="s.id">{{ sessionName(s) }}</option>
         <option value="all">{{ t('dashboard.dashboardHeader.allSessions') }}</option>
       </select>
-      <nav class="flex items-center h-9 rounded-lg bg-black/30 p-1 ring-1 ring-white/[0.06]" :aria-label="t('dashboard.dashboardHeader.period')">
+      <nav class="flex shrink-0 items-center h-9 rounded-lg bg-black/30 p-1 ring-1 ring-white/[0.06]" :aria-label="t('dashboard.dashboardHeader.period')">
         <button
           v-for="[key, label] in ranges()"
           :key="key"
@@ -83,14 +86,14 @@ const winButton = 'w-8 h-8 rounded-md flex items-center justify-center text-slat
         </button>
       </nav>
     </div>
-    <div class="no-drag flex items-center gap-1">
+    <div class="no-drag col-start-2 row-start-1 flex items-center gap-1 min-[1440px]:col-start-3">
       <button
-        class="h-9 pl-2 pr-3 mr-1 rounded-md flex items-center gap-2 text-[13px] text-slate-300 hover:text-white hover:bg-white/10"
+        class="h-9 pl-2 pr-3 mr-1 rounded-md flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-slate-300 hover:text-white hover:bg-white/10"
         :title="t('dashboard.dashboardHeader.strategiesEntryCosts')"
         data-guide="strategies"
         @click="emit('costs')"
       >
-        <BanknotesIcon class="w-4 h-4" />{{ t('dashboard.dashboardHeader.strategies') }}
+        <BanknotesIcon class="w-4 h-4 shrink-0" />{{ t('dashboard.dashboardHeader.strategies') }}
       </button>
       <LeagueChip :button-class="winButton" :league="live.league" @open="emit('league')" />
       <OverlayToggle :visible="overlayVisible" @toggle="api.setOverlayVisible($event)" />

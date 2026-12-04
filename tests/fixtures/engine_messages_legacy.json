@@ -202,7 +202,11 @@
     "params": {
       "elapsed": 44
     },
-    "message": "Captura ignorada: a grade do inventário não apareceu. (44 ms)"
+    "message": "Captura ignorada: a grade do inventário não apareceu. (44 ms)",
+    "revision": {
+      "reason": "A grade pode ter aparecido e fechado durante a captura.",
+      "message": "Captura ignorada: a grade do inventário não estava disponível para a captura. (44 ms)"
+    }
   },
   "engine.capture.hideout_return": {
     "sources": [
@@ -298,7 +302,11 @@
     "params": {
       "elapsed": 44
     },
-    "message": "Captura ignorada: os ícones do inventário ficaram incompletos. (44 ms)"
+    "message": "Captura ignorada: os ícones do inventário ficaram incompletos. (44 ms)",
+    "revision": {
+      "reason": "O código também cobre uma grade que nunca ficou estável. A arte incompleta segue para o leitor.",
+      "message": "Captura ignorada: não foi possível concluir a captura do inventário. (44 ms)"
+    }
   },
   "engine.capture.no_key": {
     "sources": [

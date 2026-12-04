@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 import os
 
 from truediv.messages import say
+from truediv.sessions import DATE_NAME, session_identity
 from truediv.stats import group_stats
 
 DEMO_MARK = "demo"  # marca da confirmação de excluir sessão: aqui nada chega entre a prévia e o pedido
@@ -24,12 +25,12 @@ class DemoSessions:
 
         # `runs`: que fatia dos mapas do demo é desta sessão (None = todos; [] = nenhum).
         self.sessions = [
-            {"id": 1, "name": f"{now - timedelta(hours=7):%d/%m %H:%M}", "started_at": at(7), "ended_at": None,
+            {"id": 1, "name": "", "name_kind": DATE_NAME, "started_at": at(7), "ended_at": None,
              "runs": slice(None)},
-            {"id": 2, "name": "Liga nova: farm de breach com tablets T15 juicados", "started_at": at(30),
+            {"id": 2, "name": "Runes of Aldur · T15 Waystones · Breach Tablets", "started_at": at(30),
              "ended_at": at(26), "runs": slice(0, 3)},
-            {"id": 3, "name": "Teste vazio", "started_at": at(50), "ended_at": at(49.5), "runs": slice(0, 0)},
-            {"id": 4, "name": "Pit sem sorte", "started_at": at(80), "ended_at": at(78), "runs": slice(3, 5),
+            {"id": 3, "name": "T15 Waystones", "started_at": at(50), "ended_at": at(49.5), "runs": slice(0, 0)},
+            {"id": 4, "name": "Pit T15", "started_at": at(80), "ended_at": at(78), "runs": slice(3, 5),
              "loss": True},
         ]
         self.active = 1
@@ -56,7 +57,7 @@ class DemoSessions:
             leagues: dict[str | None, int] = {}  # ligas dos mapas da sessão, como `SessionStore.leagues`
             for run in runs:
                 leagues[run.get("league")] = leagues.get(run.get("league"), 0) + 1
-            rows.append({key: session[key] for key in ("id", "name", "started_at", "ended_at")}
+            rows.append({**session_identity(session), "ended_at": session["ended_at"]}
                         | {"maps": len(runs), "unreadable": 0, "profit_divine": -abs(profit) - 1.2 if session.get("loss") else profit,
                            "leagues": [{"league": league, "maps": maps} for league, maps in leagues.items()]})
         return rows
@@ -65,12 +66,12 @@ class DemoSessions:
         """A pergunta da abertura, como o motor real manda quando a sessão anterior tem mapas."""
         current = next(row for row in self.listing(everything) if row["id"] == self.active)
         if os.environ.get("TRUEDIV_DEMO_RESUMED") == "1":  # simula a continuação sem pergunta (mapa recente)
-            self.resumed = {"id": current["id"], "name": current["name"], "last_at": datetime.now().astimezone().isoformat()}
+            self.resumed = {**session_identity(current), "last_at": datetime.now().astimezone().isoformat()}
             return
-        self.prompt = {key: current[key] for key in ("id", "name", "maps", "profit_divine", "unreadable")}
+        self.prompt = {**session_identity(current), **{key: current[key] for key in ("maps", "profit_divine", "unreadable")}}
 
     def info(self) -> dict:
-        return {"id": self.active, "name": self._get(self.active)["name"], "open_mode": self.open_mode,
+        return {**session_identity(self._get(self.active)), "open_mode": self.open_mode,
                 "open_recent": self.open_recent}
 
     def stats(self, session: object, periods: dict) -> dict:
@@ -84,7 +85,7 @@ class DemoSessions:
         current = self._get(self.active)
         if current is not None:
             current["ended_at"] = now.isoformat()
-        self.sessions.insert(0, {"id": self._next, "name": name or f"{now:%d/%m %H:%M}", "started_at": now.isoformat(),
+        self.sessions.insert(0, {"id": self._next, "name": name or "", "name_kind": None if name else DATE_NAME, "started_at": now.isoformat(),
                                  "ended_at": None, "runs": slice(0, 0)})
         self.active, self._next = self._next, self._next + 1
 
@@ -125,6 +126,7 @@ class DemoSessions:
             if not name or len(name) > 60:
                 return {"type": "error", **say("engine.session.name_invalid", maximum=60)}
             session["name"] = name
+            session["name_kind"] = None
             return {"type": "notice", **say("engine.session.renamed")}
         if command == "session_activate":
             self._get(self.active)["ended_at"] = datetime.now().astimezone().isoformat()

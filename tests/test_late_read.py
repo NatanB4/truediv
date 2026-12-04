@@ -16,7 +16,8 @@ import numpy as np
 import pytest
 
 from ready_catalog import ready_catalog
-from test_engine_capture import HIDEOUT, INVENTORIES, QUALITY, T0
+from test_capture import NO_ART, Clock, Game, _run
+from test_engine_capture import HIDEOUT, INVENTORIES, QUALITY, T0, _StatusEngine
 from test_passive_base import A, CLOSED, D, TOOLTIP, harness, show
 from truediv import engine_capture, engine_proof
 from truediv.capture import Capture, Outcome
@@ -56,12 +57,25 @@ def assert_unread(eng, run):
     assert eng.tracker.last_inventory == INVENTORIES[30] and eng.tracker.last_inventory_fresh
 
 
+def test_capture_exhausting_the_icon_wait_reaches_the_partial_return_path(eng, monkeypatch):
+    clock = Clock()
+    capture = _run(clock, Game(clock, is_open=True, loading=((0.0, NO_ART),)))
+    monkeypatch.setitem(INVENTORIES, int(NO_ART[0, 0, 0]), {})
+    monkeypatch.setitem(QUALITY, int(NO_ART[0, 0, 0]), Quality.PARTIAL)
+    engine = _StatusEngine()
+    engine.clock, engine.desktop = eng.clock, eng.desktop
+    run = back_from_map(engine, monkeypatch, capture)
+    assert engine.capture_status["phase"] == "pending" and engine.capture_status["reason"] == "blank_cells"
+    assert engine._return_image[0] is NO_ART
+    assert engine.tracker.return_provable and run.missing_segments == 0
+
+
 @pytest.mark.parametrize("capture", [
     # Baú aberto na chegada: a imagem nunca parou (o jogador tirava itens) e a captura desistiu.
-    lambda: Capture(Outcome.NO_ICONS),
+    lambda: Capture(Outcome.GRID_TIMEOUT, seen_open=True),
     # O TrueDiv abriu o inventário e o jogo perdeu o foco antes de um quadro parado.
     lambda: Capture(Outcome.NO_FOCUS, attempts=1, seen_open=True),
-], ids=["no_icons", "no_focus_with_grid"])
+], ids=["unstable_grid", "no_focus_with_grid"])
 def test_capture_that_saw_the_grid_without_a_frame_is_never_closed_by_a_late_read(eng, monkeypatch, capture):
     run = back_from_map(eng, monkeypatch, capture())
     show(eng, CLOSED, 1.0)

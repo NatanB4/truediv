@@ -10,16 +10,6 @@ from .catalog import LocalCatalog
 from .contracts import CatalogItem, PriceSnapshot
 from .quotes import SOURCE_CATALOG, SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE
 
-# Rótulo de cada categoria do feed na verificação das cotações (as demais aparecem com o nome da fonte).
-CATEGORY_LABELS = {
-    "Currency": "Moedas", "Fragments": "Fragmentos", "Runes": "Runas", "Essences": "Essências",
-    "Breach": "Breach", "Ritual": "Ritual", "Abyss": "Abyss", "Delirium": "Delirium", "Expedition": "Expedition",
-    "SoulCores": "Soul Cores", "Idols": "Ídolos", "Verisium": "Verisium", "LineageSupportGems": "Gemas Lineage",
-    "UncutGems": "Gemas brutas", "UniqueWeapons": "Únicos: armas", "UniqueArmours": "Únicos: armaduras",
-    "UniqueAccessories": "Únicos: acessórios", "UniqueFlasks": "Únicos: frascos", "UniqueCharms": "Únicos: amuletos",
-    "UniqueJewels": "Únicos: joias", "UniqueSanctumRelics": "Únicos: relíquias", "UniqueTablets": "Únicos: tábuas",
-    "PrecursorTablets": "Tábuas de precursor",
-}
 OF_THE_CATALOG = object()  # liga padrão do `FeedCatalog`: a do catálogo em cache (ferramentas e testes)
 REJECTED_QUOTE_IDS = "rejected_quote_ids"  # metadado local, persistido com o snapshot filtrado
 
@@ -48,9 +38,8 @@ def category_dates(payload: dict) -> list[dict]:
         if quote_age.parse(fetched) is None:
             continue
         if isinstance(category, str) and isinstance(quotes, int) and not isinstance(quotes, bool):
-            rows.append({"category": category, "label": CATEGORY_LABELS.get(category, category),
-                         "fetched_at": fetched, "quotes": quotes})
-    return sorted(rows, key=lambda row: row["label"])
+            rows.append({"category": category, "fetched_at": fetched, "quotes": quotes})
+    return sorted(rows, key=lambda row: row["category"])
 
 
 def _rate_date(payload: dict, snapshot_at: datetime | None) -> datetime | None:

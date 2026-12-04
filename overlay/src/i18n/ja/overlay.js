@@ -156,7 +156,6 @@ export default {
   'overlay.capture.gameClosedBeforeCapture': '読み取り前にゲームが終了しました',
   'overlay.capture.gameLostFocus': 'ゲームが非アクティブになりました',
   'overlay.capture.gridCouldnTBeRead': 'グリッドを読み取れませんでした',
-  'overlay.capture.iconsDidnTLoadTime': 'アイコンの読み込みが間に合いませんでした',
   'overlay.capture.incompleteBaseline': '基準が不完全です：{what}',
   'overlay.capture.incompleteBaselineItemCursorMotionUnder':
     '基準が不完全です：{what}（カーソルに付いている、移動中、またはツールチップに隠れたアイテム）。対処方法：{todo}。次の完全な読み取りが基準になります。',
@@ -164,14 +163,14 @@ export default {
   'overlay.capture.incompleteBaselineMoveMouseAwayItems': '基準不完全 · マウスをアイテム外へ',
   'overlay.capture.incompleteBaselineTooltipCoversCaptureArea':
     '基準が不完全です：{what}。ツールチップが読み取り領域を覆っています。対処方法：{todo}。次の読み取りが基準になります。',
+  'overlay.capture.inventoryCaptureIncomplete': 'インベントリのキャプチャを完了できませんでした',
   'overlay.capture.inventoryCapturedHideoutBaselineEntryLoot':
     '{value1} に Hideout で読み取ったインベントリが今回の入場の基準です。戦利品は帰還時に計算します。',
   'overlay.capture.inventoryCapturedHideoutLootNextMap':
     '{at} に Hideout でインベントリを読み取りました（{value2}）。ここから追加された分が次のマップの戦利品になります。',
   'overlay.capture.inventoryCapturedHideoutLootPreviousEntry':
     '{at} に Hideout でインベントリを読み取りました。前回の入場の戦利品は除外されました。理由：{what}。',
-  'overlay.capture.inventoryChangedStayedOpenWithoutPrevious': 'インベントリが変化したか、今回の前に開いたまま読み取られていませんでした',
-  'overlay.capture.inventoryDidnTAppear': 'インベントリが表示されませんでした',
+  'overlay.capture.inventoryGridUnavailable': 'インベントリのグリッドをキャプチャできる状態ではありませんでした',
   'overlay.capture.inventoryKeyWasnTConfirmed': 'インベントリキーが未確認です',
   'overlay.capture.inventoryKeyWasnTSent': 'インベントリキーを送信できませんでした',
   'overlay.capture.itemsWerenTRead': '{n} 個のアイテムを読み取れませんでした',
@@ -194,7 +193,6 @@ export default {
   'overlay.capture.oneItemWasnTRead': '1 個のアイテムを読み取れませんでした',
   'overlay.capture.openInventory': '{none} · インベントリを開く',
   'overlay.capture.openInventoryHideout': 'Hideout でインベントリを開いてください',
-  'overlay.capture.openInventoryHideout2': 'Hideout でインベントリを開き直してください',
   'overlay.capture.openInventoryHideout3': '{none} · Hideout でインベントリを開く',
   'overlay.capture.openInventoryHideoutBeforeEntering': '入場前に Hideout でインベントリを開いてください',
   'overlay.capture.openInventoryHideoutBeforeNextMap': '次のマップの前に Hideout でインベントリを開いてください',
@@ -202,7 +200,6 @@ export default {
   'overlay.capture.openInventoryHideoutNextReturn': '次の帰還時に Hideout でインベントリを開いてください',
   'overlay.capture.openInventoryHideoutWaitBaselineConfirmation': 'Hideout でインベントリを開き、基準の確認が表示されてからマップに入ってください。',
   'overlay.capture.openInventoryHideoutWaitCapture': 'Hideout でインベントリを開き、読み取りを待ってください',
-  'overlay.capture.openInventoryIHideout': 'Hideout でインベントリ（I）を開いてください',
   'overlay.capture.previousMap': '{stale} · 前のマップ',
   'overlay.capture.releaseCtrlShiftAltOpenInventory': 'Ctrl、Shift、Alt キーを離してインベントリを開いてください',
   'overlay.capture.reopenInventoryBeforeMap': 'マップに入る前にインベントリを開き直してください',
@@ -222,9 +219,9 @@ export default {
   'overlay.capture.returnCaptureRunGameRegainsFocus': 'ゲームがアクティブになったら帰還時の読み取りを行います。それまではキーを送信しません。',
   'overlay.capture.returnCaptureWaitingGame': '帰還の読み取りはゲーム待ちです',
   'overlay.capture.returnGameHideout': 'Hideout にいる状態でゲームに戻ってください',
+  'overlay.capture.returnItemsUnconfirmed': '帰還時のアイテムを確認できませんでした',
   'overlay.capture.returnMapHasnTBeenCaptured':
     'このマップの帰還時にまだ読み取っていません。読み取るまで戦利品は除外されます。Hideout でインベントリを開いてください。',
-  'overlay.capture.returnOpenInventoryLeaveStillS': '帰還したらインベントリを開き、操作前に 1 秒間そのままにしてください',
   'overlay.capture.returnPoeCapture': '読み取るには PoE 2 に戻ってください',
   'overlay.capture.returnWithoutLootCounted': '{fresh} · 帰還の戦利品は未集計',
   'overlay.capture.returnYetCaptured': '帰還時はまだ未読み取り',

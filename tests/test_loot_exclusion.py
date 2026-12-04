@@ -51,6 +51,7 @@ def test_exclude_in_live_run_recomputes_profit_and_keeps_the_record(tmp_path):
     assert json.loads(excluded) == ["divine"]
     notice = engine.emitted[-1]
     assert notice["type"] == "notice" and notice["undo"]["cmd"] == "loot_restore"
+    assert notice["code"] == "engine.loot.excluded" and notice["item_id"] == "divine"
     assert engine.published[-1][0] is True
 
     # Reentrada no mesmo mapa com outro Divine: a contagem dele não volta.
@@ -69,6 +70,8 @@ def test_undo_restores_the_item(tmp_path):
     key = {"started_at": run.started_at.isoformat(), "seed": run.seed, "item_id": "divine"}
     engine.send(cmd="loot_exclude", **key)
     engine.send(**engine.emitted[-1]["undo"])
+    notice = engine.emitted[-1]
+    assert notice["code"] == "engine.loot.restored" and notice["item_id"] == "divine"
     assert run.excluded == [] and run.profit_divine == 6.0
     assert _row(engine.store, run)[0] == 6.0
 

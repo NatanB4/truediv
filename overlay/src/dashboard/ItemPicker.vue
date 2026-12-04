@@ -1,4 +1,5 @@
 <script setup>
+import { categoryLabel, itemLabel } from '../itemLabels.js';
 import { t } from '../i18n/index.js';
 
 import { computed, inject, nextTick, ref, watch } from 'vue';
@@ -38,7 +39,7 @@ const selected = computed(() => props.catalog.find((item) => item.id === props.m
 watch(
   selected,
   (item) => {
-    if (item && !open.value) query.value = item.name;
+    if (item && !open.value) query.value = itemLabel(item);
   },
   { immediate: true },
 );
@@ -56,7 +57,7 @@ const results = computed(() => {
   if (!terms.length) return props.catalog.slice(0, LIMIT);
   const scored = [];
   for (const item of props.catalog) {
-    const name = normalize(item.name);
+    const name = normalize(itemLabel(item));
     if (!terms.every((term) => name.includes(term))) continue;
     // Começa com o texto > palavra que começa com o texto > contém.
     const first = terms[0];
@@ -84,13 +85,13 @@ const emptyMessage = computed(() => {
 
 function choose(item) {
   emit('update:modelValue', item.id);
-  query.value = item.name;
+  query.value = itemLabel(item);
   open.value = false;
 }
 function onInput() {
   open.value = true;
   emit('typing', query.value);
-  if (selected.value && query.value !== selected.value.name) emit('update:modelValue', '');
+  if (selected.value && query.value !== itemLabel(selected.value)) emit('update:modelValue', '');
 }
 async function move(step) {
   if (!open.value) open.value = true;
@@ -114,7 +115,7 @@ function onEsc(event) {
 }
 function onBlur() {
   open.value = false;
-  if (selected.value) query.value = selected.value.name;
+  if (selected.value) query.value = itemLabel(selected.value);
 }
 </script>
 
@@ -165,10 +166,10 @@ function onBlur() {
         <!-- Caixa do ícone sempre reservada (alinha a lista); sem ícone em cache, a inicial da categoria. -->
         <img v-if="item.icon" :src="item.icon" alt="" class="w-6 h-6 object-contain shrink-0" />
         <span v-else class="w-6 h-6 shrink-0 rounded bg-white/5 flex items-center justify-center text-[11px] font-semibold text-slate-400" aria-hidden="true">{{
-          (item.category || '?').charAt(0)
+          (categoryLabel(item.category) || '?').charAt(0)
         }}</span>
-        <span class="flex-1 min-w-0 text-[12px] text-slate-100 truncate">{{ item.name }}</span>
-        <span class="text-[11px] text-slate-300 shrink-0">{{ item.category }}</span>
+        <span class="flex-1 min-w-0 text-[12px] text-slate-100 truncate">{{ itemLabel(item) }}</span>
+        <span class="text-[11px] text-slate-300 shrink-0">{{ categoryLabel(item.category) }}</span>
         <span v-if="item.value_divine == null" class="w-20 text-right text-[11px] italic text-slate-300 shrink-0">{{ t('dashboard.itemPicker.price') }}</span>
         <span v-else class="w-20 text-right font-mono text-[11px] text-slate-300 shrink-0">{{ div(item.value_divine) }}</span>
       </li>

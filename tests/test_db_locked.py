@@ -295,10 +295,13 @@ def test_first_state_with_the_strategies_and_the_session_is_the_one_of_the_openi
     engine._handle_commands()
     engine.store.close()
     engine = watched(open_engine(tmp_path))
+    opening_session = engine.session_info()
     lock = Lock(tmp_path)
     engine.publish(force=True)
     first = states(engine)[-1]
-    assert first["db_busy"] and [p["name"] for p in first["profiles"]] == ["QA"] and first["session_info"]["name"]
+    assert first["db_busy"] and [p["name"] for p in first["profiles"]] == ["QA"]
+    assert first["session_info"] == opening_session
+    assert first["session_info"]["name_kind"] == "date" and first["session_info"]["started_at"]
     lock.release()
     engine.store.close()
 

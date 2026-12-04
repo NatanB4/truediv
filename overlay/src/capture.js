@@ -46,10 +46,10 @@ export const REASONS = {
     return [t('overlay.capture.inventoryKeyWasnTConfirmed'), t('overlay.capture.openInventoryHideoutConfirmKeySettings')];
   },
   get grid_timeout() {
-    return [t('overlay.capture.inventoryDidnTAppear'), t('overlay.capture.openInventoryIHideout')];
+    return [t('overlay.capture.inventoryGridUnavailable'), t('overlay.capture.openInventoryHideout')];
   },
   get no_icons() {
-    return [t('overlay.capture.iconsDidnTLoadTime'), t('overlay.capture.openInventoryHideout2')];
+    return [t('overlay.capture.inventoryCaptureIncomplete'), t('overlay.capture.openInventoryHideout')];
   },
   get chat_open() {
     return [t('overlay.capture.chatOpen'), t('overlay.capture.closeChatOpenInventory')];
@@ -73,7 +73,7 @@ export const REASONS = {
     return [t('overlay.capture.returnCaptureDidnTMatchFollowing'), t('overlay.capture.keepInventoryStillReturningMap')];
   },
   get return_unproven() {
-    return [t('overlay.capture.inventoryChangedStayedOpenWithoutPrevious'), t('overlay.capture.returnOpenInventoryLeaveStillS')];
+    return [t('overlay.capture.returnItemsUnconfirmed'), t('overlay.capture.keepInventoryStillReturningMap')];
   },
   get mouse_over_items() {
     return [t('overlay.capture.mouseOverItemsChanged'), t('overlay.capture.leaveInventoryStillSMoveMouse')];

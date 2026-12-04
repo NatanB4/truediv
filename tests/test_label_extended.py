@@ -55,9 +55,9 @@ def _reader():
 def test_reader_lists_uniques_and_extra_money_but_not_base_currency():
     rows = {key: (name, category, value, stack) for key, name, category, _icon, value, stack in _reader().label_items()}
     assert rows == {  # sem cotação: None ("sem cotação" na tela), não 0
-        "unique:Headhunter": ("Headhunter", "Únicos", 42.0, False),
-        "unique:Astramentis": ("Astramentis", "Únicos", None, False),
-        "tablet:Breach Precursor Tablet": ("Breach Precursor Tablet", "Tábuas", 0.12, False),
+        "unique:Headhunter": ("Headhunter", "Uniques", 42.0, False),
+        "unique:Astramentis": ("Astramentis", "Uniques", None, False),
+        "tablet:Breach Precursor Tablet": ("Breach Precursor Tablet", "Tablets", 0.12, False),
         "waystone:Waystone (Tier 15)": ("Waystone (Tier 15)", "Waystones", None, False),
     }
 
@@ -70,7 +70,7 @@ def test_label_item_resolves_known_keys_and_describe_works_without_a_read():
     assert reader.label_item("money:Gold Ring") is None
     # Depois de reabrir o app (nada lido ainda), o histórico com o rótulo ainda mostra nome e categoria.
     fresh = _reader()
-    assert fresh.describe("tablet:Breach Precursor Tablet") == ("Breach Precursor Tablet", "Tábuas", None)
+    assert fresh.describe("tablet:Breach Precursor Tablet") == ("Breach Precursor Tablet", "Tablets", None)
     assert fresh.describe("chaos") is None
 
 

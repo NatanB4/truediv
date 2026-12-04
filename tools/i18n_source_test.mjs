@@ -92,7 +92,9 @@ const named = new Map([
   ['electron/engine-supervisor.cjs', new Set(['start', 'crash'])], // Classificação de falha.
   ['electron/ipc-guard.cjs', new Set(['overlay'])], // Identidade da janela emissora.
   ['electron/settings-store.cjs', new Set(['{value}.corrupt-{value}'])], // Nome da cópia preservada.
-  ['src/costs.js', new Set(['Tábuas', 'Waystones'])], // Valores de category recebidos do motor.
+  ['src/itemLabels.js', new Set(['Únicos', 'Tábuas', 'Outros', 'Outros monetários', 'Uniques', 'Tablets', 'Other'])], // IDs de categoria e aliases antigos.
+  ['src/costs.js', new Set(['Tablets', 'Waystones'])], // IDs de categoria recebidos do motor.
+  ['src/dashboard/categories.js', new Set(['Other'])], // ID da categoria residual na barra de loot.
 ]);
 // Atributos com valores governados pelo HTML, ARIA, CSS ou pelo protocolo do componente.
 const machineAttributes =
@@ -167,6 +169,62 @@ function material(source, file) {
   }
   return { scripts, templateLiterals };
 }
+
+const numericFormatters = new Set(['number', 'fixed', 'percent', 'div', 'signed', 'rateText', 'signedRate', 'duration', 'durationWords']);
+
+function formattedStyles(source, file) {
+  const { scripts } = material(source, file);
+  const formatted = new Set();
+  const derived = new Map();
+  const styleBindings = scripts.filter(({ target }) => target === 'style');
+  if (!styleBindings.length) return [];
+
+  const usesFormat = (ast) => {
+    let found = false;
+    walk(ast, [], (node, [parent]) => {
+      if (node.type === 'Identifier' && formatted.has(node.name) && (node !== parent?.key || parent.computed)) found = true;
+      if (node.type === 'MemberExpression' && ['NumberFormat', 'toLocaleString'].includes(node.property.name)) found = true;
+    });
+    return found;
+  };
+  for (const { ast, target } of scripts) {
+    if (target !== null) continue;
+    walk(ast, [], (node) => {
+      if (node.type === 'ImportDeclaration' && node.source.value.endsWith('/format.js')) {
+        for (const specifier of node.specifiers) if (numericFormatters.has(specifier.imported?.name)) formatted.add(specifier.local.name);
+      }
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) derived.set(node.id.name, node.init);
+    });
+  }
+  let size;
+  do {
+    size = formatted.size;
+    for (const [name, expr] of derived) if (!formatted.has(name) && usesFormat(expr)) formatted.add(name);
+  } while (size !== formatted.size);
+  return styleBindings.filter(({ ast }) => usesFormat(ast)).map(({ offset }) => source.slice(0, offset).split('\n').length);
+}
+
+test('a localized number in a Vue style binding is rejected, including through a helper', () => {
+  const examples = (width) => `
+    <script setup>
+    import { percent as displayPercent } from '../format.js';
+    const pct = (share) => displayPercent(share, 1);
+    const style = { width: ${width} };
+    </script>
+    <template><div :style="style">{{ pct(group.share) }}</div></template>
+  `;
+  assert.equal(formattedStyles(examples('pct(group.share)'), 'LootPanel.vue').length, 1);
+  assert.equal(formattedStyles(examples('(group.share * 100).toFixed(1) + "%"'), 'LootPanel.vue').length, 0);
+  assert.equal(formattedStyles('<template><div :style="{ left: value.toLocaleString() }" /></template>', 'Layout.vue').length, 1);
+});
+
+test('overlay style bindings use locale-independent geometry', () => {
+  const overlay = new URL('src/', scope);
+  const violations = readdirSync(overlay, { recursive: true })
+    .filter((file) => file.endsWith('.vue'))
+    .flatMap((file) => formattedStyles(readFileSync(new URL(file.replaceAll('\\', '/'), overlay), 'utf8'), file).map((line) => `${file}:${line}`));
+  assert.deepEqual(violations, []);
+});
 
 function technical(node, parents, target) {
   const [parent, outer] = parents;

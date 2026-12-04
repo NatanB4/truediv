@@ -1,4 +1,5 @@
 export default {
+  'dashboard.sessionsPanel.earlierSession': 'Anterior',
   'dashboard.sessionPrompt.unreadableDetail': ' {mark} · {reason}',
   'dashboard.sessionPrompt.continueQuestion': 'Continuar “{name}” ({maps}, {profit}{unreadable}) ou começar uma sessão nova, do zero?',
   'dashboard.captureDialog.allReturnCapturesKeptBecauseCapture': 'As {captures} capturas da volta ficam guardadas: a proteção das capturas está ligada.',

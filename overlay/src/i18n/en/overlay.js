@@ -157,7 +157,6 @@ export default {
   'overlay.capture.gameClosedBeforeCapture': 'the game closed before the capture',
   'overlay.capture.gameLostFocus': 'the game lost focus',
   'overlay.capture.gridCouldnTBeRead': "the grid couldn't be read",
-  'overlay.capture.iconsDidnTLoadTime': "the icons didn't load in time",
   'overlay.capture.incompleteBaseline': 'Incomplete baseline: {what}',
   'overlay.capture.incompleteBaselineItemCursorMotionUnder':
     'Incomplete baseline: {what} (item on cursor, in motion or under a tooltip). What to do: {todo}; the next complete capture becomes the baseline.',
@@ -165,14 +164,14 @@ export default {
   'overlay.capture.incompleteBaselineMoveMouseAwayItems': 'Incomplete baseline · mouse off the items',
   'overlay.capture.incompleteBaselineTooltipCoversCaptureArea':
     'Incomplete baseline: {what} and a tooltip covers the capture area. What to do: {todo}; the next capture becomes the baseline.',
+  'overlay.capture.inventoryCaptureIncomplete': 'the inventory capture could not be completed',
   'overlay.capture.inventoryCapturedHideoutBaselineEntryLoot':
     'The inventory captured in the Hideout at {value1} is the baseline for this entry. Loot is calculated on return.',
   'overlay.capture.inventoryCapturedHideoutLootNextMap':
     'Inventory captured in the Hideout at {at} ({value2}). Loot for the next map is what enters the inventory from now on.',
   'overlay.capture.inventoryCapturedHideoutLootPreviousEntry':
     'Inventory captured in the Hideout at {at}. Loot from the previous entry was excluded because {what}.',
-  'overlay.capture.inventoryChangedStayedOpenWithoutPrevious': 'the inventory changed or stayed open without a previous capture',
-  'overlay.capture.inventoryDidnTAppear': "the inventory didn't appear",
+  'overlay.capture.inventoryGridUnavailable': 'the inventory grid was unavailable for capture',
   'overlay.capture.inventoryKeyWasnTConfirmed': "the inventory key wasn't confirmed",
   'overlay.capture.inventoryKeyWasnTSent': "the inventory key wasn't sent",
   'overlay.capture.itemsWerenTRead': "{n} items weren't read",
@@ -195,7 +194,6 @@ export default {
   'overlay.capture.oneItemWasnTRead': "one item wasn't read",
   'overlay.capture.openInventory': '{none} · open your inventory',
   'overlay.capture.openInventoryHideout': 'open your inventory in the Hideout',
-  'overlay.capture.openInventoryHideout2': 'open your inventory again in the Hideout',
   'overlay.capture.openInventoryHideout3': '{none} · open your inventory in the Hideout',
   'overlay.capture.openInventoryHideoutBeforeEntering': 'open your inventory in the Hideout before entering',
   'overlay.capture.openInventoryHideoutBeforeNextMap': 'open your inventory in the Hideout before the next map',
@@ -204,7 +202,6 @@ export default {
   'overlay.capture.openInventoryHideoutWaitBaselineConfirmation':
     'Open your inventory in the Hideout and wait for the baseline confirmation before entering the map.',
   'overlay.capture.openInventoryHideoutWaitCapture': 'open your inventory in the Hideout and wait for the capture',
-  'overlay.capture.openInventoryIHideout': 'open your inventory (I) in the Hideout',
   'overlay.capture.previousMap': '{stale} · previous map',
   'overlay.capture.releaseCtrlShiftAltOpenInventory': 'release Ctrl/Shift/Alt and open your inventory',
   'overlay.capture.reopenInventoryBeforeMap': 'reopen your inventory before the map',
@@ -224,9 +221,9 @@ export default {
   'overlay.capture.returnCaptureRunGameRegainsFocus': 'The return capture will run when the game regains focus. No key is sent in the meantime.',
   'overlay.capture.returnCaptureWaitingGame': 'Return waiting for the game',
   'overlay.capture.returnGameHideout': 'return to the game in the Hideout',
+  'overlay.capture.returnItemsUnconfirmed': 'the items from the return could not be confirmed',
   'overlay.capture.returnMapHasnTBeenCaptured':
     "The return from this map hasn't been captured. Loot is excluded until capture. Open your inventory in the Hideout.",
-  'overlay.capture.returnOpenInventoryLeaveStillS': 'on return, open your inventory and leave it still for 1 s before interacting',
   'overlay.capture.returnPoeCapture': 'return to PoE 2 for a capture',
   'overlay.capture.returnWithoutLootCounted': '{fresh} · return without loot counted',
   'overlay.capture.returnYetCaptured': 'Return not yet captured',

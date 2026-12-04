@@ -11,6 +11,7 @@
 Para mudar o esquema: acrescente uma função `_vN` em `MIGRATIONS` e suba `SCHEMA_VERSION`.
 """
 
+from datetime import datetime
 import sqlite3
 from typing import Callable
 
@@ -276,7 +277,34 @@ def _v10(db: sqlite3.Connection) -> None:
                   )""")
 
 
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10]
+def _v11(db: sqlite3.Connection) -> None:
+    """Distingue nomes gerados de texto salvo pelo jogador."""
+    if "name_kind" in {row[1] for row in db.execute("PRAGMA table_info(sessions)")}:
+        return
+    db.execute("ALTER TABLE sessions ADD COLUMN name_kind TEXT")
+    # A sessão "Anterior" vinha primeiro na migração antiga e herdava as duas datas dos mapas.
+    # Cópias antigas podem ter só as chaves dos mapas: sem as datas, o nome fica literal.
+    run_columns = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
+    if {"session_id", "started_at", "ended_at"} <= run_columns:
+        db.execute("""UPDATE sessions AS s SET name_kind = 'previous'
+                      WHERE s.id = (SELECT MIN(oldest.id) FROM sessions AS oldest) AND s.name = 'Anterior'
+                        AND s.league IS NULL AND s.ended_at IS NOT NULL
+                        AND (s.started_at, s.ended_at) = (
+                            SELECT MIN(r.started_at), COALESCE(MAX(r.ended_at), MAX(r.started_at))
+                            FROM runs AS r WHERE r.session_id = s.id)""")
+    # Só o nome que coincide com o minuto gravado tem a assinatura do padrão antigo.
+    # O esquema 10 não distinguia um nome digitado que coincidisse exatamente.
+    rows = db.execute("SELECT s.id, s.name, s.started_at FROM sessions AS s WHERE s.name_kind IS NULL").fetchall()
+    for session_id, name, started_at in rows:
+        try:
+            started = datetime.fromisoformat(started_at)
+        except (TypeError, ValueError):
+            continue
+        if started.tzinfo is not None and name == f"{started:%d/%m %H:%M}":
+            db.execute("UPDATE sessions AS s SET name_kind = 'date' WHERE s.id = ?", (session_id,))
+
+
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

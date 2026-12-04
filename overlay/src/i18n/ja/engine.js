@@ -41,7 +41,7 @@ export default {
   'engine.capture.focus_closed': 'ゲームが終了したため、アクティブになるのを待つ処理を中止しました。',
   'engine.capture.focus_left': 'Hideout から出たため、ゲームがアクティブになるのを待つ処理を中止しました。',
   'engine.capture.focus_wait': 'ゲームが非アクティブです。ゲームがアクティブになったら、帰還時の読み取りを行います。',
-  'engine.capture.grid_timeout': 'インベントリのグリッドが表示されなかったため、読み取りをスキップしました（{elapsed} ms）。',
+  'engine.capture.grid_timeout': 'インベントリのグリッドをキャプチャできる状態ではありませんでした（{elapsed} ms）。',
   'engine.capture.hideout_return': '{area} から Hideout への帰還を検出しました。',
   'engine.capture.image_disk_full':
     'ディスクの空き容量がありません。帰還時の読み取りと戦利品の集計は完了しましたが、キャプチャ画像は保存されませんでした。空き容量を確保してください。',
@@ -55,7 +55,7 @@ export default {
   'engine.capture.key_not_allowed': 'そのキーは使用できません。アルファベット、数字、または F1～F12 を使用してください。',
   'engine.capture.left_hideout': '読み取りの前にエリアが変わったため、読み取りをスキップしました（{elapsed} ms）。',
   'engine.capture.no_focus': 'ゲームが非アクティブになったため、読み取りをスキップしました（{elapsed} ms）。',
-  'engine.capture.no_icons': 'インベントリのアイコンが揃っていなかったため、読み取りをスキップしました（{elapsed} ms）。',
+  'engine.capture.no_icons': 'インベントリのキャプチャを完了できませんでした（{elapsed} ms）。',
   'engine.capture.no_key': '読み取りをスキップしました。インベントリキーが未確認のため、キー入力は送信しませんでした（{elapsed} ms）。',
   'engine.capture.unique_reader_off':
     'モデルを読み込めなかったため、ユニークアイテムの読み取り機能が無効です。ユニークアイテム、Tablet、Waystone、ジェム、鍵は読み取っていません。カタログのカレンシーは引き続き読み取ります。TrueDiv を開き直し、問題が続く場合は再インストールしてください。',
