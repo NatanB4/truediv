@@ -1,8 +1,8 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Configurações › Captura: o Client.txt em uso e o "Trocar" (seletor do sistema; o processo principal
-// valida o nome e reinicia o motor lendo o arquivo novo).
+// Settings › Capture: the current Client.txt and "Change" (system file picker. The main process
+// validates the name and restarts the engine using the new file).
 import { computed, ref } from 'vue';
 import { clientLogState, useClientLog } from '../clientLog.js';
 

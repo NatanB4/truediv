@@ -1,6 +1,6 @@
-# TrueDiv
+English | [Português](README.pt-BR.md) | [日本語](README.ja.md)
 
-English | [Português](README.pt-BR.md)
+# TrueDiv
 
 Free, local **per-map loot and profit tracker** for **Path of Exile 2** on Windows. It reads your inventory from the
 screen before and after a map and shows what came in, what it is worth and what is left after the entry cost.

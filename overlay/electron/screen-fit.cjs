@@ -1,14 +1,14 @@
-// Onde o overlay fica: sempre inteiro dentro da área útil de uma tela. Posição salva de um monitor que saiu, janela que
-// cresceu (modo, configurações abertas, fonte maior) ou arrastada para fora voltam para dentro. Só contas, em DIP.
+// Where the overlay stays: always fully inside the work area of one display. A saved position on a disconnected monitor, a window that
+// grew (mode, open settings, larger font), or a window dragged off-screen moves back inside. Only arithmetic, in DIP.
 const { screen } = require('electron');
 
-// Posição inicial padrão: canto superior esquerdo da tela principal, com folga.
+// Default initial position: top-left corner of the primary display, with a margin.
 function defaultPosition() {
   const area = screen.getPrimaryDisplay().workArea;
   return { x: area.x + 24, y: area.y + 160 };
 }
 
-// Retângulo `bounds` deslocado para caber na área útil da tela mais próxima; maior que ela, fica do tamanho dela.
+// `bounds` rectangle moved to fit in the nearest display's work area. If larger than the work area, shrink it to fit.
 function fitted(bounds) {
   const area = screen.getDisplayMatching(bounds).workArea;
   const width = Math.min(bounds.width, area.width);
@@ -18,8 +18,8 @@ function fitted(bounds) {
   return { x, y, width, height };
 }
 
-// Posição por monitor (item 9 do parecer v2): o monitor e o deslocamento dentro da área útil
-// dele. Trocar a ordem dos monitores ou a resolução não joga o overlay para outro lugar.
+// Per-monitor position (item 9 of the v2 review): the monitor and offset inside its
+// work area. Changing monitor order or resolution does not displace the overlay.
 function relativePosition(bounds) {
   const display = screen.getDisplayMatching(bounds);
   return { display: display.id, dx: bounds.x - display.workArea.x, dy: bounds.y - display.workArea.y };
@@ -34,8 +34,8 @@ function fromRelative(saved, size) {
   return fitted({ x: display.workArea.x + saved.dx, y: display.workArea.y + saved.dy, ...size });
 }
 
-// Canto escolhido: o overlay fica preso a ele em qualquer tamanho. Sem canto, a posição salva no monitor de antes; sem ele,
-// a posição absoluta; sem nada, a padrão.
+// Selected corner: the overlay stays anchored to it at any size. With no corner, use the saved position on the previous monitor; without it,
+// use the absolute position; without either, use the default.
 function startBounds(saved, size) {
   const valid = finite(saved.x) !== null && finite(saved.y) !== null;
   const origin = valid ? { x: saved.x, y: saved.y } : defaultPosition();
@@ -43,7 +43,7 @@ function startBounds(saved, size) {
   return fromRelative(saved, size) || fitted({ ...origin, ...size });
 }
 
-// Botões de canto (alternativa a arrastar, WCAG 2.5.7), com 24 px de margem.
+// Corner buttons (alternative to dragging, WCAG 2.5.7), with a 24 px margin.
 const MARGIN = 24;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
 function cornerBounds(display, { width, height }, corner) {
@@ -54,7 +54,7 @@ function cornerBounds(display, { width, height }, corner) {
   const bottom = area.y + area.height - height - MARGIN;
   const x = corner === 'center' ? area.x + Math.round((area.width - width) / 2) : corner.endsWith('left') ? left : right;
   const y = corner === 'center' ? area.y + Math.round((area.height - height) / 2) : corner.startsWith('top') ? top : bottom;
-  // Maior que a tela: cortado nela, sem passar para o monitor vizinho.
+  // Larger than the display: clip to it without crossing into the neighboring monitor.
   const clip = (value, start, length, size) => Math.min(Math.max(value, start), start + Math.max(0, length - size));
   return {
     x: clip(x, area.x, area.width, width),
@@ -64,7 +64,7 @@ function cornerBounds(display, { width, height }, corner) {
   };
 }
 
-// O retângulo está inteiro na área útil? Em 125% e 150%, o Electron devolve até 2 px a mais do que o pedido.
+// Does the rectangle fit fully in the work area? At 125% and 150%, Electron returns up to 2 px more than requested.
 const ROUNDING = 2;
 function onScreen(bounds, area) {
   return (

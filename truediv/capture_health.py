@@ -1,9 +1,9 @@
-"""Saúde da captura (W1): taxa de voltas lidas e os motivos de falha mais comuns, a partir de
-`data/capture_log.jsonl` (e do `.1` que sobra da rotação). Só lê o log; não mexe na captura.
+"""Capture health (W1): the fraction of returns read and the most common failure reasons, from
+`data/capture_log.jsonl` (and the `.1` left by rotation). Only reads the log, without affecting capture.
 
-Volta = linha com `trigger: "return"` e sem `event`. Lida por completo = `quality: "complete"`
-sem `reason`. Os motivos vêm das voltas e das leituras no Hideout que o jogador pode corrigir;
-os eventos internos da base (`event: "dirty"`, com `map_exit`, `close_jump`...) ficam de fora.
+Return = a line with `trigger: "return"` and no `event`. Fully read = `quality: "complete"`
+with no `reason`. Reasons come from returns and Hideout reads the player can fix.
+Internal baseline events (`event: "dirty"` with `map_exit`, `close_jump`, and so on) are excluded.
 """
 
 from collections import Counter
@@ -12,16 +12,16 @@ from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
 
-# Códigos que o jogador entende e consegue corrigir (os textos e ações estão em overlay/src/capture.js).
+# Codes the player can understand and act on (text and actions are in overlay/src/capture.js).
 REASONS = (
     "no_focus", "left_hideout", "dark_screen", "key_blocked", "grid_timeout", "no_icons", "chat_open",
     "read_error", "blank_cells", "unread_items", "unique_reader_off", "no_base", "return_mismatch", "return_unproven",
-    "mouse_over_items", "game_closed",
+    "mouse_over_items", "tooltip_covered", "tooltip_partial", "game_closed",
 )
-# Mesmo motivo para o jogador com outro código: contam juntos (o top 3 não repete "perdeu o foco").
+# Codes representing the same reason to the player count together (the top 3 does not repeat "lost focus").
 ALIASES = {"game_unfocused": "no_focus"}
 TOP = 3
-HEALTHY = 0.98  # a partir disto, com voltas suficientes, o painel só diz que está tudo em dia
+HEALTHY = 0.98  # At or above this threshold, with enough returns, the panel simply says everything is up to date.
 MIN_RETURNS = 5
 
 
@@ -34,7 +34,7 @@ def _at(record: dict) -> datetime | None:
 
 
 def read_records(path: Path) -> Iterator[dict]:
-    """Linhas do log (o arquivo rotacionado primeiro, para manter a ordem); linhas ruins são puladas."""
+    """Log lines (rotated file first, to preserve order). Skips malformed lines."""
     for file in (path.with_name(path.name + ".1"), path):
         try:
             with file.open(encoding="utf-8") as stream:
@@ -50,13 +50,13 @@ def read_records(path: Path) -> Iterator[dict]:
 
 
 def summarize(records: Iterable[dict], start: datetime | None = None, end: datetime | None = None) -> dict:
-    """Voltas, voltas lidas por completo, taxa e os motivos mais comuns no intervalo [start, end)."""
+    """Returns, fully read returns, the rate, and the most common reasons in [start, end)."""
     returns = clean = 0
     reasons: Counter[str] = Counter()
     last: dict[str, str] = {}
     for record in records:
         if record.get("event"):
-            continue  # mudança de estado da base: diagnóstico interno
+            continue  # Baseline state change for internal diagnostics.
         at = _at(record)
         if at is None or (start and at < start) or (end and at >= end):
             continue
@@ -79,7 +79,7 @@ def summarize(records: Iterable[dict], start: datetime | None = None, end: datet
 
 
 def health(path: Path, session_start: datetime | None, session_end: datetime | None, now: datetime) -> dict:
-    """Resumo da sessão e dos últimos 7 dias, numa leitura só do log."""
+    """Summary for the session and the last 7 days in a single pass through the log."""
     records = list(read_records(path))
     return {
         "session": summarize(records, session_start, session_end),

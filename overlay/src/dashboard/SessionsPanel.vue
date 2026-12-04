@@ -1,8 +1,8 @@
 <script setup>
 import { isSingular, t } from '../i18n/index.js';
 
-// Configurações › Sessões: lista das sessões do jogador, renomear, continuar, excluir e o que
-// fazer ao abrir o app. Sessão ≠ estratégia: estratégias (custo de entrada) ficam em outro lugar.
+// Settings › Sessions: list the player's sessions, rename, continue, delete, and choose what to
+// do on app startup. Session ≠ strategy: strategies (entry cost) are elsewhere.
 import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { REASONS } from '../confidence.js';
 import { signed } from '../format.js';
@@ -17,12 +17,12 @@ const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   sessions: { type: Array, default: () => [] },
   active: { type: Number, default: null },
-  // "Começar nova sessão" já pedido: espera a resposta do motor.
+  // "Start new session" already requested: wait for the engine response.
   starting: Boolean,
   openMode: { type: String, default: 'ask' },
-  // Minutos: com "Sempre perguntar", continua sem perguntar se a sessão anterior teve mapa há menos disso.
+  // Minutes: with "Always ask", continue without asking if the previous session had a map more recently than this.
   openRecent: { type: Number, default: 30 },
-  // Exclusão pedida: { id, name, maps, captures, crops } (contagens null até o motor responder).
+  // Deletion requested: { id, name, maps, captures, crops } (counts null until the engine responds).
   forgetPreview: { type: Object, default: null },
   deleteError: { type: Number, default: 0 },
 });
@@ -44,7 +44,7 @@ const RECENT = computed(() => [
 const editing = ref(null);
 const draft = ref('');
 const nameInput = ref(null);
-// Botão "Renomear" de cada linha: o foco volta para ele ao sair da edição.
+// Each row's "Rename" button: focus returns to it when leaving edit mode.
 const renameButtons = {};
 async function stopRename(session) {
   editing.value = null;
@@ -63,17 +63,17 @@ function saveRename(session) {
   if (name && name !== sessionName(session)) emit('session', 'session_rename', { id: session.id, name });
   stopRename(session);
 }
-// Excluir: quando a sessão sai da lista, o foco vai para o "Renomear" da linha seguinte
-// (ou da anterior, se era a última), e não para a raiz da página.
+// Delete: when the session leaves the list, focus goes to "Rename" on the next row
+// (or previous row if it was the last), rather than to the page root.
 let pendingDelete = null;
 const deleteButtons = {};
-// C1 (QA de abuso da interface): depois de "Excluir sessão", a linha fica travada em "Excluindo…" até a lista nova
-// chegar, e os cliques na lista são ignorados por um instante depois que ela some. Senão o 2º clique de um
-// duplo clique cai no "Continuar" da linha de baixo, que sobe para o lugar dela.
+// C1 (UI abuse QA): after "Delete session", the row stays locked on "Deleting…" until the new list
+// arrives, and list clicks are ignored briefly after it disappears. Otherwise the second click of a
+// double-click hits "Continue" on the row below, which moves up into its place.
 const deleting = ref(null);
 const guard = createClickGuard();
-// Só da confirmação (as outras linhas seguem respondendo): conta de quando a prévia abre, muda ou reabre, e cada clique
-// travado a renova. Senão um clique da mesma rajada confirma um número que ninguém leu.
+// Confirmation only (other rows remain responsive): starts when the preview opens, changes, or reopens. Each blocked click
+// renews it. Otherwise a click from the same burst confirms a number nobody read.
 const confirmGuard = createClickGuard();
 let deletingTimer = null;
 function act(fn) {
@@ -87,17 +87,17 @@ function stopDeleting() {
 onBeforeUnmount(() => clearTimeout(deletingTimer));
 const cancelButton = ref(null);
 async function askDelete(session) {
-  emit('delete-session', session); // pede as contagens; a confirmação aparece na linha
+  emit('delete-session', session); // Request the counts. Confirmation appears in the row.
   await nextTick();
-  cancelButton.value?.[0]?.focus(); // o foco fica no caminho seguro
+  cancelButton.value?.[0]?.focus(); // Focus stays on the safe path.
 }
 function confirmDelete(session) {
   const early = confirmGuard.blocked();
   confirmGuard.hold();
   if (deleting.value || early || guard.blocked()) return;
   deleting.value = session.id;
-  guard.hold(); // os próximos cliques do mesmo duplo/triplo clique não fazem nada
-  deletingTimer = setTimeout(stopDeleting, 8000); // motor sem resposta: a linha volta a responder
+  guard.hold(); // Further clicks from the same double- or triple-click do nothing.
+  deletingTimer = setTimeout(stopDeleting, 8000); // Engine unresponsive: the row becomes responsive again.
   const rows = props.sessions;
   const index = rows.findIndex((row) => row.id === session.id);
   const neighbor = rows[index + 1] || rows[index - 1] || null;
@@ -109,7 +109,7 @@ async function cancelDelete(session) {
   await nextTick();
   deleteButtons[session.id]?.focus();
 }
-// Erro do motor na exclusão: destrava. Id sumido da lista (por qualquer caminho): destrava também.
+// Engine error on delete: unlock. ID disappeared from the list (by any route): unlock too.
 watch(
   () => props.deleteError,
   () => stopDeleting(),
@@ -120,7 +120,7 @@ watch(
     if (deleting.value !== null && !rows.some((row) => row.id === deleting.value)) stopDeleting();
   },
 );
-// O motor devolveu a prévia de novo (algo mudou no meio): a confirmação volta, destravada.
+// The engine returned the preview again (something changed in the meantime): confirmation returns unlocked.
 watch(
   () => props.forgetPreview,
   (preview) => {
@@ -133,16 +133,16 @@ watch(
   async (rows) => {
     if (!pendingDelete) return;
     const { id, neighbor } = pendingDelete;
-    pendingDelete = null; // cancelada ou feita: a próxima lista decide
+    pendingDelete = null; // Canceled or completed: the next list decides.
     if (rows.some((row) => row.id === id)) return;
     stopDeleting();
-    guard.hold(); // a lista acabou de subir embaixo do cursor
+    guard.hold(); // The list just moved up under the cursor.
     await nextTick();
     renameButtons[neighbor]?.focus();
   },
 );
 const maps = (count) => `${count} ${isSingular(count) ? t('common.map') : t('common.maps')}`;
-// Liga(s) da sessão (W7): as dos mapas dela; sem mapas, a liga em que ela começou.
+// Session league(s) (W7): those of its maps. With no maps, the league it started in.
 const leaguesOf = (session) => receiptLeagues(session.leagues?.length ? session.leagues : session.league ? [{ league: session.league, maps: 0 }] : []);
 const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white hover:bg-white/10';
 </script>
@@ -210,7 +210,7 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
           <button v-if="session.id !== props.active" :class="action" @click="act(() => emit('session', 'session_activate', { id: session.id }))">
             {{ t('dashboard.sessionPrompt.continue') }}
           </button>
-          <!-- A ativa não se exclui daqui: começa-se ou continua-se outra antes. -->
+          <!-- The active session cannot be deleted here. Start or continue another one first. -->
           <button
             v-if="session.id !== props.active"
             :ref="(el) => (deleteButtons[session.id] = el)"
@@ -271,7 +271,7 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
           {{ label }}
         </button>
       </div>
-      <!-- Subopção de "Sempre perguntar" (indentada): pular a pergunta quando a sessão anterior é recente. -->
+      <!-- Indented sub-option under "Always ask": skip the question if the previous session is recent. -->
       <div v-if="props.openMode === 'ask'" class="flex flex-col gap-2 pl-4">
         <span :id="recentId" class="mt-1 text-[12px] text-slate-300">{{ t('dashboard.sessionsPanel.skipPromptPreviousSessionHadMap') }}</span>
         <div class="flex flex-wrap gap-2" role="radiogroup" :aria-labelledby="recentId">

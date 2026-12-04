@@ -1,7 +1,7 @@
-"""Banco travado não atrasa a captura da volta, e a que atrasou mesmo assim nunca vira loot firme.
+"""A locked database does not delay return capture, and a capture delayed anyway never becomes firm loot.
 
-O laço de verdade (`Engine.run`), com o relógio na mão do teste: cada espera pela trava custa 1 s (o `busy_timeout`).
-O jogador chega ao Hideout, abre o inventário e tira itens do baú enquanto o motor estaria parado.
+The real loop (`Engine.run`) uses a test-controlled clock. Each lock wait costs 1 s (the `busy_timeout`).
+The player reaches the Hideout, opens the inventory, and takes items from the stash while the engine would have stalled.
 """
 
 import sqlite3
@@ -38,12 +38,12 @@ def grid(opened, taken=False):
 
 
 class World:
-    """O motor, a tela do jogo e o outro programa, num relógio só."""
+    """The engine, game screen, and other program, on one clock."""
 
     def __init__(self, tmp_path, monkeypatch):
         self.now, self.start = 1000.0, None
         self.focus = True
-        self.screen = lambda t: (False, False)  # (inventário aberto, itens do baú na bolsa) em `t` s depois da volta
+        self.screen = lambda t: (False, False)  # (inventory open, stash items in inventory) at `t` s after return
         self.engine = engine = open_engine(tmp_path, *IN_HIDEOUT)
         engine.store.db.execute("PRAGMA busy_timeout = 0")
         engine.mono = lambda: self.now
@@ -67,7 +67,7 @@ class World:
         self.slow()
 
     def slow(self):
-        """Cada consulta que acha a trava custa o `busy_timeout` que o motor pediu (1 s), no relógio do teste."""
+        """Each query hitting the lock costs the requested `busy_timeout` (1 s) on the test clock."""
         world, db = self, self.engine.store.db
 
         class Waiting:
@@ -99,7 +99,7 @@ class World:
         for owner in (self.engine.store, self.engine.quality, self.engine.notices):
             owner.db = proxy
 
-    # A tela
+    # The screen
     def focused_window(self, pid):
         return 1 if self.focus else None
 
@@ -117,7 +117,7 @@ class World:
     def toggle(self, pid, window):
         raise AssertionError("nenhuma tecla")
 
-    # O tempo
+    # Time
     def sleep(self, seconds):
         self.now += seconds
         for at, action in list(self.steps):
@@ -149,7 +149,7 @@ class World:
         self.other.execute("BEGIN EXCLUSIVE")
 
     def stall(self, seconds):
-        """O banco prende o laço. Vai dentro de um `play` só: reiniciar o laço recomeçaria a captura."""
+        """The database blocks the loop. Use one `play` call: restarting the loop would restart capture."""
         with self.engine._db_time():
             self.now += seconds
 
@@ -168,7 +168,7 @@ class StopLoop(Exception):
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    """No mapa, com a base lida (10 chaos): falta voltar."""
+    """In the map with baseline read (10 chaos), still awaiting return."""
     monkeypatch.setattr("test_late_read.CACHE", tmp_path / "cache")
     made = World(tmp_path, monkeypatch)
     made.engine._snapshot(SnapshotResult(), "passiva", {}, 1.0, grid(True), Assessment(Quality.COMPLETE),
@@ -182,7 +182,7 @@ def world(tmp_path, monkeypatch):
 
 
 def opens(at, take):
-    """Abre o inventário em `at` s e tira os itens do baú em `take` s (contados da volta)."""
+    """Open inventory at `at` s and take stash items at `take` s (both measured from return)."""
     return lambda t: (at <= t < 12, t >= take)
 
 
@@ -192,22 +192,22 @@ def test_capture_of_the_return_comes_before_anything_that_waits_for_the_database
     world.screen = opens(0.5, take)
     world.after(1.0, lambda: (world.other.execute(kind) if kind else None, world.back()))
     world.play(8)
-    assert world.loot == {"chaos": 4} and world.run.missing_segments == 0  # o que saiu do baú depois não é loot
+    assert world.loot == {"chaos": 4} and world.run.missing_segments == 0  # what left the stash later is no loot
     if kind:
-        assert world.waits and world.waits[0] > 0.5  # a trava só foi achada depois de a volta estar lida
+        assert world.waits and world.waits[0] > 0.5  # the lock was discovered only after the return was read
     assert "done" in [m["capture"]["phase"] for m in world.sent if m["type"] == "state" and m["capture"]]
 
 
 @pytest.mark.parametrize("take", [0.3, 0.6, 0.9])
 def test_return_that_comes_while_the_loop_waits_for_the_database_is_never_firm_loot(world, take):
-    """A trava chegou antes: o laço está preso na tela quando o jogador volta, abre e tira itens."""
+    """The lock arrived first. The loop is blocked on the UI while the player returns, opens inventory, and takes items."""
     world.screen = opens(0.05, take)
     real = world.engine._state
 
     def state(now):
         if world.start is None and world.now >= late:
             world.start = world.now
-            world.write(*IN_HIDEOUT)  # a volta acontece agora, com o motor esperando o banco
+            world.write(*IN_HIDEOUT)  # the return happens now, with the engine waiting for the database
             world.other.execute("BEGIN EXCLUSIVE")
         return real(now)
 
@@ -222,7 +222,7 @@ def test_return_that_comes_while_the_loop_waits_for_the_database_is_never_firm_l
 @pytest.mark.parametrize("step", ["publish", "write", "probe"])
 @pytest.mark.parametrize(("seconds", "firm"), [(DB_LATE - 0.01, True), (DB_LATE + 0.01, False)])
 def test_only_a_wait_longer_than_the_limit_takes_the_proof_away(world, step, seconds, firm):
-    """Também a espera que deu certo: o banco respondeu tarde, sem erro nenhum."""
+    """Include a successful wait: the database responded late without any error."""
     engine = world.engine
     owner, name = {"publish": (engine, "_state"), "write": (engine, "_write_waiting"), "probe": (engine.tail, "poll")}[step]
     real = getattr(owner, name)
@@ -262,8 +262,8 @@ def test_time_inside_another_wait_counts_once(world):
 
 @pytest.mark.parametrize(("back_at", "firm"), [(3.05, True), (2.0, False)])
 def test_wait_with_the_game_out_of_focus_does_not_count(world, back_at, firm):
-    """Sem foco o jogador não mexe na bolsa: a trava durante a espera pelo foco não custa a volta. Se o foco voltou no
-    meio da espera (a de 2 a 3 s), o motor não viu o que houve desde então."""
+    """With the game out of focus, the player does not change inventory: a lock while waiting for focus does not cost
+    the return. If focus came back in the middle of the wait (from 2 to 3 s), the engine did not see what happened afterward."""
     world.focus = False
     world.screen = lambda t: (t > 3.2, False)
     world.after(0.5, world.back)
@@ -274,7 +274,7 @@ def test_wait_with_the_game_out_of_focus_does_not_count(world, back_at, firm):
 
 
 def test_wait_that_ended_before_a_return_out_of_focus_does_not_count(world):
-    """A trava é de antes de a volta ser vista sem foco: sem foco o jogador ainda não mexeu em nada."""
+    """The lock predates seeing the unfocused return. Without focus, the player has not changed anything yet."""
     world.focus = False
     world.screen = lambda t: (t > 1.3, False)
     world.after(0.5, lambda: (world.stall(1.0), world.back()))
@@ -284,7 +284,7 @@ def test_wait_that_ended_before_a_return_out_of_focus_does_not_count(world):
 
 
 def test_wait_before_the_return_does_not_count(world):
-    """A trava de durante o mapa já passou quando o jogador volta."""
+    """The lock from within the map is already gone when the player returns."""
     world.screen = lambda t: (0.3 <= t < 6, False)
     world.after(0.5, lambda: world.stall(3.0))
     world.after(4.5, world.back)
@@ -294,7 +294,7 @@ def test_wait_before_the_return_does_not_count(world):
 
 @pytest.mark.parametrize(("stalled", "loot", "missing"), [(True, {}, 1), (False, {"chaos": 4}, 0)])
 def test_return_that_could_not_be_captured_is_not_proved_by_a_read_after_a_stall(world, stalled, loot, missing):
-    """A captura falhou; o banco prende o laço e, ao soltar, a bolsa já tem o que saiu do baú."""
+    """Capture failed. The database blocks the loop and, when released, the inventory already has the stash items."""
     phases = []
     world.after(0.5, world.back)
     world.after(6.5, lambda: phases.append((world.engine.capture_status["phase"], world.engine.tracker.return_provable)))
@@ -307,7 +307,7 @@ def test_return_that_could_not_be_captured_is_not_proved_by_a_read_after_a_stall
 
 
 def test_return_is_saved_by_the_loop_even_when_its_capture_fails(world):
-    """O evento da volta é gravado antes da captura e de novo depois, mesmo que ela não leia nada."""
+    """Save the return event before capture and again afterward, even if capture reads nothing."""
     saved, real = [], world.engine.store.save
     world.engine.store.save = lambda run, *args: (saved.append((world.engine.capture_status or {}).get("phase")), real(run, *args))
     world.after(0.5, world.back)
@@ -316,12 +316,12 @@ def test_return_is_saved_by_the_loop_even_when_its_capture_fails(world):
 
 
 def test_daily_copy_waits_for_the_return_to_be_read_but_not_forever(world, monkeypatch):
-    """Quem nunca abre o inventário no Hideout tem sempre uma volta pendente: sem limite, ficaria sem cópia."""
+    """A player who never opens inventory in the Hideout always has a pending return. Without a limit, they would get no backup."""
     ticks, started = [], []
     world.engine._make_daily_backup = lambda busy: ticks.append((world.now - (started or [world.now])[0], busy))
     world.focus = False
     world.after(1.0, lambda: (started.append(world.now), world.back()))
-    monkeypatch.setattr(engine_module, "POLL_SECONDS", 1.0)  # uma volta do laço por segundo
+    monkeypatch.setattr(engine_module, "POLL_SECONDS", 1.0)  # one loop iteration per second
     world.play(BACKUP_WAITS + 20)
     waiting = [busy for after, busy in ticks if 1.0 < after < BACKUP_WAITS - 2]
     late = [busy for after, busy in ticks if after > BACKUP_WAITS + 2]
@@ -362,7 +362,7 @@ def test_listing_backups_keeps_the_loop_reading_and_capturing(world, monkeypatch
     def slow_check(path):
         started.set()
         if current_thread() is loop_thread:
-            world.now += 2.0  # seis verificações levariam 12 s se fossem atendidas no laço
+            world.now += 2.0  # six checks would take 12 s if handled in the loop
         else:
             assert release.wait(5)
         schema = check(path)
@@ -378,7 +378,7 @@ def test_listing_backups_keeps_the_loop_reading_and_capturing(world, monkeypatch
         assert started.wait(2)
         assert not completed and not any(msg["type"] == "backups" for msg in world.sent)
         assert world.loot == {"chaos": 4} and world.run.missing_segments == 0
-        engine.commands.put({"cmd": "backups"})  # reabrir a página enquanto a primeira conferência está pendente
+        engine.commands.put({"cmd": "backups"})  # reopen the page while the first check is pending
         world.play(0.1)
     finally:
         release.set()

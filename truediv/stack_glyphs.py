@@ -1,4 +1,4 @@
-"""Segmentação dos dígitos no canto da célula."""
+"""Segmentation of digits in the cell corner."""
 
 from __future__ import annotations
 
@@ -10,22 +10,22 @@ import numpy as np
 
 from truediv.stack_tint import MAX_TINT_SPREAD, MAX_WARM_TINT, warm_tint
 
-# Faixa do topo da célula que nunca tem número: nas leituras certas dos conjuntos de desenvolvimento
-# (2000+ células de pilha), o topo do número fica em >= 0,038 da altura da célula (2 px em 52) e nunca
-# encosta na borda. Texto de fora (tooltip ou nome do item da linha de cima) desce até ~0,058 (3 linhas
-# em 52 px; Scroll of Wisdom "40" lido 4 na amostra de medição, com o 0 grudado no texto). Corte em 0,06.
+# Strip at the top of the cell that never has a number. In correct readings from development sets
+# (2000+ stack cells), the top of the number lies at >= 0.038 of cell height (2 px in 52) and never
+# touches the edge. External text (tooltip or item name from the row above) reaches down to ~0.058 (3 rows
+# in 52 px. Scroll of Wisdom "40" read as 4 in the measurement sample, with the 0 joined to text). Cutoff at 0.06.
 TOP_OVERLAY_FRAC = 0.06
-MIN_HEIGHT_RATIO = 0.76  # glifo depois do primeiro (_same_number)
-MIN_WIDTH_RATIO = 0.15  # largura / altura do glifo (_same_number)
+MIN_HEIGHT_RATIO = 0.76  # Glyph after the first (_same_number).
+MIN_WIDTH_RATIO = 0.15  # Glyph width / height (_same_number).
 
 if TYPE_CHECKING:
     from truediv.vision import VisionConfig
 
 
 class CornerPlanes:
-    """Cinza e saturação do canto de uma célula, calculados uma vez e recortados em cada tentativa de corte
-    do _read_stack (antes, cada tentativa refazia os dois no seu recorte). Por pixel: o recorte do canto
-    inteiro é igual ao cálculo no recorte menor, então o resultado é o mesmo."""
+    """Corner grayscale and saturation, computed once and cropped for each _read_stack threshold attempt
+    (previously each attempt recomputed both within its own crop). These are per-pixel operations, so a crop from the
+    whole corner matches the calculation on the smaller crop and the result is identical."""
 
     def __init__(self, cell_bgr: np.ndarray) -> None:
         self.cell = cell_bgr
@@ -33,7 +33,7 @@ class CornerPlanes:
 
     def get(self, roi_h: int, roi_w: int) -> tuple[np.ndarray, np.ndarray]:
         if self.gray is None or roi_h > self.gray.shape[0] or roi_w > self.gray.shape[1]:
-            ch, cw = self.cell.shape[:2]  # de uma vez o maior canto que as tentativas pedem (até 0,5 x 0,95)
+            ch, cw = self.cell.shape[:2]  # Compute the largest corner that any attempt needs at once (up to 0.5 x 0.95).
             h, w = max(roi_h, round(ch * 0.5)), max(roi_w, round(cw * 0.95))
             corner = np.ascontiguousarray(self.cell[:h, :w])
             self.gray = cv2.cvtColor(corner, cv2.COLOR_BGR2GRAY)
@@ -45,7 +45,7 @@ def _digit_slices(
     comp_mask: np.ndarray,
     n_parts: int,
 ) -> list[tuple[slice, slice]]:
-    """Divide um componente em exatamente n_parts pedaços nos N-1 vales mais profundos."""
+    """Splits a component into exactly n_parts chunks at its N-1 deepest valleys."""
     if n_parts <= 1:
         return [(slice(None), slice(None))]
     _, cw = comp_mask.shape
@@ -91,7 +91,7 @@ class Glyph:
     y: int
     pixels: np.ndarray
     mask: np.ndarray
-    tint: float = 0.0  # média de (R - B) do componente (stack_tint.py)
+    tint: float = 0.0  # Mean (R - B) of the component (stack_tint.py).
 
     @property
     def right(self) -> int:
@@ -108,7 +108,7 @@ def _split_wide_component(
     ref_digit_width: float | None = None,
     ref_digit_height: float | None = None,
 ) -> list[Glyph]:
-    """Divide componentes largos (dígitos encostados) usando a largura média dos templates."""
+    """Splits wide components (touching digits) using mean template width."""
     ch, cw = glyph.pixels.shape
     if ref_digit_width is not None and ref_digit_width > 0:
         scale = (ch / ref_digit_height) if (ref_digit_height and ref_digit_height > 0) else 1.0
@@ -132,10 +132,10 @@ def _split_wide_component(
 
 
 def _cut_top_overlay(binary: np.ndarray, labels: np.ndarray, cell_h: int) -> tuple[int, np.ndarray, np.ndarray]:
-    """Tira, dos componentes que tocam a borda de cima, a faixa do topo (TOP_OVERLAY_FRAC) e rotula de novo.
-    O número nunca toca a borda: o que toca é texto de fora, e o dígito grudado nele se solta."""
+    """Removes the top strip (TOP_OVERLAY_FRAC) from components touching the top edge, then labels again.
+    The number never touches the edge. External text does, and the digit attached to it is freed."""
     cut = max(1, round(cell_h * TOP_OVERLAY_FRAC))
-    touching = np.zeros(int(labels.max()) + 1, bool)  # tabela por rótulo: mais barata que np.isin (~15 µs)
+    touching = np.zeros(int(labels.max()) + 1, bool)  # Lookup by label, cheaper than np.isin (~15 µs).
     touching[labels[0]] = True
     touching[0] = False
     binary[:cut][touching[labels[:cut]]] = 0
@@ -144,11 +144,11 @@ def _cut_top_overlay(binary: np.ndarray, labels: np.ndarray, cell_h: int) -> tup
 
 
 def _same_number(glyph: Glyph, first: Glyph) -> bool:
-    """O glifo alinhado depois do primeiro pertence ao mesmo número? Nas 991 leituras certas de 2+ dígitos
-    dos conjuntos de desenvolvimento (amostras de medição):
-    - cor: (R - B) a -15,2..+10,5 do primeiro (arte do Tul's Catalyst lida como "1": -45) -> MAX_TINT_SPREAD;
-    - altura: >= 0,818 da do primeiro (traço da arte depois de um "1" na amostra de medição: 0,70) -> corte 0,76;
-    - largura: "1" certo com largura >= 0,167 da altura (haste da arte do Tul's Catalyst: 0,13) -> corte 0,15."""
+    """Does the aligned glyph after the first belong to the same number? In ~991 correct readings of 2+ digits
+    from development sets (measurement samples):
+    - Color: (R - B) within -15.2..+10.5 of the first (Tul's Catalyst art read as "1": -45) -> MAX_TINT_SPREAD.
+    - Height: >= 0.818 of the first (art stroke after a "1" in the measurement sample: 0.70) -> cutoff 0.76.
+    - Width: valid "1" at least 0.167 of glyph height (Tul's Catalyst art stroke: 0.13) -> cutoff 0.15."""
     h, w = glyph.pixels.shape
     return (
         abs(glyph.tint - first.tint) < MAX_TINT_SPREAD
@@ -166,8 +166,8 @@ def _extract_glyphs(
     width_fraction: float | None = None,
     planes: CornerPlanes | None = None,
 ) -> tuple[list[Glyph], int, tuple[int, int]]:
-    """Retorna os componentes alinhados, a altura mínima e as dimensões do recorte.
-    `planes`: cinza e saturação do canto já calculados para esta célula (CornerPlanes)."""
+    """Returns aligned components, minimum height, and crop dimensions.
+    `planes`: precomputed grayscale and saturation for this cell's corner (CornerPlanes)."""
     h, w = cell_bgr.shape[:2]
     default_roi_h = max(4, round(h * config.stack_roi_height_frac))
     roi_h = default_roi_h if height_fraction is None else max(4, round(h * height_fraction))
@@ -182,7 +182,7 @@ def _extract_glyphs(
     binary = ((roi_gray >= cutoff) & (roi_sat <= config.digit_max_saturation)).astype(np.uint8) * 255
 
     num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
-    if labels[0].any():  # texto de fora grudado no número pela borda de cima (_cut_top_overlay)
+    if labels[0].any():  # External text attached to the number along the top edge (_cut_top_overlay).
         num_labels, labels, stats = _cut_top_overlay(binary, labels, h)
     min_h = max(4, round(default_roi_h * config.digit_min_height_frac))
     max_h = max(min_h, round(roi_h * config.digit_max_height_frac))
@@ -197,7 +197,7 @@ def _extract_glyphs(
             continue
         comp_mask = labels[y : y + ch, x : x + cw] == idx
         tint = warm_tint(cell_bgr, x, y, comp_mask)
-        if tint >= MAX_WARM_TINT:  # reflexo dourado da arte, não número branco
+        if tint >= MAX_WARM_TINT:  # Golden highlight from the art rather than a white number.
             continue
         comp_gray = np.where(comp_mask, roi_gray[y : y + ch, x : x + cw], 0)
         raw_blobs.append(Glyph(x, y, comp_gray, comp_mask, tint))
@@ -208,8 +208,8 @@ def _extract_glyphs(
     first = raw_blobs[0]
     if first.x > round(w * 0.20):
         return [], min_h, roi_shape
-    # O stack avança a partir do canto e compartilha a mesma linha de base.
-    # Reflexos isolados no ícone podem passar pelo limiar de branco.
+    # The stack number starts at the corner and shares a baseline.
+    # Isolated highlights in the icon can pass the white threshold.
     tolerance = max(2, round(h * 0.045))
     max_gap = max(3, round(w * 0.09))
     right = first.x
@@ -218,7 +218,7 @@ def _extract_glyphs(
         if glyph.x - right > max_gap:
             break
         if abs(glyph.y - first.y) <= tolerance and abs(glyph.bottom - first.bottom) <= tolerance:
-            if glyph is not first and not _same_number(glyph, first):  # cor ou forma de arte, não de dígito
+            if glyph is not first and not _same_number(glyph, first):  # Color or shape consistent with art rather than a digit.
                 continue
             aligned.append(glyph)
             right = glyph.right
@@ -234,7 +234,7 @@ def _extract_digit_components(
     threshold: int | None = None,
     height_fraction: float | None = None,
 ) -> list[np.ndarray]:
-    """Extrai dígitos da esquerda à direita dividindo componentes largos na leitura."""
+    """Extracts digits left to right, splitting wide components while reading."""
     blobs, min_h, _ = _extract_glyphs(cell_bgr, config, threshold=threshold, height_fraction=height_fraction)
     digits: list[np.ndarray] = []
     for blob in blobs:
@@ -273,11 +273,11 @@ def digit_candidates(
     height_fraction: float,
     planes: CornerPlanes | None = None,
 ) -> Iterator[tuple[list[Glyph], float]]:
-    """Gera segmentações e penaliza cortes pelo recorte ou pelo divisor."""
+    """Generates segmentations and penalizes cuts from cropping or splitting."""
     blobs, min_h, (roi_h, roi_w) = _extract_glyphs(
         cell, config, threshold=threshold, height_fraction=height_fraction, planes=planes,
     )
-    # Contadores longos podem cruzar a largura padrão do canto.
+    # Long stack counters can extend past the default corner width.
     if blobs and blobs[-1].right == roi_w and roi_w < round(cell.shape[1] * 0.90):
         blobs, min_h, (roi_h, roi_w) = _extract_glyphs(
             cell, config, threshold=threshold, height_fraction=height_fraction, width_fraction=0.90, planes=planes,
@@ -290,7 +290,7 @@ def digit_candidates(
     can_keep_whole = len(split) > len(blobs) and all(blob.pixels.shape[1] <= blob.pixels.shape[0] for blob in blobs)
     yield split, edge_penalty + (0.10 if can_keep_whole else 0.0)
 
-    # Um zero largo pode cruzar o limite do divisor mesmo com as duas metades conectadas.
+    # A wide zero can cross the divider limit even with both halves connected.
     if can_keep_whole:
         yield blobs, edge_penalty
     for i, (left, right) in enumerate(zip(blobs, blobs[1:])):

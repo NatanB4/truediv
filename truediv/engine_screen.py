@@ -1,14 +1,14 @@
-"""Estado da tela (`{"type": "state"}`) do motor, sem depender do banco para a captura (A2 do QA do motor).
+"""Engine UI state (`{"type": "state"}`) without a database dependency for capture (A2 from engine QA).
 
-O estado junta o que está na memória (local, mapa em andamento, captura, mensagem) com leituras do banco que
-só servem à tela (confiança, estratégias, sessão, avisos). Com o banco travado por outro programa, essas
-leituras falhavam e levavam junto a captura da volta, que publica o estado antes de capturar. Agora:
-- a leitura do banco que falha não sobe: a tela recebe a memória por cima do último estado completo (ou dos
-  valores de um banco vazio, se ainda não houve um), com `db_busy: true` quando é trava. Qualquer outro erro do
-  banco também vai para o log com a pilha e para a tela com o nome certo (`engine_guard.message_for`);
-- com a trava, por `DB_RETRY_SECONDS` nenhuma publicação toca o banco: o motor não fica parado esperando a cada
-  volta, e a tela continua recebendo o estado a cada `STATE_SECONDS`. Uma gravação que dá certo encerra o intervalo;
-- a conexão do motor espera a trava no máximo `DB_BUSY_MS` (o padrão do sqlite3 é 5 s por consulta).
+State combines what is in memory (location, current map, capture, message) with database reads
+for the UI only (confidence, strategies, session, notices). When another program locked the database, those
+reads failed and brought down return capture with them, because it publishes state before capturing. Now:
+- A failed database read is contained. The UI gets in-memory values on top of the last complete state (or
+  empty-database values if none exists yet), with `db_busy: true` for a lock. Any other database error goes to
+  the log with its traceback and to the UI under the correct name (`engine_guard.message_for`).
+- After a lock, publishing avoids the database for `DB_RETRY_SECONDS`. The engine does not stall on each
+  iteration, and the UI keeps receiving state every `STATE_SECONDS`. A successful write ends the interval.
+- The engine connection waits at most `DB_BUSY_MS` for the lock (sqlite3 defaults to 5 s per query).
 """
 
 from collections.abc import Iterator
@@ -32,12 +32,12 @@ from truediv.stats import period_stats, session_stats
 from truediv.windows_capture import DEFAULT_INVENTORY_KEY
 
 STATE_SECONDS = 1.0
-DB_RETRY_SECONDS = 5.0  # banco travado: só depois disto o motor volta a tocar nele
-DB_BUSY_MS = 1000  # espera máxima por uma trava do banco em cada consulta do motor
+DB_RETRY_SECONDS = 5.0  # Database locked. Wait this long before touching it again.
+DB_BUSY_MS = 1000  # Maximum wait for a database lock on each engine query.
 
 
 def _less_sure(node: object) -> object:
-    """O mesmo período com toda taxa firme como "~": o que entrou no banco depois pode ser célula não lida."""
+    """Same period, with every firm rate marked "~". Data saved later may include unread cells."""
     if isinstance(node, dict):
         return {key: Level.APPROX.value if key == "rate_level" and value == Level.FIRM else _less_sure(value)
                 for key, value in node.items()}
@@ -49,16 +49,16 @@ def _key(payload: dict) -> tuple:
 
 
 class ScreenMixin:
-    """Usa `tracker`, `payloads`, `costs`, `catalog`, `community`, `prices`, `health`, `emit` e `log` do `Engine`."""
+    """Uses `tracker`, `payloads`, `costs`, `catalog`, `community`, `prices`, `health`, `emit`, and `log` from `Engine`."""
 
     mono: Callable[[], float] = staticmethod(time.monotonic)
     _sent_version = -1
     _next_state = 0.0
-    _db_quiet_until = 0.0  # até quando ninguém toca no banco (travado há pouco)
-    _next_write = 0.0  # quando o que não gravou é tentado de novo (`LoopMixin._retry_writes`)
-    _last_state: dict | None = None  # último estado completo (na partida, só a parte do banco)
-    _screen_trouble: Trouble | None = None  # problema da última leitura do banco para a tela
-    _db_spent = 0.0  # tempo que a tela e as gravações já seguraram o laço (engine_proof.py desconta)
+    _db_quiet_until = 0.0  # When the database can be touched again after a recent lock.
+    _next_write = 0.0  # When failed writes are retried (`LoopMixin._retry_writes`).
+    _last_state: dict | None = None  # Last complete state (at startup, only the database portion).
+    _screen_trouble: Trouble | None = None  # Problem from the last database read for the UI.
+    _db_spent = 0.0  # Time the UI and writes have already blocked the loop (engine_proof.py accounts for it).
     _db_timing = False
 
     def _run(self, run: Run, now: datetime) -> dict:
@@ -71,8 +71,8 @@ class ScreenMixin:
 
     @contextmanager
     def _db_time(self) -> Iterator[None]:
-        """Trecho que pode esperar o banco: a espera conta contra a prova da volta (engine_proof.py)."""
-        if self._db_timing:  # um trecho dentro do outro conta uma vez
+        """Block that can wait for the database. The wait counts against return evidence (engine_proof.py)."""
+        if self._db_timing:  # Nested blocks count only once.
             yield
             return
         started, self._db_timing = self.mono(), True
@@ -82,7 +82,7 @@ class ScreenMixin:
             self._db_spent, self._db_timing = self._db_spent + self.mono() - started, False
 
     def publish_memory(self) -> None:
-        """O estado sem tocar no banco (antes da captura da volta, que não pode esperar por ele)."""
+        """State without touching the database (before return capture, which cannot wait for it)."""
         self._sent(self._memory_state(datetime.now().astimezone()))
 
     def publish(self, *, force: bool = False) -> None:
@@ -103,19 +103,19 @@ class ScreenMixin:
         self._sent(self._memory_state(datetime.now().astimezone()))
 
     def _sent(self, state: dict) -> None:
-        # A hora é a de depois da leitura: a espera pela trava não conta como intervalo já passado.
+        # Use the time after the read, so time spent waiting for a lock does not count as elapsed retry time.
         self._sent_version, self._next_state = self.tracker.version, self.mono() + STATE_SECONDS
         if self.db_quiet():
             self._next_state = min(self._next_state, self._db_quiet_until)
         self.emit(state)
 
-    # Problema no banco
+    # Database problem.
     def _screen_failed(self, error: sqlite3.Error) -> None:
         self._undo()
         self.db_trouble(error)
         kind, before = classify(error), self._screen_trouble
         self._screen_trouble = kind
-        if kind is not Trouble.BUSY:  # trava é prevista; o resto chega com a pilha e o motivo
+        if kind is not Trouble.BUSY:  # A lock is expected. Everything else comes with a traceback and a reason.
             self._engine_guard.report("estado da tela", error)
         elif before is not Trouble.BUSY:
             self.log(f"Estado da tela sem as leituras do banco ({type(error).__name__}: {error}). "
@@ -127,32 +127,32 @@ class ScreenMixin:
             self.log("Banco de volta: o estado da tela voltou a ler o banco.", show=False)
 
     def db_trouble(self, error: BaseException) -> None:
-        """Uma consulta ou gravação falhou. O que não gravou é tentado de novo em `DB_RETRY_SECONDS`; com o banco
-        travado, até lá ninguém toca nele (cada consulta esperaria a trava)."""
+        """A query or write failed. Retry failed writes after `DB_RETRY_SECONDS`. If the database is locked,
+        leave it alone until then, since every query would wait for the lock."""
         self._next_write = self.mono() + DB_RETRY_SECONDS
         if classify(error) is Trouble.BUSY:
             self._db_quiet_until = self._next_write
 
     def db_recovered(self) -> None:
-        """Uma gravação deu certo: acabou o intervalo."""
-        if self._next_write:  # só depois de um problema: gravação de todo dia não reabre aviso nenhum
+        """A write succeeded, ending the interval."""
+        if self._next_write:  # Only after a problem. Routine writes do not reopen any notices.
             self._db_quiet_until = self._next_write = 0.0
             self._engine_guard.settled()
 
     def db_quiet(self) -> bool:
         return self.mono() < self._db_quiet_until
 
-    # Estado
+    # State.
     def keep_first_state(self) -> None:
-        """Na partida, com o banco recém-aberto: a parte dele do primeiro estado, para o caso de ele travar antes."""
+        """At startup with the database newly open, get its share of the first state in case it locks first."""
         try:
             self._last_state = self._db_fields(datetime.now().astimezone())
         except sqlite3.Error:
-            self._undo()  # o primeiro estado sai com os valores de um banco vazio
+            self._undo()  # First state uses empty-database values.
 
     def _state(self, now: datetime) -> dict:
         state = {**self._memory_fields(now), **self._db_fields(now), "db_busy": False}
-        if not (self._strategy is not None and self._strategy.changed):  # há contagem de tablet por gravar: fica ela
+        if not (self._strategy is not None and self._strategy.changed):  # There is a pending tablet count write. Keep that count.
             self._strategy = KnownStrategy(self.store)
         return state
 
@@ -161,19 +161,19 @@ class ScreenMixin:
         return {
             "profiles": self.costs.profiles(),
             "active_profile": self.costs.active_id(),
-            # Quantos mapas a estratégia ativa ainda paga com a última leitura completa (W5).
+            # How many maps the active strategy can still cover using the last complete reading (W5).
             "map_stock": map_stock(self.costs.active_profile(), self.catalog, tracker.last_inventory,
                                    tracker.last_inventory_fresh, tracker.last_inventory_at),
             "stats": self._stats_state(now),
             "session_info": self.session_info(),
-            "notices": self._notices_state(),  # caixa de avisos da sessão (truediv/notices.py)
+            "notices": self._notices_state(),  # Session inbox (truediv/notices.py).
             "current": self._run(tracker.runs[-1], now) if tracker.runs else None,
             "runs": [self._run(run, now) for run in reversed(tracker.runs[-30:])],
             "confidence": self._runs_confidence(tracker.runs),
         }
 
     def _memory_state(self, now: datetime) -> dict:
-        """Estado sem tocar no banco: a memória por cima do último completo (ou dos valores de um banco vazio)."""
+        """State without touching the database: in-memory values over the last complete state or empty-database values."""
         with self._known_levels():
             state = {**(self._last_state or self._empty_fields(now)), **self._memory_fields(now), **self._memory_runs(now),
                      "db_busy": self.db_quiet() or self._screen_trouble is Trouble.BUSY}
@@ -183,8 +183,8 @@ class ScreenMixin:
 
     @contextmanager
     def _known_levels(self) -> Iterator[None]:
-        """O nível de cada mapa nas taxas (run_level.py) sem tocar no banco: as últimas células lidas mais as que o esperam.
-        Sem estado completo nenhum, ou se algo mudou depois da leitura delas, nenhum mapa conta como firme."""
+        """Each map's level in rates (run_level.py) without reading the database. Use the last cells read plus any waiting for a write.
+        With no complete state, or if anything changed after those cells were read, no map counts as firm."""
         levels, quality = self.tracker.levels, getattr(self, "quality", None)
         if quality is None:
             yield
@@ -204,7 +204,7 @@ class ScreenMixin:
             levels.cells, levels.read = before, True
 
     def _empty_fields(self, now: datetime) -> dict:
-        """O que só o banco tem, como num banco vazio: o primeiro estado sai inteiro mesmo com ele travado."""
+        """Database-only values as in an empty database, so the first state is complete even while the database is locked."""
         started = self.tracker.session_started
         league = self.league.choice.id
         return {"profiles": [], "active_profile": None, "map_stock": None, "confidence": None,
@@ -224,7 +224,7 @@ class ScreenMixin:
             "area": display_area(tracker.area),
             "price_source": self.community.mode,
             "prices": self.prices.status(),
-            "league": self._league_state(),  # liga em uso, confirmada ou não (truediv/league.py)
+            "league": self._league_state(),  # Current league, confirmed or unconfirmed (truediv/league.py).
             "session": tracker.session_stats(now),
             "baseline_read_at": baseline_read_at(tracker),
             "capture": self._visible_capture(now),
@@ -239,11 +239,11 @@ class ScreenMixin:
             "divine_icon": self.payloads.icon("divine"),
             **self._message.fields,
             "health": self._health_state(),
-            "db_pending": len(self.__dict__.get("_unsaved") or ()) + len(self._late_reads),  # mapas e leituras por gravar
+            "db_pending": len(self.__dict__.get("_unsaved") or ()) + len(self._late_reads),  # Maps and readings waiting to be saved.
         }
 
     def _visible_capture(self, now: datetime) -> dict | None:
-        """Mostra a base congelada no mapa e a leitura da volta ou a próxima base no Hideout."""
+        """Shows the frozen baseline in a map, and the return reading or next baseline in the Hideout."""
         tracker, capture = self.tracker, self.capture_status or {}
         location = tracker.location
         entering = location is Location.LOADING and tracker._heading is not None and is_map(tracker._heading[0])
@@ -254,7 +254,7 @@ class ScreenMixin:
         if location is Location.OTHER and is_map(tracker.area or ""):
             return capture_view.capture_state("map", tracker.since or now, reason=capture_view.NO_BASE)
         if tracker.pending:
-            if capture.get("return_pending"):
+            if capture.get("return_pending") or capture.get("reason") in capture_view.TOOLTIP_REASONS:
                 return capture
             return capture_view.capture_state("pending", tracker.since or now, return_pending=True)
         if location is not Location.HIDEOUT:
@@ -273,20 +273,20 @@ class ScreenMixin:
         return {**pending, "base_lost": True} if not tracker.last_inventory_fresh and tracker.last_inventory_at else pending
 
     def _known(self) -> tuple[dict, bool, bool]:
-        """As células de cada mapa que a memória sabe; se o último estado é desta sessão; e se, além disso, nada foi
-        gravado depois da leitura dele. Sem os dois (célula gravada que a tela ainda não leu, estado de outra sessão)
-        não se sabe o que o banco tem dos mapas: nada é firme."""
+        """Cells per map known in memory, whether the last state belongs to this session, and whether nothing was saved since it
+        was read. Without both conditions (a saved cell the UI has not read or state from another session),
+        the map data in the database is unknown and nothing is firm."""
         quality, last = getattr(self, "quality", None), self._last_state
         known, current = quality.known_counts() if quality is not None else ({}, True)
         same = last is not None and (last["session_info"] or {}).get("id") == self.session_id
-        if last is None:  # sem estado completo nenhum, só o que este processo gravou desde a última leitura
+        if last is None:  # With no complete state, only use what this process has saved since the last read.
             return quality.written() if quality is not None else {}, False, False
         return known, same, same and current
 
     def _memory_runs(self, now: datetime) -> dict:
-        """Mapas da memória com a confiança refeita sem o banco: as células à vista são as últimas lidas mais as que
-        esperam o banco (um mapa que não estava nele só tem estas). Sem o que confiar (`_known`), não se sabe o que o
-        banco tem dos mapas (célula não lida, aviso dispensado): nada é firme, nem a sessão."""
+        """Maps in memory with confidence recomputed without the database. Visible cells are those last read plus cells
+        waiting for the database (a map absent from the database has only the latter). Without reliable data (`_known`), the
+        database's map data is unknown (unread cell, dismissed notice), so neither maps nor the session are firm."""
         known_cells, same, current = self._known()
         blind = not current
         before = {_key(payload): payload for payload in (self._last_state or {}).get("runs") or []}
@@ -308,13 +308,13 @@ class ScreenMixin:
             return {**payload, "confidence": sure, "unknown_pending": pending, "unidentified": known.get("unidentified", [])}
 
         tracker = self.tracker
-        firm: set[tuple] = set()  # os mapas que seriam firmes com o que se sabe, antes do "~" do não confiar
+        firm: set[tuple] = set()  # Maps that would be firm with the available information, before marking uncertain ones "~".
         runs = [run(item) for item in reversed(tracker.runs[-30:])]
         return {"current": runs[0] if runs else None, "runs": runs, **self._memory_totals(runs, known_cells, same, blind, firm)}
 
     def _memory_totals(self, runs: list[dict], known_cells: dict, same: bool, blind: bool, firm: set[tuple]) -> dict:
-        """O selo da sessão e as taxas dos períodos sem o banco. Os mapas da lista contam como estão nela. Para os
-        anteriores, o selo guardado vale enquanto os dados dele baterem; na dúvida, o que era firme vira "~"."""
+        """Session badge and period rates without the database. Use the listed maps as shown. For older maps,
+        keep the cached badge while its data still matches. If uncertain, change previously firm values to "~"."""
         tracker = self.tracker
         quality = getattr(self, "quality", None)
         kept = self.__dict__.setdefault("_confidence_cache", {}) if same else {}
@@ -325,13 +325,13 @@ class ScreenMixin:
         for run in tracker.runs:
             key = (run.started_at.isoformat(), run.seed)
             part, sure = levels.get(key), key in firm
-            if part is None:  # fora da lista: como o último estado a deixou, ou o que a memória sabe dele
+            if part is None:  # Outside the list: as in the last state, or as known in memory.
                 old = kept.get(run.number)
                 signature = self._confidence_signature(run, version) if same else None
                 if old is not None and old[0] == signature:
                     part = old[1]
                 else:
-                    # A base manual é informativa no selo do mapa; combine só usa valores, motivos e nível.
+                    # The manual baseline is informational on the map badge. combine uses only values, reasons, and level.
                     part = self._confidence(self.payloads.run(run, 0.0, run is tracker.current), set(), known_cells.get(key, {}))
                     if not blind and signature is not None:
                         kept[run.number] = (signature, part)
@@ -340,7 +340,7 @@ class ScreenMixin:
                     part = {**part, "level": Level.APPROX.value} if blind else part
             waits = run is tracker.current and tracker.waiting
             level = Level.FIRM.value if sure else part["level"]
-            # sem o que confiar, o mapa em espera ainda não entra no selo (o banco decide quando voltar)
+            # Without reliable data, the waiting map is not included in the badge yet. The database decides when it returns.
             if not (waits and blind) and in_seal(RunState.WAITING if waits else RunState.CONFIRMED, level):
                 parts.append(part)
         lost, cells = tracker.unreadable, quality.known_lost(self.session_id) if quality is not None else 0
@@ -354,13 +354,13 @@ class ScreenMixin:
 
     def _health_state(self) -> dict:
         return {**self.health.payload(), "default_inventory_key": DEFAULT_INVENTORY_KEY,
-                # leitor de únicos: ligado, ou o tipo do erro que o desligou (modelo corrompido; W6)
+                # Unique reader status: enabled, or the error type that disabled it (corrupt model, W6).
                 "unique_reader": {"on": self.unique_reader is not None, "error": self.unique_reader_error},
                 "catalog": self._catalog_state()}
 
     def _revelation(self, run: Run, loot: Inventory) -> dict:
-        """Revelação do loot. A referência e a mediana vêm do banco e só servem à tela: sem o banco, ela sai sem
-        elas e o loot já aplicado não se perde."""
+        """Loot reveal. The reference and median come from the database and only serve the UI. Without the database,
+        the reveal goes out without them and already applied loot is retained."""
         if not self.db_quiet():
             try:
                 return super()._revelation(run, loot)
@@ -369,9 +369,9 @@ class ScreenMixin:
         return self.payloads.revelation(run, loot, 1.0, None)
 
     def _probe_write(self) -> bool:
-        """Dá para gravar no banco agora? Um comando que grava pergunta antes de mexer em qualquer coisa: com o banco
-        travado ele é recusado inteiro. Pede a trava exclusiva, a do fim da gravação: só a de escrita passaria com
-        outro programa lendo, e o comando quebraria no meio. Livre, o que esperava o banco entra antes do comando."""
+        """Can the database be written now? A write command asks before changing anything. With the database
+        locked, the whole command is rejected. Request the exclusive lock used at commit. A write-only lock would succeed with
+        another reader, causing the command to fail halfway through. When unlocked, save queued writes before running the command."""
         db = self.store.db
         try:
             with self._db_time():
@@ -382,7 +382,7 @@ class ScreenMixin:
         except sqlite3.Error as error:
             self._undo()
             if classify(error) is not Trouble.BUSY:
-                return True  # não é trava: o próprio comando responde com o erro dele
+                return True  # This is not a lock, so the command returns its own error.
             self.db_trouble(error)
             return False
         self._persist_waiting()

@@ -2,13 +2,13 @@ import { date } from './format.js';
 import { t } from './i18n/index.js';
 import { engineMessageText } from './engineTexts.js';
 import { categoryLabel } from './itemLabels.js';
-// Estado do motor para o overlay e a dashboard (L16) e itens da verificação ao abrir (W6).
-// Só funções puras: os componentes passam o estado do motor, a hora e o que o processo principal mediu.
+// Engine state for the overlay and dashboard (L16) and startup check items (W6).
+// Pure functions only: components pass in the engine state, time, and measurements from the main process.
 import { keyRiskText } from './keyRisk.js';
 
-// Sem `state` por este tempo, o motor travou ou caiu sem avisar: os números na tela ficam velhos.
+// No `state` for this long means the engine stalled or crashed without notice: on-screen figures go stale.
 export const STALE_MS = 5000;
-// Cotação com mais de um dia vira aviso na verificação.
+// A quote older than a day triggers a warning in the check.
 export const OLD_QUOTE_MS = 24 * 3600 * 1000;
 
 const LOG_PROBLEM = {
@@ -32,9 +32,9 @@ const DB_WAIT_TITLE = {
   unavailable: 'engineUi.health.databaseUnavailable',
 };
 
-// Problema que invalida os números na tela, ou null. `live`: estado do motor com `alive`, `health`;
-// `engineStatus`: último engine_status do processo principal; `engineDetail`: a mensagem dele (o motor que
-// não sobe ou que desistiu de reiniciar diz o que fazer); `lastStateAt`: ms do último state.
+// Issue invalidating the on-screen figures, or null. `live`: engine state with `alive`, `health`;
+// `engineStatus`: latest engine_status from the main process; `engineDetail`: its message (an engine that
+// fails to start or gives up restarting tells the player what to do); `lastStateAt`: ms of the latest state.
 export function engineProblem({ alive, health, engineStatus, engineDetail, dbWait, lastStateAt }, now = Date.now()) {
   if (engineStatus === 'stopped')
     return { kind: 'stopped', title: t('engineUi.health.engineStopped'), detail: engineDetail || t('engineUi.health.restartingEngine') };
@@ -49,15 +49,15 @@ export function engineProblem({ alive, health, engineStatus, engineDetail, dbWai
   return null;
 }
 
-// Código de saída do motor com o banco que não abre (overlay/electron/engine-supervisor.cjs, DB_PROBLEM_EXIT):
-// "Tentar de novo" não resolve; a mensagem diz o que fazer.
+// Exit code for an engine whose database will not open (overlay/electron/engine-supervisor.cjs, DB_PROBLEM_EXIT):
+// "Try again" will not resolve it; the message explains what to do.
 export const DB_PROBLEM_EXIT = 76;
 
-// Um engine_status do processo principal sobre o estado anterior: { next, recovered }. `gaveUp`: parado sem
-// nova tentativa marcada (o supervisor desistiu) e não por causa do banco; `restartAt`: ms da próxima tentativa.
-// `seq` é a ordem no supervisor: um engine_status mais velho que o da tela não muda nada, e um 'running' mais novo sobre
-// 'running' é outro processo (reinício planejado). `ready`: este motor já mandou um `state`. `recovered`: motor novo no
-// lugar de um que a tela conhecia.
+// An engine_status from the main process applied to the previous state: { next, recovered }. `gaveUp`: stopped without
+// a retry scheduled (the supervisor gave up) for a reason other than the database; `restartAt`: ms of the next attempt.
+// `seq` is supervisor order: an engine_status older than the screen's changes nothing, and a newer 'running' on top of
+// 'running' is another process (planned restart). `ready`: this engine has sent a `state`. `recovered`: a new engine in
+// place of one the screen knew.
 export function engineStatusStep(previous, message, now) {
   if (message.seq < previous?.seq) return { next: previous, recovered: false };
   const stopped = message.status === 'stopped';
@@ -81,7 +81,7 @@ export function engineStatusStep(previous, message, now) {
   return { next, recovered: !stopped && otherRun };
 }
 
-// Estado do motor na tela antes de qualquer mensagem.
+// On-screen engine state before any message.
 export const ENGINE_UNKNOWN = {
   status: null,
   detail: null,
@@ -94,8 +94,8 @@ export const ENGINE_UNKNOWN = {
   dbWait: null,
 };
 
-// Uma mensagem qualquer do motor sobre o estado anterior. Um `state` diz que o motor roda só enquanto a tela não sabe de
-// nada: depois de uma parada quem diz que ele voltou é o engine_status 'running', nunca um `state` atrasado.
+// Any engine message applied to the previous state. A `state` means the engine is running only while the screen has no prior
+// information: after a stop, only a 'running' engine_status says it is back, never a late `state`.
 export function engineMessageStep(previous, message, now) {
   if (message.type === 'engine_status') return engineStatusStep(previous, message, now);
   if (message.type === 'db_wait' && previous.status !== 'stopped') {
@@ -130,9 +130,9 @@ function quoteAge(at, now) {
   return Number.isFinite(time) ? now - time : null;
 }
 
-// Linhas da verificação ao abrir: { id, label, ok (true/false/null = sem dado), detail, action }.
+// Startup check rows: { id, label, ok (true/false/null = no data), detail, action }.
 // `action.kind`: 'choose-log' | 'settings-key' | 'refresh-prices' | 'show-overlay' | 'place-overlay' | null.
-// `wait`: o texto de espera que vale agora (engineTexts.js, waitText): com o motor parado de vez, nada está a caminho.
+// `wait`: the waiting text that applies now (engineTexts.js, waitText): with the engine permanently stopped, nothing is on its way.
 export function startupChecks(live, display, now = Date.now(), wait = (text) => text) {
   const health = live?.health || {};
   const log = health.log;
@@ -157,7 +157,7 @@ export function startupChecks(live, display, now = Date.now(), wait = (text) => 
       : {
           id: 'game',
           label: t('engineUi.health.waitingGame'),
-          ok: null, // estado de espera (o normal ao abrir o app), não problema
+          ok: null, // waiting state (normal when the app opens), rather than an issue
           detail: t('engineUi.health.openPathExileTruedivTracksThrough'),
           action: null,
         },
@@ -178,7 +178,7 @@ export function startupChecks(live, display, now = Date.now(), wait = (text) => 
           label: t('engineUi.health.inventoryKeyUnconfirmed'),
           ok: key ? false : null,
           detail: t('engineUi.health.withoutConfirmationTruedivDoesSendKey'),
-          warning: keyRiskText(), // antes do botão que leva a ligar a tecla
+          warning: keyRiskText(), // before the button that leads to enabling the key
           action: { kind: 'settings-key', label: t('engineUi.health.confirmKey') },
         },
   );
@@ -210,7 +210,7 @@ export function startupChecks(live, display, now = Date.now(), wait = (text) => 
 function priceRows(live, health, now) {
   const prices = live?.prices;
   const offline = Boolean(health.offline);
-  // state.league (W7): { id, name, confirmed, ... }. Sem ele (motor anterior à W7), a liga do feed.
+  // state.league (W7): { id, name, confirmed, ... }. Without it (engine predating W7), use the feed league.
   const chosen = live?.league;
   const league = chosen?.name || chosen?.id || prices?.league;
   const unconfirmed = Boolean(chosen && league && chosen.confirmed === false);
@@ -235,7 +235,7 @@ function priceRows(live, health, now) {
       action: null,
     },
   ];
-  // Datas por categoria (W7, quando o motor manda); senão, a data geral do poe.ninja.
+  // Dates by category (W7, when provided by the engine); otherwise, the overall poe.ninja date.
   const categories = Array.isArray(prices?.categories) && prices.categories.length ? prices.categories : null;
   const entries = categories
     ? categories.map((c) => ({ id: `price:${c.category}`, name: categoryLabel(c.category, c.label || c.category), at: c.fetched_at }))
@@ -264,8 +264,8 @@ function priceRows(live, health, now) {
   return rows;
 }
 
-// L1: nome da tecla do inventário a partir de `KeyboardEvent.key` ou do texto digitado.
-// Mesma lista do motor (truediv/windows_capture.py): letra, dígito ou F1–F12. Esc, Enter e o resto: null.
+// L1: inventory key name from `KeyboardEvent.key` or typed text.
+// Same list as the engine (truediv/windows_capture.py): letter, digit, or F1–F12. Esc, Enter, and everything else: null.
 export function inventoryKeyName(key) {
   if (typeof key !== 'string') return null;
   const name = key.trim().toUpperCase();

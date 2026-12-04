@@ -1,4 +1,4 @@
-// Regressões de salvamento, executadas com engine_window_test.mjs, sem abrir o Electron.
+// Save regressions, run with engine_window_test.mjs, without opening Electron.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

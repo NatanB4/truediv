@@ -8,11 +8,11 @@ import { checkLevel, checkNote, checkTitle } from './runCheck.js';
 import BasePicker from './BasePicker.vue';
 import UnknownCells from './UnknownCells.vue';
 
-// "Conferir o lucro" do mapa escolhido: por que o número é estimado ou incompleto, os
-// itens não lidos (com o recorte) e a base do loot. Some quando não há nada a conferir.
+// "Review profit" for the selected map: why the number is estimated or incomplete, the
+// unread items (with their crops), and the loot baseline. Hidden when there is nothing to review.
 const props = defineProps({
   run: { type: Object, required: true },
-  // Resposta do motor ao `run_check` (células e entradas); null até chegar.
+  // Engine response to `run_check` (cells and entries). Null until it arrives.
   check: { type: Object, default: null },
   catalog: { type: Array, default: () => [] },
 });
@@ -22,7 +22,7 @@ const TIP_KEY = 'truediv.labelUploadTipSeen';
 const key = computed(() => ({ started_at: props.run.started_at, seed: props.run.seed }));
 const mine = computed(() => props.check?.started_at === props.run.started_at && props.check?.seed === props.run.seed);
 const cells = computed(() => (mine.value ? props.check.cells : []));
-// A base só aparece quando falta, está velha ou foi escolhida à mão.
+// The baseline only appears when missing, stale, or picked manually.
 const entries = computed(() => (mine.value ? props.check.entries.filter((e) => e.manual || e.kind !== 'fresh') : []));
 const confidence = computed(() => props.run.confidence);
 const level = computed(() => checkLevel(props.run));
@@ -43,7 +43,7 @@ function closeTip() {
   localStorage.setItem(TIP_KEY, '1');
 }
 
-// Pede de novo quando o mapa muda ou quando o lucro dele muda (rótulo, base, descarte).
+// Request again when the map changes or its profit changes (label, baseline, removal).
 const signature = computed(
   () => `${props.run.started_at}|${props.run.seed}|${props.run.loot_divine}|${props.run.unknown_pending}|${level.value}|${confidence.value?.manual_base}`,
 );

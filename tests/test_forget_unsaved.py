@@ -1,5 +1,5 @@
-"""Mapa que esperava o banco (disco cheio, banco travado) sai com a sessão dele: a confirmação já o contou como excluído.
-Só com a exclusão feita, e nunca o mapa de outra sessão."""
+"""A map waiting for the database (disk full, database locked) is removed with its session, as confirmation already
+counted it. Only after deletion succeeds, and never for a map belonging to another session."""
 
 from datetime import timedelta
 import sqlite3
@@ -15,20 +15,20 @@ from truediv.runs import Run
 
 
 def _waiting(engine, *owners):
-    """Um mapa não gravado por sessão dada."""
+    """One unsaved map per given session."""
     runs = [Run(70 + n, "MapPit", 70 + n, NOW - timedelta(minutes=10 - n), None) for n in range(len(owners))]
     engine._unsaved = {(run.started_at, run.seed): (run, owner) for run, owner in zip(runs, owners)}
     return dict(engine._unsaved)
 
 
 def _late(engine, *owners):
-    """Uma leitura tardia (que o banco ainda não gravou) por sessão dada."""
+    """One late read (not yet saved by the database) per given session."""
     engine._late_reads[:] = [SimpleNamespace(session_id=owner, back=None) for owner in owners]
     return list(engine._late_reads)
 
 
 def _saved(engine):
-    """O que fica no banco depois de o motor gravar o que esperava: (seed, sessão) de cada mapa."""
+    """What remains in the database after the engine saves pending work: (seed, session) for each map."""
     LoopMixin._persist(engine)
     return sorted(tuple(row) for row in engine.store.db.execute("SELECT seed, session_id FROM runs"))
 
@@ -49,7 +49,7 @@ def test_active_session_deleted_does_not_write_its_maps_again(tmp_path):
     engine.tracker.runs += [Run(90 + n, "MapPit", 90 + n, NOW - timedelta(minutes=n), None) for n in range(3)]
     waiting = _waiting(engine, active, second)
     preview = shown(engine, active)
-    assert preview["maps"] == 3 and confirm(engine, active, preview) == []  # os dois regravados e o que esperava
+    assert preview["maps"] == 3 and confirm(engine, active, preview) == []  # both rewritten maps and the one that was waiting
     assert engine._unsaved == {key: kept for key, kept in waiting.items() if kept[1] == second}
     assert _saved(engine) == [(22, first), (33, second), (71, second)]
 
@@ -59,7 +59,7 @@ def test_refused_deletion_keeps_the_map_waiting(tmp_path):
     waiting = _waiting(engine, first, second)
     preview = shown(engine, first)
     assert confirm(engine, first, {**preview, "mark": "0" * 32}) and engine._unsaved == waiting
-    assert engine._forget_session(first, "0" * 32) is None and engine._unsaved == waiting  # recusada já com a trava
+    assert engine._forget_session(first, "0" * 32) is None and engine._unsaved == waiting  # rejected with the lock already held
     assert (70, first) in _saved(engine)
 
 
@@ -79,7 +79,7 @@ def test_deletion_that_does_not_happen_keeps_the_late_reads_too(tmp_path, table)
     engine, (first, _), (second, _) = _world(tmp_path, images=False)
     waiting, late = _waiting(engine, first, second), _late(engine, first, second)
     if table is None:
-        assert engine._forget_session(first, "0" * 32) is None  # recusada: a marca não é mais a do que sairia
+        assert engine._forget_session(first, "0" * 32) is None  # rejected: the marker no longer matches what would be removed
     else:
         engine.store.db.execute(f"CREATE TEMP TRIGGER fail BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT, 'x'); END")
         with pytest.raises(sqlite3.Error):

@@ -1,6 +1,6 @@
-"""Mexida de mão (salto local) e o indicador ao vivo depois de leituras completas.
+"""Manual inventory change (local jump) and the live indicator after full reads.
 
-Separado de test_passive_base.py (mesmo harness: tempo simulado no passo de 50 ms do loop).
+Split from test_passive_base.py (same harness: simulated time at the loop's 50 ms step).
 """
 
 from datetime import timedelta
@@ -31,7 +31,7 @@ def _events(path):
 def _status_engine(eng, monkeypatch, tmp_path):
     from test_engine_capture import _StatusEngine
     monkeypatch.setattr(engine_capture, "median_comparison", lambda store, run: None)
-    status = _StatusEngine()  # com o _snapshot de verdade (eventos base_clean no log)
+    status = _StatusEngine()  # with the real _snapshot (base_clean events in the log)
     status.clock, status.desktop = eng.clock, eng.desktop
     status.capture_log_path = tmp_path / "capture_log.jsonl"
     return status
@@ -45,13 +45,13 @@ def test_hand_move_then_fast_close_dirties_the_base(eng, monkeypatch, tmp_path, 
     map_and_back(eng, monkeypatch, 1, A)
     show(eng, CLOSED, 1.5)
     show(eng, A, 0.5)
-    show(eng, M, 0.1)  # tira um item do baú (uma célula muda) e fecha antes de a imagem parar
+    show(eng, M, 0.1)  # take an item from the stash (one cell changes) and close before the image settles
     if with_fade:
         show(eng, (M * 0.4).astype(M.dtype), 0.3)
     show(eng, CLOSED, 0.5)
     assert not eng.tracker.last_inventory_fresh and eng.capture_status["reason"] == "no_base"
     assert _events(eng.capture_log_path)[-1] == ("dirty", "close_jump")
-    map_and_back(eng, monkeypatch, 2, M)  # sem drops: o item veio do baú
+    map_and_back(eng, monkeypatch, 2, M)  # no drops: the item came from the stash
     run = eng.tracker.runs[-1]
     assert run.loot == {} and run.missing_segments == 1
 
@@ -61,7 +61,7 @@ def test_hand_move_then_fast_close_dirties_the_base(eng, monkeypatch, tmp_path, 
 def test_short_opening_after_inventory_changed_while_closed(eng, monkeypatch, tmp_path, changed, clear_frame):
     eng = _status_engine(eng, monkeypatch, tmp_path)
     base = A.copy()
-    base[10:20, 10:20] = 100  # arte de uma célula que continua igual ao pegar o item do chão
+    base[10:20, 10:20] = 100  # artwork in a cell that stays the same when picking up the item
     show(eng, base, 0.5)
     show(eng, CLOSED, 0.5)
     reads = eng.reads
@@ -69,7 +69,7 @@ def test_short_opening_after_inventory_changed_while_closed(eng, monkeypatch, tm
     inventory = base.copy()
     if changed:
         inventory[:10, 30:40] = M[:10, 30:40]
-        inventory[0, 0] = M[0, 0]  # chave da leitura sintética com o item novo
+        inventory[0, 0] = M[0, 0]  # synthetic read key with the new item
     if clear_frame:
         show(eng, inventory, 0.1)
     show(eng, (inventory * 0.4).astype(inventory.dtype), 0.2 if clear_frame else 0.1)
@@ -86,9 +86,9 @@ def test_short_opening_after_inventory_changed_while_closed(eng, monkeypatch, tm
 def test_icon_still_loading_then_fast_close_keeps_the_base(eng, monkeypatch, tmp_path):
     eng = _status_engine(eng, monkeypatch, tmp_path)
     loading = A.copy()
-    loading[20:30, 60:70] = (70, 20, 12)  # célula (2, 6), ocupada e ainda sem arte
+    loading[20:30, 60:70] = (70, 20, 12)  # cell (2, 6), occupied and still without artwork
     base = loading.copy()
-    base[22:28, 62:68] = 160  # a arte da mesma célula na leitura anterior
+    base[22:28, 62:68] = 160  # artwork from the same cell in the previous read
     partial = ArtReport(busy=1, blank=1, missing=((2, 6),))
     monkeypatch.setattr(engine_capture, "art_report", lambda f: partial if f is loading else READY)
     show(eng, base, 0.5)
@@ -112,8 +112,8 @@ def test_short_opening_compares_loading_items_and_ignores_hover(eng, monkeypatch
     cell = (2, 6)
     base = A.copy()
     base[20:30, 60:70] = (70, 20, 12)
-    base[23:28, 63:68] = 150  # arte do item
-    base[20:22, 60:62] = 150  # número: dez
+    base[23:28, 63:68] = 150  # item artwork
+    base[20:22, 60:62] = 150  # count: ten
     first = base.copy()
     if change == "realce":
         first[20:30, 60:70] += 35
@@ -151,13 +151,13 @@ def test_hand_move_then_leaving_hideout_dirties_the_base(eng, monkeypatch, tmp_p
     map_and_back(eng, monkeypatch, 1, A)
     show(eng, CLOSED, 1.5)
     show(eng, A, 0.5)
-    frame = M.copy()  # item novo na célula (0, 3)
+    frame = M.copy()  # new item in cell (0, 3)
     if with_tooltip:
-        frame[2:8, 22:28:2] = 80  # texto sobre o fundo escuro da célula vizinha (0, 2)
+        frame[2:8, 22:28:2] = 80  # text over the dark background of neighbor (0, 2)
         assert engine_capture.covered_read.is_box(frame, (0, 2))
-    show(eng, frame, 0.1)  # a mudança e o tooltip aparecem no mesmo quadro
+    show(eng, frame, 0.1)  # change and tooltip appear in the same frame
     assert eng.tracker.last_inventory_fresh
-    eng._leave_hideout()  # entra no mapa com o inventário aberto
+    eng._leave_hideout()  # enter the map with the inventory open
     assert not eng.tracker.last_inventory_fresh
     assert _events(eng.capture_log_path)[-1] == ("dirty", "leave_jump")
 
@@ -168,8 +168,8 @@ def test_closing_fade_after_reading_never_counts_as_hand_move(eng, monkeypatch, 
     show(eng, CLOSED, 0.5)
     map_and_back(eng, monkeypatch, 1, A)
     show(eng, CLOSED, 1.5)
-    show(eng, M, 0.5)  # mexeu e a imagem parou: lida, vira a base
-    for frame in (FADE, FADE2):  # fechamento: a grade inteira some de uma vez
+    show(eng, M, 0.5)  # changed, then settled: it is read and becomes the baseline
+    for frame in (FADE, FADE2):  # closing: the entire grid disappears at once
         eng.desktop.frame = frame
         eng.clock.now += 0.1
         eng._passive_check(eng.desktop)
@@ -200,7 +200,7 @@ def test_complete_passive_read_clears_failed_and_pending_from_the_live_indicator
     eng._on_arrival(HideoutArrival(42, "MapPlantation", 1), eng.desktop)  # 08:56: failed left_hideout
     failed = dict(eng.capture_status)
     assert failed["phase"] == "failed" and failed["reason"] == "left_hideout" and failed["return_pending"]
-    show(eng, A, 0.5)  # o usuário abre: a passiva lê completa (a entrada não tinha base: fica marcada)
+    show(eng, A, 0.5)  # the user opens it: passive capture reads it fully (entry had no baseline and remains flagged)
     live = eng.capture_status
     assert live["phase"] == "base" and live["reason"] == "no_base" and not live["return_pending"]
     assert live["at"] != failed["at"] and eng.tracker.runs[-1].missing_segments == 1
@@ -208,12 +208,12 @@ def test_complete_passive_read_clears_failed_and_pending_from_the_live_indicator
 
 def test_complete_return_without_base_shows_the_new_base_live(eng, monkeypatch, tmp_path):
     eng = _status_engine(eng, monkeypatch, tmp_path)
-    map_and_back(eng, monkeypatch, 1, A)  # primeira entrada sem base: volta completa vira a base
+    map_and_back(eng, monkeypatch, 1, A)  # first entry without a baseline: the full return becomes the baseline
     assert eng.capture_status["phase"] == "base" and eng.capture_status["reason"] == "no_base"
     assert eng.tracker.runs[-1].missing_segments == 1
     show(eng, CLOSED, 1.5)
     show(eng, D2, 0.1)
-    show(eng, D, 0.5)  # mexe e lê: base nova, indicador segue em "base" com o at novo
+    show(eng, D, 0.5)  # change and read: new baseline, indicator stays at "base" with the new at
     assert eng.capture_status["phase"] == "base" and eng.capture_status["reason"] is None
     assert eng.tracker.last_inventory == INVENTORIES[30]
 
@@ -230,7 +230,7 @@ def test_tooltip_parked_over_items_then_close_keeps_the_base(eng, monkeypatch):
     map_and_back(eng, monkeypatch, 1, A)
     show(eng, CLOSED, 1.5)
     show(eng, A, 0.5)
-    show(eng, TOOLTIP, 0.5)  # mouse parado num item: tooltip sobre células ocupadas
+    show(eng, TOOLTIP, 0.5)  # mouse resting on an item: tooltip over occupied cells
     show(eng, CLOSED, 0.5)
     assert eng.tracker.last_inventory_fresh
 
@@ -241,7 +241,7 @@ def test_hover_highlight_then_close_keeps_the_base(eng, monkeypatch):
     show(eng, CLOSED, 1.5)
     show(eng, A, 0.5)
     lit = A.copy()
-    lit[10:20, 10:20] = 25  # realce do item sob o mouse, por um quadro
+    lit[10:20, 10:20] = 25  # hovered item highlight, for one frame
     show(eng, lit, 0.05)
     show(eng, CLOSED, 0.5)
     assert eng.tracker.last_inventory_fresh
@@ -256,7 +256,7 @@ def test_adding_to_an_existing_stack_then_fast_close_dirties_the_base(eng, monke
     show(eng, CLOSED, 1.5)
     show(eng, A, 0.5)
     stack = A.copy()
-    stack[10:15, 10:15] = 22  # ctrl+clique do baú: só o número da pilha em (1,1) muda
+    stack[10:15, 10:15] = 22  # ctrl-click from the stash: only the stack count at (1,1) changes
     show(eng, stack, 0.1)
     show(eng, CLOSED, 0.5)
     assert not eng.tracker.last_inventory_fresh

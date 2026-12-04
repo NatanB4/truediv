@@ -1,4 +1,4 @@
-// Telas, janela e ações de mentira dos testes do lugar do overlay (overlay_placement_checks e overlay_drag_checks). Não é teste.
+// Fake displays, window, and actions for overlay placement tests (overlay_placement_checks and overlay_drag_checks). This is a test helper.
 import { bootMain, newFolder } from './electron_main_kit.mjs';
 
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
@@ -9,20 +9,20 @@ const display = (id, x, y, width, height, scaleFactor = 1) => ({
   id,
   scaleFactor,
   bounds: { x, y, width, height },
-  workArea: { x, y, width, height: height - 40 }, // barra de tarefas embaixo
+  workArea: { x, y, width, height: height - 40 }, // taskbar at the bottom
 });
 const MAIN = display(1, 0, 0, 1920, 1080);
-const LEFT = display(2, -1536, -200, 1536, 864, 1.25); // segundo monitor, à esquerda, em 125%
-const SMALL = display(3, 0, 0, 853, 480, 1.5); // 720p em 150%
+const LEFT = display(2, -1536, -200, 1536, 864, 1.25); // second monitor to the left, at 125%
+const SMALL = display(3, 0, 0, 853, 480, 1.5); // 720p at 150%
 
 const inside = (b, { workArea: a }) => b.x >= a.x && b.y >= a.y && b.x + b.width <= a.x + a.width && b.y + b.height <= a.y + a.height;
-// Onde a janela está (o arredondamento do Windows só aparece no getBounds).
+// Where the window is (Windows rounding only shows up in getBounds).
 const asked = (overlay) => ({ ...overlay.bounds });
 const size = ({ width, height }) => [width, height];
 const position = ({ x, y }) => [x, y];
 
-// Sorteio que se repete: o mesmo número de partida dá a mesma sequência (mulberry32; um congruencial de módulo 2^31 repete os mesmos
-// poucos passos quando se usa só o resto da divisão).
+// Repeatable random draws: the same seed yields the same sequence (mulberry32; a congruential generator with modulus 2^31 repeats the same
+// few steps when only the remainder is used).
 function dice(seed) {
   let state = seed | 0;
   return (n) => {

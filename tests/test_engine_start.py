@@ -1,4 +1,4 @@
-"""Partida e saída do motor: sem catálogo (M1 do QA do motor), banco que não abre agora, erro de partida e fechamento."""
+"""Engine startup and exit: missing catalog (engine QA M1), database temporarily inaccessible, startup error, and shutdown."""
 
 import contextlib
 import json
@@ -37,7 +37,7 @@ def open_engine(tmp_path, cache):
 
 
 def run_once(engine, monkeypatch):
-    """Uma passada do laço de verdade, até o `quit`."""
+    """One pass through the real loop, up to `quit`."""
     monkeypatch.setattr(engine_module.time, "sleep", lambda seconds: engine.commands.put({"cmd": "quit"}))
     engine.run(SimpleNamespace())
 
@@ -46,9 +46,9 @@ def log_text(tmp_path):
     return (tmp_path / "truediv.log").read_text(encoding="utf-8")
 
 
-# M1: sem catálogo
+# M1: missing catalog
 def test_engine_without_a_catalog_starts_degraded_and_says_so(tmp_path, monkeypatch):
-    engine = open_engine(tmp_path, tmp_path / "cache")  # a pasta nem existe
+    engine = open_engine(tmp_path, tmp_path / "cache")  # the folder does not even exist
     run_once(engine, monkeypatch)
     state = [m for m in engine.sent if m["type"] == "state"][-1]
     assert state["health"]["catalog"] == {
@@ -56,7 +56,7 @@ def test_engine_without_a_catalog_starts_degraded_and_says_so(tmp_path, monkeypa
         "code": "engine.catalog.missing", "params": {},
         "message": PROBLEMS[CatalogProblem.MISSING]
     }
-    assert state["message"] == PROBLEMS[CatalogProblem.MISSING]  # o aviso não é coberto pelas mensagens da partida
+    assert state["message"] == PROBLEMS[CatalogProblem.MISSING]  # startup messages do not obscure the warning
     assert "Catálogo de itens fora do ar (missing): FileNotFoundError" in log_text(tmp_path)
     assert "Traceback" in log_text(tmp_path)
     assert not any(m["type"] == "error" for m in engine.sent)
@@ -73,8 +73,8 @@ def test_catalog_that_does_not_read_is_set_aside_and_the_next_opening_is_whole_a
     assert engine.catalog_problem is CatalogProblem.BROKEN and engine.catalog.items() == []
     engine.store.close()
     aside, = cache.glob("catalog-broken-*.json")
-    assert aside.read_bytes() == content and not (cache / "catalog.json").exists()  # guardado, nunca apagado
-    (cache / "catalog.json").write_bytes((CACHE / "catalog.json").read_bytes())  # a semente refaz o que falta
+    assert aside.read_bytes() == content and not (cache / "catalog.json").exists()  # set aside, never deleted
+    (cache / "catalog.json").write_bytes((CACHE / "catalog.json").read_bytes())  # the seed rebuilds what's missing
     again = open_engine(tmp_path, cache)
     assert again.catalog_problem is None and again.catalog.items()
     assert again._catalog_state() == {"ok": True, "problem": None, "message": None} and aside.exists()
@@ -119,7 +119,7 @@ def test_trouble_of_the_machine_does_not_set_a_good_catalog_aside(tmp_path, monk
 
 
 def test_second_try_to_open_gives_the_same_reason_for_the_catalog(tmp_path):
-    """Na espera da partida o motor pode ser montado de novo: o catálogo que ele mesmo pôs de lado não "sumiu"."""
+    """The engine can be built again while waiting at startup. The catalog it set aside itself has not "disappeared"."""
     for name, content, problem in (("a", b"lixo", CatalogProblem.BROKEN), ("b", None, CatalogProblem.MISSING)):
         cache = tmp_path / name
         cache.mkdir()
@@ -147,7 +147,7 @@ def test_broken_catalog_that_cannot_be_renamed_does_not_stop_the_engine(tmp_path
 
 
 def test_nothing_read_without_a_catalog_becomes_a_base_or_a_zero_loot(tmp_path):
-    """Sem os ícones, a bolsa cheia é lida como vazia: antes de degradar a leitura, o mapa sairia com zero confirmado."""
+    """Without icons, a full inventory reads as empty. Before degrading the read, the map would come out as a confirmed zero."""
     engine = open_engine(tmp_path, tmp_path / "cache")
     tracker = engine.tracker
     frame = np.full((GH, GW, 3), 20, np.uint8)
@@ -161,7 +161,7 @@ def test_nothing_read_without_a_catalog_becomes_a_base_or_a_zero_loot(tmp_path):
     engine._snapshot(SnapshotResult(), "volta", {"chaos": Stack(3, 1.0)}, 1.0, frame, engine._assess(frame, SnapshotResult()))
     assert tracker.pending and tracker.runs[0].loot == {}
     tracker.close_session(T0)
-    assert tracker.runs[0].missing_segments == 1  # o mapa conta, marcado como sem leitura
+    assert tracker.runs[0].missing_segments == 1  # the map counts, marked as unread
     engine.store.close()
 
 
@@ -176,7 +176,7 @@ def test_player_commands_work_without_a_catalog(tmp_path):
     engine.store.close()
 
 
-# O `main` de verdade, com a captura, a trava e a semente falsas
+# The real `main` with fake capture, lock, and seed
 @pytest.fixture
 def main(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("TRUEDIV_PRICE_FEED_URL", "off")
@@ -218,11 +218,11 @@ def test_database_locked_at_the_start_is_waited_for_and_nothing_sent_meanwhile_i
     holder.close()
     assert code == 0 and len(waits) >= 8
     waiting = [line for line in lines if line["type"] == "db_wait"]
-    assert [line["kind"] for line in waiting] == ["busy"]  # o motivo, uma vez só
+    assert [line["kind"] for line in waiting] == ["busy"]  # the reason, only once
     assert "em uso por outro programa" in waiting[0]["message"]
     assert "Feche esse programa" in waiting[0]["message"]
     assert "continua sozinho" in waiting[0]["message"]
-    assert not any(line["type"] == "db_problem" for line in lines)  # travado não é corrompido
+    assert not any(line["type"] == "db_problem" for line in lines)  # a lock is different from corruption
     assert any(line["type"] == "state" for line in lines) and any(line["type"] == "history" for line in lines)
 
 
@@ -264,7 +264,7 @@ def test_only_what_passes_is_waited_for(error, kind):
         return
     assert engine_start.open_when_possible(build, sent.append, commands, lambda seconds: None) == "motor"
     assert [m["type"] for m in sent] == ["db_wait", "log"] and sent[0]["kind"] == kind.value
-    assert [commands.get_nowait()["cmd"] for _ in range(commands.qsize())] == ["state", "history"]  # na mesma ordem
+    assert [commands.get_nowait()["cmd"] for _ in range(commands.qsize())] == ["state", "history"]  # in the same order
 
 
 def test_migration_copy_that_does_not_fit_on_the_disk_is_a_disk_full_wait():
@@ -307,10 +307,10 @@ def test_corrupt_database_still_leaves_with_its_own_code_and_its_stack(tmp_path,
     assert [line["kind"] for line in lines if line["type"] == "db_problem"] == ["corrupt"]
     assert not any(line["type"] == "db_wait" for line in lines)
     assert "O motor não subiu: DatabaseError" in log_text(tmp_path)
-    assert (tmp_path / "truediv.db").read_bytes() == b"isto nao e um banco " * 200  # nada foi movido nem apagado
+    assert (tmp_path / "truediv.db").read_bytes() == b"isto nao e um banco " * 200  # nothing was moved or deleted
 
 
-# Saída
+# Exit
 def test_parts_that_fail_to_close_neither_stop_the_others_nor_hide_the_error_that_stopped_the_engine(tmp_path, main, monkeypatch):
     class Stuck:
         def submit(self, sample):
@@ -324,13 +324,13 @@ def test_parts_that_fail_to_close_neither_stop_the_others_nor_hide_the_error_tha
 
     def run(self, desktop):
         engines.append(self)
-        self.store.db.execute("INSERT INTO settings VALUES ('meia', 'gravacao')")  # transação aberta quando quebra
+        self.store.db.execute("INSERT INTO settings VALUES ('meia', 'gravacao')")  # transaction open when it fails
         raise RuntimeError("o erro de verdade")
 
     monkeypatch.setattr(engine_module.Engine, "run", run)
     with pytest.raises(RuntimeError, match="o erro de verdade"):
         main()
-    with pytest.raises(sqlite3.ProgrammingError):  # o banco fechou, mesmo com o envio preso antes dele
+    with pytest.raises(sqlite3.ProgrammingError):  # the database closed even though sending was blocked before it
         engines[0].store.db.execute("SELECT 1")
     text = log_text(tmp_path)
     assert "Ao fechar, o envio de recortes falhou: OSError" in text

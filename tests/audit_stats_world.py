@@ -6,7 +6,7 @@ from truediv.engine import Engine
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    """Motor real com relógio fixo, banco e cache temporários, sem rede ou leitor de tela."""
+    """Real engine with a fixed clock, temporary database and cache, and no network or screen reader."""
     freeze(monkeypatch)
     log = tmp_path / "Client.txt"
     log.touch()

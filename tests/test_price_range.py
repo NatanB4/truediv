@@ -1,4 +1,4 @@
-"""Faixa baixa/média/alta: fórmula, Currency Exchange da GGG (cache e falha) e os dois downloads."""
+"""Low/mid/high range: formula, GGG Currency Exchange (cache and failure), and both downloads."""
 
 from datetime import UTC, datetime
 import json
@@ -23,18 +23,18 @@ ALCH = "Metadata/Items/Currency/CurrencyUpgradeToRare"
 CHAOS = "Metadata/Items/Currency/CurrencyRerollRare"
 NAMES = {DIVINE_ID: {"name": "Divine Orb"}, EXALTED_ID: {"name": "Exalted Orb"},
          ALCH: {"name": "Orb of Alchemy"}, CHAOS: {"name": "Chaos Orb"}}
-NOW = 1_795_600_000 + 1800  # meio de uma hora
+NOW = 1_795_600_000 + 1800  # middle of an hour
 
 
 def market(item, reference, low, high, volume, league="First League"):
-    """`low`/`high`: preço do item na moeda de referência; `volume`: referência negociada."""
+    """`low`/`high`: item price in reference currency. `volume`: reference currency traded."""
     return {"league": league, "market_id": f"{item}|{reference}", "market_pair": [item, reference],
             "volume_traded": {item: 1, reference: volume},
             "lowest_ratio": {item: 1, reference: low}, "highest_ratio": {item: 1, reference: high},
             "lowest_stock": {}, "highest_stock": {}}
 
 
-# --- fórmula -----------------------------------------------------------------------------------
+# --- formula -----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("listings, width", [(25, 0.10), (20, 0.10), (19, 0.25), (5, 0.25), (4, 0.40), (0, 0.40)])
 def test_confidence_width_by_listings(listings, width):
@@ -58,14 +58,14 @@ def test_volatility_widens_and_is_capped():
 
 
 def test_exchange_ranges_are_weighted_by_traded_value():
-    rate = 500.0  # exalted por divine
+    rate = 500.0  # exalted per divine
     hours = [
         [market(ALCH, DIVINE_ID, 0.004, 0.006, 3), market(CHAOS, EXALTED_ID, 50, 60, 1000)],
-        [market(ALCH, EXALTED_ID, 1.0, 1.5, 500), market(ALCH, DIVINE_ID, 0.01, 0.01, 0)],  # volume 0 fica fora
+        [market(ALCH, EXALTED_ID, 1.0, 1.5, 500), market(ALCH, DIVINE_ID, 0.01, 0.01, 0)],  # exclude volume 0
     ]
     found = exchange_ranges(hours, rate)
     alch = found[ALCH]
-    # pesos em divine: 3 (hora 1) e 500/500 = 1 (hora 2, contra exalted)
+    # weights in divine: 3 (hour 1) and 500/500 = 1 (hour 2, against exalted)
     assert alch.low == pytest.approx((0.004 * 3 + 0.002 * 1) / 4)
     assert alch.high == pytest.approx((0.006 * 3 + 0.003 * 1) / 4)
     assert (alch.volume_divine, alch.hours) == (pytest.approx(4.0), 2)
@@ -79,14 +79,14 @@ def test_widen_only_widens_and_rejects_far_markets():
     assert widen(1.0, confidence, None) == (0.95, 1.05, SOURCE_CONFIDENCE)
     assert widen(1.0, confidence, ExchangeRange(0.8, 1.3, 5, 3)) == (0.8, 1.3, SOURCE_EXCHANGE)
     assert widen(1.0, confidence, ExchangeRange(0.99, 1.01, 5, 3)) == (0.95, 1.05, SOURCE_EXCHANGE)
-    assert widen(1.0, confidence, ExchangeRange(0.3, 3.5, 5, 3)) == (0.5, 2.0, SOURCE_EXCHANGE)  # limitada a 2x
-    assert widen(1.0, confidence, ExchangeRange(4.0, 6.0, 5, 3))[2] == SOURCE_CONFIDENCE  # descartada
+    assert widen(1.0, confidence, ExchangeRange(0.3, 3.5, 5, 3)) == (0.5, 2.0, SOURCE_EXCHANGE)  # capped at 2x
+    assert widen(1.0, confidence, ExchangeRange(4.0, 6.0, 5, 3))[2] == SOURCE_CONFIDENCE  # discarded
 
 
-# --- download e cache ----------------------------------------------------------------------------
+# --- download and cache ------------------------------------------------------------------------
 
 class FakeGet:
-    """Respostas por URL, sem rede. Hora sem resposta = 404 (ainda não publicada)."""
+    """Responses by URL, no network. Hour without a response = 404 (not published yet)."""
 
     def __init__(self, hours: dict[int, list[dict]], fail: Exception | None = None):
         self.hours, self.fail, self.calls, self.etags = hours, fail, [], []
@@ -112,27 +112,27 @@ def hour_ids(now=NOW, count=6):
 def test_cache_downloads_each_hour_once_and_names_daily(tmp_path):
     clock = [NOW]
     hours = {h: [market(ALCH, DIVINE_ID, 0.004, 0.006, 3), market(ALCH, DIVINE_ID, 0.004, 0.006, 3, "Other")]
-             for h in hour_ids()[1:]}  # a hora mais antiga não existe (404)
+             for h in hour_ids()[1:]}  # oldest hour does not exist (404)
     get = FakeGet(hours)
     exchange = CurrencyExchange(tmp_path, get, lambda: clock[0])
     assert exchange.sync()
-    assert len(get.calls) == 7 and get.calls[-1] == NAMES_URL  # 6 horas + nomes
+    assert len(get.calls) == 7 and get.calls[-1] == NAMES_URL  # 6 hours + names
     assert EXCHANGE_URL.format(hour=hour_ids()[0]) in get.calls
     found = exchange.ranges("First League", 500)
     assert found["Orb of Alchemy"].low == pytest.approx(0.004) and found["Orb of Alchemy"].hours == 5
     assert exchange.status()["hours_cached"] == 5 and exchange.status()["last_error"] is None
 
     get.calls.clear()
-    assert not exchange.sync() and get.calls == []  # mesma hora: nenhuma requisição
+    assert not exchange.sync() and get.calls == []  # same hour: no requests
 
-    clock[0] += HOUR  # hora seguinte: tenta só a que falta (e a recém-fechada), nomes do cache
+    clock[0] += HOUR  # next hour: try only the missing and just-closed hours, with names from cache
     hours[hour_ids(clock[0])[-1]] = [market(ALCH, DIVINE_ID, 0.004, 0.006, 3)]
-    fresh = CurrencyExchange(tmp_path, get, lambda: clock[0])  # cache em disco vale entre execuções
+    fresh = CurrencyExchange(tmp_path, get, lambda: clock[0])  # disk cache works across runs
     assert fresh.sync()
     assert NAMES_URL not in get.calls
     assert get.calls == [EXCHANGE_URL.format(hour=hour_ids(clock[0])[-1])]
 
-    clock[0] += 25 * HOUR  # nomes vencidos: revalida com ETag; horas antigas saem do disco
+    clock[0] += 25 * HOUR  # expired names: revalidate with ETag; old hours come from disk
     fresh.sync()
     assert get.etags[-1] == '"names-1"'
     cached = {p.name for p in (tmp_path / "currency_exchange").glob("*.json")}
@@ -148,7 +148,7 @@ def test_network_failure_keeps_going_without_range(tmp_path):
     assert blocked("First League", 500) == {} and blocked.status()["last_error"] == "HTTP 403"
 
 
-# --- servidor -----------------------------------------------------------------------------------
+# --- server -----------------------------------------------------------------------------------
 
 def published(directory):
     return {q["item_id"]: q for q in json.loads((directory / "prices.json").read_bytes())["quotes"].values()}
@@ -157,15 +157,15 @@ def published(directory):
 def test_server_publishes_confidence_and_exchange_ranges(tmp_path):
     hours = {h: [market(EXALTED_ID, DIVINE_ID, 0.008, 0.013, 10)] for h in hour_ids()}
     exchange = CurrencyExchange(tmp_path, FakeGet(hours), lambda: NOW)
-    refresh(Market(), "auto", tmp_path, exchange=exchange)  # Exalted = 0.01 div, unique com 4 listagens
+    refresh(Market(), "auto", tmp_path, exchange=exchange)  # Exalted = 0.01 div, unique with 4 listings
     quotes = published(tmp_path)
     exalted = quotes["exchange:exalted"]
-    assert exalted["value_divine"] == pytest.approx(0.01)  # a média não muda
+    assert exalted["value_divine"] == pytest.approx(0.01)  # the average does not change
     assert (exalted["low_divine"], exalted["high_divine"]) == pytest.approx((0.0075, 0.013))  # ±25% vs GGG
     assert exalted["range_source"] == SOURCE_EXCHANGE
     unique = next(q for q in quotes.values() if q["item_id"].startswith("unique:"))
     assert unique["range_source"] == SOURCE_CONFIDENCE
-    assert unique["low_divine"] == pytest.approx(unique["value_divine"] * 0.6)  # < 5 listagens: ±40%
+    assert unique["low_divine"] == pytest.approx(unique["value_divine"] * 0.6)  # < 5 listings: ±40%
     status = json.loads(request(application(tmp_path, dict, exchange=exchange.status), "/status.json")[2])
     assert status["currency_exchange"]["hours_cached"] == 6
 
@@ -174,7 +174,7 @@ def test_server_without_exchange_still_publishes(tmp_path):
     exchange = CurrencyExchange(tmp_path, FakeGet({}, URLError("blocked")), lambda: NOW)
     refresh(Market(), "auto", tmp_path, exchange=exchange)
     exalted = published(tmp_path)["exchange:exalted"]
-    assert exalted["range_source"] == SOURCE_CONFIDENCE  # sem volume no fixture: ±25%
+    assert exalted["range_source"] == SOURCE_CONFIDENCE  # no volume in the fixture: ±25%
     assert (exalted["low_divine"], exalted["high_divine"]) == pytest.approx((0.0075, 0.0125))
 
     def broken(league, rate):
@@ -193,14 +193,14 @@ def snapshot(source=SOURCE_CONFIDENCE):
               "range_source": SOURCE_CONFIDENCE},
         "c": {"item_id": "unique:Ring", "value_divine": 9.0, "low_divine": 8.0, "high_divine": 10.0,
               "range_source": SOURCE_CONFIDENCE},
-        "d": {"item_id": "exchange:old", "value_divine": 1.0},  # servidor antigo: sem faixa
+        "d": {"item_id": "exchange:old", "value_divine": 1.0},  # old server: no range
     }}
 
 
 def test_app_applies_server_range_as_ratio_of_its_own_mid():
     ranges = QuoteRanges()
     ranges.set_feed(snapshot())
-    # Faixa da linha selecionada (±40%), aplicada sobre o valor usado.
+    # Selected row's range (±40%) applied to the value used.
     assert ranges.describe("unique:Ring", "Ring", ItemQuote(2.5, "ninja", feed_key="b")) == pytest.approx(
         {"low": 1.5, "mid": 2.5, "high": 3.5, "range_source": SOURCE_CONFIDENCE})
     assert ranges.describe("exalted", "Exalted Orb", ItemQuote(0.01, "ninja", feed_key="a"))["low"] == pytest.approx(0.009)
@@ -216,20 +216,20 @@ def test_app_downloads_exchange_only_when_server_has_none(tmp_path):
     feed = ExchangeFeed(CurrencyExchange(tmp_path, get, lambda: NOW))
     feed.needed, feed.league, feed.rate = ranges.needed, lambda: "First League", lambda: 500.0
     feed.poll()
-    assert get.calls == [] and feed.take() is None  # o servidor já trouxe a faixa da GGG
+    assert get.calls == [] and feed.take() is None  # server already provided GGG's range
 
-    ranges.set_feed(snapshot())  # servidor bloqueado: só a confiança
+    ranges.set_feed(snapshot())  # server blocked: confidence only
     feed.poll()
     league, found = feed.take()
     assert len(get.calls) == 7 and league == "First League"
     ranges.set_exchange(league, found)
     exalted = ranges.describe("exalted", "Exalted Orb", ItemQuote(0.01, "ninja", feed_key="a"))
     assert (exalted["low"], exalted["high"], exalted["range_source"]) == pytest.approx((0.007, 0.014, SOURCE_EXCHANGE))
-    # único não usa a faixa da GGG, mesmo com nome igual
+    # unique does not use GGG range, even with the same name
     assert ranges.describe("unique:Ring", "Exalted Orb", ItemQuote(2.0, "ninja", feed_key="b"))["range_source"] == SOURCE_CONFIDENCE
     get.calls.clear()
     feed.poll()
-    assert get.calls == [] and feed.take() is None  # 1x por hora
+    assert get.calls == [] and feed.take() is None  # 1x per hour
 
 
 def test_app_exchange_failure_keeps_server_range(tmp_path):
@@ -269,16 +269,16 @@ def test_payload_rows_carry_the_range_recorded_with_the_stack_and_profit_uses_us
     ranges.set_feed(payload)
     book = QuoteBook(Catalog(), ranges=ranges.describe)
     book.set_feed(payload)
-    stack = book.stamp("exalted", 10, 0.01, 0.012, "community")  # valor usado: comunitário; faixa em volta da poe.ninja
+    stack = book.stamp("exalted", 10, 0.01, 0.012, "community")  # value used: community; range around poe.ninja
     payloads = Payloads(Catalog())
     row = payloads.items({"exalted": stack})[0]
-    assert row["total"] == pytest.approx(0.12)  # valor usado (comunitário), não a faixa
+    assert row["total"] == pytest.approx(0.12)  # use the (community) value, rather than the range
     assert (row["low"], row["mid"], row["high"]) == pytest.approx((0.009, 0.01, 0.011))
     assert row["range_source"] == SOURCE_CONFIDENCE
-    # A faixa de hoje muda: a linha continua com a que foi gravada na leitura (L7).
+    # Today's range changes. The row keeps the one saved with the read (L7).
     ranges.set_feed({"league": "First League", "quotes": {}})
     assert payloads.items({"exalted": stack})[0]["low"] == pytest.approx(0.009)
-    assert payloads.items({"exalted": Stack(10, 0.012)})[0]["low"] is None  # pilha antiga: sem faixa inventada
+    assert payloads.items({"exalted": Stack(10, 0.012)})[0]["low"] is None  # old stack: no invented range
 
 
 def test_server_imports_without_vision_dependencies():

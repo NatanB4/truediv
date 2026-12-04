@@ -1,6 +1,6 @@
-; Os dois lados do instalador, sem instalar nada: o installer.nsh de verdade com a seção e o desinstalador do electron-builder
-; (trechos do template, tirados por folder_check.py), e o registro trocado por variáveis de ambiente. Cada um só apaga dentro de
-; TD_ROOT, a pasta temporária da prova. Compilado duas vezes: com BUILD_UNINSTALLER, escreve o desinstalador (UNOUT).
+; Exercise both sides without installing anything: the real installer.nsh with the electron-builder install section and uninstaller
+; (template excerpts extracted by folder_check.py), with environment variables standing in for the registry. Both only delete within
+; TD_ROOT, the test's temporary folder. Compile twice: BUILD_UNINSTALLER writes the uninstaller to UNOUT.
 Unicode true
 RequestExecutionLevel user
 SilentInstall silent
@@ -16,7 +16,7 @@ OutFile "${OUT}"
 !include LogicLib.nsh
 !include FileFunc.nsh
 
-; Opções da linha de comando e UAC: por variável de ambiente.
+; Environment variables supply command-line options and UAC state.
 !macro _flag _a _b _t _f
   ReadEnvStr $R9 "TD_FLAG_${_b}"
   StrCmp "$R9" "1" `${_t}` `${_f}`
@@ -28,7 +28,7 @@ OutFile "${OUT}"
 !define isKeepShortcuts `"" flag isKeepShortcuts`
 !define UAC_IsAdmin `"" flag UAC_IsAdmin`
 !define UAC_IsInnerInstance `"" flag UAC_IsInnerInstance`
-; A prova roda sempre em silêncio; TD_FLAG_NotSilent faz o código achar que há janela (as caixas continuam respondendo sozinhas).
+; The test always runs silently. TD_FLAG_NotSilent simulates a visible window while dialogs still answer automatically.
 !undef Silent
 !macro _WithWindow _a _b _t _f
   ReadEnvStr $R9 TD_FLAG_NotSilent
@@ -64,7 +64,7 @@ LangString uninstallFailed 1033 "falhou"
     !insertmacro customCheckAppRunning
   FunctionEnd
 
-  ; A ordem do uninstaller.nsh: SetOutPath (muda a pasta atual do processo), a conferência e só então a pasta do registro.
+  ; Follow the uninstaller.nsh order: SetOutPath changes the working directory, then run the check, then use the registry path.
   Function un.onInit
     SetOutPath $INSTDIR
     SetSilent silent
@@ -78,7 +78,7 @@ LangString uninstallFailed 1033 "falhou"
 
   Section "un.Uninstall"
     !insertmacro customUnInstall
-    ; trava da prova
+    ; Test lock
     ReadEnvStr $R7 TD_ROOT
     StrLen $R8 $R7
     GetFullPathName $R6 "$INSTDIR"
@@ -124,7 +124,7 @@ LangString uninstallFailed 1033 "falhou"
       !insertmacro uninstallOldVersion HKEY_CURRENT_USER
       !insertmacro handleUninstallResult HKEY_CURRENT_USER
     ${EndIf}
-    ; "instala": só o exe novo, e só dentro da pasta da prova
+    ; Simulate installation by placing only the new executable in the test folder.
     ReadEnvStr $R7 TD_ROOT
     StrLen $R8 $R7
     StrCpy $R6 $INSTDIR $R8

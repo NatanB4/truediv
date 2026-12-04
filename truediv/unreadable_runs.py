@@ -1,4 +1,4 @@
-"""Consulta e ações explícitas sobre mapas gravados que ficaram fora das somas."""
+"""Queries and explicit actions for stored maps that were excluded from sums."""
 
 from datetime import datetime
 from hashlib import sha256
@@ -23,7 +23,7 @@ _RAW_KEY = ", ".join(f"typeof({name}), CASE WHEN typeof({name}) = 'text' THEN CA
 
 
 def _key(rowid: int, storage: tuple) -> str:
-    # Texto inválido e BLOB podem ter os mesmos bytes. Inteiro e real não passam pelo Number do JavaScript.
+    # Invalid text and BLOBs can share bytes. Integers and reals do not pass through JavaScript Number.
     raw_key = json.dumps([value.hex() if isinstance(value, (bytes, float)) else str(value) for value in storage])
     return f"{rowid}:{sha256(raw_key.encode()).hexdigest()}"
 
@@ -37,11 +37,11 @@ def _target(db, key: object) -> tuple[str, tuple] | None:
         return None
     if not -(2**63) <= rowid < 2**63:
         return None
-    # O rowid só localiza a chave primária. A marca confere início e seed mesmo se o SQLite reaproveitar o rowid.
+    # rowid only locates the primary key. The marker checks start and seed even if SQLite reuses the rowid.
     storage = db.execute(f"SELECT {_RAW_KEY} FROM runs WHERE rowid = ?", (rowid,)).fetchone()
     if storage is None or _key(rowid, storage) != key:
         return None
-    # Mesma condição para localizar, contar e apagar. CAST recria o TEXT original, inclusive UTF-8 inválido.
+    # Same condition for locating, counting, and deleting. CAST recreates the original TEXT, including invalid UTF-8.
     start_type, _, seed_type, _ = storage
     clauses = [f"typeof({column}) = ? AND {column} IS " + ("CAST(? AS TEXT)" if kind == "text" else "?")
                for column, kind in zip(_KEY_COLUMNS, (start_type, seed_type), strict=True)]
@@ -52,7 +52,7 @@ def _date(start_type: str, start: object) -> str | None:
     if start_type == "text":
         try:
             at = run_check.aware(run_check.decoded(start))
-            at.astimezone()  # confirma que o instante pode ser mostrado no fuso local
+            at.astimezone()  # Confirms the timestamp can be displayed in the local time zone.
             return at.isoformat()
         except run_check.BROKEN:
             pass
@@ -108,7 +108,7 @@ def attend(engine, command: str, message: dict, now: datetime) -> None:
 
 
 class ActionError(Exception):
-    """A ação pedida já não vale para o registro encontrado."""
+    """The requested action no longer applies to the record found."""
 
 
 def _change(engine, command: str, where: str, values: tuple) -> None:

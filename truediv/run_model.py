@@ -1,6 +1,6 @@
-"""Os dados de uma run (um mapa) e da leitura que fechou uma entrada; o RunTracker (runs.py) os monta.
+"""Data for a run (one map) and the reading that closed an entry. RunTracker (runs.py) assembles it.
 
-Separado de runs.py, que reexporta `Run` e `ReturnRead` (importe de lá ou daqui)."""
+Split out from runs.py, which re-exports `Run` and `ReturnRead` (import from either place)."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -22,37 +22,38 @@ class Run:
     deaths: int = 0
     map_seconds: float = 0.0
     loot: Inventory = field(default_factory=dict)
-    # Entradas cuja grade de base ou de volta faltou: o lucro fica incompleto.
+    # Entries missing a baseline or return grid, making profit incomplete.
     missing_segments: int = 0
-    # Custo congelado na entrada (perfil ativo) e o que sumiu do inventário.
+    # Cost frozen on entry (active profile) and what disappeared from inventory.
     cost: RunCost | None = None
     consumed: Inventory = field(default_factory=dict)
-    # Números (1, 2, ...) das entradas cuja base não veio de uma leitura no
-    # Hideout feita depois da volta anterior.
+    # Numbers (1, 2, ...) of entries whose baseline did not come from a Hideout reading
+    # taken after the previous return.
     stale_baseline_entries: list[int] = field(default_factory=list)
-    # Tempo parado no Hideout enquanto esta run estava aberta (entre reentradas
-    # e até o próximo mapa): a pausa do Hideout desconta isto do tempo real.
+    # Idle time in the Hideout while this run was open (between reentries and
+    # until the next map). Hideout pause subtracts this from real elapsed time.
     hideout_seconds: float = 0.0
-    # Itens que o jogador marcou como "não foi drop" (troca, compra, baú): continuam
-    # gravados em `loot`, mas não contam, nem o que vier deles em leituras futuras.
+    # Items the player marked "not a drop" (trade, purchase, stash). They stay
+    # saved in `loot`, but neither they nor anything derived from them in later reads count.
     excluded: list[str] = field(default_factory=list)
-    # Nível da área do mapa (do "Generating level N"); None nas runs gravadas antes dele.
+    # Map area level (from "Generating level N"). None in runs recorded before it was tracked.
     area_level: int | None = None
-    # Telas de loading dentro da janela da run (até o próximo mapa), com a duração do log.
-    # None = run gravada antes da medida (não é zero).
+    # Loading screens in the run window (through the next map), with their durations from the log.
+    # None = run recorded before measurement, distinct from zero.
     loading_seconds: float | None = 0.0
-    # Parte do loading que veio logo depois de uma morte no mapa (proxy do tempo perdido).
+    # Loading immediately after a map death (proxy for time lost).
     death_seconds: float | None = 0.0
-    # Liga em uso quando o mapa começou e se o jogador a tinha escolhido ou confirmado.
-    # None = run gravada antes do registro da liga ("não registrada").
+    # League in use when the map started and whether the player had selected or confirmed it.
+    # None = run recorded before league recording ("unrecorded").
     league: str | None = None
     league_confirmed: bool = False
-    # Algum campo secundário ilegível no banco, lido neutro (truediv/run_check.py): o selo é no mínimo "~".
+    # Unreadable secondary database field read as neutral (truediv/run_check.py). The badge is at least "~".
     damaged: bool = False
-    # Mapa encontrado pela correção de um registro antigo, sem uma entrada em andamento.
+    # Map recovered by correcting an old record, with no current entry.
     historical_open: bool = field(default=False, repr=False, compare=False)
-    consumption_pending: bool = False  # uma diferença de quantidade do consumo ficou fora da conta
+    consumption_pending: bool = False  # A consumption quantity difference was excluded.
     consumption_reviews: dict[int, tuple[QuantityReview, ...]] = field(default_factory=dict, repr=False, compare=False)
+    tooltip_partial_segments: int = 0  # Of the entries counted in missing_segments, those that already have visible loot.
 
     @property
     def counted_loot(self) -> Inventory:
@@ -76,13 +77,13 @@ class Run:
 
 @dataclass(frozen=True)
 class ReturnRead:
-    """A leitura que fechou uma entrada no mapa: com qual base e qual loot (para conferir depois)."""
+    """The reading that closed a map entry, with its baseline and loot for later review."""
 
     run: Run
     entry: int
-    base_ref: object | None  # `ref` da leitura usada como base; None se não houve base
+    base_ref: object | None  # `ref` of the reading used as baseline. None if there was no baseline.
     base_fresh: bool
     loot: Inventory
-    entered_at: datetime | None  # entrada no mapa: as bases possíveis são leituras de antes dela
-    base_at: datetime | None = None  # quando a base usada foi lida
-    pending: dict[str, str] = field(default_factory=dict)  # diferença a confirmar, por chave e nome
+    entered_at: datetime | None  # Map entry. Possible baselines are readings from before it.
+    base_at: datetime | None = None  # When the baseline used was read.
+    pending: dict[str, str] = field(default_factory=dict)  # Difference to confirm, by key and name.

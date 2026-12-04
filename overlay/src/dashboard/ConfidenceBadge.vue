@@ -6,8 +6,8 @@ import { CheckCircleIcon, ExclamationTriangleIcon, QuestionMarkCircleIcon } from
 import { confidenceTitle, shownFirmPercent } from '../confidence.js';
 import { SHOW_UNREADABLE, unreadableLabel } from './unreadableRuns.js';
 
-// Selo da confiança do lucro de vários mapas (período ou sessão): quanto do valor tem
-// leitura e preço firmes e quantos mapas pedem conferência.
+// Profit confidence badge for multiple maps (period or session): how much of the value has
+// reliable readings and prices, and how many maps need review.
 const props = defineProps({
   confidence: { type: Object, default: null },
   scope: { type: Object, default: undefined },

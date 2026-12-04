@@ -1,17 +1,17 @@
-"""'Ainda é ruído?' na comparação de estratégias (F9).
+"""'Is it still noise?' in strategy comparisons (F9).
 
-O lucro por mapa tem cauda longa (jackpots): com poucos mapas, a estratégia que
-"ganhou" muitas vezes só teve sorte. Aqui sai o intervalo de confiança de 95%
-do lucro mediano (p50) de cada estratégia, por bootstrap, e o veredito entre as
-duas primeiras da comparação:
+Profit per map has a long tail (jackpots). With few maps, the "winning" strategy
+often just got lucky. Compute a bootstrap 95% confidence interval for the
+median (p50) profit of each strategy and give a verdict between the first
+two in the comparison:
 
-- "real": os intervalos não se cruzam;
-- "noise": se cruzam. A estimativa de quantos mapas faltam supõe que cada
-  intervalo encolhe com a raiz do número de mapas (largura ∝ 1/√n) e que as
-  medianas ficam onde estão. É uma estimativa e a tela diz isso.
+- "real": intervals do not overlap.
+- "noise": intervals overlap. The estimate of how many maps are still needed assumes each
+  interval shrinks with the square root of the number of maps (width ∝ 1/√n) and that
+  the medians do not move. It is an estimate, and the UI says so.
 
-O bootstrap usa seed fixa (o resultado não muda entre aberturas) e no máximo
-`RESAMPLES` reamostragens; roda dentro do cache de estatísticas (`StatsDesk`).
+The bootstrap uses a fixed seed (results stay the same across launches) and at most
+`RESAMPLES` resamples. It runs inside the stats cache (`StatsDesk`).
 """
 
 from math import ceil
@@ -20,13 +20,13 @@ import numpy as np
 
 RESAMPLES = 1000
 SEED = 20261126
-MIN_RUNS = 5  # mesma amostra mínima das outras estatísticas
+MIN_RUNS = 5  # Same minimum sample as the other stats.
 CONFIDENCE = 95
-MAX_ESTIMATE = 500  # acima disto: "mais de 500 mapas"
+MAX_ESTIMATE = 500  # Above this: "more than 500 maps".
 
 
 def p50_interval(profits: list[float], seed: int = SEED) -> dict:
-    """`p50_low` e `p50_high` (IC de 95% da mediana); None abaixo de `MIN_RUNS`."""
+    """`p50_low` and `p50_high` (95% CI for the median). None below `MIN_RUNS`."""
     if len(profits) < MIN_RUNS:
         return {"p50_low": None, "p50_high": None}
     values = np.asarray(profits, dtype=float)
@@ -47,7 +47,7 @@ def _ready(row: dict) -> bool:
 
 
 def maps_needed(first: dict, second: dict) -> int | None:
-    """Mapas a mais (somando as duas) até os intervalos se separarem; None se as medianas empatam."""
+    """Additional maps (across both strategies) until intervals separate. None if medians tie."""
     gap = abs(first["p50"] - second["p50"])
     spread = (first["p50_high"] - first["p50_low"] + second["p50_high"] - second["p50_low"]) / 2
     if gap <= 1e-9:
@@ -57,7 +57,7 @@ def maps_needed(first: dict, second: dict) -> int | None:
 
 
 def _compare(rows: list[dict], eligible=lambda row: True) -> tuple[dict, dict, dict] | None:
-    """As duas primeiras linhas pela métrica de decisão e o teste dos intervalos entre elas."""
+    """The top two rows by the decision metric, and the interval test between them."""
     ranked = sorted((row for row in rows if _ready(row) and eligible(row)), key=lambda row: -_decision(row))
     if len(ranked) < 2:
         return None
@@ -72,7 +72,7 @@ def _compare(rows: list[dict], eligible=lambda row: True) -> tuple[dict, dict, d
 
 
 def verdict(strategies: list[dict]) -> dict | None:
-    """Veredito entre as duas primeiras estratégias pela métrica de decisão (Div/h com Hideout)."""
+    """Verdict between the top two strategies by the decision metric (Div/h with Hideout)."""
     found = _compare(strategies)
     if found is None:
         return None
@@ -82,7 +82,7 @@ def verdict(strategies: list[dict]) -> dict | None:
 
 
 def map_verdict(by_map: list[dict]) -> dict | None:
-    """Mesmo teste para o "Melhor mapa" (linhas mapa × nível × estratégia)."""
+    """Same test for the "Best map" (map × level × strategy rows)."""
     found = _compare(by_map)
     if found is None:
         return None
@@ -92,7 +92,7 @@ def map_verdict(by_map: list[dict]) -> dict | None:
 
 
 def level_verdict(by_level: list[dict]) -> dict | None:
-    """Mesmo teste para o melhor nível (só níveis conhecidos)."""
+    """Same test for the best level (known levels only)."""
     found = _compare(by_level, lambda row: row["level"] is not None)
     if found is None:
         return None

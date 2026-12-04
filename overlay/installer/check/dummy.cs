@@ -1,4 +1,4 @@
-// Processos de mentira, sem janela visível. O nome do exe decide o papel: TrueDiv.exe (app) ou truediv-engine.exe (motor).
+// Stand-in processes with no visible windows. The executable name determines the role: TrueDiv.exe (app) or truediv-engine.exe (engine).
 using System;
 using System.Diagnostics;
 using System.IO;

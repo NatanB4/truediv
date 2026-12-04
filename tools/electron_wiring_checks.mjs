@@ -1,5 +1,5 @@
-// As ligações do main.cjs: o que abre, com que proteção, quem avisa quem e como o app sai. O main.cjs de verdade com um Electron
-// de mentira (electron_main_kit.mjs). Importado por engine_window_test.mjs (não roda sozinho).
+// main.cjs wiring: what opens, with which protections, who notifies whom, and how the app exits. The real main.cjs with a fake
+// Electron (electron_main_kit.mjs). Imported by engine_window_test.mjs (does not run on its own).
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +17,7 @@ const settle = async () => {
   for (let i = 0; i < 20; i += 1) await tick();
 };
 
-// ---------- Janelas ----------
+// ---------- Windows ----------
 
 test('o overlay nasce protegido: fora das capturas, no topo, sem foco, sem barra de tarefas, transparente e escondido', async () => {
   const main = await bootMain();
@@ -177,7 +177,7 @@ test('verificação ao abrir com o overlay já destruído: nem visível nem na t
   assert.deepEqual({ visible, inside }, { visible: false, inside: false });
 });
 
-// ---------- Motor e mensagens ----------
+// ---------- Engine and messages ----------
 
 test('a pergunta da sessão e a liga a confirmar restauram a dashboard minimizada', async (t) => {
   for (const prompt of [{ session_prompt: { id: 1 } }, { league: { confirmed: false } }]) {
@@ -294,13 +294,13 @@ test('o motor sobe com o caminho salvo, em UTF-8 e sem janela; a troca do arquiv
   assert.equal((await dashboard.ask('choose-client-log')).ok, false);
   assert.equal((await dashboard.ask('client-log-status')).stale, true);
   main.procs[1].kill = () => {};
-  main.procs[1].die(1); // caiu sozinho: o próximo lê o salvo
+  main.procs[1].die(1); // crashed on its own: the next engine reads the saved path
   dashboard.ask('engine-restart');
   assert.equal((await dashboard.ask('client-log-status')).stale, false);
   assert.match(main.spawned[2].args[3], /outra/);
 });
 
-// ---------- Abertura e saída ----------
+// ---------- Startup and exit ----------
 
 test('app instalado: dados em %APPDATA%/TrueDiv, motor do pacote e depurador do Chromium ignorado', async () => {
   const main = await bootMain({ packaged: true, switches: { 'remote-debugging-port': '9222' } });

@@ -9,15 +9,15 @@ import { COST_LIMITS, componentNeedsFix, lineTotal } from '../costs.js';
 import ItemPicker from './ItemPicker.vue';
 import { useDialog, useBackdrop } from './dialog.js';
 
-// Perfis de custo: o ativo vale para cada mapa novo (preço congelado na entrada).
+// Cost profiles: the active profile applies to each new map (price locked on entry).
 const props = defineProps({
   profiles: { type: Array, default: () => [] },
   active: { type: Number, default: null },
   catalog: { type: Array, default: () => [] },
-  // Catálogo ampliado (scope "label"): só tablets e waystones viram cotação do cache.
+  // Expanded catalog (scope "label"): only tablets and waystones become cached prices.
   cacheCatalog: { type: Array, default: () => [] },
   exaltedPerDivine: { type: Number, default: 1 },
-  // Estratégia com a exclusão a caminho (id) ou false.
+  // Strategy being deleted (id), or false.
   deleting: { type: [Number, Boolean], default: false },
 });
 const emit = defineEmits(['close', 'save', 'delete', 'activate', 'tablet-new']);
@@ -29,13 +29,13 @@ const KINDS = computed(() => [
   ['tablet', t('dashboard.costProfiles.tabletUses')],
 ]);
 const draft = ref(null);
-// Esc fecha, Tab preso e foco de volta à origem, como nos outros diálogos.
+// Esc closes, Tab is trapped, and focus goes back to its origin, as in other dialogs.
 const panel = ref(null);
 useDialog(panel, { close: () => emit('close') });
 const byId = computed(() => new Map(props.catalog.map((item) => [item.id, item])));
 const quotes = computed(() => onlyCache(props.cacheCatalog));
 const quoteById = computed(() => new Map(quotes.value.map((item) => [item.id, item])));
-// Tablets de cada perfil com os usos que o tablet atual ainda tem (motor: uses_spent).
+// Tablets for each profile, with the uses the current tablet has left (engine: uses_spent).
 const tablets = (profile) => profile.components.filter((c) => c.kind === 'tablet');
 
 function blank(kind = 'manual') {
@@ -47,8 +47,8 @@ function edit(profile) {
     ? { id: profile.id, name: profile.name, components: profile.components.map((c) => ({ ...c })) }
     : { id: null, name: '', components: [blank('manual')] };
 }
-// A estratégia excluída some com o botão que tinha o foco: ele vai para a lixeira da linha seguinte (ou da anterior), ou para
-// "Nova estratégia" quando era a última.
+// The deleted strategy takes the focused button with it: focus moves to the delete button in the next row (or the previous one), or to
+// "New strategy" if it was the last one.
 const trashButtons = {};
 const newButton = ref(null);
 watch(
@@ -65,17 +65,17 @@ watch(
 function changeKind(index, kind) {
   draft.value.components[index] = blank(kind);
 }
-// Custo da linha no rascunho; null quando a conta estoura (o motor recusaria o valor).
+// Draft row cost. Null on overflow (the engine would reject the value).
 function lineCost(component) {
   if (component.kind === 'catalog') return lineTotal(byId.value.get(component.item_id)?.value_divine || 0, Number(component.quantity) || 0);
   const { perUse } = componentPrice(component, quoteById.value, props.exaltedPerDivine);
   return lineTotal(perUse, Number(component.quantity) || 0);
 }
-// Item de catálogo só vale se escolhido da lista; sem isso o motor recusaria.
+// A catalog item is valid only when chosen from the list. The engine would reject it otherwise.
 const missingItem = computed(() => draft.value?.components.some((c) => c.kind === 'catalog' && !c.item_id));
 const canSave = computed(() => draft.value && draft.value.name.trim() && !missingItem.value);
 const draftTotal = computed(() => (draft.value ? draft.value.components.reduce((sum, c) => sum + (lineCost(c) ?? 0), 0) : 0));
-// Sem cotação agora (item do catálogo, ou preço em exalted sem a taxa Ex/Div): fora do custo, não custa 0.
+// No price available now (catalog item, or price in exalted with no Ex/Div rate): excluded from the cost, rather than costing 0.
 const lineUnpriced = (component) => componentUnpriced(component, byId.value, quoteById.value, props.exaltedPerDivine);
 const draftUnpriced = computed(() => (draft.value ? draft.value.components.filter(lineUnpriced).length : 0));
 function save() {

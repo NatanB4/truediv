@@ -1,4 +1,4 @@
-"""Id da estratégia: só inteiro de verdade e positivo. `True`, `1.9` e o algarismo de largura dupla viravam o id 1."""
+"""Strategy ID: only a genuine positive integer. `True`, `1.9`, and the fullwidth digit became ID 1."""
 
 import pytest
 

@@ -1,5 +1,5 @@
-// Testes do texto de "estoque para N mapas" (overlay/src/stock.js) e do contrato de formatação, taxa, confiança e
-// estatística (format.js, rates.js, confidence.js, dashboard/stats.js). Rodar: node --test tools/stock_test.mjs
+// Tests for the "stock for N maps" text (overlay/src/stock.js) and the formatting, rate, confidence, and statistics
+// contract (format.js, rates.js, confidence.js, dashboard/stats.js). Run: node --test tools/stock_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as confidence from '../overlay/src/confidence.js';
@@ -7,7 +7,7 @@ import * as stats from '../overlay/src/dashboard/stats.js';
 import * as format from '../overlay/src/format.js';
 import { stockRows, stockView } from '../overlay/src/stock.js';
 import { provisionalRate } from '../overlay/src/rates.js';
-import './map_drops_checks.mjs'; // os mapas de fora da tabela de drops rodam junto
+import './map_drops_checks.mjs'; // maps excluded from the drops table are tested together
 
 const items = [
   { id: 'breach-tablet', name: 'Breach Tablet', need: 1, have: 3, maps: 3 },
@@ -64,7 +64,7 @@ test('linhas da dashboard marcam o item que limita', () => {
   );
 });
 
-// ---- Contrato dos números na tela: format.js, rates.js, confidence.js e dashboard/stats.js ----
+// ---- UI number contract: format.js, rates.js, confidence.js, and dashboard/stats.js ----
 const MINUS = '−';
 const toNumber = (text) => Number(text.replace(MINUS, '-').replace('+', '').replace(',', '.'));
 const decimals = (text) => (text.split(',')[1] || '').length;
@@ -340,7 +340,7 @@ test('vereditos: só com amostra, com o aviso de amostra pequena, vantagem e ru�
   assert.deepEqual([full.map.name, full.map.strategy, full.map.level, full.map.uncertain], ['Savana', stats.noStrategy(), 79, false]);
   assert.deepEqual(full.typical, { value: 0, low: -1, high: 2 }, 'mediana zero é resultado, não falta de dado');
   const firm = stats.verdicts({ strategies: [row('b', 10, 10), row('c', 10, -3)], noise: { status: 'decided' } }).best;
-  assert.deepEqual([firm.small, firm.uncertain, firm.note], [false, false, 'A outra com amostra e Div/h não passa de −3,0 div/h com Hideout'], 'vantagem sobre prejuízo não vira porcentagem');
+  assert.deepEqual([firm.small, firm.uncertain, firm.note], [false, false, 'A outra com amostra e Div/h não passa de −3,0 div/h com Refúgio'], 'vantagem sobre prejuízo não vira porcentagem');
 });
 
 test('ruído: o texto diz quantos mapas faltam', () => {

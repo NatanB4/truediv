@@ -1,5 +1,5 @@
-"""Relatório de problema (F9): leva o fim do `engine.log` (stderr do motor no app instalado), mascarado, e o estado
-dos modelos e da semente, sem nenhum dado sensível a mais."""
+"""Problem report (F9): includes the redacted tail of `engine.log` (engine stderr in the installed app) and model
+and seed state, with no additional sensitive data."""
 
 from datetime import UTC, datetime
 import json
@@ -26,7 +26,7 @@ def test_bundle_includes_the_masked_engine_log_and_its_rotation(tmp_path):
         "onnxruntime.InvalidProtobuf token=abc123\n2026-11-28 saiu com código 1\n", encoding="utf-8")
     files = support_bundle.build({"app": "0.1.0"}, log, capture, [], NOW, engine_log=engine_log)
     text = files["engine.log"].decode("utf-8")
-    assert "InvalidProtobuf" in text and "2026-11-27 saiu com código 1" in text  # o .1 vem antes
+    assert "InvalidProtobuf" in text and "2026-11-27 saiu com código 1" in text  # .1 comes first
     assert text.index("2026-11-27") < text.index("Traceback")
     assert "sample-user" not in text and "abc123" not in text and "Z:\\Users\\<user>" in text
     rows = {row["name"]: row for row in support_bundle.preview(files)}
@@ -36,7 +36,7 @@ def test_bundle_includes_the_masked_engine_log_and_its_rotation(tmp_path):
 def test_bundle_without_engine_log_has_no_entry(tmp_path):
     log, capture = _logs(tmp_path)
     assert "engine.log" not in support_bundle.build({}, log, capture, [], NOW, engine_log=tmp_path / "logs" / "engine.log")
-    assert "engine.log" not in support_bundle.build({}, log, capture, [], NOW)  # desenvolvimento: sem o arquivo
+    assert "engine.log" not in support_bundle.build({}, log, capture, [], NOW)  # development: no file
 
 
 def test_models_info_has_names_sizes_and_whether_the_unique_reader_is_on(tmp_path):

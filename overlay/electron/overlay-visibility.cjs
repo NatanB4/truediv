@@ -1,5 +1,5 @@
-// Janela transparente e sem foco: hide() + showInactive() pode devolver só o mouseup
-// no Windows. Ocultar por opacidade mantém a janela nativa e libera a passagem do mouse.
+// Transparent, unfocused window: hide() + showInactive() can restore only mouseup
+// on Windows. Hiding with opacity keeps the native window and lets the mouse pass through.
 const WM_MOUSEACTIVATE = 0x0021;
 const WM_MOUSEMOVE = 0x0200;
 const MK_BUTTONS = 0x0001 | 0x0002 | 0x0010;
@@ -11,8 +11,8 @@ function createOverlayVisibility({ getOverlay, setHidden, boundsOf, broadcast })
   let lastWake = 0;
   const alive = (target) => target && !target.isDestroyed();
 
-  // O Chromium às vezes oculta a janela filha que recebe o mouse após minimizar ou cobrir o overlay.
-  // Variar a largura remonta a filha. Usa o retângulo pedido para evitar acumular o arredondamento de DPI.
+  // Chromium sometimes hides the child window that receives mouse input after the overlay is minimized or covered.
+  // Changing the width rebuilds the child. Uses the requested rectangle to avoid accumulating DPI rounding errors.
   function wakeInput(target) {
     if (!alive(target) || target.isMinimized()) return;
     const bounds = boundsOf();

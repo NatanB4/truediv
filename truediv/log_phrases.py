@@ -1,27 +1,27 @@
-"""Frases do Client.txt do PoE 2 que mudam com o idioma do cliente, e as que não mudam.
+"""PoE 2 Client.txt phrases that vary by client language and phrases that stay fixed.
 
-Fixas em inglês em qualquer idioma (são linhas do motor do jogo, não texto da interface):
-- `Generating level N area "<id>" with seed S`: o id da área é o interno (Map..., Hideout..., Abyss_...);
-- `[SCENE] Set Source [<nome>]` e `[LOADING SCREEN] (<nome>) Duration = N seconds`: só o nome da área vem
-  traduzido, e é o mesmo nas duas linhas da mesma área. O número usa ponto mesmo em português;
-- o cabeçalho `AAAA/MM/DD hh:mm:ss <ms> <hex> [INFO|DEBUG Client <pid>]`.
-Visto no Client.txt real desta máquina, com o cliente em português (2025-04 a 2026-06) e em inglês (2026-06 a
-2026-11). Nos trechos em português que já têm a linha de loading (junho de 2026), as 242 áreas geradas tiveram
-o `[LOADING SCREEN]` com o nome traduzido igual ao da cena (em inglês, 8051 de 8058). O Exile UI, que tem
-pacotes de idioma, também procura "Generating level" fixo.
+Fixed in English in every language (game engine lines, independent of UI text):
+- `Generating level N area "<id>" with seed S`: the area ID is internal (Map..., Hideout..., Abyss_...).
+- `[SCENE] Set Source [<area name>]` and `[LOADING SCREEN] (<area name>) Duration = N seconds`: only the area name
+  is translated, and it matches across both lines for the same area. The number uses a decimal point even in Portuguese.
+- The header `YYYY/MM/DD hh:mm:ss <ms> <hex> [INFO|DEBUG Client <pid>]`.
+Observed in this machine's real Client.txt with a Portuguese client (2025-04 to 2026-06) and an English client (2026-06 to
+2026-11). In the Portuguese sections that already have loading lines (June 2026), all 242 generated areas had
+a `[LOADING SCREEN]` name that matched the translated scene name (8051 of 8058 in English). Exile UI, which ships
+language packs, also looks for the fixed "Generating level" text.
 
-Muda com o idioma: a mensagem de sistema da morte do personagem (`PlayerSlain` da tabela BackendErrors do
-jogo, "{0} has been slain.") e do suicídio (`PlayerSuicide`, "{0} has committed suicide.", morte por dano
-próprio). Fonte: BackendErrors do PoE 2 nos dez idiomas do cliente (dump público LocalIdentity/poe2-data,
-jan/2025) mais o Client.txt real. O português mudou depois do dump: "{0} foi morto." (no log real até
-jan/2026) passou a "{0} morreu." (desde maio/2026). As duas ficam. Os outros idiomas vêm do dump, ainda sem
-confirmação num log real.
+Varies by language: system messages for character death (the game BackendErrors table's `PlayerSlain`,
+"{0} has been slain.") and suicide (`PlayerSuicide`, "{0} has committed suicide.", death by self-inflicted
+damage). Source: PoE 2 BackendErrors in all ten client languages (public LocalIdentity/poe2-data dump,
+Jan/2025), plus real Client.txt logs. Portuguese changed after the dump: "{0} foi morto." (in real logs through
+Jan/2026) became "{0} morreu." (since May/2026). Keep both. The other languages are from the dump and have not yet
+been verified against a real log.
 """
 
 import re
 
-# Idioma do cliente → frases de morte ("{0}" é o nome do personagem). Para pôr um idioma ou uma frase nova,
-# copie o trecho fixo da linha ": <nome> ..." de um Client.txt real.
+# Client language → death phrases ("{0}" is the character name). To add a language or phrase,
+# copy the fixed part from the ": <character name> ..." line in a real Client.txt.
 DEATH_PHRASES: dict[str, tuple[str, ...]] = {
     "English": ("{0} has been slain.", "{0} has committed suicide."),
     "Portuguese": ("{0} morreu.", "{0} foi morto.", "{0} cometeu suicídio."),
@@ -35,12 +35,12 @@ DEATH_PHRASES: dict[str, tuple[str, ...]] = {
     "Traditional Chinese": ("{0} 被殺死了。", "{0} 自殺了。"),
 }
 
-_NAME = r"(?P<name>[^\s:]+?)"  # nome de personagem: sem espaço nem dois-pontos (pode ser de qualquer alfabeto)
+_NAME = r"(?P<name>[^\s:]+?)"  # Character name: no spaces or colons (can use any alphabet).
 
 
 def _pattern(phrase: str) -> re.Pattern:
-    """Frase → regex da mensagem inteira (`: <frase com o nome>`). O espaço entre o nome e o resto e a
-    pontuação final são opcionais: o dump não tem ponto em tailandês nem no suicídio em russo."""
+    """Phrase → regex for the entire message (`: <phrase with the character name>`). The space after the name and the
+    final punctuation are optional. The dump has no period in Thai or in the Russian suicide phrase."""
     head, tail = phrase.split("{0}")
     tail = tail.rstrip(".。")
     gap = r"\s?" if tail.startswith(" ") else ""
@@ -51,8 +51,8 @@ _DEATHS = tuple(_pattern(phrase) for phrases in DEATH_PHRASES.values() for phras
 
 
 def death_name(message: str) -> str | None:
-    """Nome do personagem se `message` (o texto depois do cabeçalho) é a morte ou o suicídio dele, em
-    qualquer idioma; None em qualquer outra linha (chat, fala de NPC, `/deaths`, nível, entrada na área)."""
+    """The character's name if `message` (text after the header) is their death or suicide, in
+    any language. None for other lines (chat, NPC dialogue, `/deaths`, level, or area entry)."""
     if not message.startswith(": "):
         return None
     for pattern in _DEATHS:

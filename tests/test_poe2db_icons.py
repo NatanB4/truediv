@@ -1,4 +1,4 @@
-"""Ícones da arte nova dos waystones (cdn.poe2db.tw, WEBP) — aprovado pelo usuário só para ícones."""
+"""New waystone artwork icons (cdn.poe2db.tw, WEBP). The user approved this source for icons only."""
 from io import BytesIO
 
 import pytest
@@ -31,15 +31,15 @@ def test_shipped_catalog_has_one_new_art_per_waystone_tier():
     names = {r["name"] for r in rows}
     assert names == {f"Waystone (Tier {n})" for n in range(1, 17)}
     old = {r["name"] for r in load_extras() if r["id"].startswith("waystone:") and "poe2db" not in r["icon"]}
-    assert names <= old  # mesma entrada de nome: a arte nova é uma 2ª arte do mesmo tier
+    assert names <= old  # same name entry: new artwork is a second artwork for the same tier
 
 
 @pytest.mark.parametrize("icon", [
-    "http://cdn.poe2db.tw/image/a.webp",  # sem HTTPS
-    "https://cdn.poe2db.tw/image/a.jpg",  # extensão não aceita
-    "https://web.poecdn.com/gen/image/a.webp",  # WEBP só do poe2db
-    "https://evil.example.com/a.webp",  # host fora da lista
-    "https://cdn.poe2db.tw/image/a.webp?x=1",  # sem query
+    "http://cdn.poe2db.tw/image/a.webp",  # no HTTPS
+    "https://cdn.poe2db.tw/image/a.jpg",  # unsupported extension
+    "https://web.poecdn.com/gen/image/a.webp",  # WEBP only from poe2db
+    "https://evil.example.com/a.webp",  # host not in the list
+    "https://cdn.poe2db.tw/image/a.webp?x=1",  # no query
 ])
 def test_icon_hosts_and_extensions_are_restricted(icon):
     with pytest.raises(ValueError):

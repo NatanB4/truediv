@@ -1,18 +1,18 @@
-"""Gêmeo de fora do catálogo de moedas: a leitura do catálogo só cede quando o MoneyReader confirma.
+"""Twin outside the currency catalog: override the catalog reading only when MoneyReader confirms.
 
-O leitor de moedas (vision.py) só conhece o catálogo do poe.ninja. Um item de fora com a mesma
-silhueta e outra cor (Omen of Corruption vermelho x Omen of Dextral Annulment roxo; Omen of Secret
-Compartments x Omen of the Hunt; runas e essências com outro glifo/cor que o catálogo não tem)
-sai lido com confiança como o gêmeo do catálogo.
+The currency reader (vision.py) knows only the poe.ninja catalog. An item outside it with the same
+silhouette and a different color (red Omen of Corruption vs. purple Omen of Dextral Annulment, Omen of Secret
+Compartments vs. Omen of the Hunt, or runes and essences with different glyphs or colors absent from the catalog)
+is confidently read as its catalog twin.
 
-O MoneyReader seleciona candidatas fora do catálogo de moedas pela similaridade em cinza. Entre
-runas, a triagem também admite contornos alfa semelhantes quando as artes são da mesma família
-ou atingem um piso menor em cinza. O NCC fino em cor compara a leitura e as candidatas com os
-cantos de número mascarados. A troca exige o piso monetário e uma vantagem na correlação (LEAD).
+MoneyReader selects candidates outside the currency catalog by grayscale similarity. For
+runes, screening also admits similar alpha outlines when artworks belong to the same family
+or meet a lower grayscale threshold. Fine color NCC compares the reading and candidates with the
+number corners masked. Replacement requires the currency threshold and a lead in correlation (LEAD).
 
-Gêmeo só de cor (essências do mesmo tier: a mesma arte com outro tom): o NCC fino do certo vence por pouco
-(0,018–0,048) e ficava abaixo de LEAD. Com folga menor (COLOR_LEAD), o gêmeo ainda troca se a cor da célula
-(a*, b* dos pixels saturados, a mesma medida do liquid_color) está perto do ícone dele e longe do ícone lido.
+Color-only twin (essences of the same tier, with the same art in a different shade): the correct match wins fine NCC by little
+(0.018–0.048), below LEAD. With a smaller margin (COLOR_LEAD), the twin still replaces the reading if cell color
+(a*, b* of saturated pixels, as in liquid_color) is close to its icon and far from the read icon.
 """
 
 from __future__ import annotations
@@ -29,39 +29,39 @@ from .money_reader import MONEY_MIN, PAD, Art, MoneyHit, MoneyReader, cell_regio
 from .money_variants import base_name
 from .pixel_cache import pixel_key
 
-_MISSING = object()  # a confirmação pode ser None (fica a leitura do catálogo): o cache guarda os dois
+_MISSING = object()  # Confirmation may be None (keep the catalog reading). The cache stores both.
 
-# Escolhidos na grade 0,6–0,85 x 0,00–0,12 em uma amostra de medição (rótulos congelados): com LEAD 0,03 uma leitura
-# certa trocava; com 0,05, nenhuma (12 de 19 erros do catálogo corrigidos). Medida em
-# A avaliação compara a leitura normal com a versão sem máscara nos cantos.
-TWIN_MIN = 0.80  # similaridade das miniaturas 32x32 (cinza ou, entre runas, alfa)
-# Nos 10.080 pares de runas entre os dois catálogos, 0,65 é o primeiro corte em passos de 0,01
-# que reduz à metade as inclusões só pelo alfa (1.308 para 638) ao preservar as 45 da mesma família.
+# Chosen on the 0.6–0.85 × 0.00–0.12 grid in a measurement sample (frozen labels). At LEAD 0.03, one correct reading
+# changed. At 0.05, none changed (12 of 19 catalog errors corrected). Measured in
+# The evaluation compares the normal reading with the version that leaves corners unmasked.
+TWIN_MIN = 0.80  # Similarity of 32x32 thumbnails (grayscale or, for runes, alpha).
+# Across the 10,080 rune pairs between catalogs, 0.65 is the first cutoff in 0.01 steps
+# that halves alpha-only inclusions (1,308 to 638) while preserving the 45 in the same family.
 RUNE_GRAY_MIN = 0.65
-LEAD = 0.05  # folga do NCC fino do gêmeo sobre o NCC da leitura do catálogo
-# Folga menor quando a cor confirma. Calibrada nas 630 leituras do catálogo com gêmeo de fora dos conjuntos
-# rotulados nas amostras de medição (2026-11-27): entre 0,015 e 0,05 de folga ficam 12 células, todas
-# essências, com a cor a 1,3–4,3 do gêmeo e a 11,7–16,9 da leitura (9 erradas pelo rótulo; nas outras 3 a troca
-# contraria o rótulo e fica para adjudicação). A leitura certa de maior folga fora delas tem 0,002. O LEAD de 0,05
-# vinha de uma dessas 3 (na amostra de medição, rotulada como Flames). A regra só vale entre essências e em célula não esmaecida
-# (_is_essence). Nos 439 inventários da paridade ela troca células que a calibração não viu, entre elas 4 Perfect
-# Essence of Electricity que viram the Mind.
+LEAD = 0.05  # Fine NCC lead of the twin over the catalog reading.
+# Smaller lead when color confirms. Calibrated on 630 catalog readings with an out-of-catalog twin from
+# labeled sets in measurement samples (2026-11-27). Between leads of 0.015 and 0.05 there are 12 cells, all
+# essences, with color distance of 1.3–4.3 to the twin and 11.7–16.9 to the reading (9 wrong per the label. In the other 3, the switch
+# contradicts the label and needs adjudication). The highest lead for a correct reading outside these is 0.002. LEAD 0.05
+# came from one of those 3 (labeled Flames in the measurement sample). This rule only applies among essences on non-dimmed cells
+# (_is_essence). In the 439 parity inventories, it switches cells not seen in calibration, including 4 Perfect
+# Essence of Electricity cells that become the Mind.
 COLOR_LEAD = 0.015
-COLOR_NEAR, COLOR_GAP = 6.0, 6.0  # distância máxima da cor ao gêmeo e folga mínima sobre a distância à leitura
+COLOR_NEAR, COLOR_GAP = 6.0, 6.0  # Maximum color distance to the twin and minimum lead over the distance to the original match.
 
 
 def _is_essence(name: str) -> bool:
-    """A regra de cor só vale entre essências (revisão do leitor, 2026-11-27). Líquidos de emoção ficam com o
-    liquid_color (a cor separa mal Contempt de Ferocity). Célula esmaecida também fica de fora: a cor da célula
-    clareada não é confiável (Greater Essence of Enhancement esmaecida,
-    passava no teste de cor para Battle)."""
+    """The color rule only applies among essences (reader review, 2026-11-27). Emotion liquids stay with
+    liquid_color (color separates Contempt and Ferocity poorly). Dimmed cells are excluded because the
+    brightened cell's color is unreliable (a dimmed Greater Essence of Enhancement
+    passed the color check for Battle)."""
     return "Essence of" in name
 
 
 def _rune_outlines(
     arts: list[Art], indices: list[int], cached: dict[Path, np.ndarray],
 ) -> tuple[list[int], np.ndarray, np.ndarray]:
-    """Posições, contornos e nomes-base das runas na lista de artes comparadas."""
+    """Positions, outlines, and base names of runes in the artwork comparison list."""
     positions, outlines, families = [], [], []
     for position, index in enumerate(indices):
         art = arts[index]
@@ -74,19 +74,19 @@ def _rune_outlines(
 
 class OutsideTwins:
     def __init__(self, reader: MoneyReader, catalog_names: set[str] | None = None) -> None:
-        """`catalog_names`: nomes do catálogo de moedas do app. Sem ele, saem das artes do leitor:
-        id sem ':' é do catálogo do app (money_arts; o mesmo critério do UniqueReader.describe)."""
+        """`catalog_names`: names from the app currency catalog. Without it, derive from reader art:
+        an ID without ':' comes from the app catalog (money_arts, same criterion as UniqueReader.describe)."""
         self.reader = reader
         if catalog_names is None:
             catalog_names = {a.name for a in reader.arts if a.money and a.item_id and ":" not in a.item_id}
-        self.rows: dict[str, list[int]] = {}  # nome -> linhas do MoneyReader (artes monetárias)
+        self.rows: dict[str, list[int]] = {}  # Name -> MoneyReader rows (currency art).
         for k, a in enumerate(reader.arts):
             if a.money:
                 self.rows.setdefault(a.name, []).append(k)
         self.outside: dict[str, list[str]] = {}
-        self._colors: dict[int, np.ndarray | None] = {}  # linha do MoneyReader -> cor do ícone (sob demanda)
+        self._colors: dict[int, np.ndarray | None] = {}  # MoneyReader row -> icon color, on demand.
         self._corner = np.ones((SIZE, SIZE), bool)
-        self._corner[:18, :20] = False  # pilha (o mesmo canto do liquid_color)
+        self._corner[:18, :20] = False  # Stack count (same corner as liquid_color).
         twins = reader.twins
         if twins is None or not len(twins.arts):
             return
@@ -103,36 +103,36 @@ class OutsideTwins:
             alpha = outlines_in @ outlines_out.T
             same_family = families_in[:, None] == families_out
             similar[pairs] |= (alpha >= TWIN_MIN) & (same_family | (gray[pairs] >= RUNE_GRAY_MIN))
-        for row, i in zip(similar, inside):  # um nome pode ter várias artes: vale qualquer par
+        for row, i in zip(similar, inside):  # One name can have several artworks. Any pair counts.
             x = twins.arts[i].name
             ys = {twins.arts[out[j]].name for j in np.flatnonzero(row)}
             if ys:
                 self.outside[x] = sorted(set(self.outside.get(x, [])) | ys)
 
     def confirm(self, region: np.ndarray, name: str) -> MoneyHit | None:
-        """Leitura do MoneyReader que substitui a do catálogo (`name`) na célula, ou None (fica a do catálogo).
-        `region`: cell_region da grade de referência."""
+        """MoneyReader result that replaces the catalog's `name` for this cell, or None to keep the catalog reading.
+        `region`: cell_region of the reference grid."""
         ys = self.outside.get(name)
         if not ys:
             return None
         cell = region[PAD:region.shape[0] - PAD, PAD:region.shape[1] - PAD]
         dimmed = is_dimmed(cell)
-        if dimmed:  # cor da célula esmaecida pelo filtro de busca (dimmed.py): compara a clara
+        if dimmed:  # Color of cell dimmed by the search filter (dimmed.py). Compare the brightened version.
             region = brighten(region, cell)
         mine = self.rows[name]
         theirs = [r for y in ys for r in self.rows[y]]
-        ncc = self.reader.fine_scores(region, mine + theirs)  # uma conta só para a leitura e os gêmeos
+        ncc = self.reader.fine_scores(region, mine + theirs)  # One calculation for the original match and the twins.
         own, best = float(ncc[:len(mine)].max()), int(np.argmax(ncc[len(mine):]))
         score = float(ncc[len(mine) + best])
         art: Art = self.reader.arts[theirs[best]]
         if score < MONEY_MIN:
             return None
         if score < own + LEAD:
-            # Folga pequena: só essência por essência, em célula não esmaecida, e com a cor confirmando.
+            # Small lead: only essence against essence, in a non-dimmed cell, with confirmation by color.
             by_color = not dimmed and score >= own + COLOR_LEAD and _is_essence(name) and _is_essence(art.name)
             if not by_color or not self._color_confirms(region, mine, self.rows[art.name]):
                 return None
-        # O concorrente aqui é a moeda já reconhecida. A folga sobre ela foi validada acima.
+        # The competitor here is the already recognized currency. The lead over it was validated above.
         return MoneyHit(art, score, -1.0)
 
     def _icon_color(self, row: int) -> np.ndarray | None:
@@ -146,7 +146,7 @@ class OutsideTwins:
         return self._colors[row]
 
     def _color_confirms(self, region: np.ndarray, mine: list[int], twin: list[int]) -> bool:
-        """A cor da célula está perto do ícone do gêmeo e longe do ícone da leitura (COLOR_NEAR, COLOR_GAP)."""
+        """Cell color is close to the twin's icon and far from the read icon (COLOR_NEAR, COLOR_GAP)."""
         cell = cv2.resize(region[PAD:region.shape[0] - PAD, PAD:region.shape[1] - PAD], (SIZE, SIZE),
                           interpolation=cv2.INTER_AREA)
         color = saturated_color(cell, self._corner)
@@ -161,8 +161,8 @@ class OutsideTwins:
         return near is not None and far is not None and near <= COLOR_NEAR and far - near >= COLOR_GAP
 
     def confirm_many(self, grid: np.ndarray, items, cache=None) -> dict[tuple[int, int], MoneyHit]:
-        """Leituras do catálogo com arte identificada que o MoneyReader troca pelo
-        gêmeo de fora, por (linha, coluna). `grid`: grade de referência; `cache`: PixelLRU entre capturas."""
+        """Catalog readings with identified art that MoneyReader replaces with an out-of-catalog
+        twin, by (row, column). `grid`: reference grid. `cache`: PixelLRU across captures."""
         out = {}
         for item in items:
             if not item.art_read or item.name not in self.outside:

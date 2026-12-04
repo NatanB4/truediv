@@ -1,16 +1,16 @@
-"""Confiança do lucro de um mapa: quanto do valor tem leitura e preço firmes, e por quê.
+"""Confidence in a map's profit: how much value has reliable readings and prices, and why.
 
-Níveis:
-- `firm`: nada a conferir;
-- `approx` ("~"): o valor existe, mas parte é estimativa (base velha, item sem cotação no loot
-  ou no custo, preço com faixa larga, liga em uso sem confirmação do jogador, aviso descartado);
-- `unknown` ("?"): falta valor que não dá para estimar (inventário não lido antes do
-  mapa, células não reconhecidas ainda à vista, mais da metade do loot sem preço: `mostly_unpriced`).
+Levels:
+- `firm`: nothing to check.
+- `approx` ("~"): a value exists, but part of it is estimated (stale baseline, unquoted item in loot
+  or cost, wide price range, current league not confirmed by the player, dismissed notice).
+- `unknown` ("?"): value is missing and cannot be estimated (inventory unread before the
+  map, unrecognized cells still visible, or more than half the loot without a price: `mostly_unpriced`).
 
-Preço firme: item com cotação e faixa de até ±15% em volta do valor usado (a faixa da
-Sprint 4). Item sem faixa conhecida conta como firme se tiver cotação. A cotação e a faixa são
-as gravadas com a pilha na hora da leitura (truediv/quotes.py): o selo de um mapa antigo não
-muda quando as cotações de hoje mudam. Item sem cotação não vale 0: fica fora da soma e conta aqui.
+A firm price is an item with a quote and a range within ±15% of the value used (the Sprint 4
+range). An item with no known range still counts as firm if quoted. The quote and range are
+the ones saved with the stack when read (truediv/quotes.py), so an old map's badge
+does not change when today's quotes change. An unquoted item stays out of the sum rather than counting as 0, and is counted here.
 """
 
 from enum import StrEnum
@@ -18,13 +18,13 @@ from enum import StrEnum
 from truediv.contracts import UNIDENTIFIED_UNIQUE_KEY
 from truediv.quotes import FIRM_SPREAD, REASON_UNPRICED, REASON_WIDE_RANGE, Inventory, describe
 
-# G3 (decisão do usuário, 30/11/2026): falta preço em MAIS desta parte do loot e o lucro do mapa vira "?"; até ela,
-# inclusive, é "~". A parte é por linha de loot (uma por item), não por valor: o que está sem preço não tem valor para
-# somar, e com tudo sem preço qualquer conta por valor daria "nada falta".
-# - Linha sem preço: nenhuma unidade dela tem cotação. Com parte cotada ela conta como com preço, porque o preço por
-#   unidade é conhecido e o que falta se estima (o mapa já fica "~").
-# - Único a confirmar: cada peça é uma linha sem preço. São itens diferentes que só dividem a chave até ter nome.
-# - Os itens "não foi drop" não contam, e sem loot nenhum não falta preço de nada.
+# G3 (user decision, 30/11/2026): if MORE than this share of loot lacks prices, map profit is "?". Up to and
+# including that share, it is "~". The share is by loot row (one per item) because unpriced loot has no value to sum.
+# If everything were unpriced, a value-based calculation would say "nothing is missing".
+# - Unpriced row: none of its units has a quote. A partially quoted row counts as priced because the unit price
+# is known and the missing part can be estimated (the map is already "~").
+# - Unconfirmed unique: each piece is an unpriced row. They are different items that share a key only until named.
+# - Items marked "not a drop" do not count. With no loot, no prices are missing.
 UNPRICED_SHARE = 0.5
 
 
@@ -35,28 +35,30 @@ class Level(StrEnum):
 
 
 class Reason(StrEnum):
-    UNREADABLE = "unreadable"  # mapas do conjunto que não dá para somar (run_check.py): o total é menor do que é
-    UNKNOWN_CELLS = "unknown_cells"  # células não reconhecidas à vista
-    NO_BASE = "no_base"  # entrada sem leitura antes do mapa: o loot dela ficou de fora
-    CONSUMPTION_PENDING = "consumption_pending"  # parte do consumo saiu da conta por falta da quantidade
-    MOSTLY_UNPRICED = "mostly_unpriced"  # falta preço em mais da metade do loot (`UNPRICED_SHARE`)
-    STALE_BASE = "stale_base"  # leitura antiga: o loot pode incluir itens que já estavam lá
-    DAMAGED = "damaged"  # campo secundário ilegível no banco, lido neutro (run_check.py)
-    # Liga em uso sem escolha nem confirmação do jogador: os preços podem ser de outra economia.
+    UNREADABLE = "unreadable"  # Maps in the set that cannot be summed (run_check.py), causing the total to understate the true amount.
+    UNKNOWN_CELLS = "unknown_cells"  # Unrecognized cells still visible.
+    NO_BASE = "no_base"  # An entry had no pre-map reading, so its loot was omitted.
+    TOOLTIP_PARTIAL = "tooltip_partial"  # Readable loot credited without confirmation of covered cells.
+    CONSUMPTION_PENDING = "consumption_pending"  # Some consumption was excluded because the quantity was missing.
+    MOSTLY_UNPRICED = "mostly_unpriced"  # More than half the loot has no price (`UNPRICED_SHARE`).
+    STALE_BASE = "stale_base"  # Stale reading: loot may include items that were already there.
+    DAMAGED = "damaged"  # Unreadable secondary database field read as a neutral value (run_check.py).
+    # The player neither selected nor confirmed the current league, so prices may be from another economy.
     LEAGUE_UNCONFIRMED = "league_unconfirmed"
-    UNPRICED = REASON_UNPRICED  # item sem cotação: fica fora da soma (não é o mesmo que valer 0)
-    UNNAMED_UNIQUE = "unnamed_unique"  # único a confirmar: fora da soma até o jogador escolher o nome
-    COST_UNPRICED = "cost_unpriced"  # item do custo sem cotação: o custo ficou menor do que é
-    WIDE_RANGE = REASON_WIDE_RANGE  # cotação com faixa acima de ±15%
-    DISMISSED = "dismissed"  # aviso descartado pelo usuário ("não conta")
+    UNPRICED = REASON_UNPRICED  # Item with no quote stays out of the sum instead of counting as 0.
+    UNNAMED_UNIQUE = "unnamed_unique"  # Unconfirmed unique stays out of the sum until the player chooses its name.
+    COST_UNPRICED = "cost_unpriced"  # A cost item has no quote, so the cost is understated.
+    WIDE_RANGE = REASON_WIDE_RANGE  # Quote with a range wider than ±15%.
+    DISMISSED = "dismissed"  # Notice dismissed by the player ("does not count").
 
 
-_UNKNOWN = {Reason.UNKNOWN_CELLS, Reason.NO_BASE, Reason.CONSUMPTION_PENDING, Reason.MOSTLY_UNPRICED, Reason.UNREADABLE}
+_UNKNOWN = {Reason.UNKNOWN_CELLS, Reason.NO_BASE, Reason.TOOLTIP_PARTIAL, Reason.CONSUMPTION_PENDING,
+            Reason.MOSTLY_UNPRICED, Reason.UNREADABLE}
 
 
 def item_firmness(item: dict) -> Reason | None:
-    """None se o preço do item é firme; senão o motivo."""
-    if "reason" in item:  # linha de `Payloads.items`: o motivo já veio do que foi gravado com a pilha
+    """None if the item price is firm, otherwise the reason."""
+    if "reason" in item:  # `Payloads.items` row. The reason already came from the data saved with the stack.
         return Reason(item["reason"]) if item["reason"] else None
     if not item.get("unit"):
         return Reason.UNPRICED
@@ -67,16 +69,16 @@ def item_firmness(item: dict) -> Reason | None:
 
 
 def _unpriced(item: dict) -> bool:
-    """Nada da linha tem cotação (cotação 0 gravada é preço). Linha sem `reason` é de antes da procedência: 0 é falta."""
+    """No part of the row has a quote (a stored quote of 0 is a price). A row without `reason` predates provenance, so 0 means missing."""
     return item.get("unit") is None if "reason" in item else not item.get("unit")
 
 
 def mostly_unpriced(items: list[dict]) -> bool:
-    """Falta preço em mais da metade do loot? A regra única da G3 (`UNPRICED_SHARE`)."""
+    """Does more than half the loot have no price? The single G3 rule (`UNPRICED_SHARE`)."""
     lines = missing = 0
     for item in items:
         if not item.get("quantity", 1):
-            continue  # linha sem nenhuma unidade não é loot
+            continue  # A row with no units is not loot.
         if item.get("id") == UNIDENTIFIED_UNIQUE_KEY:
             pieces = int(item.get("quantity") or 1)
             lines, missing = lines + pieces, missing + pieces
@@ -86,21 +88,22 @@ def mostly_unpriced(items: list[dict]) -> bool:
 
 
 def map_confidence(loot: Inventory, **marks) -> dict:
-    """`confidence` de um loot que não passou pelo `Payloads` (linha do banco, mapa do tracker): a mesma conta, com o
-    que foi gravado com cada pilha."""
+    """`confidence` for loot that did not go through `Payloads` (database row, map from the tracker). The same calculation
+    uses the data saved with each stack."""
     return confidence([{"id": key, "quantity": stack.quantity, **describe(stack)} for key, stack in loot.items()], **marks)
 
 
 def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: int = 0,
                dismissed: int = 0, manual_base: bool = False, league_unconfirmed: bool = False,
-               cost_unpriced: int = 0, damaged: bool = False, consumption_pending: bool = False) -> dict:
-    """`items`: linhas de `Payloads.items` (valor usado em `total`). Contagens por mapa."""
+               cost_unpriced: int = 0, damaged: bool = False, consumption_pending: bool = False,
+               tooltip_partial: int = 0) -> dict:
+    """`items`: rows from `Payloads.items` (value used in `total`). Counts per map."""
     counts: dict[Reason, int] = {}
     total = firm = 0.0
     for item in items:
         value = float(item.get("total") or 0.0)
         total += value
-        if item.get("id") == UNIDENTIFIED_UNIQUE_KEY:  # conta por peça, separado do "sem cotação"
+        if item.get("id") == UNIDENTIFIED_UNIQUE_KEY:  # Count each piece separately from items without quotes.
             counts[Reason.UNNAMED_UNIQUE] = counts.get(Reason.UNNAMED_UNIQUE, 0) + int(item.get("quantity") or 1)
             continue
         reason = item_firmness(item)
@@ -108,7 +111,8 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
             firm += value
         else:
             counts[reason] = counts.get(reason, 0) + 1
-    for reason, count in ((Reason.UNKNOWN_CELLS, pending), (Reason.NO_BASE, missing),
+    for reason, count in ((Reason.UNKNOWN_CELLS, pending), (Reason.NO_BASE, max(0, missing - tooltip_partial)),
+                          (Reason.TOOLTIP_PARTIAL, tooltip_partial),
                           (Reason.CONSUMPTION_PENDING, int(consumption_pending)),
                           (Reason.STALE_BASE, stale), (Reason.DAMAGED, int(damaged)), (Reason.DISMISSED, dismissed),
                           (Reason.MOSTLY_UNPRICED, int(mostly_unpriced(items))),
@@ -128,9 +132,9 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
 
 
 def combine(parts: list[dict], unreadable: int = 0, lost_cells: int = 0) -> dict:
-    """Confiança de vários mapas juntos (sessão ou período): soma valores e motivos. `unreadable`: mapas do conjunto
-    que não dá para somar; `lost_cells`: células a conferir do conjunto cujo mapa não se lê. Com algum, falta valor no
-    total, e o nível é "?" (a mesma regra da tela)."""
+    """Confidence for multiple maps together (session or period): sums values and reasons. `unreadable` counts maps in the set
+    that cannot be summed. `lost_cells` counts cells to check in the set whose map cannot be read. If either is present, the
+    total is missing value and the level is "?" (same rule as the UI)."""
     lost = ((Reason.UNREADABLE, unreadable), (Reason.UNKNOWN_CELLS, lost_cells))
     counts: dict[str, int] = {reason.value: count for reason, count in lost if count}
     total = firm = 0.0

@@ -3,16 +3,16 @@ import { computed } from 'vue';
 import { captureView } from '../capture.js';
 import { t } from '../i18n/index.js';
 
-// Estado da captura: base lida, lendo a volta, resultado, base antiga, falha (motivo + o que
-// fazer) ou volta pendente. Fundo próprio, para ler sobre qualquer jogo; não pega foco.
-// Variantes:
-// - line: overlay estendido e compacto (texto + ação, até 2 linhas nos avisos);
-// - compact: barra mínima (texto curto; nos avisos, a ação no lugar do motivo);
-// - chip: cabeçalho da dashboard, só nos tons calmos (base, lendo, volta lida);
-// - banner: faixa da dashboard, só nos avisos (falha, pendência, base antiga), texto inteiro.
+// Capture state: baseline read, reading on return, result, stale baseline, failure (reason + what
+// to do), or pending return. It has its own background so it can be read over any game, and takes no focus.
+// Variants:
+// - line: extended and compact overlay (text + action, up to 2 lines for warnings);
+// - compact: minimal bar (short text, with the action in place of the reason for warnings);
+// - chip: dashboard header, only for quiet states (baseline, reading, return read);
+// - banner: dashboard strip, only for warnings (failure, pending return, stale baseline), with full text.
 const props = defineProps({
   capture: { type: Object, default: null },
-  // O mapa atual usou base velha (o aviso de base antiga entra no indicador).
+  // The current map used a stale baseline (the stale baseline warning goes in the indicator).
   stale: Boolean,
   inventoryFull: Boolean,
   entries: { type: Number, default: 0 },
@@ -48,7 +48,7 @@ const BANNER = { warn: 'bg-amber-500/10 ring-amber-400/30 text-amber-100', bad: 
 const tone = computed(() => TONES[view.value?.tone] || TONES.quiet);
 const text = computed(() => (props.variant === 'compact' || props.variant === 'chip' ? view.value.short : view.value.text));
 const action = computed(() => (['line', 'banner'].includes(props.variant) ? view.value.action : null));
-// Falha e pendência são avisos (leitor de tela anuncia já); o resto é status discreto.
+// Failure and pending return are warnings (announced immediately by the screen reader). The rest use quiet status updates.
 const live = computed(() => (loud.value ? 'assertive' : 'polite'));
 </script>
 
@@ -72,7 +72,7 @@ const live = computed(() => (loud.value ? 'assertive' : 'polite'));
     :aria-live="live"
   >
     <span :class="['w-1.5 h-1.5 rounded-full shrink-0', action ? 'self-start mt-[0.45em]' : '', tone.dot]" aria-hidden="true"></span>
-    <!-- Avisos quebram em até 2 linhas (a ação não pode sumir); o resto fica numa. -->
+    <!-- Warnings wrap to at most 2 lines (the action must stay visible). The rest fit on one. -->
     <span :class="['min-w-0 font-medium', tone.text, action ? 'line-clamp-2' : 'truncate']" aria-hidden="true">
       {{ text
       }}<template v-if="action">

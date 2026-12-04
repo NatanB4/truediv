@@ -3,11 +3,11 @@ import { clock } from '../format.js';
 
 import { isSingular, t } from '../i18n/index.js';
 
-// Caixa de avisos da sessão e saúde da captura (W1). O balão do Breu some em segundos;
-// aqui o aviso fica até ser resolvido ou dispensado, com o botão que resolve.
+// Session notices and capture health box (W1). Breu's bubble disappears in seconds.
+// Here the notice stays until resolved or dismissed, with a button to resolve it.
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { BellIcon, XMarkIcon } from '@heroicons/vue/24/outline';
-import { REASONS } from '../capture.js';
+import { captureView, hasTooltipReason, REASONS } from '../capture.js';
 import { useDialog } from './dialog.js';
 import { ENGINE_WAIT } from '../engineTexts.js';
 
@@ -15,7 +15,7 @@ const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   // state.notices: { open, items: [{ id, at, phase, reason, action, run, count }] }
   notices: { type: Object, default: null },
-  // Resposta do capture_health: { session, week } (ou null até chegar).
+  // capture_health response: { session, week } (or null until it arrives).
   health: { type: Object, default: null },
   sessionId: { type: Number, default: null },
   buttonClass: { type: [String, Array], default: '' },
@@ -38,7 +38,7 @@ async function toggle() {
   emit('request-health');
   markSeen();
   await nextTick();
-  heading.value?.focus(); // o teclado entra no painel; ao fechar, volta para o sino
+  heading.value?.focus(); // Keyboard focus moves into the panel and returns to the bell when it closes.
 }
 function close() {
   if (!open.value) return;
@@ -50,7 +50,7 @@ function markSeen() {
   seen.value = { ...seen.value, [props.sessionId]: latest };
   localStorage.setItem(SEEN_KEY, JSON.stringify(seen.value));
 }
-// Com o painel aberto, avisos novos já entram como vistos.
+// With the panel open, new notices come in already marked as seen.
 watch(items, () => open.value && markSeen());
 useDialog(panel, { close, modal: () => false, returnTo: () => button.value });
 function onOutside(event) {
@@ -61,11 +61,17 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside, true)
 
 const what = (code) => REASONS[code]?.[0] || code;
 const todo = (code) => REASONS[code]?.[1] || t('dashboard.noticesButton.openInventoryHideout');
+const tooltipView = (item) =>
+  hasTooltipReason(item) && (item.phase === 'base' || item.reason === 'tooltip_partial')
+    ? captureView({ ...item, return_pending: item.action === 'wait' })
+    : null;
 function title(item) {
   if (item.phase === 'cells')
     return `${item.count} ${isSingular(item.count) ? t('dashboard.noticesButton.unreadItem') : t('dashboard.noticesButton.unreadItems')}`;
   const tries = item.attempts > 1 ? ' ' + t('dashboard.noticesButton.attempts', { count: item.attempts }) : '';
   if (item.phase === 'failed') return t('dashboard.noticesButton.returnCaptured', { value1: what(item.reason), tries });
+  const tooltip = tooltipView(item);
+  if (tooltip) return tooltip.short;
   if (item.phase === 'base') return t('dashboard.noticesButton.mapLootExcluded', { value1: what(item.reason) });
   return item.run
     ? t('dashboard.noticesButton.returnCapturePending', { value1: what(item.reason) })
@@ -80,6 +86,8 @@ const ACTIONS = {
   },
 };
 function hint(item) {
+  const tooltip = tooltipView(item);
+  if (tooltip) return tooltip.detail;
   if (item.action === 'wait') return t('dashboard.noticesButton.clearsNextCompleteCapture', { value1: todo(item.reason) });
   if (item.action === 'after_map') return t('dashboard.noticesButton.chooseMapSBaselineHereOnce');
   if (item.phase === 'cells') return t('dashboard.noticesButton.identifyItemEachCropCorrectMap');
@@ -95,7 +103,7 @@ const healthLine = (summary, label) =>
   summary?.returns
     ? t('dashboard.noticesButton.returnsFullyCaptured', { label, clean: summary.clean, returns: summary.returns, value4: pct(summary) })
     : t('dashboard.noticesButton.returnsYet', { label });
-// Card some quando a semana está em dia (≥ 98% com voltas suficientes); só a frase curta fica.
+// The card disappears when the week is healthy (≥ 98% with enough returns). Only the short sentence remains.
 const healthy = computed(() => props.health?.week?.healthy);
 const reasons = computed(() => (props.health?.session?.returns ? props.health.session.reasons : props.health?.week?.reasons) || []);
 </script>

@@ -1,4 +1,4 @@
-"""F11: o recorte de único e de monetário extra rotulado é enviado, com o id no formato que o servidor aceita."""
+"""F11: the labeled unique and extra monetary crops are sent with IDs in the server's accepted format."""
 
 import json
 
@@ -10,7 +10,7 @@ from truediv import label_bridge, label_format
 from truediv.label_bridge import sample, wire_id
 from truediv.label_intake import LabelIntake
 
-# Como as chaves saem do leitor e como o servidor conhece o item (id do feed e nome).
+# How keys come from the reader and how the server knows the item (feed ID and name).
 ITEMS = {"divine": ("exchange:divine", "Divine Orb"), "unique:Lioneye's Glare": ("unique:4711", "Lioneye's Glare"),
          "unique:Atziri's Step": ("unique:atziris-step-slink-boots", "Atziri's Step"),
          "tablet:Breach Precursor Tablet": ("tablet:99", "Breach Precursor Tablet"),
@@ -28,7 +28,7 @@ def crop(tmp_path):
 @pytest.mark.parametrize("key", ITEMS)
 def test_every_kind_of_labelled_item_fits_the_contract_and_the_server_knows_it(tmp_path, crop, key):
     found = sample(crop, key, 1, "2026-11-28T10:00:00+00:00", 262)
-    assert found is not None and label_format.SLUG.match(found.item_id)  # antes: None, sem aviso nenhum
+    assert found is not None and label_format.SLUG.match(found.item_id)  # previously: None, with no warning
     (tmp_path / "catalog.json").write_text(
         json.dumps({"items": {item: {"name": name} for item, name in ITEMS.values()}}), encoding="utf-8")
     intake = LabelIntake(tmp_path, "sal")

@@ -1,10 +1,10 @@
-"""Regra única dos números (L4) e relógio da sessão (L5), em `truediv/coverage.py`.
+"""One rule for the numbers (L4) and the session clock (L5), in `truediv/coverage.py`.
 
-- L4: o acumulado ao vivo, o recibo, a tabela e as estatísticas contam os mesmos mapas. Os totais
-  somam tudo com a contagem por estado; as taxas, o melhor mapa e as comparações usam só os mapas
-  confirmados. "Zero confirmado", "aguardando" e "lucro parcial" são estados diferentes.
-- L5: o tempo com o motor fechado não entra no Div/h de uma sessão continuada, e o acumulado ao
-  vivo e o recibo usam a mesma janela.
+- L4: the live total, receipt, table, and stats count the same maps. Totals add everything with a count by
+  status. Rates, best map, and comparisons use only confirmed maps. "Confirmed zero", "waiting", and
+  "partial profit" are distinct states.
+- L5: time with the engine closed is excluded from Div/h for a resumed session, and the live total and
+  receipt use the same window.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -45,8 +45,8 @@ def leave(tracker, minute):
 
 
 def one_map(tracker, minute, seed, *, minutes=10, gain=6, read=True):
-    """Base lida no Hideout, `minutes` de mapa e a volta com `gain` divine a mais.
-    `read=False`: a volta falhou e não dá mais para comprovar (a próxima leitura é só a base)."""
+    """Baseline read in the Hideout, `minutes` in the map, and a return with `gain` extra divine.
+    `read=False`: the return failed and can no longer be verified (the next read is only the baseline)."""
     have = tracker.last_inventory["divine"].quantity if tracker.last_inventory else 0
     tracker.snapshot(divine(have), at(minute))
     enter(tracker, minute, seed)
@@ -62,21 +62,45 @@ def counts(stats):
     return tuple(stats["coverage"][state] for state in COUNTS)
 
 
-# L4: taxas só com mapas confirmados; totais com a cobertura à vista
+@pytest.mark.parametrize("missing", [1, 2])
+def test_tooltip_partial_confidence_survives_reopening_the_session(tmp_path, missing):
+    from truediv.engine_quality import QualityMixin
+    from truediv.sessions import SessionStore
+    from truediv.store import RunStore
+
+    path = tmp_path / "runs.db"
+    store = RunStore(path)
+    session = SessionStore(store).create("Test", T0)
+    run = Run(1, "MapPit", 1, T0, at(5), entries=missing, loot=divine(3), missing_segments=missing,
+              league="test", league_confirmed=True)
+    run.tooltip_partial_segments = 1
+    store.save(run, session)
+    store.close()
+    store = RunStore(path)
+    payloads = Payloads(FakeCatalog())
+    loaded = SessionStore(store).runs(session)[0]
+    expected = ([{"code": "no_base", "count": 1}] if missing == 2 else []) + [{"code": "tooltip_partial", "count": 1}]
+    for payload in (payloads.run(loaded, 0, False), payloads.record(store.history()[0])):
+        seal = QualityMixin._confidence(QualityMixin(), payload, manual=set(), counts={})
+        assert seal["reasons"] == expected and seal["level"] == "unknown"
+    store.close()
+
+
+# L4: rates only for confirmed maps, totals with coverage visible
 def three_maps_with_an_unread_return():
     tracker = RunTracker()
-    one_map(tracker, 0, 1)  # +6 em 10 min
-    one_map(tracker, 20, 2, read=False)  # 10 min de mapa cuja volta não foi lida
-    one_map(tracker, 40, 3)  # +6 em 10 min
+    one_map(tracker, 0, 1)  # +6 in 10 min
+    one_map(tracker, 20, 2, read=False)  # 10 min in a map whose return went unread
+    one_map(tracker, 40, 3)  # +6 in 10 min
     return tracker
 
 
 def test_unread_return_does_not_drag_the_session_rates_down():
     tracker = three_maps_with_an_unread_return()
     stats = tracker.session_stats(at(60))
-    assert stats["loot_divine"] == 12 and stats["map_seconds"] == 30 * 60 and stats["runs"] == 3  # totais: todos
-    assert stats["rate_map"] == pytest.approx(36.0)  # 12 div em 20 min dos 2 confirmados (era 24)
-    assert stats["rate_real"] == pytest.approx(18.0)  # as janelas dos 2 confirmados: 20 + 20 min (era 12)
+    assert stats["loot_divine"] == 12 and stats["map_seconds"] == 30 * 60 and stats["runs"] == 3  # totals: all maps
+    assert stats["rate_map"] == pytest.approx(36.0)  # 12 div in 20 min across the 2 confirmed maps (was 24)
+    assert stats["rate_real"] == pytest.approx(18.0)  # the windows for the 2 confirmed maps: 20 + 20 min (was 12)
     live = session_stats(tracker, at(60), False)
     assert live["div_per_hour_map"] == pytest.approx(36.0) and live["div_per_hour_real"] == pytest.approx(18.0)
     assert counts(stats) == (0, 1, 2)
@@ -84,18 +108,18 @@ def test_unread_return_does_not_drag_the_session_rates_down():
 
 def test_map_in_progress_waits_and_does_not_move_the_rates():
     tracker = RunTracker(lambda: RunCost("profile", [CostLine("Waystone", 1, 1.0)], "T15", 1))
-    one_map(tracker, 0, 1, gain=7)  # lucro 6 em 10 min
+    one_map(tracker, 0, 1, gain=7)  # 6 profit in 10 min
     before = tracker.session_stats(at(15))
     tracker.snapshot(divine(7), at(19))
-    enter(tracker, 20, 2)  # no mapa, com o custo de entrada já cobrado
+    enter(tracker, 20, 2)  # in the map, with the entry cost already charged
     stats = tracker.session_stats(at(29))
-    assert stats["loot_divine"] == 5  # o total já desconta o custo do mapa em andamento
-    assert stats["rate_map"] == before["rate_map"] == pytest.approx(36.0)  # era 15,8 e caindo
+    assert stats["loot_divine"] == 5  # the total already deducts the in-progress map's cost
+    assert stats["rate_map"] == before["rate_map"] == pytest.approx(36.0)  # was 15.8 and falling
     assert counts(stats) == (1, 0, 1)
-    leave(tracker, 30)  # voltou: até a leitura, o mapa segue aguardando
+    leave(tracker, 30)  # returned: the map keeps waiting until the read
     tracker.return_failed(at(30), "grid_timeout")
     assert counts(tracker.session_stats(at(31))) == (1, 0, 1)
-    tracker.snapshot(divine(7), at(32))  # volta lida sem drops: zero confirmado, com o custo
+    tracker.snapshot(divine(7), at(32))  # return read without drops: confirmed zero, with cost
     stats = tracker.session_stats(at(32))
     assert counts(stats) == (0, 0, 2)
     assert stats["rate_map"] == pytest.approx(5 / (20 / 60))
@@ -110,20 +134,20 @@ def test_run_payload_tells_waiting_from_zero_confirmed_and_partial():
 
     tracker.snapshot(divine(3), at(0))
     enter(tracker, 0, 1)
-    assert state() == "waiting"  # no mapa
+    assert state() == "waiting"  # in the map
     leave(tracker, 10)
     tracker.return_failed(at(10), "grid_timeout")
-    assert state() == "waiting"  # voltou e a leitura está pendente
+    assert state() == "waiting"  # returned and the read is pending
     tracker.snapshot(divine(3), at(11))
     run = tracker.runs[-1]
-    assert state() == "confirmed" and run.loot == {} and run is tracker.current  # zero confirmado, mapa ainda aberto
-    enter(tracker, 12, 1)  # reentrada no mesmo mapa
+    assert state() == "confirmed" and run.loot == {} and run is tracker.current  # confirmed zero, map still open
+    enter(tracker, 12, 1)  # re-entry into the same map
     leave(tracker, 20)
     tracker.return_failed(at(20), "no_icons")
     tracker.inventory_moved()
-    tracker.snapshot(divine(9), at(21))  # a leitura tardia não prova a volta
+    tracker.snapshot(divine(9), at(21))  # the late read does not verify the return
     assert state() == "partial" and run.missing_segments == 1
-    enter(tracker, 30, 2)  # outro mapa: o anterior fecha parcial
+    enter(tracker, 30, 2)  # another map: the previous one closes as partial
     assert payloads.run(run, 0.0, False)["state"] == "partial" and state() == "waiting"
 
 
@@ -135,23 +159,23 @@ def test_stored_map_left_open_is_partial_and_closed_complete_is_confirmed(tmp_pa
     payloads = Payloads(FakeCatalog())
     closed = Run(1, "MapPit", 1, at(0), at(10), map_seconds=300, loot=divine(1))
     unread = Run(2, "MapPit", 2, at(10), at(20), map_seconds=300, loot=divine(1), missing_segments=1)
-    orphan = Run(3, "MapPit", 3, at(20), None, map_seconds=300, loot=divine(1))  # o motor caiu com ele aberto
+    orphan = Run(3, "MapPit", 3, at(20), None, map_seconds=300, loot=divine(1))  # the engine crashed with it open
     for run in (closed, unread, orphan):
         engine.store.save(run, engine.session_id)
     states = [payloads.record(record)["state"] for record in reversed(engine.store.history())]
     assert states == ["confirmed", "partial", "partial"]
     figures = coverage.stored_figures(engine.store.db, engine.session_id)[engine.session_id]
     assert [row.state for row in figures] == [RunState.CONFIRMED, RunState.PARTIAL, RunState.PARTIAL]
-    # As estatísticas por mapa contam exatamente os confirmados e fechados.
+    # Per-map stats count exactly the confirmed and closed maps.
     assert [record["level"] for record in engine.store.stats_records(engine.session_id)] == ["firm", "unknown", "unknown"]
     assert aggregate(_rows(engine.store, None, engine.session_id))[0]["runs"] == 1
 
 
-# L4: as superfícies concordam
+# L4: the displays agree
 def test_live_session_history_and_receipt_agree_on_states_and_numbers(tmp_path):
     engine = ReceiptEngine(tmp_path)
     engine.tracker = three_maps_with_an_unread_return()
-    enter(engine.tracker, 60, 4)  # um quarto mapa em andamento
+    enter(engine.tracker, 60, 4)  # a fourth map in progress
     for run in engine.tracker.runs:
         engine.store.save(run, engine.session_id)
     now = datetime.now().astimezone()
@@ -174,22 +198,22 @@ def test_receipt_best_map_and_rates_ignore_a_partial_map(tmp_path):
     session = engine.session_id
     engine.store.save(Run(1, "MapPit", 1, at(0), at(10), map_seconds=600, loot=divine(2)), session)
     engine.store.save(Run(2, "MapIceCave", 2, at(10), at(20), entries=2, map_seconds=600, loot=divine(9),
-                          missing_segments=1), session)  # uma das duas entradas não foi lida
-    engine.send(cmd="session_new")  # fecha a sessão: o recibo dela vem do banco
+                          missing_segments=1), session)  # one of the two entries went unread
+    engine.send(cmd="session_new")  # close the session: its receipt comes from the database
     receipt = next(m for m in engine.emitted if m.get("type") == "session_receipt")
-    assert receipt["maps"] == 2 and receipt["profit_divine"] == 11  # o total soma o que foi contado
+    assert receipt["maps"] == 2 and receipt["profit_divine"] == 11  # the total sums what was counted
     assert receipt["best_map"]["name"] == "Pit", "o melhor mapa sai dos confirmados"
-    assert receipt["rate_map"] == pytest.approx(12.0)  # 2 div em 10 min do mapa confirmado (era 33)
+    assert receipt["rate_map"] == pytest.approx(12.0)  # 2 div in 10 min in the confirmed map (was 33)
     assert receipt["rate_real"] == pytest.approx(12.0) and receipt["session_seconds"] == 20 * 60
     assert receipt["coverage"] == {"waiting": 0, "partial": 1, "confirmed": 1, "counted": 1, "left_out": 1}
 
 
 def test_receipt_compares_rates_of_previous_sessions_by_the_same_rule(tmp_path):
     engine = ReceiptEngine(tmp_path)
-    for index in range(3):  # 3 sessões anteriores: 6 div/h confirmados e um mapa parcial de 1 h com 30 div
+    for index in range(3):  # 3 prior sessions: 6 confirmed div/h and a 1 h partial map with 30 div
         session = engine.session_id
         start = at(index * 600)
-        # data fixa: sem isso a sessão nasce com o relógio real e passa a ser "posterior" à atual (at(3000))
+        # fixed date: otherwise the session starts on the real clock and is "later" than the current one (at(3000))
         engine.store.db.execute("UPDATE sessions SET started_at = ? WHERE id = ?", (start.isoformat(), session))
         engine.store.save(Run(1, "MapPit", 10 * index + 1, start, start + timedelta(hours=1), map_seconds=3600,
                               loot=divine(6)), session)
@@ -202,29 +226,29 @@ def test_receipt_compares_rates_of_previous_sessions_by_the_same_rule(tmp_path):
     engine.emitted.clear()
     engine.send(cmd="session_new")
     compare = next(m for m in engine.emitted if m.get("type") == "session_receipt")["compare"]
-    assert compare["enough"] and compare["rate_p50"] == pytest.approx(6.0)  # era 18: (6 + 30) div em 2 h
+    assert compare["enough"] and compare["rate_p50"] == pytest.approx(6.0)  # was 18: (6 + 30) div in 2 h
     assert compare["rate_better_than"] == 100
 
 
-# L5: tempo com o motor fechado
+# L5: time with the engine closed
 def test_time_with_the_engine_closed_stays_out_of_the_resumed_session(tmp_path):
     first = FakeEngine(tmp_path)
     first.store.set_setting("session_on_open", "continue")
-    one_map(first.tracker, 0, 1, minutes=30)  # 6 div em 30 min de mapa
-    first.tracker.close_session(at(40))  # o jogador fecha o app 10 min depois da volta
+    one_map(first.tracker, 0, 1, minutes=30)  # 6 div in 30 min in the map
+    first.tracker.close_session(at(40))  # the player closes the app 10 min after returning
     first._persist()
     stats = first.tracker.session_stats(at(40))
     assert stats["session_seconds"] == 40 * 60 and stats["rate_real"] == pytest.approx(9.0)
     first.store.close()
 
-    engine = FakeEngine(tmp_path)  # no dia seguinte: a mesma sessão, continuada
+    engine = FakeEngine(tmp_path)  # next day: resume the same session
     assert len(engine.tracker.runs) == 1
     next_day = engine.tracker.session_stats(at(24 * 60))
     assert next_day["session_seconds"] == 40 * 60, "20 h com o motor fechado não são tempo de sessão"
     assert next_day["rate_real"] == pytest.approx(9.0)
     paused = session_stats(engine.tracker, at(24 * 60), True)
-    assert paused["seconds"] == 30 * 60 and paused["div_per_hour_real"] == pytest.approx(12.0)  # sem os 10 min de Hideout
-    one_map(engine.tracker, 24 * 60 + 5, 2, minutes=30)  # volta a jogar: +6 em 30 min
+    assert paused["seconds"] == 30 * 60 and paused["div_per_hour_real"] == pytest.approx(12.0)  # without the 10 min in the Hideout
+    one_map(engine.tracker, 24 * 60 + 5, 2, minutes=30)  # resumes playing: +6 in 30 min
     stats = engine.tracker.session_stats(at(24 * 60 + 35))
     assert stats["session_seconds"] == (40 + 30) * 60
     assert stats["rate_real"] == pytest.approx(12 / (70 / 60))
@@ -235,12 +259,12 @@ def test_receipt_of_a_resumed_session_uses_the_map_windows_not_the_calendar(tmp_
     session = engine.session_id
     engine.store.db.execute("UPDATE sessions SET started_at = ? WHERE id = ?", (at(-30).isoformat(), session))
     engine.store.save(Run(1, "MapPit", 1, at(0), at(40), map_seconds=1800, loot=divine(6), hideout_seconds=600), session)
-    engine.store.save(Run(2, "MapPit", 2, at(1445), at(1475), map_seconds=1800, loot=divine(6)), session)  # dia seguinte
-    engine.send(cmd="session_new")  # a sessão fecha agora, mais de um dia depois do primeiro mapa
+    engine.store.save(Run(2, "MapPit", 2, at(1445), at(1475), map_seconds=1800, loot=divine(6)), session)  # next day
+    engine.send(cmd="session_new")  # the session closes now, more than one day after the first map
     receipt = next(m for m in engine.emitted if m.get("type") == "session_receipt")
     assert receipt["session_seconds"] == 70 * 60, "janela = 40 min + 30 min de mapas, não o intervalo do calendário"
     assert receipt["rate_real"] == pytest.approx(12 / (70 / 60))
-    engine.store.set_setting("pause_hideout", "1")  # a pausa do Hideout vale no recibo como no acumulado
+    engine.store.set_setting("pause_hideout", "1")  # the Hideout pause counts in the receipt as it does in the running total
     engine.send(cmd="session_receipt", session=session)
     assert engine.emitted[-1]["rate_real"] == pytest.approx(12 / (60 / 60))
 
@@ -249,16 +273,16 @@ def test_window_never_goes_negative_when_the_clock_goes_back():
     from truediv import coverage
     from truediv.coverage import RunState
 
-    # Banco real de 26/11: uma sessão "terminou" antes de começar (o relógio do Windows voltou 1 h).
+    # Real database from 26/11: a session "ended" before it started (the Windows clock moved back 1 h).
     figures = coverage.Figures(RunState.CONFIRMED, 3.0, 0.0, 600.0, coverage.window_seconds(at(60), at(0), 600.0))
     assert figures.window_seconds == 600.0 and coverage.totals([figures])["rate_real"] == pytest.approx(18.0)
 
 
 def _crashed_engine_with_an_open_map(tmp_path, started, *, read=True, open_mode=None, other_session=False):
-    """O `Engine` de verdade joga um mapa (10 min) e o processo morre sem fechar a sessão. `read`: a
-    volta foi lida (6 divine); sem ela, a entrada fica esperando a volta. `open_mode`: a escolha
-    gravada para a próxima abertura do app. `other_session`: a sessão ativa já é outra, sem a do
-    mapa ter sido encerrada (o estado de um banco de antes de a abertura assentar a sessão anterior)."""
+    """The real `Engine` runs a map (10 min), and the process dies without closing the session. `read`:
+    the return was read (6 divine). Without it, the entry waits for the return. `open_mode`: the saved
+    choice for the next app opening. `other_session`: a different session is already active and the
+    map's session was left open (database state from before startup settled the previous session)."""
     from test_late_read import HIDEOUT as HOME, open_engine
 
     engine = open_engine(tmp_path)
@@ -283,7 +307,7 @@ def _crashed_engine_with_an_open_map(tmp_path, started, *, read=True, open_mode=
 def test_map_left_open_by_a_crash_is_closed_at_the_last_seen_instant_when_reopened_later(tmp_path):
     from test_late_read import IN_HIDEOUT, IN_MAP, open_engine
 
-    yesterday = datetime.now().astimezone() - timedelta(days=1)  # mais de 30 min sem o motor
+    yesterday = datetime.now().astimezone() - timedelta(days=1)  # more than 30 min without the engine
     back = _crashed_engine_with_an_open_map(tmp_path, yesterday)
     engine = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)
     run = engine.tracker.runs[-1]
@@ -298,17 +322,17 @@ def test_map_left_open_by_a_quick_restart_stays_open_for_a_reentry(tmp_path):
     from test_late_read import IN_HIDEOUT, IN_MAP, open_engine
 
     now = datetime.now().astimezone()
-    _crashed_engine_with_an_open_map(tmp_path, now - timedelta(minutes=20))  # o motor caiu e voltou no meio do jogo
+    _crashed_engine_with_an_open_map(tmp_path, now - timedelta(minutes=20))  # the engine crashed and restarted mid-game
     engine = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)
     run = engine.tracker.current
     assert run is not None and run.ended_at is None and run.missing_segments == 0
-    engine.tracker.feed(AreaGenerated(now, "MapPit", 240446755))  # reentra no mesmo mapa: a mesma run, sem outro custo
+    engine.tracker.feed(AreaGenerated(now, "MapPit", 240446755))  # re-enter the same map: the same run, with no further cost
     engine.tracker.feed(AreaLoaded(now, "MapPit", 240446755))
     assert len(engine.tracker.runs) == 1 and run.entries == 2
     engine.store.close()
 
 
-# L5 (A1): a sessão que vira a ativa pela lista, ou que a abertura do app encerra, com um mapa aberto
+# L5 (A1): the session activated via the list or closed by app startup, with a map open
 OTHER_MAP = ['Generating level 79 area "MapIceCave" with seed 555', "[SCENE] Set Source [Ice Cave]",
              "[LOADING SCREEN] (Ice Cave) Duration = 4.5 seconds"]
 
@@ -328,14 +352,14 @@ def test_old_session_activated_from_the_list_closes_its_open_map_at_the_last_see
     yesterday = datetime.now().astimezone() - timedelta(days=1)
     back = _crashed_engine_with_an_open_map(tmp_path, yesterday, other_session=True)
     engine = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)
-    assert engine.session_id == 2 and _stored_run(engine)[0] is None  # a sessão antiga ficou com o mapa aberto
+    assert engine.session_id == 2 and _stored_run(engine)[0] is None  # the old session was left with the map open
     _activate(engine, 1)
     run = engine.tracker.runs[-1]
     assert run.ended_at == back and engine.tracker.current is None and run.missing_segments == 0
     stats = engine.tracker.session_stats(datetime.now().astimezone())
     assert stats["session_seconds"] == 10 * 60, "a noite com o motor fechado não é tempo da sessão retomada"
     assert stats["rate_real"] == pytest.approx(36.0)
-    _activate(engine, 2)  # sair da sessão antiga não carimba o fim do mapa com a hora de agora
+    _activate(engine, 2)  # leaving the old session does not stamp the end of the map with the current time
     assert _stored_run(engine) == (back.isoformat(), 1, 0)
     engine.store.close()
 
@@ -346,7 +370,7 @@ def test_old_session_activated_from_the_list_marks_its_unread_entry_once(tmp_pat
     yesterday = datetime.now().astimezone() - timedelta(days=1)
     back = _crashed_engine_with_an_open_map(tmp_path, yesterday, read=False, other_session=True)
     engine = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)
-    for _ in range(2):  # ativar de novo não marca outra vez
+    for _ in range(2):  # activating it again does not mark it again
         _activate(engine, 1)
         run = engine.tracker.runs[-1]
         assert (run.missing_segments, run.loot, run.ended_at) == (1, {}, back), "sem prova fica não lida, não zero em silêncio"
@@ -363,15 +387,15 @@ def test_app_opened_in_always_new_mode_settles_the_map_the_previous_session_left
 
     yesterday = datetime.now().astimezone() - timedelta(days=1)
     back = _crashed_engine_with_an_open_map(tmp_path, yesterday, read=read, open_mode="new")
-    engine = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)  # começa uma sessão nova sozinho
+    engine = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)  # starts a new session automatically
     assert engine.session_id == 2 and engine.tracker.runs == []
     assert _stored_run(engine) == (back.isoformat(), 1, marked), "a sessão anterior fecha com o mapa assentado"
     engine.store.close()
 
 
 def test_app_opened_in_always_new_mode_inside_the_map_still_settles_the_previous_session(tmp_path):
-    """O motor reabre com o jogador ainda dentro do mapa e começa uma sessão nova: a sessão anterior
-    fecha, então a entrada em andamento dela fica marcada e o mapa não fica aberto para sempre."""
+    """The engine reopens while the player is still in the map and starts a new session. The old session
+    closes, so its entry in progress is marked and the map cannot stay open forever."""
     from test_late_read import IN_MAP, open_engine
 
     recent = datetime.now().astimezone() - timedelta(minutes=5)
@@ -383,8 +407,8 @@ def test_app_opened_in_always_new_mode_inside_the_map_still_settles_the_previous
 
 
 def test_recent_open_map_is_closed_when_the_player_is_already_inside_another_map(tmp_path):
-    """Dentro do prazo em que o mapa continuaria aberto para uma reentrada, mas o jogador está em
-    outro mapa: o mapa antigo fecha, e o tracker não passa a tratar o mapa atual como ele."""
+    """Still within the window for re-entering an open map, but the player is in a different map. The old
+    map closes, and the tracker does not treat the current map as the old one."""
     from test_late_read import IN_HIDEOUT, open_engine
 
     recent = datetime.now().astimezone() - timedelta(minutes=20)
@@ -396,9 +420,9 @@ def test_recent_open_map_is_closed_when_the_player_is_already_inside_another_map
     engine.store.close()
 
 
-# L4 (M3): a confiança segue o estado do mapa
+# L4 (M3): confidence follows map status
 def _engine_with_a_read_map_and_one_in_progress(tmp_path):
-    """Mapa 1 lido (6 divine) e mapa 2 em andamento, no `Engine` de verdade; devolve também as mensagens."""
+    """Map 1 read (6 divine) and map 2 in progress in the real `Engine`. Also return the messages."""
     from test_late_read import HIDEOUT as HOME, open_engine
 
     engine, messages = open_engine(tmp_path), []
@@ -438,24 +462,24 @@ def test_waiting_map_is_never_firm_in_the_csv_or_in_the_confidence_counts(tmp_pa
     engine, messages, start = _engine_with_a_read_map_and_one_in_progress(tmp_path)
     tracker = engine.tracker
 
-    for run in tracker.runs:  # sem dúvida nenhuma: com liga confirmada, o que espera a volta seria firme
+    for run in tracker.runs:  # no uncertainty: with the league confirmed, the map awaiting the return would be firm
         run.league, run.league_confirmed = "Runes of Aldur", True
     engine._persist()
 
-    def counted(confidence):  # mapas que entram na conta de firmes e incertos
+    def counted(confidence):  # maps included in the count of firm and uncertain maps
         return sum(confidence["maps"].values())
 
     read_map, waiting_map = _csv_confidence(engine, messages)
-    # O mapa lido tem o selo dele; o que está em andamento saía com o mesmo selo, como um zero confirmado.
+    # The read map has its badge; the in-progress map used to get the same badge, as if it were a confirmed zero.
     assert read_map == "firme" and waiting_map == "aguardando a volta"
     assert counted(_ask(engine, messages, "session_receipt", "session_receipt")["confidence"]) == 1
     assert counted(engine._runs_confidence(tracker.runs)) == 1
     back = start + timedelta(minutes=20)
     tracker.feed(AreaGenerated(back, HOME, 1))
     tracker.feed(AreaLoaded(back, HOME, 1))
-    assert _csv_confidence(engine, messages)[1] == "aguardando a volta"  # voltou; a leitura ainda não veio
+    assert _csv_confidence(engine, messages)[1] == "aguardando a volta"  # returned; the read has not come in yet
     read_id = engine.quality.add_read(back, "volta", engine.session_id, divine(6))
-    tracker.snapshot(divine(6), back, ref=read_id)  # volta lida sem drops: zero confirmado
+    tracker.snapshot(divine(6), back, ref=read_id)  # return read without drops: confirmed zero
     engine._after_read(read_id)
     engine._persist()
     assert _csv_confidence(engine, messages) == [read_map, read_map]
@@ -477,8 +501,8 @@ def test_session_with_only_a_waiting_map_has_no_confidence_yet(tmp_path):
 @pytest.mark.parametrize("mark,level", [({}, None), ({"league_confirmed": False}, "approx"), ({"missing_segments": 1}, "unknown"),
                                         ({"stale_baseline_entries": [1]}, "approx")], ids=["firme", "liga", "reentrada", "base velha"])
 def test_waiting_map_is_out_of_the_firm_count_only(tmp_path, mark, level):
-    """O mapa que espera a volta não é firme ainda; a dúvida dele conta, porque o loot já lido está no total. O overlay (selo
-    da sessão) e o recibo dizem o mesmo. Com a volta lida ele conta como os outros."""
+    """The map awaiting a return is still uncertain. Its uncertainty counts because its loot already read is in the total.
+    The overlay (session badge) and receipt agree. Once its return is read, it counts like the others."""
     from test_late_read import HIDEOUT as HOME
 
     engine, messages, start = _engine_with_a_read_map_and_one_in_progress(tmp_path)
@@ -528,7 +552,7 @@ def test_map_left_open_outside_the_tracker_is_partial_and_never_firm(tmp_path):
     from test_late_read import open_engine
 
     engine = open_engine(tmp_path)
-    orphan = Run(1, "MapPit", 3, at(0), None, map_seconds=300, loot=divine(1))  # ficou aberto em outra sessão
+    orphan = Run(1, "MapPit", 3, at(0), None, map_seconds=300, loot=divine(1))  # left open in another session
     engine.store.save(orphan, engine.sessions.create("Antiga", at(0)))
     record = engine._history_runs(None, None)[0]
     assert (record["state"], record["incomplete"], record["confidence"]["level"]) == ("partial", False, "unknown")
@@ -536,8 +560,8 @@ def test_map_left_open_outside_the_tracker_is_partial_and_never_firm(tmp_path):
 
 
 def test_demo_links_the_return_read_without_saving_the_map_in_progress(tmp_path):
-    """No demo as sessões simuladas são fatias do histórico gravado: o mapa em andamento não pode
-    virar mais uma linha dele (deslocaria todas as sessões), mas a leitura da volta fica ligada."""
+    """In demo mode, simulated sessions are slices of saved history. The map in progress cannot become
+    another row in it (that would shift every session), but the return read stays linked."""
     from truediv.demo_quality import DemoQuality
     from truediv.store import RunStore
 
@@ -553,21 +577,21 @@ def test_demo_links_the_return_read_without_saving_the_map_in_progress(tmp_path)
     store.close()
 
 
-# B3: o loading de volta para o mesmo mapa já é a entrada em andamento
+# B3: loading back into the same map is already the entry in progress
 def test_loading_back_into_the_same_map_already_counts_as_waiting():
     tracker = RunTracker()
     tracker.snapshot(divine(3), at(0))
     enter(tracker, 0, 1)
     leave(tracker, 10)
     tracker.snapshot(divine(3), at(10))
-    assert not tracker.waiting  # zero confirmado no Hideout
-    tracker.feed(AreaGenerated(at(12), "MapPit", 1))  # loading da reentrada: o estado não pisca
+    assert not tracker.waiting  # confirmed zero in the Hideout
+    tracker.feed(AreaGenerated(at(12), "MapPit", 1))  # loading during re-entry: the status does not flicker
     assert tracker.waiting
     tracker.feed(AreaLoaded(at(12), "MapPit", 1))
     assert tracker.waiting and tracker.runs[-1].entries == 2
     leave(tracker, 20)
     tracker.snapshot(divine(3), at(20))
-    tracker.feed(AreaGenerated(at(22), "MapPit", 2))  # loading de outro mapa: o mapa atual segue confirmado até fechar
+    tracker.feed(AreaGenerated(at(22), "MapPit", 2))  # loading another map: the current map stays confirmed until it closes
     assert not tracker.waiting
-    tracker.feed(AreaGenerated(at(23), HIDEOUT, 1))  # desistiu no loading e voltou: nada em andamento
+    tracker.feed(AreaGenerated(at(23), HIDEOUT, 1))  # canceled during loading and returned: nothing in progress
     assert not tracker.waiting

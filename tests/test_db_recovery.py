@@ -1,5 +1,5 @@
-"""Banco que não abre (F6): o motor sai sem laço com a mensagem do que fazer, e os comandos de recuperação
-restauram a cópia ou começam um banco novo, sem nunca apagar o banco velho."""
+"""Database that will not open (F6): the engine exits without looping and says what to do. Recovery commands restore
+the backup or start a new database, without ever deleting the old one."""
 
 from datetime import datetime
 import json
@@ -18,7 +18,7 @@ NOW = datetime(2026, 11, 28, 10, 0, 0)
 
 
 def _good_db_with_backup(tmp_path: Path) -> tuple[Path, Path]:
-    """Banco com uma sessão e uma cópia diária dele em backups/."""
+    """Database with one session and a daily backup of it in backups/."""
     db = tmp_path / "data" / "truediv.db"
     store = RunStore(db)
     store.set_setting("marca", "da-copia")
@@ -28,7 +28,7 @@ def _good_db_with_backup(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _corrupt(db: Path) -> bytes:
-    """Corrompe de verdade: cabeçalho do SQLite trocado por lixo (o arquivo continua do mesmo tamanho)."""
+    """Really corrupt it: replace the SQLite header with garbage (the file remains the same size)."""
     raw = bytearray(db.read_bytes())
     raw[:100] = b"\xde\xad\xbe\xef" * 25
     db.write_bytes(bytes(raw))
@@ -36,7 +36,7 @@ def _corrupt(db: Path) -> bytes:
 
 
 def _newer(db: Path) -> None:
-    """Banco de um app mais novo: esquema SCHEMA_VERSION + 1 (um v6 num código v5)."""
+    """Database from a newer app: schema SCHEMA_VERSION + 1 (a v6 database in v5 code)."""
     con = sqlite3.connect(db)
     con.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
     con.commit()
@@ -101,7 +101,7 @@ def test_engine_exits_without_a_loop_and_tells_the_player_what_to_do(tmp_path, m
     db, _ = _good_db_with_backup(tmp_path)
     _corrupt(db) if damage == "corrupt" else _newer(db)
     code, lines = _run_engine_main(tmp_path, db, monkeypatch, capsys)
-    assert code == db_recovery.DB_PROBLEM_EXIT  # o Electron não reinicia com este código
+    assert code == db_recovery.DB_PROBLEM_EXIT  # Electron does not restart for this code
     problem = next(line for line in lines if line["type"] == "db_problem")
     assert problem["kind"] == damage and "restore" in problem["message"]
 
@@ -112,10 +112,10 @@ def test_restore_puts_the_latest_copy_back_and_keeps_the_corrupted_db(tmp_path):
     result = db_recovery.restore(db, now=NOW)
     assert result["restored"] == copy.name and result["previous_state"] == "corrupt"
     aside = db_backup.folder_for(db) / result["saved"]
-    assert aside.read_bytes() == broken  # o corrompido ficou guardado, byte a byte
+    assert aside.read_bytes() == broken  # the corrupt database was preserved byte for byte
     assert "set_aside-corrupt" in aside.name
     assert _setting(db, "marca") == "da-copia"
-    db_backup.rotate(db_backup.folder_for(db), NOW)  # a rotação das cópias nunca apaga o banco guardado
+    db_backup.rotate(db_backup.folder_for(db), NOW)  # backup rotation never deletes the database set aside
     assert aside.exists()
 
 
@@ -165,7 +165,7 @@ def test_new_db_keeps_the_old_one_aside_and_the_engine_creates_a_fresh_one(tmp_p
     aside = db_backup.folder_for(db) / result["saved"]
     assert aside.read_bytes() == broken and aside.with_name(aside.name + "-wal").read_bytes() == b"wal"
     assert not db.exists() and not wal.exists()
-    assert _setting(db, "marca") is None  # banco novo, vazio
+    assert _setting(db, "marca") is None  # new, empty database
 
 
 def test_commands_refuse_while_the_engine_is_open_and_print_json(tmp_path, monkeypatch, capsys):
@@ -184,7 +184,7 @@ def test_commands_refuse_while_the_engine_is_open_and_print_json(tmp_path, monke
 
 
 def _lock_exclusively(db: Path) -> sqlite3.Connection:
-    """Outro processo (OneDrive, antivírus, outro motor) segurando o banco com BEGIN EXCLUSIVE."""
+    """Another process (OneDrive, antivirus, or another engine) holding the database with BEGIN EXCLUSIVE."""
     holder = sqlite3.connect(db, timeout=0, isolation_level=None)
     holder.execute("BEGIN EXCLUSIVE")
     return holder
@@ -197,7 +197,7 @@ def test_locked_healthy_db_is_unknown_not_corrupt_and_nothing_is_moved(tmp_path)
     try:
         found = db_recovery.diagnose(db)
         assert found["state"] == "unknown" and found["error"] == "SQLITE_BUSY"
-        assert db_recovery.problem(db) is None  # sem db_problem: o motor segue o caminho normal e reinicia
+        assert db_recovery.problem(db) is None  # no db_problem: the engine follows its normal path and restarts
         with pytest.raises(db_backup.BackupError, match="ocupado"):
             db_recovery.restore(db, now=NOW)
         with pytest.raises(db_backup.BackupError, match="ocupado"):
@@ -211,8 +211,8 @@ def test_locked_healthy_db_is_unknown_not_corrupt_and_nothing_is_moved(tmp_path)
 
 
 def test_engine_with_a_locked_db_waits_and_never_calls_it_a_db_problem(tmp_path, monkeypatch, capsys):
-    """Antes, o motor saía com erro e o Electron desistia na quinta vez, mandando reinstalar. Agora espera; aqui o
-    stdin já está fechado, então ele sai limpo enquanto espera (test_engine_start.py tem a espera inteira)."""
+    """Previously the engine exited with an error and Electron gave up after the fifth try, telling the user to reinstall.
+    It now waits. Here stdin is already closed, so it exits cleanly while waiting (test_engine_start.py covers the full wait)."""
     db, _ = _good_db_with_backup(tmp_path)
     holder = _lock_exclusively(db)
     try:
@@ -246,7 +246,7 @@ def test_set_aside_that_fails_midway_puts_everything_back(tmp_path, monkeypatch)
     with pytest.raises(PermissionError):
         db_recovery.set_aside(db, "corrupt", NOW)
     assert db.read_bytes() == broken
-    assert all(path.read_bytes() == data for path, data in sides.items())  # os de lado voltaram
+    assert all(path.read_bytes() == data for path, data in sides.items())  # the sidecar files were restored
     assert not list(db_backup.folder_for(db).glob("*set_aside*"))
 
 
@@ -262,7 +262,7 @@ def test_failed_restore_returns_the_db_and_its_side_files(tmp_path, monkeypatch)
     with pytest.raises(db_backup.BackupError):
         db_recovery.restore(db, now=NOW)
     assert db.read_bytes() == broken
-    # O -wal volta igual; o -shm (índice em memória compartilhada) o próprio SQLite reescreve ao abrir: só volta.
+    # The -wal is restored unchanged. SQLite rewrites the -shm (shared-memory index) on opening, so just restore it.
     assert db.with_name(db.name + "-wal").read_bytes() == b"wal"
     assert all(path.exists() for path in sides)
     assert not list(db_backup.folder_for(db).glob("*set_aside*"))

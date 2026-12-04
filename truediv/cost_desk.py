@@ -1,4 +1,4 @@
-"""Comandos de custo vindos da interface: perfis, perfil ativo, custo por run e usos dos tablets."""
+"""Cost commands from the UI: profiles, active profile, cost per run, and tablet uses."""
 
 import json
 
@@ -26,7 +26,7 @@ def suggested_cost(consumed: Inventory, catalog: Catalog) -> RunCost:
 
 
 def _profile_id(value) -> int:
-    """Id da estratégia: inteiro de verdade e positivo (`true` e `1.5` viravam o id 1)."""
+    """Strategy ID: an actual positive integer (`true` and `1.5` used to become ID 1)."""
     found = strict_id(value)
     if found is None:
         raise InvalidProfile(message_text("engine.cost.profile_invalid"))
@@ -37,9 +37,9 @@ class CostDesk:
     def __init__(self, store: RunStore, catalog: Catalog) -> None:
         self.store = store
         self.catalog = catalog
-        # Cotação do cache dos tablets e waystones (o motor liga ao leitor integrado quando ele existe).
+        # Quotes from the tablet and waystone cache (the engine hooks this up to the integrated reader when present).
         self.extra_price: ExtraPrice = lambda key: None
-        # Comando que desfaz o último "tablet novo" (vai no aviso com "Desfazer"); o motor consome.
+        # Command to undo the last "new tablet" (included in the notice with "Undo"). The engine consumes it.
         self.undo: dict | None = None
 
     def active_id(self) -> int | None:
@@ -51,22 +51,22 @@ class CostDesk:
         return next((p for p in self.store.profiles() if p["id"] == active), None)
 
     def active_cost(self) -> RunCost | None:
-        """Preço do perfil ativo agora, sem gastar uso de tablet."""
+        """Current cost of the active profile, without consuming a tablet use."""
         profile = self.active_profile()
         return price_profile(profile, self.catalog, self.extra_price) if profile else None
 
     def entry_cost(self) -> RunCost | None:
-        """Custo congelado na entrada de um mapa novo: gasta um uso de cada tablet do perfil ativo.
+        """Cost frozen on entering a new map. Consumes one use of each tablet in the active profile.
 
-        Passado o último uso, o mapa seguinte começa um tablet novo (uso 1). Reentrar no mesmo
-        mapa não chama isto (o RunTracker só precifica mapa novo)."""
+        After the last use, the next map begins a new tablet (use 1). Reentering the same
+        map does not call this (RunTracker only prices new maps)."""
         profile = self.active_profile()
         if not profile:
             return None
         uses = self._tablet_uses()
         spent = {}
         for component in profile["components"]:
-            if component.get("kind") == "tablet" and not component.get("invalid"):  # inválido: sem cotação, sem uso
+            if component.get("kind") == "tablet" and not component.get("invalid"):  # Invalid: no quote, no use.
                 key = tablet_key(profile["id"], component)
                 used = uses.get(key, 0) + 1
                 spent[key] = uses[key] = 1 if used > whole_uses(component) else used
@@ -82,7 +82,7 @@ class CostDesk:
         return {str(k): int(v) for k, v in data.items() if isinstance(v, int) and v >= 0} if isinstance(data, dict) else {}
 
     def profiles(self) -> list[dict]:
-        """Perfis com o custo de agora e, em cada tablet, quantos usos o tablet atual já gastou."""
+        """Profiles with their current costs and, for each tablet, how many uses it has spent."""
         uses = self._tablet_uses()
         out = []
         for profile in self.store.profiles():
@@ -90,13 +90,13 @@ class CostDesk:
                           if c.get("kind") == "tablet" and not c.get("invalid") else c
                           for c in profile["components"]]
             priced = price_profile(profile, self.catalog, self.extra_price)
-            # `cost_unpriced`: itens da estratégia sem cotação agora, fora de `cost` (não custam 0).
+            # `cost_unpriced`: strategy items with no current quote, excluded from `cost` instead of costing 0.
             out.append({**profile, "components": components, "cost": priced.total, "cost_unpriced": priced.unpriced})
         return out
 
     def handle(self, command: str, message: dict, tracker: RunTracker) -> MessageText | None:
-        """Executa o comando e devolve a mensagem para o usuário (ou None). Excluir uma estratégia exige `confirm: true`
-        no próprio pedido: o diálogo da tela não basta, uma chamada direta o pularia."""
+        """Runs the command and returns the user message (or None). Deleting a strategy requires `confirm: true`
+        on the request itself, since a direct call would bypass the UI dialog."""
         if command == "profile_delete" and message.get("confirm") is not True:
             raise InvalidProfile(message_text("engine.cost.delete_confirm"))
         if command == "profile_save":
@@ -122,14 +122,14 @@ class CostDesk:
         return None
 
     def _existing(self, value) -> int:
-        """Id de uma estratégia gravada; id que não existe é "não encontrado", nunca "salvo" ou "removido"."""
+        """ID of a saved strategy. A nonexistent ID always gets "not found", never "saved" or "removed"."""
         profile_id = _profile_id(value)
         if not any(p["id"] == profile_id for p in self.store.profiles()):
             raise InvalidProfile(message_text("engine.cost.profile_missing"))
         return profile_id
 
     def _tablet_count(self, command: str, message: dict) -> MessageText:
-        """`tablet_new` zera a contagem do tablet (com desfazer); `tablet_restore` volta ao valor anterior."""
+        """`tablet_new` resets the tablet count (with undo). `tablet_restore` restores its previous value."""
         profile_id = _profile_id(message.get("id"))
         profile = next((p for p in self.store.profiles() if p["id"] == profile_id), None)
         tablets = {tablet_key(profile_id, c): c for c in (profile or {}).get("components", [])
@@ -181,7 +181,7 @@ class CostDesk:
             before, run.cost = run.cost, cost
             try:
                 self.store.save(run)
-            except BaseException:  # não gravou: a tela diz que nada mudou, e a próxima gravação não leva a troca
+            except BaseException:  # The save failed. The UI says nothing changed, and the next save will not include the change.
                 run.cost = before
                 raise
             tracker.version += 1

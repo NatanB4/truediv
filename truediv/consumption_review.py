@@ -1,4 +1,4 @@
-"""Quantidades do inventário que faltaram no cálculo do consumo na entrada."""
+"""Inventory quantities missing from the entry consumption calculation."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -21,8 +21,8 @@ class QuantityReview:
     key: str
     name: str
     side: Side
-    peer: Stack | None  # outra leitura: None se ela também precisa de rótulo
-    read: Stack  # subtotal já lido deste lado, sem as pilhas pendentes
+    peer: Stack | None  # The other reading. None if it also needs a label.
+    read: Stack  # Subtotal already read on this side, excluding pending stacks.
     ref: object | None
     cell: tuple[int, int] | None
 
@@ -52,7 +52,7 @@ def reviews(before: Inventory, after: Inventory, before_pending: dict[str, str],
 
 
 def difference(key: str, rows: list[tuple[str, Stack | None]]) -> Inventory:
-    """As mesmas diferenças que o tracker usa. Sem duas quantidades, o item continua fora da conta."""
+    """The same differences the tracker uses. Without both quantities, the item remains excluded."""
     sides: dict[Side, Stack] = {}
     for raw, label in rows:
         side, peer, read = read_evidence(raw)

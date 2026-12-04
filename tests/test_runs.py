@@ -26,7 +26,7 @@ def test_same_seed_is_reentry_and_new_seed_is_new_run():
     go(t, "MapIceCave", 7, 0, 2)
     go(t, *HIDEOUT, 62, 64)
     assert t.snapshot(inv(chaos=14)) == {"chaos": Stack(4, 0.1)}
-    assert t.snapshot(inv()) is None  # guardou tudo no baú antes de voltar
+    assert t.snapshot(inv()) is None  # put everything in the stash before returning
     go(t, "MapIceCave", 7, 100, 102)
     assert len(t.runs) == 1 and t.current.entries == 2
     t.feed(Death(at(120), "victoriasecrets"))
@@ -54,7 +54,7 @@ def test_hideout_snapshots_only_move_baseline():
     go(t, "MapPit", 9, 0, 2)
     go(t, *HIDEOUT, 30, 32)
     t.snapshot(inv(chaos=8))
-    t.snapshot(inv(chaos=8, exalted=2))  # usuário mexeu no inventário no Hideout
+    t.snapshot(inv(chaos=8, exalted=2))  # user changed inventory in the Hideout
     assert t.current.loot == {"chaos": Stack(3, 0.1)}
 
 
@@ -92,8 +92,8 @@ def test_hideout_read_between_entries_keeps_baseline_fresh():
     t.snapshot(inv(chaos=5), at(-10))
     go(t, "MapPit", 9, 0, 2)
     go(t, *HIDEOUT, 30, 32)
-    t.snapshot(inv(chaos=8), at(33))  # captura da volta
-    t.snapshot(inv(chaos=8, exalted=2), at(40))  # usuário mexeu e o app releu
+    t.snapshot(inv(chaos=8), at(33))  # return capture
+    t.snapshot(inv(chaos=8, exalted=2), at(40))  # user changed inventory and the app reread it
     go(t, "MapPit", 9, 50, 52)
     assert t.baseline_fresh and t.baseline_at == at(40)
     go(t, *HIDEOUT, 80, 82)
@@ -107,7 +107,7 @@ def test_complete_return_capture_is_a_fresh_base_for_the_next_entry():
     t.snapshot(inv(chaos=5))
     go(t, "MapPit", 9, 0, 2)
     go(t, *HIDEOUT, 30, 32)
-    t.snapshot(inv(chaos=8))  # só a captura da volta (completa)
+    t.snapshot(inv(chaos=8))  # only the return capture (complete)
     go(t, "MapPit", 9, 50, 52)
     assert t.baseline_fresh
     go(t, *HIDEOUT, 80, 82)
@@ -121,11 +121,11 @@ def test_baseline_older_than_previous_map_is_never_used():
     t = RunTracker()
     t.snapshot(inv(chaos=5))
     go(t, "MapPit", 9, 0, 2)
-    go(t, *HIDEOUT, 30, 32)  # captura da volta falhou: nenhuma leitura
+    go(t, *HIDEOUT, 30, 32)  # return capture failed: no read
     go(t, "MapIceCave", 7, 50, 52)
     assert not t.baseline_fresh and t.runs[0].missing_segments == 1
     go(t, *HIDEOUT, 80, 82)
-    assert t.snapshot(inv(chaos=50)) is None  # sem base: nada de diff contra a grade de antes do Pit
+    assert t.snapshot(inv(chaos=50)) is None  # no baseline: no diff against the grid from before the Pit
     assert t.current.loot == {} and t.current.missing_segments == 1
 
 
@@ -139,10 +139,10 @@ def test_failed_return_capture_marks_missing_segment_on_next_map_and_close():
     t = RunTracker()
     t.snapshot(inv(chaos=5))
     go(t, "MapPit", 9, 0, 2)
-    go(t, *HIDEOUT, 30, 32)  # captura da volta falhou: sem snapshot
+    go(t, *HIDEOUT, 30, 32)  # return capture failed: no snapshot
     go(t, "MapIceCave", 7, 50, 52)
     assert t.runs[0].missing_segments == 1
-    go(t, *HIDEOUT, 80, 82)  # outra volta sem captura antes de fechar a sessão
+    go(t, *HIDEOUT, 80, 82)  # another return without capture before closing the session
     t.close_session(at(100))
     assert t.runs[1].missing_segments == 1
 

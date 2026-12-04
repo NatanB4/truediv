@@ -1,4 +1,4 @@
-"""Pastas temporárias do modo demo: as de um demo morto saem, as de um processo vivo nunca."""
+"""Demo mode temporary folders: remove those of a dead demo, never those of a live process."""
 
 import os
 from pathlib import Path
@@ -15,11 +15,11 @@ from truediv.demo_folder import DATABASE, GRACE_SECONDS, LOCK, DemoFolder, _sign
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = pytest.mark.skipif(sys.platform != "win32", reason="saber se um arquivo está aberto só no Windows")
-LATER = time.time() + GRACE_SECONDS + 3600  # todas as pastas do teste já são velhas
+LATER = time.time() + GRACE_SECONDS + 3600  # all folders in the test are already old
 
 
 def old_demo(base, tail, *kinds):
-    """As pastas que um demo das versões antigas deixava (sem a trava)."""
+    """The folders older demo versions left behind (without the lock)."""
     made = []
     for kind in kinds or ("", "live-", "log-", "cells-"):
         folder = base / f"truediv-demo-{kind}{tail}"
@@ -34,8 +34,8 @@ def old_demo(base, tail, *kinds):
 
 
 def gone(base, path):
-    """A limpeza tira a pasta. O antivírus ainda pode estar com um arquivo do processo que acabou de morrer: tenta de
-    novo por alguns segundos, como a próxima abertura do demo faria."""
+    """Cleanup removes the folder. Antivirus may still hold a file from the process that just died. Retry
+    for a few seconds, as the next demo startup would."""
     deadline = time.monotonic() + 20
     while path.exists() and time.monotonic() < deadline:
         sweep(base, LATER)
@@ -71,10 +71,10 @@ sys.stdin.read()
         path = Path(child.stdout.readline().strip())
         for _ in range(3):
             assert sweep(tmp_path, LATER) == 0 and (path / LOCK).exists()
-            assert (path / "cells" / "1_2_3.png").read_bytes() == b"recorte do demo vivo"  # nem um arquivo solto
+            assert (path / "cells" / "1_2_3.png").read_bytes() == b"recorte do demo vivo"  # not even a stray file
         child.kill()
         child.wait(30)
-        assert path.exists()  # morto à força
+        assert path.exists()  # force-killed
         assert gone(tmp_path, path)
     finally:
         child.kill()
@@ -83,7 +83,7 @@ sys.stdin.read()
 
 def test_folder_of_this_very_process_is_never_removed(tmp_path):
     folder = DemoFolder(tmp_path)
-    if sys.platform == "win32":  # no Linux o flock é por arquivo aberto: o teste de cima cobre
+    if sys.platform == "win32":  # on Linux flock is per open file: the test above covers it
         assert sweep(tmp_path, LATER) == 0 and folder.path.exists()
     folder.close()
 
@@ -91,14 +91,14 @@ def test_folder_of_this_very_process_is_never_removed(tmp_path):
 def test_new_folder_has_time_to_take_its_lock(tmp_path):
     young = tmp_path / "truediv-demo-abcdefgh"
     young.mkdir()
-    (young / LOCK).write_bytes(_signature(young))  # ainda sem a trava na mão
+    (young / LOCK).write_bytes(_signature(young))  # not holding the lock yet
     assert sweep(tmp_path, young.stat().st_mtime + GRACE_SECONDS - 1) == 0 and young.exists()
     assert sweep(tmp_path, young.stat().st_mtime + GRACE_SECONDS + 1) == 1
 
 
 @pytest.mark.parametrize("kinds", [(), ("",), ("live-", "log-", "cells-")])
 def test_folders_of_the_old_versions_stay_because_nothing_proves_their_owner_is_dead(tmp_path, kinds):
-    """Um demo antigo vivo deixa `live-`, `log-` e `cells-` paradas, sem nenhum arquivo aberto: nome e idade não provam."""
+    """A live old demo leaves `live-`, `log-`, and `cells-` untouched, with no open files. Name and age prove nothing."""
     made = old_demo(tmp_path, "abcdefgh", *kinds)
     before = {path: sorted(p.name for p in path.rglob("*")) for path in made}
     assert sweep(tmp_path, LATER) == 0
@@ -113,7 +113,7 @@ CONTENTS = {"copy": {"truediv-20261127-213000-daily.db": b"banco real do jogador
 @pytest.mark.parametrize("lock", [None, b"", b"1", b"1 TrueDiv demo: truediv-demo-outra000\n", b"1 TrueDiv demo: truediv-demo-abcdefgh",
                                   b"1 TrueDiv demo: truediv-demo-abcdefgh\nmais"])
 def test_folder_without_the_signature_of_its_owner_is_never_removed(tmp_path, files, lock):
-    """Cópia de segurança, recortes ou log de verdade guardados numa pasta com o nome e os arquivos que o demo usa."""
+    """Real backup, crops, or log stored in a folder with the name and files the demo uses."""
     folder = tmp_path / "truediv-demo-abcdefgh"
     for name, data in {**files, **({LOCK: lock} if lock is not None else {})}.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
@@ -124,7 +124,7 @@ def test_folder_without_the_signature_of_its_owner_is_never_removed(tmp_path, fi
 
 def test_copy_of_a_demo_folder_kept_with_another_name_is_not_the_demo_one(tmp_path):
     folder = DemoFolder(tmp_path)
-    folder._stream.close()  # como se o dono tivesse morrido
+    folder._stream.close()  # as if the owner had died
     copy = tmp_path / "truediv-demo-guardada"[:21]
     assert copy.name != folder.path.name and len(copy.name) == len(folder.path.name)
     shutil.copytree(folder.path, copy)
@@ -134,7 +134,7 @@ def test_copy_of_a_demo_folder_kept_with_another_name_is_not_the_demo_one(tmp_pa
 
 @WINDOWS
 def test_free_lock_of_someone_else_and_taken_lock_of_the_owner(tmp_path):
-    """A assinatura certa com a trava presa é de um vivo; a trava livre sem a assinatura não é de ninguém."""
+    """The right signature with a held lock belongs to a live process. An unlocked folder without the signature has no owner."""
     alive, foreign = tmp_path / "truediv-demo-vivo0000", tmp_path / "truediv-demo-alheio00"
     for folder, content in ((alive, _signature(alive)), (foreign, b"1 qualquer outra coisa")):
         folder.mkdir()
@@ -164,7 +164,7 @@ def test_folder_with_another_name_is_not_ours(tmp_path, name):
 @pytest.mark.parametrize("extra", ["foto.png", "truediv.db", "notas.txt", "backups/meu.db", "live/filme.mp4", "demo.db.bak"])
 def test_folder_with_anything_the_demo_does_not_write_stays_whole(tmp_path, extra):
     folder = DemoFolder(tmp_path)
-    folder._stream.close()  # como se o dono tivesse morrido
+    folder._stream.close()  # as if the owner had died
     target = folder.path / extra
     target.parent.mkdir(exist_ok=True)
     target.write_bytes(b"coisa do jogador")
@@ -204,7 +204,7 @@ def test_file_in_the_place_of_a_folder_is_left_alone(tmp_path):
 
 
 def test_everything_the_demo_really_writes_is_recognised(tmp_path):
-    """O que o demo grava de verdade (banco, cópias, recortes, capturas e log) passa na lista: senão nada sairia."""
+    """The list accepts what the demo actually writes (database, backups, crops, captures, and log), or nothing would be removed."""
     from datetime import UTC, datetime, timedelta
 
     from truediv import db_backup

@@ -1,10 +1,10 @@
-"""A conferência retém a pilha com preço inválido. O histórico não pode somar esse preço."""
+"""Review retains the stack with an invalid price. History must not sum that price."""
 
 import pytest
 
 from history_world import World, freeze
 from test_bad_reads import played
-from test_engine_prices import build as synthetic_engine  # noqa: F401 - fixture do pytest
+from test_engine_prices import build as synthetic_engine  # noqa: F401 - pytest fixture
 from test_engine_prices import clock as clock
 from test_run_check import valid
 from test_run_damage import ask

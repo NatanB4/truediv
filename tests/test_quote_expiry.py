@@ -1,6 +1,7 @@
-"""Cotação vencida (frente 2 de 30/11): fora da soma, nunca 0 somado; a Divine vale 1 sempre; a taxa Ex/Div
-também vence; o estado diz quantas e desde quando. Relógio falso, catálogo sintético e um oráculo que refaz a
-conta a partir dos JSONs, com aritmética própria (segundos), sem usar nada do `quote_age`."""
+"""Expired quote (30/11 workstream 2): excluded from the sum, never added as 0. Divine always equals 1. The
+Ex/Div rate expires too, and state reports how many and since when. Fake clock, synthetic catalog, and an oracle
+that recalculates from JSON with its own arithmetic (seconds), without using `quote_age`.
+"""
 
 from datetime import UTC, datetime, timedelta
 import json
@@ -75,7 +76,7 @@ def books(catalog, payload=None, names=dict):
     return book, pricing
 
 
-# ---- +8 dias sem rede
+# ---- +8 days offline
 def test_eight_days_later_without_network_everything_but_the_divine_is_out_of_the_sum(tmp_path, clock):
     local = write(tmp_path, [row("divine", 1.0), row("exalted", 0.002), row("chaos", 0.13)])
     catalog = FeedCatalog(local)
@@ -83,18 +84,18 @@ def test_eight_days_later_without_network_everything_but_the_divine_is_out_of_th
     book, pricing = books(catalog, payload)
     bag = {"divine": Stack(3, 0.0), "chaos": Stack(100, 0.0), "exalted": Stack(40, 0.0)}
 
-    def read():  # como o leitor faz: o valor por unidade sai do catálogo
+    def read():  # as the reader does: per-unit value comes from the catalog
         return pricing.reprice({key: Stack(stack.quantity, catalog.get(key).value_divine) for key, stack in bag.items()})
 
     before = read()
     assert value_total(before) == pytest.approx(3 + 7.0 + 0.1) and catalog.snapshot().exalted_per_divine == 400.0
-    clock.forward(days=7)  # o último instante em que ainda vale
+    clock.forward(days=7)  # last instant at which it still applies
     assert value_total(read()) == pytest.approx(10.1)
-    clock.forward(seconds=1)  # o mesmo motor, sem reabrir nem trocar de snapshot
+    clock.forward(seconds=1)  # same engine, without reopening or changing snapshot
     after = read()
     assert value_total(after) == 3.0
     assert after["divine"].unpriced == 0 and after["divine"].lots[0].unit == 1.0
-    for key in ("chaos", "exalted"):  # sem cotação: lote sem unidade, e não um lote de 0
+    for key in ("chaos", "exalted"):  # unpriced: lot with no unit value, not a lot at 0
         assert after[key].lots == (Lot(bag[key].quantity, None, "none", None, None),)
         assert after[key].unpriced == bag[key].quantity and catalog.quote(key) == ItemQuote(None, "none")
     for expired in (catalog.snapshot(), local.snapshot()):
@@ -106,7 +107,7 @@ def test_eight_days_later_without_network_everything_but_the_divine_is_out_of_th
     assert state["expired_since"] == iso(T0 + timedelta(days=7)) and state["newest_at"] == iso(T0)
     assert (state["rate"], state["rate_at"], state["max_age_days"]) == ("expired", iso(T0), 7)
 
-    # A rede volta: as cotações novas valem na hora, sem reabrir.
+    # Network returns: new quotes apply immediately, without reopening.
     book.set_feed(fresh := feed([("exchange:chaos", 0.09, clock.at)], at=clock.at))
     catalog.apply(fresh)
     again = read()
@@ -125,8 +126,8 @@ def test_recorded_loot_keeps_the_frozen_value_when_everything_expires(tmp_path, 
     assert (dump_pairs(loot), dump_quotes(loot)) == stored and value_total(loot) == pytest.approx(2.7)
     late = {r["id"]: r for r in payloads.items(loot)}
     for key in ("chaos", "divine"):
-        assert {**late[key], "ninja_divine": None} == {**line[key], "ninja_divine": None}  # só o "agora" muda
-    assert (line["chaos"]["ninja_divine"], late["chaos"]["ninja_divine"]) == (0.07, None)  # o gravado não é "agora"
+        assert {**late[key], "ninja_divine": None} == {**line[key], "ninja_divine": None}  # only "now" changes
+    assert (line["chaos"]["ninja_divine"], late["chaos"]["ninja_divine"]) == (0.07, None)  # the saved value is not "now"
     assert late["divine"]["ninja_divine"] == 1.0
 
 
@@ -137,9 +138,9 @@ def test_divine_is_one_whatever_the_source_says(tmp_path, clock):
         assert LocalCatalog(tmp_path).get("divine").value_divine == 1.0
         catalog.apply(feed([("exchange:divine", 0.5, T0)]))
         assert catalog.get("divine").value_divine == 1.0 and catalog.quote("divine") == ItemQuote(1.0, "ninja", iso(T0))
-    other = FeedCatalog(LocalCatalog(tmp_path), OTHER)  # outra liga, sem cotação nenhuma
+    other = FeedCatalog(LocalCatalog(tmp_path), OTHER)  # another league with no quotes
     assert other.quote("divine") == ItemQuote(1.0, "manual") and other.get("divine").value_divine == 1.0
-    nothing = FeedCatalog(LocalCatalog(tmp_path), None)  # nenhuma liga em uso
+    nothing = FeedCatalog(LocalCatalog(tmp_path), None)  # no active league
     assert nothing.get("divine").value_divine == 1.0 and nothing.validity()["state"] == "no_league"
     clock.forward(days=400)
     assert catalog.quote("divine") == ItemQuote(1.0, "manual")
@@ -157,13 +158,13 @@ def test_costs_in_exalted_or_of_an_expired_item_stay_out_instead_of_costing_zero
     late = price_profile(profile, catalog)
     assert late.total == pytest.approx(2.5) and late.unpriced == 2
     assert [(line.unpriced, line.total) for line in late.lines] == [(True, 0.0), (False, 2.0), (True, 0.0), (False, 0.5)]
-    assert frozen.total == pytest.approx(3.14)  # o custo congelado na entrada não muda
+    assert frozen.total == pytest.approx(3.14)  # cost frozen at entry does not change
     rows = {r["id"]: r["value_divine"] for r in Payloads(catalog).catalog_items()}
-    assert rows == {"chaos": None, "divine": 1.0}  # o seletor mostra "sem cotação", não 0
+    assert rows == {"chaos": None, "divine": 1.0}  # the selector shows "sem cotação", not 0
 
 
 def test_strategy_item_that_left_the_catalog_is_unknown_cost_not_free(tmp_path, clock):
-    """Item renomeado na fonte: a linha sumia do custo calada e o lucro subia."""
+    """Item renamed at the source: the line silently disappeared from cost and profit rose."""
     catalog = FeedCatalog(write(tmp_path, [row("divine", 1.0)]))
     profile = {"id": 1, "name": "Farm", "components": [
         {"kind": "catalog", "item_id": "old-name", "quantity": 4}, {"kind": "catalog", "item_id": "divine", "quantity": 1}]}
@@ -171,14 +172,14 @@ def test_strategy_item_that_left_the_catalog_is_unknown_cost_not_free(tmp_path, 
     assert (cost.total, cost.unpriced, [line.label for line in cost.lines]) == (1.0, 1, ["old-name", "Divine"])
 
 
-# ---- O relógio do PC
+# ---- The PC clock
 def test_clock_behind_the_quotes_leaves_them_unverified_until_it_is_fixed(tmp_path, clock):
     catalog = FeedCatalog(write(tmp_path, [row("divine", 1.0), row("chaos", 0.13, T0 - timedelta(days=6))]))
     payload = feed([("exchange:chaos", 0.07, T0 - timedelta(days=5)), ("unique:a", 3.0, T0)])
     book, pricing = books(catalog, payload, lambda: {"unique:a": "Ring"})
-    clock.at = T0 - timedelta(hours=20)  # fuso errado, relógio algumas horas atrás: dá para conferir
+    clock.at = T0 - timedelta(hours=20)  # wrong time zone, clock a few hours behind: can still check
     assert catalog.quote("chaos").value == 0.07 and book.official("unique:Ring", 3.0) == 3.0
-    clock.at = T0 - timedelta(days=4)  # dias atrás: a de 5 dias antes do snapshot pareceria de 1 dia
+    clock.at = T0 - timedelta(days=4)  # days behind: the quote from 5 days before the snapshot would look 1 day old
     assert catalog.quote("chaos").value is None and catalog.snapshot().exalted_per_divine == 0.0
     assert book.official("unique:Ring", 3.0) == 0.0 and book.official("unique:Unknown", 9.0) == 0.0
     assert pricing.reprice({"chaos": Stack(5, 0.07)})["chaos"].unpriced == 5
@@ -190,7 +191,7 @@ def test_clock_behind_the_quotes_leaves_them_unverified_until_it_is_fixed(tmp_pa
 
 
 def test_quote_from_the_future_never_counts_and_does_not_hide_the_others(tmp_path, clock):
-    """Sem isto, uma cotação datada de 2099 nunca vencia."""
+    """Without this, a quote dated 2099 never expired."""
     future = T0 + timedelta(days=26_000)
     local = write(tmp_path, [row("chaos", 0.13, future), row("vaal", 0.2, T0)])
     assert local.price_at("chaos") is None and local.price_at("vaal") == iso(T0)
@@ -199,7 +200,7 @@ def test_quote_from_the_future_never_counts_and_does_not_hide_the_others(tmp_pat
     assert catalog.quote("chaos").value is None and catalog.quote("vaal").value == 0.3
     state = catalog.validity()
     assert (state["state"], state["valid"], state["unverified"]) == ("partial", 1, 1)
-    # Só o catálogo do disco no futuro: as datas dele não dizem nada, mas o feed continua valendo.
+    # Only the disk catalog is dated in the future: its dates mean nothing, but the feed stays valid.
     broken = FeedCatalog(write(tmp_path / "b", [row("chaos", 0.13), row("vaal", 0.2)], at=future))
     assert broken.quote("vaal").value is None and broken.validity()["state"] == "clock"
     assert LocalCatalog(tmp_path / "b").price_at("vaal") is None
@@ -220,7 +221,7 @@ def test_unreadable_date_is_no_quote_and_never_stops_the_engine(tmp_path, clock,
     assert undated.validity()["state"] == "missing"
 
 
-# ---- Catálogo e taxa estragados
+# ---- Corrupted catalog and rate
 @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, -0.5, True, "0.13", None, [1], 10**400, 100_001])
 def test_unusable_price_is_no_quote_and_never_reaches_a_sum(tmp_path, clock, value):
     local = write(tmp_path, [row("chaos", value), row("vaal", 0.2, value_exalted=value)])
@@ -237,7 +238,7 @@ def test_unusable_price_is_no_quote_and_never_reaches_a_sum(tmp_path, clock, val
 
 @pytest.mark.parametrize("rate", [0, 0.0, -5, math.nan, math.inf, True, "563", None, 1e-300, 1e300])
 def test_unusable_rate_converts_nothing(tmp_path, clock, rate):
-    """Divisão por taxa 0 ou não finita: o preço em exalted vira sem cotação, nunca inf, nan nem 0 calado."""
+    """Dividing by a zero or non-finite rate: mark the exalted price as unpriced, never inf, nan, or a silent 0."""
     catalog = FeedCatalog(write(tmp_path, [row("divine", 1.0)], rate=rate))
     profile = {"id": 1, "name": "Farm", "components": [
         {"kind": "manual", "label": "Waystone", "price": 60, "unit": "ex", "quantity": 1}]}
@@ -259,16 +260,16 @@ def test_partial_catalog_keeps_what_it_can_read(tmp_path, clock, caplog):
     (tmp_path / "catalog.json").write_text(json.dumps({"snapshot": None, "items": [row("chaos", 0.13)]}), encoding="utf-8")
     bare = LocalCatalog(tmp_path)
     assert bare.snapshot().league == "" and bare.snapshot().exalted_per_divine == 0.0
-    assert FeedCatalog(bare).quote("chaos").value is None  # sem liga, o preço não é de economia nenhuma
+    assert FeedCatalog(bare).quote("chaos").value is None  # no league: the price belongs to no economy
     for broken in ("[]", '{"snapshot": {}}', '{"items": {}}'):
         (tmp_path / "catalog.json").write_text(broken, encoding="utf-8")
-        with pytest.raises(ValueError):  # o motor mostra a mensagem de partida em vez de cair com KeyError
+        with pytest.raises(ValueError):  # the engine shows the startup message instead of crashing with KeyError
             LocalCatalog(tmp_path)
 
 
-# ---- Oráculo: catálogos, snapshots e relógios aleatórios
+# ---- Oracle: random catalogs, snapshots, and clocks
 def _seconds(value):
-    """Epoch de uma data ISO com fuso, ou None. Só o formato que o teste gera."""
+    """Epoch for a time-zoned ISO date or None. Only the format produced by the test."""
     if not isinstance(value, str) or not value.endswith("+00:00"):
         return None
     day, hour = value[:-6].split("T")
@@ -282,7 +283,7 @@ def _usable(value):
 
 
 def frozen(catalog_json, payload, league, opened):
-    """O valor que a leitura usa para desempatar, como sempre foi: decidido ao abrir e ao trocar de snapshot."""
+    """Value used by the reader to break ties, as always: decided on startup and on snapshot switch."""
     same, in_time = league == catalog_json["snapshot"]["league"], lambda at: at is not None and at >= opened - 7 * DAY
     out = {}
     for entry in catalog_json["items"]:
@@ -294,7 +295,7 @@ def frozen(catalog_json, payload, league, opened):
 
 
 def expected(catalog_json, payload, league, now):
-    """{item: valor para somar ou None} e a taxa, calculados direto dos JSONs."""
+    """{item: value to sum or None} and the rate, computed directly from JSON."""
     snapshot, same = catalog_json["snapshot"], league == catalog_json["snapshot"]["league"]
     feed_at = _seconds(payload["fetched_at"]) if payload else None
     blind = feed_at is not None and feed_at > now + DAY
@@ -348,7 +349,7 @@ def test_random_catalogs_feeds_and_clocks_match_an_independent_oracle(tmp_path, 
             payload["rate_fetched_at"] = iso(stamp - timedelta(seconds=rnd.randrange(int(10 * DAY))))
         _, pricing = books(catalog, payload)
         ties = frozen(catalog_json, payload, league, opened.timestamp())
-        for _ in range(4):  # o relógio anda para a frente e para trás com o mesmo motor aberto
+        for _ in range(4):  # time moves forward and backward with the same engine open
             clock.at = T0 + timedelta(seconds=rnd.randint(int(-12 * DAY), int(20 * DAY)))
             want, rate = expected(catalog_json, payload, league, clock.at.timestamp())
             assert {item: catalog.quote(item).value for item in ITEMS} == want, (case, clock.at)
@@ -364,8 +365,8 @@ def test_random_catalogs_feeds_and_clocks_match_an_independent_oracle(tmp_path, 
             state = catalog.validity()
             assert state["total"] == len(ITEMS) - 1 == sum(state[k] for k in ("valid", "expired", "missing", "unverified"))
             assert state["valid"] == sum(v is not None for i, v in want.items() if i != "divine")
-            assert {item: catalog.get(item).value_divine for item in ITEMS} == ties, (case, clock.at)  # não anda com o relógio
-    assert checked["priced"] > 3000 and checked["unpriced"] > 3000  # os dois lados foram exercitados
+            assert {item: catalog.get(item).value_divine for item in ITEMS} == ties, (case, clock.at)  # does not follow the clock
+    assert checked["priced"] > 3000 and checked["unpriced"] > 3000  # both sides were exercised
 
 
 def test_the_limits_of_the_clock_are_exact():
@@ -381,7 +382,7 @@ def test_the_limits_of_the_clock_are_exact():
 @pytest.mark.parametrize(("price", "unit", "unknown"), [(0, "div", True), (0, "ex", True), (0.3, "div", False), (150, "ex", False)])
 @pytest.mark.parametrize("kind", ["tablet", "manual"])
 def test_component_of_the_cache_without_quote_and_without_price_is_unknown_cost(tmp_path, clock, kind, price, unit, unknown):
-    """Tábua ligada à cotação do cache, com preço digitado 0: sem a cotação, o mapa custava 0 e o lucro saía firme."""
+    """Tablet linked to the cached quote, with entered price 0. Without the quote, the map cost 0 and profit came out firm."""
     catalog = FeedCatalog(write(tmp_path, [row("divine", 1.0)]))
     component = {"kind": kind, "label": "Abyss", "price": price, "unit": unit, "quantity": 1, "uses": 10,
                  "item_id": "tablet:Abyss Tablet Abyss Tablet Magic"}
@@ -389,10 +390,10 @@ def test_component_of_the_cache_without_quote_and_without_price_is_unknown_cost(
     uses = 10 if kind == "tablet" else 1
     [line] = price_profile(profile, catalog, lambda key: ("Abyss", 0.4)).lines
     assert (line.unit_divine, line.source, line.unpriced) == (pytest.approx(0.4 / uses), "cache", False)
-    for nothing in (lambda key: ("Abyss", 0.0), lambda key: None, None):  # vencida, fora do catálogo, sem leitor
+    for nothing in (lambda key: ("Abyss", 0.0), lambda key: None, None):  # expired, outside the catalog, no reader
         [line] = price_profile(profile, catalog, nothing).lines
         worth = 0.0 if unknown else price / (500.0 if unit == "ex" else 1) / uses
         assert (line.unpriced, line.unit_divine, line.source) == (unknown, pytest.approx(worth), "manual")
-    del component["item_id"]  # sem cotação para ligar, 0 digitado é grátis, por escolha do jogador
+    del component["item_id"]  # with no quote linked, entered 0 means free by the player's choice
     [line] = price_profile(profile, catalog).lines
     assert not line.unpriced

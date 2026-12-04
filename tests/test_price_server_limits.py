@@ -1,4 +1,4 @@
-"""Teto de pedido no servidor real (127.0.0.1, porta efêmera, soquete cru), comparado com o mesmo servidor sem o teto."""
+"""Request limit in the real server (127.0.0.1, ephemeral port, raw socket), compared with that server without the limit."""
 
 import base64
 import json
@@ -28,7 +28,7 @@ LABELS, VOTES = "/labels", "/community/v1/votes"
 
 
 def padded(body: dict, size: int) -> bytes:
-    """JSON válido com exatamente `size` bytes: espaço no fim não muda o conteúdo."""
+    """Valid JSON of exactly `size` bytes: trailing whitespace does not change content."""
     raw = json.dumps(body).encode()
     assert len(raw) <= size
     return raw.ljust(size)
@@ -52,7 +52,7 @@ class Server:
             self.calls.append(environ["PATH_INFO"])
             return app(environ, start_response)
 
-        # Um mapa de soquetes por servidor: no padrão (global do wasyncore) os dois laços dividiriam os soquetes.
+        # One socket map per server: with the default (wasyncore global), both loops would share sockets.
         self.http = create_server(counted, host="127.0.0.1", port=0, map={}, **options)
         self.thread = Thread(target=self.http.run, daemon=True)
         self.thread.start()
@@ -73,7 +73,7 @@ class Server:
 
 
 def read_all(sock) -> bytes:
-    """Até o servidor fechar. Os testes não deixam byte sem ler do outro lado: viraria RST e a resposta se perderia."""
+    """Until the server closes. Tests leave no unread bytes on the other side, which would cause RST and lose the response."""
     chunks = []
     while chunk := sock.recv(65536):
         chunks.append(chunk)
@@ -104,7 +104,7 @@ def chunked(path: str, body: bytes, size: int) -> bytes:
 
 @pytest.fixture
 def pair(tmp_path):
-    """(com o teto, sem o teto): o segundo tem as opções de antes do teto e serve de comparação."""
+    """(with limit, without limit): the second has pre-limit options and serves as the comparison."""
     servers = [Server(tmp_path / "new", SERVER_OPTIONS),
                Server(tmp_path / "old", {k: v for k, v in SERVER_OPTIONS.items() if k not in LIMITS})]
     yield servers
@@ -121,7 +121,7 @@ def server(tmp_path):
 
 @pytest.fixture
 def received(monkeypatch):
-    """Bytes que o servidor leu dos soquetes."""
+    """Bytes the server read from sockets."""
     total = SimpleNamespace(bytes=0)
     original = HTTPChannel.recv
 
@@ -207,13 +207,13 @@ def test_chunked_largest_legit_body_passes(pair, path, body, total, size):
 @pytest.mark.parametrize("length", [MAX_REQUEST_BODY, 2**30 - 1, 10**15])
 def test_declared_body_over_the_ceiling_is_refused_without_reading_it(server, received, path, length):
     request = head("POST", path, f"Content-Length: {length}")
-    assert status(server.send(request)) == 413  # só o cabeçalho foi mandado: nada do corpo foi esperado
+    assert status(server.send(request)) == 413  # only the header was sent: no body was awaited
     assert received.bytes == len(request)
     assert server.calls == []
 
 
 def test_chunked_over_the_ceiling_stops_at_the_ceiling(server, received):
-    """O corpo anunciado num bloco só é de 1 GiB; o servidor desiste ao cruzar o teto."""
+    """The advertised body in one chunk is 1 GiB. The server gives up on crossing the limit."""
     line = b"40000000\r\n"
     request = head("POST", LABELS, "Transfer-Encoding: chunked") + line
     assert status(server.send(request + b"x" * (MAX_REQUEST_BODY - len(line)))) == 413
@@ -232,7 +232,7 @@ def test_expect_continue_does_not_lift_the_ceiling(server, received):
     with server.connect() as sock:
         sock.sendall(request)
         first = sock.recv(65536)
-        if b" 413 " not in first:  # o waitress 3 pede o corpo antes de recusar: recebe só até o teto
+        if b" 413 " not in first:  # waitress 3 requests the body before rejecting: receives only up to the limit
             assert first.startswith(b"HTTP/1.1 100 ")
             sock.sendall(b"x" * MAX_REQUEST_BODY)
             first += read_all(sock)
@@ -258,7 +258,7 @@ def test_odd_content_length_answers_as_before(pair, path, lines):
 
 
 def test_content_length_with_thousands_of_digits_does_not_stop_the_server(pair):
-    """O waitress fecha esse canal sem resposta, com ou sem o teto; o servidor segue."""
+    """Waitress closes this channel without a response with or without the limit. The server keeps running."""
     new, old = [s.send(head("POST", LABELS, "Content-Length: " + "9" * 5000)) for s in pair]
     assert new == old
     assert pair[0].calls == []
@@ -282,7 +282,7 @@ def test_client_that_declares_less_than_it_sends_gets_the_route_answer(pair):
 
 def test_header_over_the_ceiling_is_refused_without_the_route(server, received):
     start = b"GET /health HTTP/1.1\r\nHost: x\r\nX-Big: "
-    assert status(server.send(start + b"a" * (MAX_REQUEST_HEADER - len(start)))) == 431  # sem o fim do cabeçalho
+    assert status(server.send(start + b"a" * (MAX_REQUEST_HEADER - len(start)))) == 431  # without the end of the header
     assert received.bytes == MAX_REQUEST_HEADER
     assert server.calls == []
 

@@ -1,4 +1,4 @@
-"""F4 e F10 no motor: nível da área e tempo de loading do Client.txt até o SQLite."""
+"""F4 and F10 in the engine: area level and loading time, from Client.txt to SQLite."""
 
 from datetime import datetime, timedelta, timezone
 import sqlite3
@@ -33,18 +33,18 @@ def _visit(tracker, area, seed, start, loading, level=79):
 
 def test_run_keeps_map_level_and_loading_inside_its_window():
     tracker = RunTracker()
-    _visit(tracker, "MapPit", 1, 0, 8.0, level=80)  # loading antes da sessão: sem dono
+    _visit(tracker, "MapPit", 1, 0, 8.0, level=80)  # loading before the session belongs to no run
     _visit(tracker, HIDEOUT, 1, 300, 2.0)
-    _visit(tracker, "MapPit", 1, 400, 1.5)  # reentrada: o nível do Hideout (65) não troca o do mapa
+    _visit(tracker, "MapPit", 1, 400, 1.5)  # on re-entry, the Hideout level (65) does not replace the map level
     tracker.feed(Death(at(450), "eu"))
-    _visit(tracker, HIDEOUT, 1, 500, 3.0)  # loading logo depois da morte
-    _visit(tracker, "MapIceCave", 2, 700, 6.0, level=81)  # carregar o próximo mapa ainda é da run anterior
+    _visit(tracker, HIDEOUT, 1, 500, 3.0)  # loading right after the death
+    _visit(tracker, "MapIceCave", 2, 700, 6.0, level=81)  # loading the next map still belongs to the previous run
     first, second = tracker.runs
     assert (first.area_level, second.area_level) == (80, 81)
     assert first.loading_seconds == 2.0 + 1.5 + 3.0 + 6.0
     assert first.death_seconds == 3.0
     assert second.loading_seconds == 0.0
-    # Mapa + Hideout + loading cobrem a janela da run (do mapa carregar até o próximo carregar).
+    # Map, Hideout, and loading cover the run window (from map load to the next map load).
     window = (second.started_at - first.started_at).total_seconds()
     assert abs(first.map_seconds + first.hideout_seconds + first.loading_seconds - window) <= 1
 
@@ -61,12 +61,12 @@ def test_store_migrates_old_database_once_with_backup(tmp_path):
     old.close()
 
     RunStore(path).close()
-    RunStore(path).close()  # idempotente: a segunda abertura não migra nem copia de novo
+    RunStore(path).close()  # idempotent: the second start does not migrate or copy again
     assert len(list(tmp_path.glob("backups/truediv-*-pre_migration.db"))) == 1
     store = RunStore(path)
     record = store.history()[0]
     assert record["area_level"] is None
-    assert store.stats_records()[0]["loading_seconds"] is None  # sem medida, não zero
+    assert store.stats_records()[0]["loading_seconds"] is None  # unmeasured, not zero
     store.close()
 
 

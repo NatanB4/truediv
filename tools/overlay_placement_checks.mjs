@@ -1,20 +1,20 @@
-// Tamanho e posição do overlay (overlay/electron/overlay-placement.cjs e screen-fit.cjs), com o main.cjs de verdade e telas de
-// mentira: modos, cantos, dois monitores, 125% e 150%, janela maior que a tela. Importado por window_controls_test.mjs.
+// Overlay size and position (overlay/electron/overlay-placement.cjs and screen-fit.cjs), with the real main.cjs and fake
+// displays: modes, corners, two monitors, 125% and 150%, window larger than the display. Imported by window_controls_test.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mock, test } from 'node:test';
 import { CORNERS, LEFT, MAIN, MARGIN, MODES, SMALL, asked, boot, dice, display, inside, newFolder, position, size } from './overlay_placement_kit.mjs';
-import './overlay_drag_checks.mjs'; // quem arrastou: o lugar dele não muda sozinho
-import './overlay_return_checks.mjs'; // sobe para caber e volta, Esc, reabertura e altura mínima
+import './overlay_drag_checks.mjs'; // after the player drags it, the location does not change on its own
+import './overlay_return_checks.mjs'; // moves up to fit and back again, Esc, reopening, and minimum height
 
 test('125% e 150%: modo, tamanho, canto e o clique devolvido nunca engordam a janela', async () => {
-  // Medido no Electron 45 em 125%: pedir 325 × 185 devolve 327 × 187.
+  // Measured in Electron 45 at 125%: requesting 325 × 185 returns 327 × 187.
   const main = await boot({ displays: [display(1, 0, 0, 1536, 864, 1.25)], rounding: 2 });
   for (let i = 0; i < 60; i += 1) {
     main.overlay.ask('set-mode', MODES[i % 3]);
     main.overlay.ask('overlay-corner', CORNERS[i % 5]);
-    main.overlay.emit('restore'); // devolve o clique: muda 1 px e volta
+    main.overlay.emit('restore'); // restores click handling: moves 1 px and back
     main.overlay.emit('show');
     main.drag(200 + i, 100);
   }
@@ -54,7 +54,7 @@ test('arrastado para perto da borda: cresce para dentro da tela e, ao encolher, 
   main.fit(325, 185);
   main.drag(1590, 850);
   assert.deepEqual(position(asked(main.overlay)), [1590, 850]);
-  main.fit(325, 460); // configurações abertas no rodapé
+  main.fit(325, 460); // settings open in the footer
   assert.ok(inside(asked(main.overlay), MAIN));
   main.fit(600, 900);
   assert.ok(inside(asked(main.overlay), MAIN));
@@ -82,16 +82,16 @@ test('no meio do arrasto, conteúdo que muda não tira a janela da mão; sem o f
     Object.assign(main.overlay.bounds, { x: 700, y: 300 });
     main.fit(325, 300);
     assert.deepEqual(asked(main.overlay), { x: 700, y: 300, width: 325, height: 300 });
-    mock.timers.tick(61_000); // o 'moved' não veio
+    mock.timers.tick(61_000); // 'moved' did not arrive
     main.fit(325, 301);
     assert.equal(1920 - asked(main.overlay).x - 325, MARGIN);
     main.overlay.emit('will-move', {});
     Object.assign(main.overlay.bounds, { x: 800, y: 300 });
-    main.overlay.ask('overlay-corner', 'top-left'); // o canto vale na hora
+    main.overlay.ask('overlay-corner', 'top-left'); // the corner takes effect immediately
     assert.deepEqual(position(asked(main.overlay)), [MARGIN, MARGIN]);
     main.overlay.emit('will-move', {});
     Object.assign(main.overlay.bounds, { x: -4000, y: 300 });
-    main.openDashboard().load().ask('show-overlay'); // não espera o arrasto acabar
+    main.openDashboard().load().ask('show-overlay'); // does not wait for the drag to end
     assert.ok(inside(asked(main.overlay), MAIN));
   } finally {
     mock.timers.reset();
@@ -127,7 +127,7 @@ test('dois monitores: o canto é o do monitor onde o overlay está, mesmo com co
     main.overlay.ask('overlay-corner', corner);
     assert.ok(inside(asked(main.overlay), LEFT), corner);
   }
-  main.fit(600, 900); // maior que o monitor (824 de altura útil): fica nele, sem passar para o vizinho
+  main.fit(600, 900); // larger than the monitor (824 usable height): stays within it without crossing into its neighbor
   assert.ok(inside(asked(main.overlay), LEFT));
   main.drag(900, 500);
   main.overlay.ask('overlay-corner', 'top-left');
@@ -162,7 +162,7 @@ test('monitor desligado: o overlay vai para a tela que sobrou e fica nela; na pr
 
 test('monitor reordenado: o overlay segue o monitor dele, não a coordenada antiga', async () => {
   const main = await boot({ displays: [MAIN, LEFT] });
-  main.drag(-1436, -100); // 100 × 100 dentro do segundo monitor
+  main.drag(-1436, -100); // 100 × 100 inside the second monitor
   const moved = display(2, 1920, 0, 1536, 864, 1.25);
   const again = await boot({ displays: [MAIN, moved], folder: main.folder });
   assert.deepEqual(position(again.overlay.bounds), [2020, 100]);
@@ -191,7 +191,7 @@ test('resolução e escala trocadas com o app aberto: o overlay continua inteiro
 });
 
 test('janela maior que a tela (720p em 150%): cortada na área útil, e volta ao tamanho dela quando couber', async () => {
-  const narrow = await boot({ displays: [display(1, 0, 0, 480, 800)] }); // em pé
+  const narrow = await boot({ displays: [display(1, 0, 0, 480, 800)] }); // portrait orientation
   narrow.fit(600, 300);
   assert.deepEqual(asked(narrow.overlay), { x: 0, y: 160, width: 480, height: 300 });
   const main = await boot({ displays: [SMALL] });
@@ -259,7 +259,7 @@ test('window.json estranho: o overlay abre inteiro numa tela, sempre', async () 
     { display: 1, dx: 'x', dy: 2 },
     { corner: 'lugar nenhum', mode: 'gigante', x: 5000, y: 5000 },
     { corner: 'bottom-right', display: 42 },
-    { corner: 'bottom-left', display: 2, x: -800, y: 100 }, // monitor que saiu
+    { corner: 'bottom-left', display: 2, x: -800, y: 100 }, // disconnected monitor
   ];
   for (const saved of strange) {
     const folder = newFolder();

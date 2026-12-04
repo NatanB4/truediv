@@ -1,9 +1,9 @@
 <script setup>
 import { isSingular, t } from '../i18n/index.js';
 
-// Escolha da liga (W7): o jogador diz em qual liga joga; o TrueDiv nunca escolhe por ele.
-// Confirmar a liga em uso não mexe em nada. Trocar muda de economia: o efeito fica escrito
-// antes do botão (a próxima leitura vira a base, cotações da liga nova).
+// League choice (W7): the player chooses their league. TrueDiv never chooses for them.
+// Confirming the current league changes nothing. Switching changes the economy. The effect is explained
+// before the button (the next reading becomes the baseline, and prices come from the new league).
 import { computed, ref, useId } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
 import LocalizedText from '../components/LocalizedText.vue';
@@ -12,7 +12,7 @@ import { leagueOptions } from '../league.js';
 import { useDialog, useBackdrop } from './dialog.js';
 
 const props = defineProps({
-  // state.league do motor.
+  // Engine state.league.
   league: { type: Object, required: true },
   mapOpen: Boolean,
 });
@@ -31,7 +31,7 @@ const current = computed(() => props.league.id ?? null);
 const changing = computed(() => chosen.value != null && chosen.value !== current.value);
 const selectedOption = computed(() => options.value.find((option) => option.id === chosen.value));
 const chosenName = computed(() => selectedOption.value?.name || '');
-// Mapas fechados da sessão ativa feitos nesta liga antes da confirmação: o jogador decide se ela vale para eles.
+// Closed maps from the active session played in this league before confirmation: the player decides whether the league applies to them.
 const earlier = computed(() => (changing.value || props.league.confirmed ? 0 : props.league.unconfirmed_maps || 0));
 const canSubmit = computed(() => selectedOption.value?.listed === true && (changing.value || !props.league.confirmed));
 const submitText = computed(() => {

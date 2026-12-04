@@ -3,7 +3,7 @@ import pluginVue from 'eslint-plugin-vue';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import globals from 'globals';
 
-// Regras mínimas: só erros reais (variável inexistente, import não usado, sintaxe).
+// Minimal rules: only real errors (undefined variables, unused imports, syntax).
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'release/**'] },
   js.configs.recommended,
@@ -12,6 +12,6 @@ export default [
   { rules: { 'vue/multi-word-component-names': 'off', 'no-unused-vars': 'warn' } },
   { files: ['electron/**/*.cjs', 'installer/**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: globals.node } },
   { files: ['lint-staged.config.mjs'], languageOptions: { globals: globals.node } },
-  // Por último: desliga as regras de estilo que brigariam com o Prettier.
+  // Finally, disable style rules that would conflict with Prettier.
   eslintConfigPrettier,
 ];

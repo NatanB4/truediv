@@ -1,9 +1,9 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Estratégias decididas por uma métrica: barras de Div/h com Hideout (a maior em cima) e,
-// embaixo, a tabela de detalhe. Só a coluna vencedora ganha o selo "Melhor"; nada de
-// destaque por célula (custo baixo e jackpot não são mérito).
+// Strategies ranked by one metric: Div/h bars including Hideout (highest at the top), with
+// a detail table below. Only the winning column gets the "Best" badge. No
+// cell-level highlighting (low cost and jackpots are not merits).
 import { computed, inject } from 'vue';
 import { TrophyIcon } from '@heroicons/vue/16/solid';
 import { divDecimals, writable, fixed } from '../format.js';
@@ -32,13 +32,13 @@ import { ENGINE_WAIT } from '../engineTexts.js';
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   strategies: { type: Array, default: () => [] },
-  // "Ainda é ruído?" entre as duas primeiras (stats.periods[range].noise).
+  // "Still noise?" between the top two (stats.periods[range].noise).
   noise: { type: Object, default: null },
   waiting: Boolean,
 });
 
-// kind: 'count' | 'profit' (com sinal) | 'rate' (rowRate, igual ao veredito e às barras) | 'cost' | 'percent'.
-// Lucro e custo usam as mesmas casas decimais na linha inteira.
+// kind: 'count' | 'profit' (signed) | 'rate' (rowRate, same as the verdict and bars) | 'cost' | 'percent'.
+// Profit and cost use the same decimal places across the whole row.
 const METRICS = [
   {
     key: 'runs',
@@ -121,7 +121,7 @@ const METRICS = [
 
 const columns = computed(() => rankStrategies(props.strategies));
 const ranked = computed(() => columns.value.filter((row) => enough(row) && decision(row) != null));
-// Vencedor só com dois candidatos e com "diferença real" (intervalos de 95% sem se cruzar).
+// A winner requires two candidates and a "real difference" (non-overlapping 95% intervals).
 const winner = computed(() => (ranked.value.length > 1 && props.noise?.status === 'real' ? ranked.value[0] : null));
 
 const bars = computed(() => {
@@ -137,7 +137,7 @@ const texts = computed(() =>
       if (metric.kind === 'percent') return [metric.key, values.map(percent)];
       if (metric.kind === 'rate') return [metric.key, columns.value.map((row) => rowRate(row, metric.key).text)];
       if (metric.kind === 'interval') {
-        // Mesmas casas nas duas pontas e em todas as colunas.
+        // Same decimal places at both ends and in every column.
         const ends = columns.value.flatMap((row) => [row.p50_low, row.p50_high]).filter(writable);
         const decimals = Math.min(2, Math.max(0, ...ends.map(divDecimals)));
         const end = (v) => (!/[1-9]/.test(fixed(Math.abs(v), decimals)) ? fixed(Math.abs(v), decimals) : `${v < 0 ? '−' : '+'}${fixed(Math.abs(v), decimals)}`);

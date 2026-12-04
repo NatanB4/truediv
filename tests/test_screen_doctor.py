@@ -1,5 +1,6 @@
-"""D3: o motor diz por que não vê o jogo, não dá alarme falso e tira o aviso quando o motivo acaba."""
+"""D3: the engine explains why it cannot see the game, avoids false alarms, and removes the warning when the cause clears."""
 
+from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
@@ -14,11 +15,11 @@ from truediv.screen_doctor import BLACK_GAP, BLACK_SECONDS, PROBLEMS, STALE_SECO
 BLACK = np.zeros((262, 630, 3), np.uint8)
 DARK = np.full((262, 630, 3), 1, np.uint8)
 ONE_PIXEL = BLACK.copy()
-ONE_PIXEL[131, 317, 1] = 1  # fora da amostra de 1 em cada 64 pontos
+ONE_PIXEL[131, 317, 1] = 1  # outside the sample of one in every 64 points
 
 
 class Desktop:
-    """O que o Windows responde; `None` = não dá para saber."""
+    """What Windows returns. `None` means unknown."""
 
     def __init__(self, black=True, exclusive=False, focus=True):
         self.black, self.exclusive, self.focus = black, exclusive, focus
@@ -44,7 +45,7 @@ def doctor():
 
 
 def watch(doctor, desktop, frame, seconds, step=0.1):
-    """A leitura passiva olhando a tela a cada 0,1 s."""
+    """Passive reader looking at the screen every 0.1 s."""
     for _ in range(round(seconds / step)):
         doctor.now[0] += step
         doctor.frame(desktop, 99, frame)
@@ -54,7 +55,7 @@ def problem(doctor):
     return doctor.payload()["problem"]
 
 
-# D3: quadro preto
+# D3: black frame
 def test_black_capture_with_the_game_in_focus_is_told_after_five_seconds(doctor):
     desktop = Desktop()
     watch(doctor, desktop, BLACK, BLACK_SECONDS)
@@ -63,9 +64,9 @@ def test_black_capture_with_the_game_in_focus_is_told_after_five_seconds(doctor)
     assert problem(doctor) == "black_screen" and doctor.told == [PROBLEMS[Problem.BLACK]]
     assert doctor.payload()["message"] == PROBLEMS[Problem.BLACK]
     watch(doctor, desktop, BLACK, 60)
-    assert doctor.told == [PROBLEMS[Problem.BLACK]]  # uma vez só
+    assert doctor.told == [PROBLEMS[Problem.BLACK]]  # once only
     watch(doctor, desktop, DARK, 0.1)
-    assert problem(doctor) is None and doctor.payload()["message"] is None  # voltou a ver: o aviso some
+    assert problem(doctor) is None and doctor.payload()["message"] is None  # visibility returns: warning disappears
 
 
 def test_exclusive_fullscreen_is_only_named_when_windows_confirms_it(doctor):
@@ -99,7 +100,7 @@ def test_fade_and_loading_are_not_a_black_capture(doctor, seconds, between):
 
 @pytest.mark.parametrize("whole", [False, None])
 def test_only_the_grid_area_being_black_is_the_scene_and_not_the_capture(doctor, whole):
-    """O vazio preto de um hideout na área da grade: a janela inteira tem o HUD aceso."""
+    """The black emptiness of a Hideout in the grid area. The HUD is lit in the full window."""
     watch(doctor, Desktop(black=whole), BLACK, 60)
     assert problem(doctor) is None and doctor.told == []
 
@@ -107,12 +108,12 @@ def test_only_the_grid_area_being_black_is_the_scene_and_not_the_capture(doctor,
 def test_whole_window_is_only_looked_at_after_the_streak(doctor):
     desktop = Desktop(black=False)
     watch(doctor, desktop, BLACK, BLACK_SECONDS * 4)
-    assert 1 <= len(desktop.asked) <= 4  # a captura inteira é cara: uma a cada 5 s de preto, no máximo
+    assert 1 <= len(desktop.asked) <= 4  # full capture is expensive: at most one per 5 s of black frames
 
 
 def test_time_without_looking_does_not_count(doctor):
     desktop = Desktop()
-    for _ in range(40):  # alt-tab: um quadro preto a cada volta ao jogo
+    for _ in range(40):  # alt-tab: one black frame per return to the game
         watch(doctor, desktop, BLACK, 0.1)
         doctor.now[0] += BLACK_GAP + 1
     assert problem(doctor) is None
@@ -126,16 +127,16 @@ def test_same_reason_that_comes_and_goes_is_told_once_and_a_new_game_starts_over
     assert doctor.told == [PROBLEMS[Problem.BLACK]]
     watch(doctor, desktop, BLACK, BLACK_SECONDS + 1)
     assert problem(doctor) == "black_screen"
-    doctor.check(8, None)  # o jogo foi reaberto: nada do anterior vale
+    doctor.check(8, None)  # game reopened: nothing from the previous process applies
     assert problem(doctor) is None
     watch(doctor, desktop, BLACK, BLACK_SECONDS + 1)
     assert doctor.told == [PROBLEMS[Problem.BLACK]] * 2
 
 
-# O aviso acaba com o motivo (M3)
+# The warning ends when the cause clears (M3)
 @pytest.fixture
 def shown(doctor):
-    """Com o aviso na tela: o rodapé do jogador e o que saiu dele."""
+    """With the warning on screen: the player's footer and what it emitted."""
     doctor.taken = []
     doctor.retract = doctor.taken.append
     doctor.check(7, True)
@@ -154,12 +155,12 @@ def test_closed_game_ends_the_warning_at_once(shown):
 def test_game_that_may_be_open_keeps_the_warning_only_while_it_may_still_be_true(shown, running):
     shown.now[0] += STALE_SECONDS - 1
     shown.check(7, running)
-    assert problem(shown) == "black_screen"  # alt-tab para ler o aviso não o apaga
+    assert problem(shown) == "black_screen"  # alt-tabbing to read the warning does not clear it
     shown.now[0] += 2
     shown.check(7, running)
     assert problem(shown) is None and shown.taken == [PROBLEMS[Problem.BLACK]]
     watch(shown, Desktop(), BLACK, BLACK_SECONDS + 1)
-    assert problem(shown) == "black_screen" and shown.told == [PROBLEMS[Problem.BLACK]] * 2  # voltou: é dito de novo
+    assert problem(shown) == "black_screen" and shown.told == [PROBLEMS[Problem.BLACK]] * 2  # returned: report it again
 
 
 def test_warning_that_is_seen_again_and_again_does_not_expire(shown):
@@ -176,7 +177,7 @@ def test_image_that_comes_back_takes_the_text_off_the_screen(doctor, exclusive, 
     doctor.retract = doctor.taken.append
     watch(doctor, Desktop(exclusive=exclusive), BLACK, BLACK_SECONDS + 1)
     watch(doctor, Desktop(), DARK, 0.5)
-    assert doctor.taken == [PROBLEMS[which]]  # uma vez, e o texto certo
+    assert doctor.taken == [PROBLEMS[which]]  # once, with the right text
 
 
 def test_black_seen_before_the_game_was_reopened_does_not_count_for_the_new_one(doctor):
@@ -188,7 +189,7 @@ def test_black_seen_before_the_game_was_reopened_does_not_count_for_the_new_one(
 
 
 def test_windows_is_not_asked_again_while_the_warning_is_on(doctor):
-    """A captura da janela inteira é cara: com o motivo já dito, só se olha o quadro."""
+    """Full-window capture is expensive. Once the reason has been stated, check only the frame."""
     desktop = Desktop()
     watch(doctor, desktop, BLACK, BLACK_SECONDS + 1)
     asked = len(desktop.asked)
@@ -211,16 +212,15 @@ def test_desktop_without_the_questions_answers_nothing(doctor):
     assert doctor.payload() == {"problem": None, "message": None}
 
 
-# No motor
+# In the engine
 @pytest.fixture
 def game(tmp_path, monkeypatch):
-    """O motor no Hideout, com a captura preta e o relógio na mão do teste."""
-    engine = open_engine(tmp_path, *IN_HIDEOUT)
+    """Engine in the Hideout with black capture and test-controlled clock."""
     sent, now = [], [1000.0]
+    monkeypatch.setattr(engine_module, "Health", partial(engine_module.Health, clock=lambda: now[0]))
+    engine = open_engine(tmp_path, *IN_HIDEOUT)
     engine.emit = sent.append
     engine.health.doctor.mono = lambda: now[0]
-    engine.health.clock = lambda: now[0]
-    engine.health.alive = lambda pid: True
     monkeypatch.setattr(engine_capture.time, "monotonic", lambda: now[0])
     desktop = Desktop()
     desktop.image = BLACK
@@ -266,7 +266,7 @@ def test_newer_message_is_not_taken_off_the_footer_with_the_old_one(game):
     game.play()
     game.engine.log(message_text("engine.capture.hideout_return", area="Mapa"))
     game.desktop.image = DARK
-    assert game.play()["message"] == "Retorno de Mapa ao Hideout detectado."
+    assert game.play()["message"] == "Retorno de Mapa ao Refúgio detectado."
 
 
 def test_process_of_the_game_is_not_asked_by_the_screen_check_without_a_warning(game):
@@ -278,7 +278,7 @@ def test_process_of_the_game_is_not_asked_by_the_screen_check_without_a_warning(
 
 
 def reopened(engine, *lines):
-    """Outro processo do jogo escreve no mesmo Client.txt."""
+    """Another game process writes to the same Client.txt."""
     with engine.tail.path.open("a", encoding="utf-8") as stream:
         stream.write("".join(f"2026/11/30 12:00:0{n} 1000 b4e1 [INFO Client 999] {line}\n" for n, line in enumerate(lines)))
     engine.tail.poll()
@@ -287,12 +287,12 @@ def reopened(engine, *lines):
 
 @pytest.mark.parametrize("lines", [("[ENGINE] Init",), IN_HIDEOUT[:1], IN_HIDEOUT[:2]], ids=["start", "generated", "loading"])
 def test_game_that_was_reopened_is_not_accused_while_it_starts(game, lines):
-    """Para o rastreador o jogador ainda está no Hideout; a tela preta é a partida do jogo novo."""
+    """The tracker still sees the player in the Hideout. The black screen is the new game starting."""
     reopened(game.engine, *lines)
     assert game.engine.tracker.location is Location.HIDEOUT
     state = game.play(60)
     assert state["health"]["screen"]["problem"] is None and PROBLEMS[Problem.BLACK] not in str(game.sent)
-    reopened(game.engine, *IN_HIDEOUT)  # entrou no Hideout neste processo: daí em diante conta
+    reopened(game.engine, *IN_HIDEOUT)  # entered the Hideout in this process: count from then on
     assert game.play()["health"]["screen"]["problem"] == "black_screen"
 
 
@@ -317,13 +317,13 @@ def test_question_that_raises_never_interrupts_the_passive_reading(game, step):
         game.play()
     finally:
         engine_capture.inventory_is_open = real
-    assert len(reads) > 60  # a leitura seguiu em toda volta, com a pergunta falhando
+    assert len(reads) > 60  # reading continued each iteration even though the query failed
     log = (game.engine.log_path).read_text(encoding="utf-8")
     assert "Erro inesperado em verificação da tela: OSError" in log
 
 
 def test_screen_check_has_no_part_in_the_end_of_a_capture(game):
-    """O diagnóstico não participa do fim da captura: nada dele aborta a volta."""
+    """The diagnostic is outside the completion path for capture. It cannot abort the return."""
     def boom(*args):
         raise OSError("driver de vídeo reiniciando")
 

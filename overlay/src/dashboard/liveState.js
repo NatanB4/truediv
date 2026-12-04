@@ -1,4 +1,4 @@
-// Estado ao vivo da dashboard antes da primeira mensagem `state` do motor.
+// Live dashboard state before the first engine `state` message.
 export function initialLive() {
   return {
     alive: false,

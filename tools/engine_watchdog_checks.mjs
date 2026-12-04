@@ -1,5 +1,5 @@
-// Motor vivo e mudo: overlay/electron/engine-watchdog.cjs, com relógio manual. Importado por engine_window_test.mjs (não roda
-// sozinho).
+// Live but silent engine: overlay/electron/engine-watchdog.cjs, with a manual clock. Imported by engine_window_test.mjs (does not run
+// on its own).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
@@ -61,7 +61,7 @@ test('motor mudo: a primeira abertura, que copia a semente calada, tem o prazo m
 test('motor mudo: só o primeiro state encurta o prazo; linha de log na partida não', () => {
   const h = watched();
   h.watchdog.start();
-  h.watchdog.heard('log'); // "Preparando os dados…", e os leitores ainda carregam
+  h.watchdog.heard('log'); // "Preparando os dados…", and the readers are still loading
   h.pass(STARTING_MS - 1000);
   assert.deepEqual(h.sent, []);
   h.pass(1000);
@@ -72,7 +72,7 @@ test('motor que avisou que espera (banco em uso, disco cheio) não está mudo, a
   const h = watched();
   h.watchdog.start();
   h.watchdog.heard('db_wait');
-  h.watchdog.heard('log'); // a mesma frase, na linha de log
+  h.watchdog.heard('log'); // the same message on the log line
   h.pass(3600_000);
   assert.deepEqual(h.sent, [], 'mandar fechar e abrir contradiria o que o motor acabou de dizer');
   h.watchdog.heard('state');
@@ -84,7 +84,7 @@ test('motor mudo: PC suspenso não conta como silêncio', () => {
   const h = watched();
   h.watchdog.start();
   h.watchdog.heard('state');
-  h.clock.now += 8 * 3600_000; // dormiu com o app aberto
+  h.clock.now += 8 * 3600_000; // the PC went to sleep with the app open
   h.clock.fn();
   h.pass(SILENT_MS - 4000);
   assert.deepEqual(h.sent, []);

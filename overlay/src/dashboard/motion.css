@@ -1,6 +1,6 @@
-/* Movimento da dashboard. Entrada e saída dos diálogos (<Transition name="modal">): o fundo escurece e o painel cresce um pouco;
-   a entrada desacelera e a saída acelera e é mais curta (tokens em .dash, style.css). O movimento reduzido (sistema ou
-   chave do app) zera tudo pela regra da .dash. As Configurações usam settings/settings.css. */
+/* Dashboard motion. On dialog entry and exit (<Transition name="modal">), the backdrop darkens and the panel expands slightly.
+   Entry eases out and exit eases in with a shorter duration (see the .dash tokens in style.css). Reduced motion from the system
+   or the app disables these effects through .dash. Settings uses settings/settings.css. */
 .modal-enter-active {
   transition: background-color var(--motion-enter);
 }
@@ -35,7 +35,7 @@
     filter 158ms ease-out;
 }
 .t-toast-leave-active {
-  pointer-events: none; /* saindo, o botão já não vale */
+  pointer-events: none; /* Disable the button as soon as the notice starts to exit. */
   transition:
     opacity 118ms ease-in,
     transform 146ms cubic-bezier(0.54, 0.08, 0.83, 0.58),

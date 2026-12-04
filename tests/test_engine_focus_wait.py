@@ -1,4 +1,4 @@
-"""Volta com o jogo sem foco: espera sem limite, sem tecla, e cancela só pelos motivos combinados."""
+"""Return with the game out of focus: wait indefinitely without pressing a key, and cancel only for agreed reasons."""
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -27,7 +27,7 @@ class _Clock:
 
 
 class _Desktop:
-    """Jogo falso: foco, processo vivo e inventário aberto pelo jogador. Nenhuma tecla aqui."""
+    """Fake game: focus, live process, and inventory opened by the player. No key presses here."""
 
     def __init__(self):
         self.focus, self.alive, self.open = False, True, False
@@ -98,7 +98,7 @@ def engine(monkeypatch):
         return Capture(Outcome.CAPTURED, BACK, attempts=2)
 
     monkeypatch.setattr(engine_capture, "capture_grid", fake_capture)
-    # Base lida antes do mapa e volta ao Hideout (o tracker espera a volta).
+    # Baseline read before the map, then return to the Hideout (the tracker awaits the return).
     engine.tracker.snapshot(INVENTORIES[10], T0)
     engine.tracker.feed(AreaGenerated(T0, "MapIceCave", 7))
     engine.tracker.feed(AreaLoaded(T0, "MapIceCave", 7))
@@ -108,7 +108,7 @@ def engine(monkeypatch):
 
 
 def _wait(engine, seconds, step=0.05):
-    """Loop do motor por `seconds` (o relógio avança como no `Engine.run`)."""
+    """Run the engine loop for `seconds` (clock advances as in `Engine.run`)."""
     for _ in range(int(seconds / step)):
         if engine._focus_wait is None:
             return
@@ -121,7 +121,7 @@ def test_unfocused_return_waits_without_limit_and_reads_when_focus_comes_back(en
     engine._on_arrival(ARRIVAL, engine.desktop)
     assert engine.capture_status["phase"] == "waiting" and engine.capture_status["reason"] == "game_unfocused"
     _wait(engine, seconds)
-    assert engine._focus_wait is not None and engine.captures == []  # sem tecla, sem desistir
+    assert engine._focus_wait is not None and engine.captures == []  # no key press, no giving up
     engine.desktop.focus = True
     _wait(engine, 1)
     assert engine.captures == [False] and engine._focus_wait is None
@@ -140,7 +140,7 @@ def test_closed_game_cancels_the_wait_without_a_key(engine):
 def test_leaving_the_hideout_cancels_the_wait(engine):
     engine._on_arrival(ARRIVAL, engine.desktop)
     _wait(engine, 3)
-    engine.tail.arrival = None  # nova área no Client.txt
+    engine.tail.arrival = None  # new area in Client.txt
     _wait(engine, 1)
     assert engine._focus_wait is None and engine.captures == []
     assert engine.capture_status["phase"] == "failed" and engine.capture_status["reason"] == "left_hideout"
@@ -149,9 +149,9 @@ def test_leaving_the_hideout_cancels_the_wait(engine):
 def test_player_opening_the_inventory_is_read_by_the_passive(engine):
     engine._on_arrival(ARRIVAL, engine.desktop)
     _wait(engine, 5)
-    engine.desktop.focus, engine.desktop.open, engine.desktop.frame = True, True, BACK  # jogador abriu
+    engine.desktop.focus, engine.desktop.open, engine.desktop.frame = True, True, BACK  # player opened it
     _wait(engine, 5)
-    assert engine._focus_wait is None and engine.captures == []  # a passiva leu; nada de captura
+    assert engine._focus_wait is None and engine.captures == []  # passive capture read it; no return capture
     assert engine.tracker.runs[-1].loot == {"chaos": Stack(15, 0.1)} and not engine.tracker.pending
 
 
@@ -170,7 +170,7 @@ def test_focus_lost_mid_capture_waits_and_resumes_owning_the_open_grid(engine, m
     _wait(engine, 30)
     engine.desktop.focus = True
     _wait(engine, 1)
-    assert engine.captures == [False, True]  # a retomada fecha a grade que o TrueDiv abriu
+    assert engine.captures == [False, True]  # resuming closes the grid TrueDiv opened
     assert not engine.tracker.pending
 
 
@@ -187,7 +187,7 @@ def test_wait_is_logged_as_an_event_not_as_a_failed_return(engine, tmp_path):
 
 
 def test_grid_seen_before_focus_loss_is_not_proof_for_a_later_read(engine, monkeypatch):
-    """Regra da L2: a captura mostrou a grade sem certificar um quadro; a leitura depois do foco não vira loot."""
+    """L2 rule: capture saw the grid without certifying a frame. A read after focus returns does not become loot."""
     engine.desktop.focus = True
     results = iter([Capture(Outcome.NO_FOCUS, None, attempts=1, left_open=True, seen_open=True),
                     Capture(Outcome.CAPTURED, BACK, 1)])
@@ -218,12 +218,12 @@ def test_grid_the_truediv_left_open_is_closed_by_the_resume_not_read_by_the_pass
         engine.captures.append(ours)
         result = next(results)
         if result.frame is not None:
-            desktop.open = False  # a retomada fecha a grade com uma tecla
+            desktop.open = False  # resuming closes the grid with one key press
         return result
 
     monkeypatch.setattr(engine_capture, "capture_grid", capture)
     engine._on_arrival(ARRIVAL, engine.desktop)
-    engine.desktop.focus, engine.desktop.open, engine.desktop.frame = False, True, BACK  # a grade ficou aberta
+    engine.desktop.focus, engine.desktop.open, engine.desktop.frame = False, True, BACK  # the grid stayed open
     _wait(engine, 10)
     engine.desktop.focus = True
     _wait(engine, 1)
@@ -231,10 +231,10 @@ def test_grid_the_truediv_left_open_is_closed_by_the_resume_not_read_by_the_pass
     assert engine.tracker.runs[-1].loot == {"chaos": Stack(15, 0.1)} and not engine.tracker.pending
 
 
-@pytest.mark.parametrize(("error", "alive"), [(5, True), (87, False), (31, True)])  # 31: outro erro, na dúvida espera
+@pytest.mark.parametrize(("error", "alive"), [(5, True), (87, False), (31, True)])  # 31: another error, wait if uncertain
 def test_game_alive_only_reports_closed_for_a_missing_process(monkeypatch, error, alive):
     from truediv import game_access, windows_capture
 
     desktop = object.__new__(windows_capture.WindowsInventory)
     monkeypatch.setattr(game_access, "_windows", lambda: SimpleNamespace(open=lambda pid: (None, error)))
-    assert desktop.game_alive(1234) is alive  # 5 = acesso negado (jogo elevado): segue esperando
+    assert desktop.game_alive(1234) is alive  # 5 = access denied (elevated game): keep waiting

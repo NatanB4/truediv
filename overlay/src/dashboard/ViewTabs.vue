@@ -2,8 +2,8 @@
 import { computed } from 'vue';
 import { t } from '../i18n/index.js';
 
-// Abas da janela (Mapas | Estatísticas | Drops), no cabeçalho ao lado do seletor de período:
-// trocam a área inteira abaixo do cabeçalho. Mesmo desenho do seletor de período.
+// Window tabs (Maps | Statistics | Drops), in the header next to the period selector:
+// they switch the whole area below the header. Same design as the period selector.
 const props = defineProps({
   view: { type: String, required: true },
 });
@@ -14,7 +14,7 @@ const TABS = computed(() => [
   ['drops', t('dashboard.tabs.drops')],
 ]);
 
-// Setas trocam de aba; Home e End vão para a primeira e a última (padrão de abas da WAI-ARIA).
+// Arrow keys switch tabs. Home and End go to the first and last tabs (WAI-ARIA tabs pattern).
 function onKey(event) {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();

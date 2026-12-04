@@ -1,5 +1,5 @@
-"""Leitura que não cai: sem moldes de dígito (B2), erro inesperado numa célula e modelos corrompidos (R4, R8 e
-F2 das revisões de 28/11). Os arquivos corrompidos são de verdade (bytes truncados ou vazios), sem dublê."""
+"""Reader resilience: missing digit templates (B2), unexpected cell error, and corrupted models (R4, R8, and F2 of
+the 28/11 reviews). The files are really corrupt (truncated or empty bytes), with no test double."""
 import io
 import json
 import shutil
@@ -38,7 +38,7 @@ def _box(row: int, col: int) -> tuple[slice, slice]:
 
 
 def _dim(img: np.ndarray) -> np.ndarray:
-    """Esmaecimento do filtro de busca (o mesmo ajuste de tests/test_dimmed.py)."""
+    """Search filter dimming (same adjustment as tests/test_dimmed.py)."""
     return np.clip(img.astype(np.float32) * [0.17, 0.22, 0.25] + [20.0, 2.5, 3.0], 0, 255).astype(np.uint8)
 
 
@@ -47,9 +47,9 @@ def _inventory(tmp_path: Path, stack: str = "12"):
     img = _render_inventory(RECT, {(0, 0): (icons["divine"], None), (1, 2): (icons["chaos"], None),
                                    (3, 7): (icons["vaal"], None), (4, 11): (icons["exalted"], None)},
                             img_wh=(RECT.width, RECT.height))
-    _draw_shipped_stack(img[_box(1, 2)], stack)  # os glifos dos próprios moldes: lidos com ou sem o kNN
+    _draw_shipped_stack(img[_box(1, 2)], stack)  # glyphs from the templates themselves: readable with or without kNN
     _draw_shipped_stack(img[_box(4, 11)], "3")
-    img[_box(3, 7)] = _dim(img[_box(3, 7)])  # um item esmaecido: passa pelo dimmed_stack
+    img[_box(3, 7)] = _dim(img[_box(3, 7)])  # one dimmed item: goes through dimmed_stack
     assert is_dimmed(img[_box(3, 7)])
     return FakeCatalog(items), img
 
@@ -75,7 +75,7 @@ def test_incomplete_digit_templates_leave_quantities_pending(tmp_path, digits):
         slot: (item_id, catalog.get(item_id).name, None) for slot, item_id in expected.items()
     }
     for slot in expected:
-        assert reader.read_quantity(img[_box(*slot)]) is None  # inclui a célula esmaecida
+        assert reader.read_quantity(img[_box(*slot)]) is None  # includes the dimmed cell
     assert not reader.cell_errors
 
 
@@ -107,7 +107,7 @@ def test_unexpected_error_in_one_cell_leaves_only_that_cell_unread(tmp_path, mon
     assert result.unrecognized_cells == 1
     error = reader.cell_errors.popleft()
     assert error.startswith("Célula (1, 2) não lida: IndexError.") and "Traceback" in error
-    # por posição: a falha não fica no cache entre capturas (a próxima tenta de novo)
+    # by position: failure is not cached across captures (the next one retries)
     monkeypatch.setattr(reader, "_read_occupied_cell", original)
     again = reader.read_positions(img, RECT, [(1, 2)])
     assert [(i.item_id, i.quantity) for i in again.items] == [("chaos", 12)]
@@ -129,14 +129,14 @@ def test_corrupted_digit_exemplars_turn_off_only_the_knn(tmp_path, kind):
     copy.write_bytes(DEFAULT_EXEMPLARS.read_bytes())
     _corrupt(copy, kind)
     catalog, img = _inventory(tmp_path)
-    reader = InventoryReader(catalog, VisionConfig(digit_exemplars=copy))  # antes: BadZipFile/EOFError na partida
+    reader = InventoryReader(catalog, VisionConfig(digit_exemplars=copy))  # previously: BadZipFile/EOFError on startup
     assert reader._digit_knn is None
     found = {(i.row, i.col): (i.item_id, i.quantity) for i in reader.read(img, RECT).items}
     assert found[(1, 2)] == ("chaos", 12)
 
 
 class Host(ReadingMixin):
-    """O mínimo do Engine que a parte de leitura usa."""
+    """Minimum Engine functionality used by the reading code."""
 
     def __init__(self, catalog, reader=None, unique_reader=None):
         self.catalog, self.reader, self.unique_reader = catalog, reader, unique_reader
@@ -149,8 +149,8 @@ class Host(ReadingMixin):
 
 
 def _models(tmp_path: Path, broken: str) -> Path:
-    """Pasta de modelos com um arquivo corrompido: a cabeça .npz (truncada, vazia ou zerada no tamanho cheio, como a
-    cópia interrompida deixa) ou o ONNX (truncado)."""
+    """Model folder with one corrupt file: the .npz head (truncated, empty, or zeroed at full size as after an interrupted
+    copy), or the ONNX file (truncated)."""
     models = tmp_path / "models"
     models.mkdir()
     buffer = io.BytesIO()
@@ -168,17 +168,17 @@ def _models(tmp_path: Path, broken: str) -> Path:
 @pytest.mark.parametrize("broken, error", [("head_truncated", "BadZipFile"), ("head_empty", "EOFError"),
                                            ("head_zeros", "ValueError"), ("onnx", "InvalidProtobuf")])
 def test_corrupted_unique_model_turns_off_only_the_unique_reader(tmp_path, broken, error):
-    # antes: só FileNotFoundError, OSError e ValueError eram pegos, em silêncio, e o resto derrubava o motor na
-    # partida, em laço (F2)
+    # previously, only FileNotFoundError, OSError, and ValueError were caught, silently; others crashed the engine
+    # on startup in a loop (F2)
     host = Host(FakeCatalog([]))
     uniques = UniqueCatalog("https://example.com", tmp_path)
     assert host._unique_reader(uniques, _models(tmp_path, broken), None, tmp_path) is None
     assert host.unique_reader_error == error
     logged, shown = host.logs[-1]
     assert logged.startswith(f"Reconhecimento de únicos desligado: {error}.") and "Traceback" in logged and not shown
-    host._warn_reader_off()  # quando o laço do motor começa: aviso ao jogador
+    host._warn_reader_off()  # when the engine loop starts: warn the player
     message, shown = host.logs[-1]
-    assert shown and error not in message and "Tablets, Waystones" in message and "moedas do catálogo continuam" in message
+    assert shown and error not in message and "Tábuas, Pedras-guia" in message and "moedas do catálogo continuam" in message
     assert "Reabra o TrueDiv" in message
 
 
@@ -232,7 +232,7 @@ class _BrokenUniques:
         self.error = error
 
     def scan(self, frame, read_positions, quantity):
-        raise type(self.error)(*self.error.args)  # um erro novo a cada leitura, como no motor
+        raise type(self.error)(*self.error.args)  # a new error on each read, as in the engine
 
 
 @pytest.mark.parametrize("error", [KeyError("margem"), ValueError("pilha")])
@@ -242,11 +242,11 @@ def test_unique_reader_failure_falls_back_to_coins_and_leaves_the_read_partial(t
     result, extras, _ = host._read_grid(img)
     assert {i.item_id for i in result.items} == {"divine", "chaos", "vaal", "exalted"} and extras == {}
     quality = host._assess(img, result)
-    # sem os únicos, a leitura só de moedas não pode virar base completa (R7)
+    # without uniques, a currency-only read cannot become a complete baseline (R7)
     assert quality.quality is Quality.PARTIAL and UNIQUE_READ_FAILED in quality.reason
-    # nem a leitura com o mouse por cima a completa com as peças da leitura anterior
+    # even reading under the mouse cannot complete it with pieces from the previous read
     assert quality.unreadable == ALL_CELLS and compose([], [], frozenset({(0, 0)}), quality.unreadable) is None
-    # tipo e pilha no log também no ValueError (pode ser bug de código, como o B2), uma vez só por pilha
+    # log type and stack for ValueError too (it could be a code bug, like B2), once per stack
     stacks = [text for text, _ in host.logs if "Traceback" in text]
     assert len(stacks) == 1 and stacks[0].startswith(f"Leitura de únicos falhou: {type(error).__name__}.")
     host._read_grid(img)
@@ -271,7 +271,7 @@ def test_grid_and_cell_errors_never_escape_the_read(tmp_path, monkeypatch):
     result, _, _ = host._read_grid(img)
     assert result == SnapshotResult()
     assert GRID_READ_FAILED in host._assess(img, result).reason
-    # leitura sem erro volta a ser julgada só pelo assess
+    # error-free read goes back to being judged only by assess
     monkeypatch.undo()
     result, _, _ = host._read_grid(img)
     assert host._assess(img, result).quality is Quality.COMPLETE

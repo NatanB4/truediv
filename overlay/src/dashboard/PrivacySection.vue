@@ -3,8 +3,8 @@ import { t } from '../i18n/index.js';
 
 import { nextTick, ref, useId } from 'vue';
 
-// Configurações › Privacidade: envio opcional do recorte rotulado (desligado por padrão).
-// Na primeira vez que liga, o texto de consentimento aparece antes de valer.
+// Settings › Privacy: optional submission of the labeled crop (off by default).
+// On first enable, the consent text appears before it takes effect.
 const props = defineProps({
   labelUpload: Boolean,
 });
@@ -21,9 +21,9 @@ async function toggle() {
   if (localStorage.getItem(CONSENT_KEY) === '1') return emit('label-upload', true);
   asking.value = true;
   await nextTick();
-  consentText.value?.focus(); // foco no texto, não no "sim": nada liga sem escolha explícita
+  consentText.value?.focus(); // Focus on the text instead of "yes": nothing turns on without an explicit choice.
 }
-// Os dois botões iguais: o consentimento não empurra para o "sim".
+// The buttons look the same: consent does not steer toward "yes".
 const choice =
   'h-8 px-3 rounded-md text-[12px] text-slate-200 ring-1 ring-white/10 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70';
 function agree() {

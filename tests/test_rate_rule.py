@@ -1,9 +1,9 @@
-"""G2 e G3 (decisões do usuário de 30/11/2026): o Div/h deixa de fora só os mapas de lucro "?" e diz quantos; falta preço
-em mais da metade das linhas do loot e o lucro é "?".
+"""G2 and G3 (user decisions from 30/11/2026): Div/h excludes only maps with "?" profit and says how many.
+Missing prices on more than half the loot lines make profit "?".
 
-Casos-limite com o esperado escrito à mão e mundos aleatórios contra a régua independente de rate_oracle.py: motor ao
-vivo (tracker), banco, histórico, recibo, CSV, sessões, estatísticas e mediana têm de dizer a mesma coisa. A tela de
-verdade é provada em tools/rate_contract.mjs, com a amostra de test_screen_contract.py.
+Edge cases with handwritten expectations and random worlds checked against the independent rate_oracle.py: live engine
+(tracker), database, history, receipt, CSV, sessions, stats, and median must agree. The real UI is verified by
+tools/rate_contract.mjs using the sample in test_screen_contract.py.
 """
 
 from datetime import timedelta
@@ -49,7 +49,7 @@ def world(tmp_path, monkeypatch):
 
 
 def mapa(loot, **extra):
-    """Um mapa fechado de 10 min (janela de 12), sem custo, na liga confirmada."""
+    """One closed 10 min map (12 min window) with no cost, in the confirmed league."""
     def build(number, started):
         values = {"map_seconds": 600.0, "league": LEAGUE, "league_confirmed": True, **extra}
         return Run(number, "MapPit", 5000 + number, started, started + timedelta(minutes=12), loot=dict(loot), **values)
@@ -58,7 +58,7 @@ def mapa(loot, **extra):
 
 
 def add(world: World, session: int, loot, **extra) -> Run:
-    """Mais um mapa na sessão, depois dos que já estão lá."""
+    """Another map in the session after those already there."""
     for _, run in world.maps:
         assert run.started_at < NOW - timedelta(minutes=19)
     minutes = 20 * (60 - len(world.maps))
@@ -66,7 +66,7 @@ def add(world: World, session: int, loot, **extra) -> Run:
     return world.maps[-1][1]
 
 
-# G3: a partir de que parte do loot sem preço o lucro é "?"
+# G3: at what proportion of unpriced loot profit becomes "?"
 CASES = [
     ("nenhuma pilha", {}, [], "firm"),
     ("1 de 1 sem preço", {"a": free()}, [], "unknown"),
@@ -100,13 +100,13 @@ CASES = [
 @pytest.mark.parametrize("name,loot,excluded,expected", CASES, ids=[case[0] for case in CASES])
 def test_half_of_the_loot_without_price(world, name, loot, excluded, expected):
     session = world.session("A")
-    add(world, session, {"divine": priced(5)})  # 5 div em 10 min, firme
+    add(world, session, {"divine": priced(5)})  # 5 div in 10 min, firm
     run = add(world, session, loot, excluded=excluded)
     assert level(world, run) == expected, "a régua independente concorda com o caso escrito à mão"
     profit = float(sum((stack.value for key, stack in loot.items() if key not in excluded), 0.0))
     counted = expected != "unknown"
     hour = (5 + profit) * 3 if counted else 30.0
-    for active in (False, True):  # do banco e do tracker
+    for active in (False, True):  # from the database and tracker
         if active:
             world.activate(session)
         message = world.history(session)
@@ -143,7 +143,7 @@ def test_limit_and_reason_live_in_one_place():
 
 
 def test_cost_without_price_is_still_an_estimate(world):
-    """A decisão fala do loot: o custo sem cotação, mesmo inteiro, deixa o lucro "~"."""
+    """The decision concerns loot. Unpriced cost, even all of it, makes profit "~"."""
     session = world.session("A")
     cost = RunCost("profile", [CostLine("Runa", 3, 0.0, "rune", "catalog", unpriced=True)], "T15", 1)
     add(world, session, {"a": priced()}, cost=cost)
@@ -151,9 +151,9 @@ def test_cost_without_price_is_still_an_estimate(world):
     assert (totals["rate_level"], totals["coverage"]["left_out"]) == ("approx", 0)
 
 
-# G2: o caso da revisão de 29/11
+# G2: the 29/11 review case
 def test_review_case_two_equal_maps_one_without_price(world):
-    """Dois mapas iguais de 50 div, um sem cotação: o Div/h saía 300, sem marca. Só com o que tem preço: 600."""
+    """Two identical 50-div maps, one unpriced: Div/h was 300 with no badge. With only the priced map: 600."""
     session = world.session("A")
     add(world, session, {"a": priced(50)}, map_seconds=300.0)
     add(world, session, {"a": free(50)}, map_seconds=300.0)
@@ -181,12 +181,12 @@ def test_every_unknown_is_out_and_every_estimate_is_in(world, extra, expected):
     run = add(world, session, {"a": priced(4)})
     for key, value in extra.items():
         setattr(run, key, value)
-    if "since" in extra:  # em minutos, a partir do início deste mapa: desde quando se joga sem liga escolhida
+    if "since" in extra:  # in minutes from the start of this map: since when the player has played without a chosen league
         world.without_league_since(run.started_at + timedelta(minutes=extra["since"]))
     world.engine.store.save(run, session)
     add(world, session, {"a": priced(2)})
     assert level(world, run) == expected
-    for active in (False, True):  # do banco e do tracker
+    for active in (False, True):  # from the database and tracker
         if active:
             world.activate(session)
         assert_same_everywhere(world, [session])
@@ -196,7 +196,7 @@ def test_every_unknown_is_out_and_every_estimate_is_in(world, extra, expected):
 
 
 def test_cells_to_check_take_the_map_out_until_they_are_solved(world):
-    """Correção no meio: célula à vista é "?", descartada é "~", e desfazer volta a "?", em todas as telas."""
+    """Correction in between: visible cell is "?", discarded is "~", and undo returns to "?", on every screen."""
     session = world.session("A")
     add(world, session, {"a": priced(2)})
     run = add(world, session, {"a": priced(4)})
@@ -250,7 +250,7 @@ def test_open_map_waits_then_counts_or_is_left_out(world):
         return [state["coverage"][key] for key in ("counted", "left_out", "waiting")]
 
     assert shown() == [1, 0, 1], "aguardando a volta: nem entra nem é contado como de fora"
-    world.return_with(5, seconds_ago=300)  # sem preço gravado na hora: pilha de antes da procedência, com valor
+    world.return_with(5, seconds_ago=300)  # no price saved at the time: valued stack from before provenance tracking
     assert shown() == [2, 0, 0]
     run.loot = {"a": free(), "b": free(), "c": priced()}
     world._track()
@@ -260,7 +260,7 @@ def test_open_map_waits_then_counts_or_is_left_out(world):
     assert (open_row["state"], open_row["confidence"]["level"]) == ("confirmed", "unknown")
 
 
-# Só mapas "?": a taxa não existe, em lugar nenhum
+# Only "?" maps: the rate does not exist anywhere
 def test_only_unknown_maps_have_no_rate_anywhere(world):
     session = world.session("A")
     for _ in range(6):
@@ -306,11 +306,11 @@ def test_session_with_only_unknown_maps_has_no_rate_in_the_comparison(world):
 
 
 def test_comparison_of_the_receipt_is_of_the_rates_that_the_screen_shows(world):
-    """Pelo caminho do motor: taxa, tempo e marca de cada sessão anterior, à mão."""
+    """Through the engine path: rate, time, and badge for each previous session, calculated by hand."""
     for seconds, confirmed in ((600.0, True), (600.0, True), (480.0, True), (240.0, True), (600.0, False)):
         session = world.session(str(seconds))
         add(world, session, {"a": priced(6)}, map_seconds=seconds, league_confirmed=confirmed)
-        add(world, session, {"a": free()}, map_seconds=3000.0)  # "?": o tempo dele não é o da taxa
+        add(world, session, {"a": free()}, map_seconds=3000.0)  # "?": its time is excluded from the rate
     short, own = world.session("curta"), world.session("esta")
     for value, seconds in ((priced(90), 299.0), (free(), 3000.0)):
         add(world, short, {"a": value}, map_seconds=seconds)
@@ -318,13 +318,13 @@ def test_comparison_of_the_receipt_is_of_the_rates_that_the_screen_shows(world):
     add(world, own, {"a": priced(1)}, map_seconds=600.0)
     compare = world.send(cmd="session_receipt", session=own)["compare"]
     assert compare["rate_sessions"] == 4, "quantas sustentam a frase"
-    assert (compare["sessions"], compare["rate_p50"]) == (6, pytest.approx(36.0))  # 36, 36, 45 e 36; as curtas ficam fora
+    assert (compare["sessions"], compare["rate_p50"]) == (6, pytest.approx(36.0))  # 36, 36, 45, and 36; exclude short ones
     assert (compare["rate_better_than"], compare["rate_level"]) == (0, "approx")
     world.engine.sessions.delete(next(row["id"] for row in world.engine.sessions.list() if row["name"] == "480.0"))
     assert world.send(cmd="session_receipt", session=own)["compare"]["rate_level"] == "approx", "a não confirmada"
 
 
-# Linha estragada no banco: a taxa segue o selo do mapa
+# corrupted database row: the rate follows the map badge
 @pytest.mark.parametrize("column,value,counted,mark", [
     ("loading_seconds", math.inf, 2, "approx"), ("hideout_seconds", "x", 2, "approx"), ("consumed_json", NOT_UTF8, 2, "approx"),
     ("stale_entries_json", "{", 2, "approx"), ("league", BLOB, 2, "approx"), ("excluded_json", "{", 2, "approx"),
@@ -358,7 +358,7 @@ def test_damaged_row_has_the_same_rate_in_the_database_and_in_the_tracker(world,
         world.engine.stats.invalidate()
 
 
-# O tempo mínimo é um só, dos dois lados (a tela: tools/rate_contract.mjs)
+# one minimum time on both sides (UI: tools/rate_contract.mjs)
 @pytest.mark.parametrize("seconds,exists", [(0, False), (59.999, False), (60.0, True), (60.001, True)])
 def test_one_minute_is_enough_and_less_is_not(world, seconds, exists):
     assert (coverage.per_hour(1.0, seconds) is not None) is exists
@@ -374,12 +374,12 @@ def test_one_minute_is_enough_and_less_is_not(world, seconds, exists):
             is not None) is exists
 
 
-# Nada é regravado
+# Nothing is rewritten
 def test_reading_the_numbers_writes_nothing(world):
     session = world.session("A")
     rng = random.Random(5)
     world.add(session, 12, lambda number, at: random_run(rng, number, at))
-    for number in range(3):  # de antes da procedência, da liga e do custo
+    for number in range(3):  # before provenance, league, and cost
         add(world, session, {"a": Stack(3, 0.5), "b": Stack(1, 0.0)}, league=None, league_confirmed=False)
     db = world.engine.store.db
 

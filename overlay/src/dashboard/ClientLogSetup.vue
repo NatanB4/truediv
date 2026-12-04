@@ -1,10 +1,10 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Passo de primeiro uso do Client.txt: aparece quando a busca automática não achou o arquivo (ou ele
-// existe vazio). Explica para que serve, ensina a achar (Steam e cliente da GGG) e oferece buscar de
-// novo ou escolher o arquivo. A resposta fica aqui; só no sucesso (o cartão some) ela sobe para a
-// StartupCheck, que leva o foco junto.
+// First-use Client.txt step: shown when automatic search failed to find the file (or it
+// exists but is empty). Explains what it does, how to find it (Steam and GGG client), and offers
+// to search again or pick the file. The response stays here. Only on success (the card disappears) does it go up to
+// StartupCheck, which takes focus with it.
 import { computed, nextTick, ref, useId } from 'vue';
 import { clientLogNeed, installHint, useClientLog } from '../clientLog.js';
 
@@ -14,15 +14,15 @@ const titleId = useId();
 const need = computed(() => clientLogNeed(status.value));
 const install = computed(() => installHint(status.value));
 const result = ref(null); // { ok, message }
-// Sem pista de onde está o jogo, escolher o arquivo é o caminho principal; com pista (pasta do jogo achada
-// ou arquivo vazio), procurar ou conferir de novo depois de abrir o jogo.
+// With no clue where the game is, picking the file is the primary path. With a clue (game folder found
+// or empty file), search or check again after opening the game.
 const chooseFirst = computed(() => need.value === 'missing' && !install.value);
 const retry = computed(() =>
   need.value === 'empty'
     ? { label: t('dashboard.clientLogSetup.check'), busyLabel: t('dashboard.clientLogSetup.checking'), call: recheck }
     : { label: t('dashboard.clientLogSetup.search'), busyLabel: t('dashboard.clientLogSetup.searching'), call: search },
 );
-// O primário vem antes (na tela e na ordem do Tab).
+// The primary action comes first (on screen and in Tab order).
 const buttons = computed(() => {
   const list = [
     { id: 'retry', label: retry.value.label, call: retry.value.call, primary: !chooseFirst.value },
@@ -33,7 +33,7 @@ const buttons = computed(() => {
 const stillEmpty = () => t('dashboard.clientLogSetup.clientTxtStillEmptyOpenGame');
 const nowReady = () => t('dashboard.clientLogSetup.clientTxtNowDataReAll');
 
-// Sem `disabled` durante a busca: o botão manteria o foco do teclado (aria-disabled + guarda aqui).
+// No `disabled` during the search: the button should retain keyboard focus (aria-disabled + guard here).
 async function act(call) {
   if (busy.value) return;
   const wasEmpty = need.value === 'empty';

@@ -61,7 +61,7 @@ const activeCorner = computed(() => findCorner(props.previewCorner));
         'absolute z-10 rounded-md border border-dashed',
         motion === 'full' ? 'transition-all duration-150' : '',
         c.pos,
-        // O canto da prévia fica sem desenho (a miniatura já está nele), mas aceita clique: a posição real do overlay não é conhecida.
+        // The preview corner is blank (the thumbnail is already there) but still clickable: the actual overlay position is unknown.
         previewCorner === c.id ? 'border-transparent' : 'border-white/40 bg-[#09090b]/55 hover:bg-white/15 hover:border-white/80',
       ]"
       @click="

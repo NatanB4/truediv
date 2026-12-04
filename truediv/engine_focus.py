@@ -1,12 +1,12 @@
-"""Volta do mapa com o jogo sem foco: espera o foco voltar, sem tecla e sem limite de tempo.
+"""Return from a map with the game unfocused. Wait for focus without keypresses or a time limit.
 
-Decisão do usuário (2026-11-27): a captura não desiste em 3 s. A espera roda no loop do motor
-(log, comandos e estado seguem) e termina de quatro jeitos:
-- o foco volta com o inventário fechado: segue o fluxo normal da captura (`_capture_return`);
-- a leitura passiva lê a volta (o próprio jogador abriu o inventário);
-- o jogador sai do Hideout (nova área no Client.txt): `failed` com `left_hideout`;
-- o jogo fecha (o processo sumiu): `failed` com `game_closed`.
-Enquanto espera, `state.capture` fica na fase `waiting` (`reason` = `game_unfocused`).
+User decision (2026-11-27): capture does not give up after 3 s. Waiting runs in the engine loop
+(log, commands, and state continue) and ends in four ways:
+- Focus returns with the inventory closed. Follow the normal capture path (`_capture_return`).
+- The passive reader reads the return (the player opened inventory).
+- The player leaves the Hideout (new area in Client.txt): `failed` with `left_hideout`.
+- The game closes (the process disappears): `failed` with `game_closed`.
+While waiting, `state.capture` stays in phase `waiting` (`reason` = `game_unfocused`).
 """
 
 from dataclasses import dataclass
@@ -19,41 +19,41 @@ from truediv.layout import inventory_is_open
 from truediv.log_watcher import HideoutArrival
 from truediv.windows_capture import WindowsInventory
 
-# Volta com o jogo sem foco: espera sem limite de tempo (decisão do usuário, 2026-11-27) e confere
-# se o processo do jogo ainda existe a cada este intervalo.
+# Return while the game is unfocused. Wait without a time limit (user decision, 2026-11-27) and check
+# at this interval whether the game process still exists.
 ALIVE_CHECK_SECONDS = 1.0
 
 
 @dataclass
 class _FocusWait:
-    """Volta do mapa esperando o jogo voltar ao foco. Nenhuma tecla sai enquanto isso."""
+    """Map return waiting for the game to regain focus. Sends no keypresses in the meantime."""
 
     arrival: HideoutArrival
-    ours: bool = False  # a grade que o TrueDiv abriu pode ter ficado aberta
+    ours: bool = False  # The grid TrueDiv opened may still be open.
     next_alive: float = 0.0
 
 
 class FocusWaitMixin:
-    """Parte do `Engine` que espera o foco do jogo na volta. Usa os atributos do `CaptureMixin`."""
+    """The part of `Engine` that waits for game focus on return. Uses attributes from `CaptureMixin`."""
 
     _focus_wait: _FocusWait | None = None
 
     def _wait_focus(self, arrival: HideoutArrival, ours: bool = False) -> None:
-        """Jogo sem foco na volta: espera o foco voltar, sem tecla e sem limite de tempo."""
+        """Game unfocused on return. Wait for focus without keypresses or a time limit."""
         self._focus_wait = _FocusWait(arrival, ours)
         at = datetime.now().astimezone()
         self.log(message_text("engine.capture.focus_wait"))
         record = status.attempt_record(at, "return", reason=status.GAME_UNFOCUSED, base_id=self.tracker.entry_base_ref,
                                        base_at=self.tracker.entry_base_at)
-        self._log_attempt({**record, "event": "wait"})  # evento: a saúde da captura não conta como volta
+        self._log_attempt({**record, "event": "wait"})  # Event: capture health does not count this as a return.
         self._set_capture("waiting", at, reason=status.GAME_UNFOCUSED, base_at=self.tracker.entry_base_at)
 
     def _focus_tick(self, desktop: WindowsInventory) -> None:
-        """Um passo da espera pelo foco (no loop do motor, que segue lendo o log e os comandos).
+        """One step in waiting for focus (in the engine loop, which continues reading the log and commands).
 
-        Cancela se o jogador saiu do Hideout ou o jogo fechou; termina sem captura se a leitura
-        passiva já leu a volta (o próprio jogador abriu o inventário); com o foco de volta e o
-        inventário fechado, segue o fluxo normal da captura."""
+        Cancel if the player leaves the Hideout or the game closes. Finish without capture if passive
+        reading already read the return (the player opened inventory). With focus restored and the
+        inventory closed, follow the normal capture path."""
         wait = self._focus_wait
         pid = wait.arrival.pid
         if self.tail.poll() is not wait.arrival:
@@ -70,19 +70,19 @@ class FocusWaitMixin:
                 self._return_failed(status.GAME_CLOSED)
                 return
         if wait.ours:
-            # A grade aberta é a que o TrueDiv abriu: a passiva não lê no lugar dela. Com o foco de volta,
-            # a retomada lê e fecha só essa grade. O motor segue vigiando (prova da volta, engine_proof.py).
+            # The open grid is the one TrueDiv opened, so passive reading does not substitute for capture. With focus restored,
+            # resumed capture reads and closes only that grid. The engine keeps watching (return evidence, engine_proof.py).
             self._watch(now, True)
             if desktop.focused_window(pid):
                 self._focus_wait = None
                 self._capture_return(wait.arrival, desktop, True)
             return
-        self._passive_check(desktop)  # só lê com o jogo em foco e o inventário aberto pelo jogador
+        self._passive_check(desktop)  # Only reads with the game focused and the inventory opened by the player.
         if not self.tracker.pending:
-            self._focus_wait = None  # a passiva leu a volta: nada a capturar
+            self._focus_wait = None  # Passive reading read the return, so there is nothing to capture.
             return
         window = desktop.focused_window(pid)
         if not window or inventory_is_open(desktop.grab_grid(window)):
-            return  # inventário aberto pelo jogador: a passiva lê quando ele parar
+            return  # The player opened inventory. Passive reading reads it when it settles.
         self._focus_wait = None
         self._capture_return(wait.arrival, desktop, False)

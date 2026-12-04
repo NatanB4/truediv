@@ -1,10 +1,10 @@
-// Gera o Breu em pixel art (24x24) a partir das partes desenhadas a mão em tools/mascot_parts.js.
-// Uso: node tools/mascot_pixel.js [pasta-de-saida] [--dump quadros.json]
-// Saída: um SVG por quadro (para conferir o desenho), sprite.png (todos os quadros numa faixa
-// horizontal, 1 pixel da arte por pixel da imagem), blink-eyes.png (as pálpebras, em três
-// estágios) e frames.json (ordem dos quadros, gestos, laços e agendas, vindos de
+// Generates Breu's pixel art (24x24) from hand-drawn parts in tools/mascot_parts.js.
+// Usage: node tools/mascot_pixel.js [output-directory] [--dump frames.json]
+// Output: one SVG per frame (to check the art), sprite.png (all frames in a horizontal
+// strip, one art pixel per image pixel), blink-eyes.png (eyelids in three
+// stages), and frames.json (frame order, gestures, loops, and schedules from
 // tools/mascot_moves.js).
-// Regra: quadro novo entra sempre no FIM de `frames`, para não mudar os índices do sprite.
+// Rule: always add new frames at the END of `frames` to preserve sprite indices.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -19,7 +19,7 @@ const out = args[0] || path.join(__dirname, '..', 'overlay', 'src', 'assets', 'm
 
 const { N, E, COL, MIX, EARS, FACE, MOUTH, EYES, TAIL, PAW, FX, SHADOW } = P;
 const blank = () => Array.from({ length: N }, () => E.split(''));
-// patch: [linha, coluna, texto]; '.' não pinta. Pixel fora da grade é erro de desenho.
+// patch: [row, column, text]; '.' draws nothing. A pixel outside the grid is a drawing error.
 function put(g, patches, dx = 0, dy = 0) {
   for (const [r, c, s] of patches)
     [...s].forEach((ch, i) => {
@@ -38,7 +38,7 @@ const merge = (...gs) => {
   for (const l of gs) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (l[r][c] !== '.') g[r][c] = l[r][c];
   return g;
 };
-// Meio pixel para o lado nas linhas r0..r1: cada pixel novo é metade de dois vizinhos.
+// Half a pixel sideways in rows r0..r1: each new pixel is half of each of two neighbors.
 function mix(a, b) {
   if (a === b) return a;
   const key = [a, b].sort().join('');
@@ -55,15 +55,15 @@ function nudge(g, r0, r1, dx) {
   }
   return n;
 }
-// Flancos meio pixel para fora nas linhas r0..r1: a metade esquerda vai para a esquerda e a
-// direita para a direita (respiração).
+// Sides half a pixel outward in rows r0..r1: left half moves left and
+// right half moves right (breathing).
 function bulge(g, r0, r1) {
   const n = g.map((row) => [...row]);
   for (let r = r0; r <= r1; r++) for (let c = 0; c < N; c++) n[r][c] = c < N / 2 - 2 ? mix(g[r][c], g[r][c + 1] ?? '.') : mix(g[r][c - 1] ?? '.', g[r][c]);
   return n;
 }
-// Cauda em repouso com a parte de cima deslocada: `low` nas linhas 16-17 e `tip` nas 13-15
-// (a ponta atrasa meio pixel em relação à base: é o que tira o ar de limpador de para-brisa).
+// Resting tail with the upper portion shifted: `low` in rows 16-17 and `tip` in 13-15
+// (the tip lags behind the base by half a pixel so it does not look like a windshield wiper).
 function sway(low, tip = low) {
   let g = layer(P.SWAY);
   g = nudge(g, 16, 17, low);
@@ -71,7 +71,7 @@ function sway(low, tip = low) {
   return toPatches(merge(g, layer(P.BASE)));
 }
 
-// ---------- montagem do gato sentado ----------
+// ---------- assembling the seated cat ----------
 // o: { ears, eyes, mouth, body, tail, paw, fx, shadow, headDx, headDy, shear, hop, fluff }
 function sit(o = {}) {
   const hdx = o.headDx || 0;
@@ -79,7 +79,7 @@ function sit(o = {}) {
   const hop = -(o.hop || 0);
   const head = put(blank(), [...EARS[o.ears || 'idle'], ...FACE, ...(o.mouth ? MOUTH[o.mouth] : []), ...(o.fluff ? P.HEAD_FLUFF : [])]);
   const eye = layer(EYES[o.eyes || 'open']);
-  // Cabeça inclinada: o alto (orelhas e testa) 1 px para o lado.
+  // Tilted head: top (ears and forehead) 1 px to the side.
   if (o.shear)
     for (const g of [head, eye])
       for (let r = 0; r < 8; r++) {
@@ -101,7 +101,7 @@ const loaf = (eyesName) => sit({ body: P.LOAF, tail: null, headDy: 4, eyes: eyes
 const stretch = (eyesName, tail, mouth) => sit({ body: P.STRETCH, tail: TAIL[tail], headDy: 5, eyes: eyesName, mouth, shadow: 'wide' });
 const sleep = sleepFrames({ layer, put, rows: P.rows, FX, SHADOW });
 
-// ---------- quadros (a ordem é o índice no sprite; só acrescente no fim) ----------
+// ---------- frames (order is the sprite index; only append at the end) ----------
 const frames = {
   idle: sit(),
   'idle-tail-1': sit({ tail: sway(1) }),
@@ -115,7 +115,7 @@ const frames = {
   'sleep-1': sleep('zzB', 1),
   happy: sit({ tail: 'up', eyes: 'joy', mouth: 'smile', fx: 'joyA' }),
   'happy-1': sit({ tail: 'up', eyes: 'joy', mouth: 'smile', fx: 'joyB', hop: 1 }),
-  // --- gestos ---
+  // --- gestures ---
   'ear-1': sit({ ears: 'twitch' }),
   'look-l': sit({ eyes: 'lookL' }),
   'look-r': sit({ eyes: 'lookR' }),
@@ -147,10 +147,10 @@ const frames = {
   sad: sit({ ears: 'droop', eyes: 'sad', tail: 'stub', headDy: 1 }),
   ok: sit({ eyes: 'wink', mouth: 'smile', paw: 'chest', fx: 'heart' }),
   'wake-1': sleep(null, 0, true),
-  // --- quadros intermediários (Breu v2) ---
+  // --- intermediate frames (Breu v2) ---
   'blink-1': sit({ eyes: 'lid1' }),
   'blink-2': sit({ eyes: 'lid2' }),
-  // cauda: a base sai na frente e a ponta chega depois (r = direita, l = esquerda)
+  // tail: base leads and tip follows (r = right, l = left)
   'tail-r1': sit({ tail: sway(0.5, 0) }),
   'tail-r2': sit({ tail: sway(1, 0.5) }),
   'tail-r3': sit({ tail: sway(0.5, 1) }),
@@ -159,7 +159,7 @@ const frames = {
   'tail-l2': sit({ tail: sway(-1, -0.5) }),
   'tail-l3': sit({ tail: sway(-0.5, -1) }),
   'tail-l4': sit({ tail: sway(0, -0.5) }),
-  // só a pontinha
+  // just the very tip
   'tail-flick-1': sit({ tail: sway(0, 0.5) }),
   'tail-flick-2': sit({ tail: sway(0, 1) }),
   'idle-breath-1': sit({ body: toPatches(bulge(layer(P.SIT), 15, 17)) }),
@@ -177,12 +177,12 @@ const frames = {
   'wake-2': sit({ eyes: 'half', headDy: 2, ears: 'droop' }),
   'sleep-2': sleep('zzC', 0.5),
 };
-// Pálpebras por cima de qualquer quadro de olhos abertos no lugar padrão: um terço, dois terços, fechado.
+// Eyelids over any frame with open eyes in the default position: one-third, two-thirds, closed.
 const blinkStages = ['lid1', 'lid2', 'shut'];
-// Quadros em que as pálpebras podem piscar por cima (cabeça no lugar, olhos abertos).
+// Frames that can have blinking eyelids overlaid (head in position, eyes open).
 const blinkFrames = ['idle', 'idle-tail-1', 'idle-tail-2', 'tip', 'tip-tail-1', 'tail-r1', 'tail-r2', 'tail-r3', 'tail-r4', 'tail-l1', 'tail-l2', 'tail-l3', 'tail-l4', 'tail-flick-1', 'tail-flick-2', 'idle-breath-1', 'idle-breath'];
 
-// ---------- saída ----------
+// ---------- output ----------
 function rects(g, dx = 0) {
   const by = {};
   for (let r = 0; r < N; r++)
@@ -206,7 +206,7 @@ function rects(g, dx = 0) {
         else m.push(q);
       }
       if (!COL[ch]) throw new Error(`cor desconhecida: ${ch}`);
-      // #rrggbbaa: a transparência vai em fill-opacity (meio pixel sobre qualquer fundo).
+      // #rrggbbaa: transparency goes in fill-opacity (half a pixel over any background).
       const alpha = COL[ch].length === 9 ? ` fill-opacity="${(parseInt(COL[ch].slice(7), 16) / 255).toFixed(2)}"` : '';
       return `<g fill="${COL[ch].slice(0, 7)}"${alpha}>${m.map((p) => `<rect x="${p.x + dx}" y="${p.y}" width="${p.w}" height="${p.h}"/>`).join('')}</g>`;
     })
@@ -214,8 +214,8 @@ function rects(g, dx = 0) {
 }
 const flat = (layers) => merge(...layers.map(([, g]) => g));
 
-// PNG RGBA de uma fileira de grades, lado a lado. O app pinta o sprite a cada troca de quadro:
-// um bitmap pequeno custa bem menos que redesenhar milhares de retângulos de um SVG.
+// RGBA PNG of a row of grids side by side. The app paints the sprite at each frame change:
+// a small bitmap costs much less than redrawing thousands of rectangles in an SVG.
 const CRC = Array.from({ length: 256 }, (_, n) => {
   let c = n;
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -228,7 +228,7 @@ const crc32 = (buffer) => {
 };
 function png(grids) {
   const width = N * grids.length;
-  const raw = Buffer.alloc((width * 4 + 1) * N); // cada linha começa com o byte do filtro (0)
+  const raw = Buffer.alloc((width * 4 + 1) * N); // each row starts with the filter byte (0)
   grids.forEach((g, i) => {
     for (let r = 0; r < N; r++)
       for (let c = 0; c < N; c++) {
@@ -250,7 +250,7 @@ function png(grids) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(N, 4);
-  header.set([8, 6, 0, 0, 0], 8); // 8 bits por canal, RGBA
+  header.set([8, 6, 0, 0, 0], 8); // 8 bits per channel, RGBA
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 const svg = (w, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${N}" shape-rendering="crispEdges">\n${body}\n</svg>\n`;

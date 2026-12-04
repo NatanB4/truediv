@@ -1,4 +1,5 @@
 import { language, t } from './i18n/index.js';
+import { languageRegistry } from './i18n/languages.js';
 import ptBR from './i18n/pt-BR/engine.js';
 import { date, number } from './format.js';
 import { itemLabel } from './itemLabels.js';
@@ -22,19 +23,20 @@ function engineParameter(code, name, value) {
   if (typeof value === 'string') {
     if (name === 'field') return parameterLabel(value, costFields, legacyFields);
     if (name === 'feeds') {
+      const separator = languageRegistry.find(({ code }) => code === language.value)?.feedSeparator ?? ', ';
       return value
         .split(',')
         .map((feed) => parameterLabel(feed.trim(), feedLabels, legacyFeeds))
-        .join(language.value === 'ja' ? '、' : ', ');
+        .join(separator);
     }
     if (name === 'unit') return value.trim() ? ` ${value.trim()}` : '';
     if (name === 'at' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return date(value, backupTime).replace(',', '') || value;
-    // Compatibilidade com os tetos já formatados pelos motores anteriores.
+    // Compatibility with limits already formatted by earlier engines.
     if (name === 'limit' && /^\d{1,3}(?:\.\d{3})+$/.test(value)) return number(Number(value.replaceAll('.', '')));
   }
   if (!Number.isFinite(value)) return value;
   const formatted = number(value, { maximumFractionDigits: 20 });
-  // Os moldes legados pt-BR já trazem a unidade.
+  // Legacy pt-BR templates already include the unit.
   if (language.value !== 'pt-BR') {
     if (code === 'engine.price.cooldown' && name === 'wait') return t('common.duration.seconds', { seconds: formatted });
     if (code === 'engine.community.rate_limited_wait' && name === 'minutes') return t('common.duration.minutes', { minutes: formatted });
@@ -54,11 +56,11 @@ export function engineMessageText(event) {
   return t(code, values);
 }
 
-// O que a dashboard diz e decide sobre o motor parado. Só funções puras, testadas por propriedade em
-// tools/engine_exit_test.mjs: mudar a redação, os rótulos ou a marcação não quebra teste. O overlay não tem botão e usa o
-// texto do supervisor (electron/engine-supervisor.cjs, MESSAGES). `state`: o que sai de engineMessageStep.
+// What the dashboard says and decides when the engine stops. Pure functions only, property-tested in
+// tools/engine_exit_test.mjs: changing wording, labels, or markup does not break tests. The overlay has no button and uses the
+// supervisor text (electron/engine-supervisor.cjs, MESSAGES). `state`: the output of engineMessageStep.
 
-// Rótulos: os mesmos no botão e na frase que cita o botão.
+// Labels: the same on the button and in the sentence referring to it.
 export const LABELS = {
   get retry() {
     return t('engineUi.status.try');
@@ -76,7 +78,7 @@ export const LABELS = {
     return t('engineUi.status.startNewSession');
   },
 };
-// Conselhos que só valem depois que o supervisor desistiu, sempre depois do botão.
+// Advice that applies only after the supervisor gives up, always after the button.
 export const ADVICE = {
   get antivirus() {
     return t('engineUi.status.checkAntivirusBlockedFile');
@@ -101,7 +103,7 @@ const GAVE_UP = {
 const gaveUpOther = () => t('engineUi.status.engineStopped', { tryFirst: tryFirst(), reopen: ADVICE.reopen });
 const gaveUpText = (state) => GAVE_UP[state.reason] || gaveUpOther();
 
-// Motor parado de vez (desistiu ou banco que não abre): nada está a caminho, e "Carregando…" seria falso.
+// Engine stopped for good (gave up or the database will not open): nothing is on its way, so "Loading…" would be false.
 export const engineDown = (state) => Boolean(state.gaveUp || state.dbProblem);
 
 export const engineStartingText = () => t('engineUi.status.preparingEngine');
@@ -115,18 +117,18 @@ export function trackingStatus(live, problem) {
   );
 }
 
-// Faixa da dashboard. `problem`: o de engineProblem (nunca null aqui).
+// Dashboard banner. `problem`: the one from engineProblem (never null here).
 export function problemText(problem, state) {
   if (problem.kind === 'log') return t('engineUi.status.figuresPausedUntilLogAvailable', { detail: problem.detail });
   return problem.kind === 'stopped' && state.gaveUp ? gaveUpText(state) : problem.detail;
 }
 
-export const ENGINE_WAIT = 'engineWait'; // provide/inject: (texto de espera) => texto a mostrar
+export const ENGINE_WAIT = 'engineWait'; // provide/inject: (waiting text) => text to show
 export const waitText = (state, loading) => (engineDown(state) ? t('engineUi.status.dataEngineStopped') : loading);
-// Rodapé: a última linha do supervisor repete, sem botão, o que a faixa já diz.
+// Footer: the supervisor's latest line repeats what the banner already says, without a button.
 export const footerText = (state, event) => (engineDown(state) ? '' : engineMessageText(event));
 
-// O guia do Breu: uma coisa pedindo atenção por vez, e o balão nunca por cima da mensagem do motor parado de vez.
+// Breu's guide: one thing asking for attention at a time, and never put the bubble over the permanent engine stop message.
 export function guideAllowed({ prompt, receipt, opening, logBlocking, checkBlocking, running, state }) {
   if (prompt || receipt || opening || logBlocking || engineDown(state)) return false;
   return running || !checkBlocking;
@@ -142,8 +144,8 @@ function sessionPromptText(state) {
   return t('engineUi.status.engineComingBackChooseResponds');
 }
 
-// Pergunta da sessão: o aviso e cada botão. Só um motor que já mandou um `state` recebe resposta; antes disso, o botão
-// principal e o Esc saem da pergunta sem responder (ela volta no próximo `state`). `waiting`: resposta já enviada.
+// Session prompt: the notice and each button. Only an engine that already sent a `state` receives an answer; before that, the primary
+// button and Esc leave the prompt without answering (it returns on the next `state`). `waiting`: answer already sent.
 export function sessionPromptView(state, { waiting = false, restarting = false } = {}) {
   const proceed = state.ready ? { action: 'continue', label: LABELS.proceed, locked: waiting } : { action: 'dismiss', label: LABELS.leave, locked: false };
   return {

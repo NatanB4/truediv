@@ -4,16 +4,16 @@ import { fixed } from '../format.js';
 
 import { isSingular, t } from '../i18n/index.js';
 
-// Configurações › Dados: relatório de problema local (W4), retenção e proteção das capturas (L12, F10).
-// Nada sai do PC: o relatório fica onde o jogador salvar, e ele decide se manda. Nada apaga capturas sem
-// confirmar: o motor responde com o que sairia (`capture_preview`) e só apaga com `confirm: true`.
+// Settings › Data: local problem report (W4), capture retention and protection (L12, F10).
+// Nothing leaves the PC: the report stays where the player saves it, and they decide whether to send it. Captures are never deleted without
+// confirmation: the engine responds with what would be removed (`capture_preview`) and only deletes with `confirm: true`.
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import { captureDialog, removedText } from './captureDialog.js';
 import { pill } from './ui.js';
 import { createClickGuard, createPending } from './clickGuard.js';
 
 const props = defineProps({
-  // Respostas do motor: { usage, preview, bundle } (cada uma null até chegar).
+  // Engine responses: { usage, preview, bundle } (each null until it arrives).
   info: { type: Object, required: true },
 });
 const api = window.truediv;
@@ -28,13 +28,13 @@ onMounted(() => api.command('data_usage'));
 const usage = computed(() => props.info.usage);
 const mb = (bytes) => `${fixed(bytes / (1024 * 1024), bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
 const kb = (bytes) => (!bytes ? '0 KB' : bytes >= 1024 * 1024 ? mb(bytes) : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-// B2 (QA de abuso da interface): a mesma unidade do diálogo (o par PNG + JSON de uma volta é uma captura).
+// B2 (UI abuse QA): the same unit as in the dialog (the PNG + JSON pair for a return is one capture).
 const captureCount = (u) => {
   const n = u.capture_sets ?? u.captures;
   return `${n} ${isSingular(n) ? t('common.capture') : t('common.captures')}`;
 };
 
-// O resultado do último "Salvar" só aparece até pedir uma prévia nova.
+// The result of the last "Save" only shows until a new preview is requested.
 const showBundle = ref(false);
 watch(
   () => props.info.bundle,
@@ -44,8 +44,8 @@ function showPreview() {
   showBundle.value = false;
   api.command('support_preview');
 }
-// O pedido vai sem `confirm`: se algo for sair, o motor devolve a prévia e o diálogo abre na linha
-// (foco em "Cancelar"); se nada sair, ele só salva. O rádio fica na escolha salva até confirmar.
+// Send the request without `confirm`: if anything would be removed, the engine returns a preview and the dialog opens in the row
+// (focus on "Cancel"). If nothing would be removed, it just saves. The radio button stays on the saved choice until confirmation.
 const protectId = useId();
 const protectHelpId = useId();
 const bodyId = useId();
@@ -53,13 +53,13 @@ const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const handled = ref(null);
 const dialog = computed(() => (props.info.captures && props.info.captures !== handled.value ? captureDialog(props.info.captures, timeZone) : null));
 const cancelButton = ref(null);
-// Duplo clique no "Apagar": a prévia nova pode reabrir embaixo do cursor, e o 2º clique confirmaria um número que
-// ninguém leu. A trava conta de quando o diálogo abre, reabre ou troca, e cada clique travado a renova.
+// Double-clicking "Delete": a new preview can reopen under the cursor, and the second click would confirm a number
+// nobody read. The lock starts when the dialog opens, reopens, or changes, and each blocked click renews it.
 const guard = createClickGuard();
 let trigger = null;
 function request(cmd, extra, event) {
   trigger = event?.currentTarget || null;
-  handled.value = props.info.captures; // uma prévia antiga não reabre
+  handled.value = props.info.captures; // An old preview does not reopen.
   api.command(cmd, extra);
 }
 watch(dialog, async (next) => {
@@ -73,9 +73,9 @@ async function closeDialog() {
   await nextTick();
   trigger?.focus();
 }
-// Depois de apagar: "N capturas apagadas." quando o uso novo chegar; se o botão que abriu ficou
-// desabilitado (não sobrou captura), o foco vai para essa linha. O número é o que o motor apagou de fato; se ele
-// devolveu a prévia de novo (algo mudou no meio), nada saiu e o diálogo reabre com ela.
+// After deletion: "N captures deleted." when the new usage arrives. If the button that opened it is now
+// disabled (no captures left), focus moves to this line. The number is what the engine actually deleted. If it
+// returned the preview again (something changed in the meantime), nothing was removed and the dialog reopens with it.
 const removed = ref('');
 const removedLine = ref(null);
 function confirmDialog() {
@@ -98,10 +98,10 @@ watch(
   },
 );
 const setRetention = (days, event) => request('data_retention_set', { days }, event);
-// M6 (QA de abuso da interface): um pedido por vez no interruptor; libera com a resposta (uso ou prévia) ou em 3 s.
+// M6 (UI abuse QA): one request at a time on the toggle. Unlock on response (usage or preview) or after 3 s.
 const protectLock = createPending({ timeoutMs: 3000 });
 const setProtect = (on, event) => protectLock.start() && request('capture_protect_set', { on }, event);
-// Solta só com a resposta deste pedido: a proteção mudou no uso ou chegou a prévia de desligar.
+// Unlock only on this request's response: protection changed in usage or the disable preview arrived.
 watch(
   () => props.info.usage?.protected,
   () => protectLock.done(),

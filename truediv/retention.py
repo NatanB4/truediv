@@ -1,15 +1,15 @@
-"""Retenção e exclusão dos dados locais de diagnóstico (L12).
+"""Retention and deletion of local diagnostic data (L12).
 
-- Excluir uma sessão apaga também as leituras do inventário, as células não lidas (com o
-  recorte em `data/unknown_cells/`), os avisos da sessão e as capturas da volta (PNG/JSON) dos mapas dela.
-- A retenção das capturas da volta pode ser indefinida (padrão), por 7, 14 ou 30 dias.
-- A proteção de capturas vem ligada. Com ela ativa, a retenção e a exclusão de sessão preservam
-  as imagens. O jogador ainda pode usar "Apagar capturas agora" com confirmação.
-- Nada que apaga capturas roda sem confirmação: o motor devolve antes `capture_preview` (quantas
-  capturas, de quantos mapas e sessões, e de quando) e só apaga com `confirm: true` e a marca (`mark`) dessa
-  prévia. Se um arquivo ou uma linha apareceu ou sumiu no meio, nada sai e a prévia nova volta.
+- Deleting a session also removes inventory readings, unread cells (with crops in
+  `data/unknown_cells/`), session notices, and return captures (PNG/JSON) for its maps.
+- Return capture retention can be indefinite (default) or 7, 14, or 30 days.
+- Capture protection is on by default. With protection enabled, retention and session deletion preserve
+  images. The player can still use "Delete captures now" with confirmation.
+- Nothing that deletes captures runs without confirmation. The engine first returns `capture_preview` (how many
+  captures, from how many maps and sessions, and when), then deletes only with `confirm: true` and the preview's
+  marker (`mark`). If a file or row appears or disappears meanwhile, nothing is removed, and a new preview is returned.
 
-Só arquivos com o nome no padrão do app (`20261124T133058_416958Z_<seed>.png|json`) são tocados.
+Touches only files matching the app's naming pattern (`20261124T133058_416958Z_<seed>.png|json`).
 """
 
 from collections.abc import Callable
@@ -25,10 +25,10 @@ from truediv.db_schema import ACTIVE_SETTING
 from truediv.run_check import aware
 
 RETENTION_SETTING = "capture_retention_days"
-RETENTION_CHOICES = (0, 7, 14, 30)  # 0 = guardar tudo
-PROTECT_SETTING = "capture_protect"  # "0" desliga; ausente ou qualquer outro valor: ligada
+RETENTION_CHOICES = (0, 7, 14, 30)  # 0 = keep everything.
+PROTECT_SETTING = "capture_protect"  # "0" disables protection. Missing or any other value means enabled.
 CAPTURE_NAME = re.compile(r"^(\d{8}T\d{6})_(\d{6})Z_(-?\d+)\.(png|json)$")
-CAPTURE_SLACK = timedelta(minutes=10)  # a captura da volta sai depois do fim do mapa
+CAPTURE_SLACK = timedelta(minutes=10)  # The return capture is produced after the map ends.
 
 
 @dataclass(frozen=True)
@@ -54,27 +54,27 @@ def capture_files(folder: Path) -> list[CaptureFile]:
 
 
 def is_protected(saved: str | None) -> bool:
-    """Proteção da prova cega: ligada a menos que o jogador tenha desligado ("0")."""
+    """Blind-test protection: on unless the player disabled it ("0")."""
     return saved != "0"
 
 
 def retention_days(saved: str | None) -> int:
-    """Dias da retenção gravada; ausente, ilegível ou fora da lista: 0 (guardar tudo), nunca erro ("²" passa no
-    `isdigit` e quebra o `int`)."""
+    """Saved retention days. Missing, unreadable, or outside the list means 0 (keep everything), never an error ("²" passes
+    `isdigit` but breaks `int`)."""
     return {str(days): days for days in RETENTION_CHOICES}.get(saved, 0)
 
 
 def capture_keys(db: sqlite3.Connection) -> dict[str, str]:
-    """As chaves das capturas gravadas no banco (sem a tabela `settings`: nenhuma, o padrão que não apaga nada)."""
+    """Capture settings saved in the database. Without the `settings` table, none exist, so the default deletes nothing."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings'").fetchone():
         return {}
     return dict(db.execute("SELECT key, value FROM settings WHERE key IN (?, ?)", (PROTECT_SETTING, RETENTION_SETTING)))
 
 
 def keep_after_restore(restored: sqlite3.Connection, current: dict[str, str] | None) -> None:
-    """A pasta das capturas não volta com a cópia: a abertura seguinte só pode apagar o que apagaria com as chaves do
-    banco atual (`current`; None = desconhecido) e também com as da cópia. Proteção se um dos dois protege (ou se o
-    atual não se lê); retenção 0 se um dos dois guarda tudo, senão o prazo maior. Grava em `restored`, sem commit."""
+    """The capture folder does not come back with the backup. The next launch can delete only what both the current
+    database's settings (`current`, None = unknown) and the backup's settings would delete. Enable protection if either protects
+    (or if the current database is unreadable). Retention is 0 if either keeps everything, otherwise the longer period. Writes to `restored` without committing."""
     copy = capture_keys(restored)
     unknown = current is None
     current = current or {}
@@ -84,7 +84,7 @@ def keep_after_restore(restored: sqlite3.Connection, current: dict[str, str] | N
     days, mine = retention_days(copy.get(RETENTION_SETTING)), retention_days(current.get(RETENTION_SETTING))
     if days and (unknown or not mine or mine > days):
         changes[RETENTION_SETTING] = "0" if unknown or not mine else str(mine)
-    if changes:  # a cópia sem as chaves (ou sem a tabela) já não apaga nada
+    if changes:  # A backup without the settings or the table already deletes nothing.
         restored.executemany("INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
                              changes.items())
 
@@ -101,9 +101,9 @@ def _remove(paths) -> int:
 
 
 def _owner_runs(db: sqlite3.Connection, files: list[CaptureFile]) -> dict[Path, tuple[str, int]]:
-    """Cada captura pertence a uma run só: a última run com o mesmo seed (de qualquer sessão) que
-    começou antes dela, desde que a captura caia até o fim da run + a folga. Assim uma sessão nova
-    no mesmo mapa (mesmo seed) não leva a captura da run seguinte."""
+    """Each capture belongs to one run only: the latest run across all sessions with the same seed that
+    started before it, provided the capture occurred by the end of the run plus the grace period. This keeps a new session
+    on the same map (same seed) from taking the capture of the next run."""
     owners: dict[Path, tuple[str, int]] = {}
     by_seed: dict[int, list[tuple[datetime, datetime, str]]] = {}
     for seed in {f.seed for f in files}:
@@ -114,7 +114,7 @@ def _owner_runs(db: sqlite3.Connection, files: list[CaptureFile]) -> dict[Path, 
                 start = aware(started_at).astimezone(UTC)
                 end = aware(ended_at).astimezone(UTC) if ended_at else datetime.now(UTC)
             except (ValueError, TypeError, OverflowError, OSError):
-                spans = []  # não se sabe de quem é cada captura deste seed: nenhuma sai, e as sessões continuam podendo sair
+                spans = []  # Capture ownership for this seed is unknown. Keep all those captures and still allow sessions to be deleted.
                 break
             spans.append((start, end, started_at))
         by_seed[seed] = sorted(spans)
@@ -127,7 +127,7 @@ def _owner_runs(db: sqlite3.Connection, files: list[CaptureFile]) -> dict[Path, 
 
 @dataclass(frozen=True)
 class SessionTargets:
-    """O que sai com a sessão. A contagem da confirmação, a marca dela e a exclusão usam esta mesma lista."""
+    """What is removed with the session. The confirmation count, marker, and deletion all use this same list."""
     runs: list
     cells: list
     reads: list
@@ -139,11 +139,11 @@ class SessionTargets:
     mark: str
 
 
-UNCHECKED = object()  # sem conferir a marca: só para quem chama direto, nunca para um pedido da tela
+UNCHECKED = object()  # Skips marker validation only for direct callers, never for a UI request.
 
 
 def _mark(*parts) -> str:
-    """Marca curta do que a confirmação mostrou: muda quando muda qualquer coisa que sairia."""
+    """Short marker for what confirmation showed. Changes if anything to be deleted changes."""
     return hashlib.sha256(repr(parts).encode("utf-8", "backslashreplace")).hexdigest()[:32]
 
 
@@ -156,10 +156,10 @@ def _inside(folder: Path, image) -> bool:
 
 def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captures: Path, *, protect: bool = False,
                     unsaved=()) -> SessionTargets:
-    """Tudo que pertence à sessão. A célula cujo mapa não se lê entra pela leitura dela: sobrando, contaria como à
-    vista nas outras sessões (a que é de um mapa de outra sessão fica: só o `read_id` dela está errado). `unsaved`:
-    mapas da sessão que ainda estão só na memória. A marca leva a identidade de cada linha, o custo dos mapas e o
-    rótulo das células, mas não o tempo do mapa, que muda a cada segundo com o mapa aberto."""
+    """Everything belonging to the session. A cell with an unreadable map is included via its reading, since leaving it would show
+    it as visible in other sessions. A cell from another session's map stays because only its `read_id` is wrong. `unsaved`:
+    session maps still only in memory. The marker includes each row's identity, map cost, and cell label,
+    but excludes elapsed map time, which changes every second while open."""
     present = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     runs = db.execute("SELECT started_at, seed, cost_json FROM runs WHERE session_id = ? ORDER BY started_at, seed",
                       (session_id,)).fetchall()
@@ -176,14 +176,14 @@ def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captur
                             AND runs.session_id IS NOT ?)) ORDER BY id""", (session_id,) * 3).fetchall()
     reads = ids("inventory_reads", f"session_id = ? OR {ours}", (session_id, session_id))
     picks = ids("unique_picks", ours, (session_id,))
-    notices = ids("notices", "session_id = ?", (session_id,))  # caixa de avisos da sessão (W1)
+    notices = ids("notices", "session_id = ?", (session_id,))  # Session inbox (W1).
     root = crops.resolve()
     images = list(dict.fromkeys(Path(image) for _, image, _, _ in cells if _inside(root, image)))
     seeds = {seed for _, seed in keys}
     files = [f for f in capture_files(captures) if f.seed in seeds]
     doomed = sorted(path for path, owner in _owner_runs(db, files).items() if owner in keys)
-    # Par PNG + JSON = uma captura; com a proteção, `captures` conta as que ficam. `maps`: o número da confirmação é o que
-    # sai, com os mapas que nem dá para somar (run_check.py). `crops`: uma célula é um recorte, com ou sem o arquivo.
+    # A PNG + JSON pair is one capture. With protection, `captures` counts the captures that stay. `maps`: the confirmation count is the count
+    # to be deleted, including maps that cannot be summed (run_check.py). `crops`: each cell counts as a crop, whether its file exists or not.
     total = len(runs) + len(waiting)
     counts = {"runs": total, "maps": total, "crops": len(cells),
               "captures": len({path.with_suffix("") for path in doomed}), "protected": protect}
@@ -192,17 +192,17 @@ def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captur
 
 
 def forget_preview(db: sqlite3.Connection, session_id: int, crops: Path, captures: Path, *, protect: bool = False) -> dict:
-    """O que a exclusão da sessão vai apagar (para a confirmação dizer o número)."""
+    """What session deletion will remove, so confirmation can give the count."""
     return session_targets(db, session_id, crops, captures, protect=protect).counts
 
 
 def forget_session(db: sqlite3.Connection, session_id: int, crops: Path, captures: Path, *, protect: bool = False,
                    mark: object = UNCHECKED, unsaved=(), list_sessions: Callable[[], list[dict]] | None = None) -> dict | None:
-    """Exclui a sessão inteira numa transação só: leituras, células, avisos, runs e a sessão. A lista é feita já com a
-    trava de escrita: se a marca dela não é a que a confirmação mostrou (`mark`), nada sai e a resposta é None.
-    Os arquivos (recortes e capturas da lista, nunca uma leitura nova da pasta) saem só depois do commit; uma falha ao
-    apagar arquivo não desfaz o banco e volta na contagem `failed`. Com a proteção, as capturas da volta ficam.
-    Se pedida, a lista das sessões restantes é lida antes de liberar a trava de escrita."""
+    """Deletes the entire session in one transaction: readings, cells, notices, runs, and the session. Builds the list with
+    the write lock held. If the marker differs from what was confirmed (`mark`), nothing is removed and the response is None.
+    The files (listed crops and captures, without rescanning the folder) are removed only after commit. A file deletion failure
+    does not roll back the database and is counted under `failed`. With protection enabled, return captures stay.
+    On request, reads the list of remaining sessions before releasing the write lock."""
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
     with db:
@@ -234,32 +234,32 @@ def older_than(captures: Path, days: int, now: datetime) -> list[CaptureFile]:
 
 
 def prune_captures(captures: Path, days: int, now: datetime, *, protect: bool = False) -> int:
-    """Apaga capturas da volta mais velhas que `days` dias (0 = guardar tudo; com a proteção da
-    prova cega ligada, também não apaga nada)."""
+    """Deletes return captures older than `days` days (0 keeps everything, and enabled blind-test protection
+    also deletes nothing)."""
     if protect:
         return 0
     return _remove(f.path for f in older_than(captures, days, now))
 
 
 def captures_mark(files: list[CaptureFile], action: str, days: int | None, protected: bool) -> str:
-    """Marca da confirmação das capturas: a ação, a retenção, a proteção mostrada e o nome de cada arquivo que sairia."""
+    """Capture confirmation marker: the action, retention, displayed protection, and name of every file to be deleted."""
     return _mark("captures", action, days, protected, sorted(f.path.name for f in files))
 
 
 def remove_captures(files: list[CaptureFile]) -> list[CaptureFile]:
-    """Apaga só os arquivos dados (os que a confirmação mostrou) e devolve os que saíram."""
+    """Deletes only the supplied files (those shown in confirmation) and returns those removed."""
     return [f for f in files if _remove([f.path])]
 
 
 def capture_count(files: list[CaptureFile]) -> int:
-    return len({f.path.with_suffix("") for f in files})  # par PNG + JSON = uma captura
+    return len({f.path.with_suffix("") for f in files})  # PNG + JSON pair = one capture.
 
 
 def capture_preview(db: sqlite3.Connection | None, captures: Path, days: int | None, now: datetime,
                     files: list[CaptureFile] | None = None) -> dict:
-    """O que sairia: as capturas mais velhas que `days` dias (None = todas). Uma captura é o par
-    PNG + JSON da mesma volta; `files` conta os arquivos. Mapas e sessões vêm das runs donas das
-    capturas; datas em ISO (UTC), formatadas na tela no fuso do jogador."""
+    """What would be removed: captures older than `days` days (None = all). A capture is a PNG + JSON
+    pair from the same return. `files` counts files. Maps and sessions come from the runs that own the
+    captures. Dates are ISO (UTC), displayed in the player's time zone."""
     if files is None:
         files = capture_files(captures) if days is None else older_than(captures, days, now)
     owners = set(_owner_runs(db, files).values()) if db is not None and files else set()
@@ -279,12 +279,12 @@ def removed_text(files: int) -> MessageText:
 
 
 def clear_captures(captures: Path) -> int:
-    """Apaga todas as capturas da volta, sem perguntar (o comando da tela passa pela confirmação)."""
+    """Deletes all return captures without prompting (the UI command goes through confirmation)."""
     return len(remove_captures(capture_files(captures)))
 
 
 def usage(captures: Path, crops: Path) -> dict:
-    """Quantos arquivos e bytes ocupam as capturas e os recortes."""
+    """File and byte counts for captures and crops."""
     def size(paths) -> tuple[int, int]:
         total = count = 0
         for path in paths:
@@ -297,7 +297,7 @@ def usage(captures: Path, crops: Path) -> dict:
 
     files = capture_files(captures)
     capture_count, capture_bytes = size(f.path for f in files)
-    capture_sets = len({f.path.with_suffix("") for f in files})  # par PNG + JSON = uma captura (como na prévia)
+    capture_sets = len({f.path.with_suffix("") for f in files})  # PNG + JSON pair = one capture (as in the preview).
     try:
         crop_paths = [p for p in crops.iterdir() if p.suffix == ".png"]
     except OSError:

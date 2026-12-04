@@ -1,7 +1,7 @@
 import { isSingular, t } from './i18n/index.js';
-// Confiança do lucro (o motor manda `confidence` em cada mapa e na sessão).
-// Nível: firm (exato), approx (estimativa: "~" antes do número) ou unknown (falta valor:
-// "?" depois do número). O texto de cada motivo é o mesmo no overlay e na dashboard.
+// Profit confidence (the engine sends `confidence` on each map and the session).
+// Level: firm (exact), approx (estimate: "~" before the number), or unknown (missing value:
+// "?" after the number). Each reason uses the same text in the overlay and dashboard.
 
 import { staleBaseline } from './format.js';
 
@@ -11,6 +11,7 @@ export const REASONS = {
   unreadable: (n) => t('common.confidence.excludedTotal', { value1: plural(n, t('common.unreadableMap'), t('common.unreadableMaps')) }),
   unknown_cells: (n) => t('common.confidence.theirValueWasnTCounted', { value1: plural(n, t('common.unreadItem'), t('common.unreadItems')) }),
   no_base: () => t('common.confidence.validCaptureMissingBeforeMapReturn'),
+  tooltip_partial: () => t('common.confidence.tooltipPartialReturn'),
   consumption_pending: (n) => (n > 1 ? t('common.confidence.mapsConsumedQuantityVerify', { n }) : t('common.confidence.consumedQuantityVerify')),
   mostly_unpriced: (n) => (n > 1 ? t('common.confidence.mapsMoreThanHalfLootUnpriced', { n }) : t('common.confidence.moreThanHalfLootUnpricedMap')),
   stale_base: (n) => (n > 1 ? t('common.confidence.entriesOldBaseline', { n }) : staleBaseline()),
@@ -35,7 +36,7 @@ export const LEVEL_TEXT = {
   },
 };
 
-// Legenda dos selos do lucro (o ⓘ junto deles). As frases são a regra de truediv/confidence.py.
+// Legend for the profit badges (the ⓘ beside them). The wording follows truediv/confidence.py.
 export const legendLabel = () => t('common.confidence.whatMean');
 export const legend = () => [
   [t('common.confidence.mark'), t('common.confidence.confirmedProfitEverythingCountedCapturedPriced')],
@@ -47,7 +48,7 @@ export function reasonLines(confidence) {
   return (confidence?.reasons || []).map(({ code, count }) => (REASONS[code] ? REASONS[code](count) : code));
 }
 
-// Uma frase para title/aria: nível, parte firme e motivos.
+// A sentence for title/aria: level, firm portion, and reasons.
 export function confidenceTitle(confidence) {
   if (!confidence) return '';
   const lines = [LEVEL_TEXT[confidence.level] || ''];
@@ -58,7 +59,7 @@ export function confidenceTitle(confidence) {
   return lines.filter(Boolean).join('\n');
 }
 
-// Porcentagem inteira, sem casas: a regra não tem precisão para mais.
+// Whole percentage, with no decimal places: the rule is no more precise than that.
 export function firmPercent(confidence) {
   const share = confidence?.firm_share;
   if (share == null) return null;
@@ -66,19 +67,19 @@ export function firmPercent(confidence) {
   return share < 1 && value === 100 ? 99 : value;
 }
 
-// A parte firme que a tela mostra, ou null. Só no "~": no "?" ela seria só a do que se leu, no firme é tudo, e "100% firme"
-// ao lado do "~" se contradiz. É a única regra: o título, o selo e o "Conferir o lucro" usam esta.
+// The firm portion shown on screen, or null. Only for "~": on "?" it would cover only what was read, on firm it is all of it, and "100% firm"
+// next to "~" is contradictory. This is the single rule used by the title, the badge, and "Review profit."
 export function shownFirmPercent(confidence) {
   const share = firmPercent(confidence);
   return confidence?.level === 'approx' && share !== 100 ? share : null;
 }
 
-// "~" vai antes do número estimado; "?" depois do incompleto. Exato: nada.
+// "~" precedes an estimate; "?" follows an incomplete value. Exact values get neither.
 export const prefixOf = (confidence) => (confidence?.level === 'approx' ? '~' : '');
 export const suffixOf = (confidence) => (confidence?.level === 'unknown' ? '?' : '');
 
-// Vários mapas juntos (período ou sessão na dashboard): soma valores e motivos, pior nível. `start`: a confiança
-// que o motor já juntou dos outros mapas do período (confidence.combine em truediv/confidence.py), ou null.
+// Multiple maps together (period or session on the dashboard): sum values and reasons, take the worst level. `start`: confidence
+// already combined by the engine from the other maps in the period (confidence.combine in truediv/confidence.py), or null.
 export function combineConfidence(runs, start = null) {
   const parts = runs.map((run) => run.confidence).filter(Boolean);
   if (!parts.length) return start;
@@ -92,7 +93,7 @@ export function combineConfidence(runs, start = null) {
     maps[part.level] += 1;
     for (const { code, count } of part.reasons) counts.set(code, (counts.get(code) || 0) + count);
   }
-  // Mapa que o motor não conseguiu somar, ou célula a conferir cujo mapa não se lê: falta valor (confidence.combine).
+  // A map the engine could not add, or a cell to review whose map cannot be read: value is missing (confidence.combine).
   const lost = counts.has('unreadable') || counts.has('unknown_cells');
   const level = maps.unknown || lost ? 'unknown' : maps.approx ? 'approx' : 'firm';
   const reasons = Object.keys(REASONS)

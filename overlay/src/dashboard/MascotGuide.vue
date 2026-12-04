@@ -1,10 +1,10 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Guia da primeira sessão (docs/mascote-guia.md): o Breu aponta os elementos da dashboard
-// (`data-guide`). Não é modal: o resto da tela continua visível e clicável, o foco vai para o
-// guia uma vez ao abrir e nunca fica preso. "Próximo" (ou Enter no botão) avança; "Pular" ou Esc
-// encerra. No mapa ele pausa e volta no Hideout.
+// First-session guide (docs/mascote-guia.md): Breu points out dashboard elements
+// (`data-guide`). It is non-modal: the rest of the screen stays visible and clickable, focus moves to the
+// guide once on opening and is never trapped. "Next" (or Enter on the button) advances. "Skip" or Esc
+// ends the guide. It pauses in a map and resumes in the Hideout.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Mascot from '../components/Mascot.vue';
 import { GUIDE_LENGTH, guideCanRun, guideLine, guideNext, guideNextLabel, guideTarget } from '../mascot-guide.js';
@@ -45,7 +45,7 @@ const target = computed(() =>
 let seq = 0;
 const playCue = (gesture) => (cue.value = { gesture, key: `guide:${gesture}:${(seq += 1)}`, at: Date.now() });
 
-// Abre (ou retoma) quando pode; pausa no mapa.
+// Opens (or resumes) when it can and pauses in a map.
 function sync() {
   const { guide } = settings.value;
   const canRun = guideCanRun({ guide, location: props.location, sessionId: props.sessionId });
@@ -86,7 +86,7 @@ function finish() {
   settings.value.guideStep = 0;
 }
 
-// Destaque: contorno dourado em volta do alvo (fixo na tela, sem pegar o clique).
+// Highlight: gold outline around the target (fixed on screen, does not intercept clicks).
 function measure() {
   const el = target.value && document.querySelector(`[data-guide="${target.value}"]`);
   if (!el) {
@@ -98,7 +98,7 @@ function measure() {
   rect.value = { left: box.left, top: box.top, width: box.width, height: box.height };
 }
 
-// Balão abaixo do alvo (ou acima, sem espaço), preso dentro da janela; sem alvo, no centro.
+// Bubble below the target (or above if there is no room), kept inside the window. Centered with no target.
 const BUBBLE_W = 340;
 const bubbleStyle = computed(() => {
   const box = rect.value;
@@ -112,7 +112,7 @@ const bubbleStyle = computed(() => {
 
 function onKey(event) {
   if (!running.value || event.key !== 'Escape') return;
-  // Esc é do guia, menos quando outro diálogo (modal) estiver aberto.
+  // Esc belongs to the guide except when another (modal) dialog is open.
   if (document.querySelector('[aria-modal="true"]')) return;
   event.preventDefault();
   finish();
@@ -128,7 +128,7 @@ watch(visible, (shown) => {
 });
 watch(target, () => nextTick(measure));
 onMounted(() => {
-  // Janela reaberta no meio do guia: retoma de onde parou.
+  // Window reopened mid-guide: resume where it left off.
   if (settings.value.guide === 'running') settings.value.guide = 'paused';
   sync();
   window.addEventListener('keydown', onKey);

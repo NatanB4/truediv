@@ -1,10 +1,10 @@
-"""Comparação por pixel alinhada entre o recorte do inventário e o ícone de uma arte.
+"""Aligned pixel comparison between an inventory crop and an art icon.
 
-O ícone do catálogo é redimensionado como o jogo o desenha (escala calibrada por
-tamanho em `unique_calibration.json`) e comparado por correlação normalizada (NCC)
-em meia resolução, com deslocamento de ±1 px. Ficam fora da comparação: os sockets
-(círculos escuros que cobrem a arte) e, nos frascos 1x2, o líquido (o ícone vem
-cheio; no inventário o nível varia).
+The catalog icon is resized to the way the game draws it (scale calibrated by
+size in `unique_calibration.json`) and compared by normalized correlation (NCC)
+at half resolution, with ±1 px shifts. The comparison excludes sockets
+(dark circles that cover the art), and the liquid in 1x2 flasks (the icon is full but
+the inventory fill level varies).
 """
 
 import json
@@ -20,11 +20,11 @@ from .image_file import read_image
 from .segmenter import COLS, ROWS, Footprint
 
 CALIBRATION_PATH = Path(__file__).with_name("unique_calibration.json")
-# Só armas e armaduras têm sockets (3+ células). Em anéis e amuletos (1x1), cintos (2x1)
-# e frascos (1x2) o detector de círculos pegava o próprio item redondo e apagava a arte
-# (Stone of Lazhwar: sobravam 25 px e o NCC virava −1).
+# Only weapons and armor have sockets (3+ cells). With rings and amulets (1x1), belts (2x1),
+# and flasks (1x2), the circle detector picked up the round item itself and erased its artwork
+# (Stone of Lazhwar: 25 px remained and NCC became −1).
 SOCKET_MIN_CELLS = 3
-# Fração da peça coberta em que ainda vale comparar só a arte visível.
+# Covered fraction of the piece for which it still makes sense to compare visible art alone.
 TOOLTIP_COVER = (0.02, 0.5)
 
 
@@ -40,7 +40,7 @@ class Calibration:
     socket_votes: int
     mask_rune_sockets: bool
     flask_liquid: bool
-    unique_min: float  # limite do NCC para "é único" (calibrado no gabarito nativo)
+    unique_min: float  # NCC cutoff for "is unique" (calibrated on native ground truth).
 
     @classmethod
     def load(cls, path: Path = CALIBRATION_PATH) -> "Calibration":
@@ -56,22 +56,22 @@ class Calibration:
 
 @dataclass
 class Region:
-    """Recorte de um retângulo da grade, pronto para o NCC."""
-    pixels: np.ndarray  # meia resolução, float32
-    blocked: np.ndarray  # bool, mesma forma: pixels fora da comparação (sockets)
-    windows: dict = field(default_factory=dict)  # (altura, largura) → (janelas, janelas²), montadas 1x
-    free: dict = field(default_factory=dict)  # (altura, largura) → pixels livres da janela central (x3, float32), 1x
+    """Crop of a grid rectangle ready for NCC."""
+    pixels: np.ndarray  # Half resolution, float32.
+    blocked: np.ndarray  # bool, same shape: pixels excluded from comparison (sockets).
+    windows: dict = field(default_factory=dict)  # (height, width) → (windows, windows²), built once.
+    free: dict = field(default_factory=dict)  # (height, width) → free pixels of the central window (x3, float32), built once.
 
 
-BORDER_MEMO = 4  # grades com borda guardadas (a grade, a máscara de tooltip...)
-_bordered: list[tuple[np.ndarray, int, np.ndarray]] = []  # (grade, folga, com borda), mais recente primeiro
+BORDER_MEMO = 4  # Cached padded grids (the grid, tooltip mask, and so on).
+_bordered: list[tuple[np.ndarray, int, np.ndarray]] = []  # (grid, padding, padded), most recent first.
 _border_lock = threading.Lock()
 
 
 def _with_border(grid: np.ndarray, pad: int) -> np.ndarray:
-    """A grade com a borda replicada, feita uma vez por grade (antes: a cada retângulo, ~210
-    vezes por captura no inventário cheio). Pela identidade do objeto: a grade não é alterada
-    depois de lida (cada captura é um array novo)."""
+    """Grid with a replicated border, prepared once per grid (previously once per rectangle, ~210
+    times per full inventory capture). Keyed by object identity because the grid is not modified
+    after reading (each capture is a new array)."""
     with _border_lock:
         for g, p, big in _bordered:
             if g is grid and p == pad:
@@ -92,11 +92,11 @@ def padded_crop(grid: np.ndarray, f: Footprint, pad: int) -> np.ndarray:
 
 
 def tooltip_mask(grid: np.ndarray) -> np.ndarray:
-    """Caixas de tooltip ("ALT Inspect / SHIFT Compare", qualquer idioma) na grade de
-    referência, como máscara bool do tamanho da grade (~3 ms).
+    """Tooltip boxes ("ALT Inspect / SHIFT Compare", any language) in the reference
+    grid, as a grid-sized boolean mask (~3 ms).
 
-    Assinatura: duas teclas bege empilhadas (20–32 x 4–9 px, área >= 50, mesma coluna
-    ±3 px, 16–26 px de distância); a caixa vai até o fim do texto claro à direita."""
+    Signature: two stacked beige keys (20–32 x 4–9 px, area >= 50, same column
+    within ±3 px, 16–26 px apart). The box reaches the end of bright text on the right."""
     g = grid.astype(np.int16)
     b, gg, r = g[:, :, 0], g[:, :, 1], g[:, :, 2]
     tan = (r > 120) & (r < 235) & (gg > 95) & (b > 60) & (r - b > 30) & (r - b < 95) & (r > gg) & (gg > b)
@@ -125,26 +125,26 @@ def tooltip_mask(grid: np.ndarray) -> np.ndarray:
     return mask
 
 
-_TOOLTIP_TEXT = 110  # px de texto, no máximo, à direita das teclas
+_TOOLTIP_TEXT = 110  # Maximum pixels of text to the right of the keys.
 
-# Faixas de texto por cima do item (rótulo, tooltip, linhas de propriedade), na grade de referência.
-TEXT_HEIGHT = (5, 16)  # px de altura de uma linha (com acentos e descendentes)
-TEXT_MIN_WIDTH = 28  # px: ao menos ~4 letras (números de pilha e "XV" ficam de fora)
-TEXT_STROKE = 45  # top-hat mínimo de um traço claro e fino
-TEXT_GRAY = 100  # cinza mínimo do traço (o texto do tooltip do jogo fica em ~120-130)
-TEXT_BACKGROUND = (70, 26)  # fundo da caixa: mediana e desvio máximos fora dos traços (escuro; a caixa do jogo é translúcida)
-TEXT_PAD = (3, 4)  # px de folga em volta da linha (vertical, horizontal)
-TEXT_ROW_FILL = 0.7  # nenhuma linha de pixels quase toda preenchida (as letras deixam vãos)
-TEXT_LETTER = 12  # px por traço vertical, no máximo, no meio da linha (letras ~6 px com 1-2 traços)
+# Text strips over an item (label, tooltip, property lines), in the reference grid.
+TEXT_HEIGHT = (5, 16)  # Line height in px (including accents and descenders).
+TEXT_MIN_WIDTH = 28  # Pixels for at least ~4 letters (stack counts and "XV" are excluded).
+TEXT_STROKE = 45  # Minimum top-hat response for a bright, thin stroke.
+TEXT_GRAY = 100  # Minimum stroke grayscale value (the game's tooltip text is ~120–130).
+TEXT_BACKGROUND = (70, 26)  # Box background: maximum median and deviation outside strokes (dark, because the game box is translucent).
+TEXT_PAD = (3, 4)  # Padding around the line in px (vertical, horizontal).
+TEXT_ROW_FILL = 0.7  # No nearly filled pixel row (letters leave gaps).
+TEXT_LETTER = 12  # Maximum pixels per vertical stroke in the middle of the line (letters ~6 px with 1–2 strokes).
 
 
 def text_mask(grid: np.ndarray) -> np.ndarray:
-    """Linhas de texto claro sobre caixa escura e lisa (rótulo ou tooltip por cima do item) na
-    grade de referência, como máscara bool do tamanho da grade.
+    """Lines of bright text over a dark, plain box (label or tooltip over an item) in the
+    reference grid, as a grid-sized boolean mask.
 
-    Traços claros e finos (top-hat branco), juntados na horizontal em linhas; fica a linha com
-    altura de letra, largura de várias letras, densidade de traço de texto e fundo escuro e liso
-    (a arte do item é texturizada). A máscara é a caixa da linha com uma folga."""
+    Thin bright strokes (white top-hat) are joined horizontally into lines. Keep lines with
+    letter height, width for several letters, text-stroke density, and a dark plain background
+    (item artwork is textured). The mask is the line's box with padding."""
     gray = cv2.cvtColor(grid, cv2.COLOR_BGR2GRAY)
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
     strokes = (cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel) > TEXT_STROKE) & (gray > TEXT_GRAY)
@@ -163,11 +163,11 @@ def text_mask(grid: np.ndarray) -> np.ndarray:
         background = gray[box][~near[box]]
         if not 0.06 <= density <= 0.55 or background.size < 0.15 * w * h:
             continue
-        if strokes[box].mean(axis=1).max() > TEXT_ROW_FILL:  # linha reta contínua: borda de célula, não letra
+        if strokes[box].mean(axis=1).max() > TEXT_ROW_FILL:  # Continuous straight line indicates a cell edge rather than a letter.
             continue
         middle = strokes[box][h // 3:max(h // 3 + 1, 2 * h // 3)].astype(np.int8)
-        crossings = float(np.abs(np.diff(middle, axis=1)).sum(axis=1).mean()) / 2  # traços cruzados por linha
-        if crossings < max(4.0, w / TEXT_LETTER):  # letras: muitos traços verticais; arco ou faixa: poucos
+        crossings = float(np.abs(np.diff(middle, axis=1)).sum(axis=1).mean()) / 2  # Strokes crossed per row.
+        if crossings < max(4.0, w / TEXT_LETTER):  # Letters have many vertical strokes. Bows or strips have few.
             continue
         if np.median(background) > TEXT_BACKGROUND[0] or background.std() > TEXT_BACKGROUND[1]:
             continue
@@ -177,7 +177,7 @@ def text_mask(grid: np.ndarray) -> np.ndarray:
 
 
 def sockets(region: np.ndarray, votes: int, with_runes: bool) -> np.ndarray:
-    """Círculos de socket (vazios; com runa se `with_runes`) como máscara 0/1."""
+    """Socket circles (empty, or with a rune if `with_runes`) as a 0/1 mask."""
     gray = cv2.cvtColor(region, cv2.COLOR_BGR2GRAY)
     blocked = np.zeros(gray.shape, np.uint8)
     circles = cv2.HoughCircles(cv2.medianBlur(gray, 3), cv2.HOUGH_GRADIENT, dp=1, minDist=20,
@@ -195,13 +195,13 @@ class ArtMatcher:
         self.files, self.sizes = icon_files, sizes
         self.cal = calibration or Calibration.load()
         self._templates: dict[int, tuple[np.ndarray, np.ndarray] | None] = {}
-        # pesos do NCC (máscara x3, molde centrado e normalizado, nº de pixels) da arte k sem nada bloqueado na
-        # janela (o caso comum): só dependem do molde, então são feitos uma vez; False = máscara pequena demais
+        # NCC weights (mask x3, centered and normalized template, pixel count) for artwork k with nothing blocked in
+        # the window (usual case). They depend only on the template, so compute once. False means the mask is too small.
         self._unblocked: dict[int, tuple[np.ndarray, np.ndarray, float] | bool] = {}
-        self._alpha3: dict[int, np.ndarray] = {}  # máscara da arte k repetida nos 3 canais (float32), feita 1x
+        self._alpha3: dict[int, np.ndarray] = {}  # Artwork k mask repeated across 3 channels (float32), computed once.
 
     def region(self, grid: np.ndarray, f: Footprint, extra: np.ndarray | None = None) -> Region:
-        """`extra`: máscara bool do tamanho da grade a somar aos sockets (tooltip)."""
+        """`extra`: grid-sized boolean mask to add to the sockets (tooltip)."""
         cal = self.cal
         full = padded_crop(grid, f, cal.pad)
         if f.width * f.height >= SOCKET_MIN_CELLS:
@@ -229,12 +229,12 @@ class ArtMatcher:
                 alpha = t[:, :, 3] > cal.alpha_min
                 if cal.flask_liquid and (w, h) == (1, 2):
                     hsv = cv2.cvtColor(np.ascontiguousarray(t[:, :, :3]), cv2.COLOR_BGR2HSV)
-                    alpha &= ~((hsv[:, :, 1] > 115) & (hsv[:, :, 2] > 60))  # líquido muito saturado
+                    alpha &= ~((hsv[:, :, 1] > 115) & (hsv[:, :, 2] > 60))  # Highly saturated liquid.
                 self._templates[k] = (t[:, :, :3].astype(np.float32), alpha)
         return self._templates[k]
 
     def ncc(self, region: Region, k: int) -> float:
-        """Melhor NCC mascarado do ícone da arte k dentro da região (−1 se não dá para comparar)."""
+        """Best masked NCC of artwork k's icon within the region (−1 if there is nothing to compare)."""
         found = self._template(k)
         if found is None:
             return -1.0
@@ -246,8 +246,8 @@ class ArtMatcher:
         oy, ox = (px.shape[0] - th) // 2, (px.shape[1] - tw) // 2
         window = region.blocked[oy:oy + th, ox:ox + tw]
         if window.any():
-            # máscara x3 = arte x3 · livres x3 (0/1: os mesmos valores de repetir alpha & ~janela), sem refazer a
-            # repetição a cada arte: a da arte sai do cache dela e a da janela, do cache da região
+            # Mask x3 = artwork x3 · unblocked x3 (0/1, same values as repeating alpha & ~window), without repeating for
+            # every artwork. The art mask comes from its cache and the window mask from the region cache.
             free = region.free.get((th, tw))
             if free is None:
                 free = region.free[(th, tw)] = _channels3(~window)
@@ -262,9 +262,9 @@ class ArtMatcher:
         if not weights:
             return -1.0
         m3, tc, n = weights
-        # NCC mascarado de cada janela por três produtos com a matriz de janelas X, montada
-        # uma vez por região e formato: produto = X·t, soma = X·m,
-        # quadrados = (X∘X)·m, ncc = produto / desvio (t já centrado na máscara).
+        # Masked NCC for each window via three products with the window matrix X, built
+        # once per region and shape: product = X·t, sum = X·m,
+        # squares = (X∘X)·m, ncc = product / deviation (t already centered in the mask).
         if (th, tw) not in region.windows:
             x = np.ascontiguousarray(sliding_window_view(px, (th, tw, 3))[:, :, 0].reshape(-1, th * tw * 3))
             region.windows[(th, tw)] = (x, x * x)
@@ -273,13 +273,13 @@ class ArtMatcher:
         return float((dot / (np.sqrt(np.maximum(squares - total * total / n, 0)) + 1e-6)).max())
 
     def _weights(self, t: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, float] | None:
-        """Máscara x3, molde centrado e normalizado na máscara e nº de pixels; None se a máscara é pequena."""
+        """Mask x3, template centered and normalized within the mask, and pixel count. None if the mask is too small."""
         return self._weights3(t, _channels3(mask))
 
     def _weights3(self, t: np.ndarray, m3: np.ndarray) -> tuple[np.ndarray, np.ndarray, float] | None:
-        """Os mesmos pesos a partir da máscara já repetida nos 3 canais (0/1, float32)."""
+        """Same weights from a mask already repeated across 3 channels (0/1, float32)."""
         n = m3.sum()
-        if n < 3 * self.cal.min_mask_pixels:  # n = 3 x pixels da máscara (contagem exata em float32)
+        if n < 3 * self.cal.min_mask_pixels:  # n = 3 x mask pixels (exact float32 count).
             return None
         tf = t.reshape(-1)
         tc = m3 * (tf - tf[m3 > 0].mean())
@@ -287,12 +287,12 @@ class ArtMatcher:
         return m3, tc, n
 
 
-GREY_COARSE = 3  # redução do molde (já em meia resolução) na triagem grossa do GreyMatcher
+GREY_COARSE = 3  # Template downscaling (already at half resolution) for GreyMatcher coarse screening.
 
 
 class GreyMatcher(ArtMatcher):
-    """O mesmo NCC contra o ícone em cinza, para o item que o jogo desenha sem cor (unique_art._grey_scores).
-    Os moldes saem dos do `base` (mesma escala e máscara), feitos na primeira vez que cada arte é pedida."""
+    """Same NCC against a grayscale icon, for items the game draws without color (unique_art._grey_scores).
+    Derived from the `base` templates (same scale and mask), built on first request for each artwork."""
 
     def __init__(self, base: ArtMatcher) -> None:
         self.base, self.cal = base, base.cal
@@ -300,9 +300,9 @@ class GreyMatcher(ArtMatcher):
         self._coarse: dict[bytes, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, tuple[int, int]]] = {}
 
     def shortlist(self, region: Region, ks: np.ndarray, top: int) -> list[int]:
-        """As `top` artes de `ks` (todas do mesmo tamanho) mais parecidas com o centro da região numa triagem
-        grossa: NCC mascarado dos moldes em cinza reduzidos GREY_COARSE vezes, numa multiplicação para todas.
-        O NCC fino de todas as artes do tamanho custava ~11 ms numa peça 2x2 ou maior (135 artes)."""
+        """Top `top` artworks from `ks` (all same size) closest to the center of the region in coarse
+        screening. Masked NCC of grayscale templates downscaled GREY_COARSE times, with one multiplication for all.
+        Fine NCC for all artwork of a size took ~11 ms on a 2x2 or larger piece (135 artworks)."""
         key = ks.tobytes()
         if key not in self._coarse:
             rows, masks, kept, shape = [], [], [], None
@@ -347,5 +347,5 @@ class GreyMatcher(ArtMatcher):
 
 
 def _channels3(mask: np.ndarray) -> np.ndarray:
-    """Máscara bool (h, w) repetida nos 3 canais e achatada, em float32 0/1 (a ordem de pixels e canais do NCC)."""
+    """Boolean mask (h, w) repeated across 3 channels and flattened to float32 0/1 (NCC pixel and channel order)."""
     return np.repeat(mask[:, :, None], 3, axis=2).reshape(-1).astype(np.float32)

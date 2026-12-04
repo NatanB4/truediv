@@ -1,8 +1,8 @@
-"""Origem de rede de uma requisição atrás do proxy e rate limit em memória.
+"""Network origin of a request behind the proxy and in-memory rate limiting.
 
-Compartilhado pelo preço comunitário e pelo envio de recortes. O IP do cliente sai da entrada
-mais à direita do `X-Forwarded-For` contando `TRUEDIV_PROXY_HOPS` proxies confiáveis; nunca da
-primeira, que o cliente controla. Endereços e chaves ficam só em memória.
+Shared by community pricing and crop uploads. Get the client IP from the right side of
+`X-Forwarded-For` by counting `TRUEDIV_PROXY_HOPS` trusted proxies, never from the first
+entry, which the client controls. Addresses and keys stay in memory only.
 """
 
 from collections import deque
@@ -16,7 +16,7 @@ _LOG = logging.getLogger(__name__)
 
 PROXY_HOPS_ENV = "TRUEDIV_PROXY_HOPS"
 MAX_PROXY_HOPS = 5
-IPV6_PREFIX = 64  # um assinante recebe ao menos um /64: o host não troca de "rede" mudando o sufixo
+IPV6_PREFIX = 64  # A subscriber receives at least a /64, so a host cannot change "networks" by changing the suffix.
 
 
 def load_proxy_hops(environ: Mapping[str, str]) -> int:
@@ -31,7 +31,7 @@ def load_proxy_hops(environ: Mapping[str, str]) -> int:
 
 
 class _ProxyNotes:
-    """Avisos de configuração do proxy, uma vez por processo. Nunca registra endereços."""
+    """Proxy configuration warnings, once per process. Never logs addresses."""
 
     def __init__(self) -> None:
         self.seen: set[str] = set()
@@ -58,14 +58,14 @@ def client_ip(environ, proxy_hops: int) -> str:
     _NOTES.once("count", logging.INFO, "X-Forwarded-For da primeira requisição: %s entrada(s) | %s=%s",
                 len(forwarded), PROXY_HOPS_ENV, proxy_hops)
     if len(forwarded) >= proxy_hops:
-        return forwarded[-proxy_hops]  # as entradas da direita vêm dos nossos proxies, não do cliente
+        return forwarded[-proxy_hops]  # The rightmost entries come from our proxies rather than the client.
     _NOTES.once("short", logging.WARNING, "X-Forwarded-For com menos entradas que %s=%s: usando o endereço da"
                 " conexão.", PROXY_HOPS_ENV, proxy_hops)
     return environ.get("REMOTE_ADDR", "")
 
 
 def network_of(address: str) -> str | None:
-    """Origem de rede normalizada: o IPv4 inteiro ou o /64 do IPv6. None quando não é um IP válido."""
+    """Normalized network origin: full IPv4 address or IPv6 /64. None if it is not a valid IP."""
     try:
         ip = ipaddress.ip_address(address.strip())
     except ValueError:
@@ -78,9 +78,9 @@ def network_of(address: str) -> str | None:
 
 
 class RateLimiter:
-    """Janela deslizante em memória. As chaves nunca são gravadas.
+    """In-memory sliding window. Keys are never written to disk.
 
-    Limite de uma instância: com 2+ réplicas cada uma conta separado e um restart zera os contadores."""
+    Single-instance limit: with 2+ replicas each counts independently, and a restart clears the counters."""
 
     def __init__(self, limit: int, window: float, clock: Callable[[], float]) -> None:
         self.limit, self.window, self.clock = limit, window, clock
@@ -89,7 +89,7 @@ class RateLimiter:
         self.last_sweep = clock()
 
     def hit(self, key: str) -> int:
-        """Registra um acesso; devolve 0 quando liberado ou os segundos até a próxima vaga."""
+        """Records an access. Returns 0 when allowed or the seconds until a slot opens."""
         now = self.clock()
         with self.lock:
             if now - self.last_sweep >= self.window:

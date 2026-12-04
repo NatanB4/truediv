@@ -1,5 +1,5 @@
-// Testes dos números da vista Mapas (periodTotals.js e useRunHistory.js). tools/coverage_test.mjs o importa, então roda no
-// `npm test`; sozinho: node --test tools/period_totals_checks.mjs
+// Tests for Maps view numbers (periodTotals.js and useRunHistory.js). tools/coverage_test.mjs imports them, so they run in
+// `npm test`; to run alone: node --test tools/period_totals_checks.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -9,9 +9,9 @@ import { mixedNote } from '../overlay/src/league.js';
 import { mergeLoot, quoteLines } from '../overlay/src/quotes.js';
 import { assertShows, iso, LIMIT, Motor, naive, near, random, screen } from './history_kit.mjs';
 
-// ---------- G1: os números da tela contam todos os mapas do período, não só os 500 da lista ----------
-// O useRunHistory de verdade, com um motor de mentira que segue o contrato de truediv/period_totals.py. O contrato em si
-// é conferido com as mensagens do motor de verdade, em tests/fixtures/history_totals.json (último teste).
+// ---------- G1: the UI numbers count all maps in the period, beyond the 500 in the list ----------
+// The real useRunHistory, with a fake engine that follows the contract in truediv/period_totals.py. The contract itself
+// is checked against real engine messages in tests/fixtures/history_totals.json (last test).
 
 for (const count of [0, 1, 499, 500, 501, 700, 2500]) {
   for (const open of [false, true]) {
@@ -43,9 +43,9 @@ test('o caso da revisão: 700 mapas de 1 div mostram 700, e a lista segue com 50
   const view = screen(t);
   view.feed(motor.state(), motor.history());
   const { totals, runs, historyTotal, cumulative } = view.history;
-  assert.deepEqual([totals.value.loot, totals.value.count, totals.value.deaths], [700, 700, 700]); // eram 500, 500 e 500
+  assert.deepEqual([totals.value.loot, totals.value.count, totals.value.deaths], [700, 700, 700]); // were 500, 500, and 500
   assert.deepEqual([runs.value.length, historyTotal.value], [500, 700]);
-  assert.deepEqual([cumulative.value[0].value, cumulative.value[499].value], [201, 700]); // parte dos 200 mais antigos
+  assert.deepEqual([cumulative.value[0].value, cumulative.value[499].value], [201, 700]); // part of the oldest 200
   assert.equal(history.totals.value.count, 0, 'sem resposta do motor, nenhum número');
 });
 
@@ -58,7 +58,7 @@ test('cada período: a conta é a do período, e trocar de período não mostra 
   for (const range of ['all', 'month', 'week', 'today', 'all']) {
     view.mapsRange.value = range;
     if (range !== 'all' || view.history.totals.value.count === 0) assert.equal(view.history.totals.value.count, 0, `${range}: antes da resposta`);
-    view.feed(motor.history(1, 'outro'), motor.history(2, range)); // respostas de pedidos que a tela já trocou
+    view.feed(motor.history(1, 'outro'), motor.history(2, range)); // responses to requests the UI has already replaced
     assertShows(view.feed(motor.history(1, range, since[range])), motor.chosen(1, since[range]), range);
     assertShows(view.feed(motor.state()), motor.chosen(1, since[range]), `${range}: com o estado`);
   }
@@ -72,7 +72,7 @@ test('mapa aberto de antes do começo do período fica fora dele, como nas estat
   assertShows(view.feed(motor.state()), [], 'o estado não o traz de volta');
 });
 
-// O mapa em andamento em qualquer ordem das duas mensagens. `truth` é o que o motor tem quando a última saiu.
+// The map in progress with the two messages in either order. `truth` is what the engine holds when the last message went out.
 const STEPS = {
   'mapa novo': (m) => m.enter(),
   'mapa novo firme': (m) => m.enter('firm'),
@@ -129,7 +129,7 @@ test('sessão nova e sessão antiga ativada de novo: nunca soma os mapas da outr
   const all = motor.chosen('all');
   for (const next of [3, 1, 2]) {
     motor.close().session(next);
-    both(motor.state()); // o estado da sessão nova chega antes da resposta
+    both(motor.state()); // the new session state arrives before the response
     assert.equal(active.history.waiting.value, true, 'a vista da ativa espera a resposta da sessão nova');
     assert.equal(active.history.totals.value.count, 0);
     assert.equal(everything.history.totals.value.count, all.length, `todas: nenhum mapa a mais nem a menos na sessão ${next}`);
@@ -170,7 +170,7 @@ for (let seed = 1; seed <= 40; seed += 1) {
 }
 
 test('vários mapas novos no state entram na lista do mais novo ao mais antigo', (t) => {
-  // O state traz os mapas do mais novo ao mais antigo; a lista e o gráfico dependem da ordem, seja ela qual for na mensagem.
+  // The state sends maps from newest to oldest; the list and chart rely on order regardless of how the message orders them.
   const motor = new Motor().session(1).add(3);
   const history = motor.history();
   for (let i = 0; i < 3; i += 1) motor.enter().back(i + 1);
@@ -232,7 +232,7 @@ test('mapa que o motor não conseguiu somar deixa o conjunto "?", com o motivo, 
   view.feed(motor.state(), broken);
   const shown = () => [view.history.confidence.value.level, view.history.confidence.value.reasons[0]?.code ?? null];
   assert.deepEqual(shown(), ['unknown', 'unreadable']);
-  motor.enter().back(1); // um mapa novo e firme por cima não esconde os que faltam
+  motor.enter().back(1); // a new confirmed map on top does not hide the missing ones
   view.feed(motor.state());
   assert.deepEqual(shown(), ['unknown', 'unreadable']);
   assert.deepEqual(view.history.confidence.value.maps, { firm: 3, approx: 1, unknown: 0 });
@@ -243,7 +243,7 @@ test('mapa que o motor não conseguiu somar deixa o conjunto "?", com o motivo, 
 });
 
 test('mapa que já está na lista não é somado de novo, mesmo com o número acima do que o motor contou', () => {
-  // Motor reiniciado que numera a sessão de novo: a lista e os totais são do motor anterior até a resposta nova.
+  // Restarted engine that renumbers the session: the list and totals come from the previous engine until the new response arrives.
   const motor = new Motor().session(1).add(4);
   const history = motor.history();
   const { rows, parts, added } = periodRuns({ ...history, totals: { ...history.totals, known: 2 } }, motor.state(), true);
@@ -298,15 +298,15 @@ test('motor antigo ou demo sem o campo: a tela soma a lista, como antes', (t) =>
   assert.equal(historyTotal.value, 601);
   assert.deepEqual(confidence.value, combineConfidence(runs.value.filter((m) => m.state !== 'waiting' || m.confidence.level !== 'firm')));
   near(cumulative.value.at(-1).value, totals.value.loot, 'fim do gráfico');
-  motor.enter(); // o mapa do estado entra na frente da lista, e o anterior sai do lugar dele uma vez só
+  motor.enter(); // the map from state is added to the front of the list, and the previous one is removed from its spot just once
   view.feed(motor.state());
   assert.equal(runs.value.length, 501);
   view.feed({ ...old(motor.history()), total: undefined });
   assert.equal(historyTotal.value, 500);
 });
 
-// Mensagens do motor de verdade (geradas e conferidas em tests/test_screen_contract.py). O contrato das taxas e do selo
-// está em tools/rate_contract.mjs.
+// Real engine messages (generated and checked in tests/test_screen_contract.py). The rate and badge contract
+// is in tools/rate_contract.mjs.
 test('contrato com o motor: a tela mostra o que o recibo, a lista de sessões e a soma ingênua dizem', (t) => {
   const path = new URL('../tests/fixtures/history_totals.json', import.meta.url);
   const { scenes } = JSON.parse(readFileSync(path, 'utf8'));

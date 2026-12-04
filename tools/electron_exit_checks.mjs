@@ -1,12 +1,12 @@
-// A saída do app (o motor grava o mapa em andamento antes de o processo acabar) e o que acontece com a janela que sobra: main.cjs de
-// verdade. Importado por engine_window_test.mjs (não roda sozinho).
+// App exit (the engine saves the map in progress before the process ends) and what happens to the remaining window: the real
+// main.cjs. Imported by engine_window_test.mjs (does not run on its own).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bootMain } from './electron_main_kit.mjs';
 
 const QUIT_MS = 8000;
 
-// Pede para sair como o Electron: 'before-quit', as janelas fecham, 'will-quit'. Devolve se o app saiu.
+// Requests exit as Electron does: 'before-quit', windows close, 'will-quit'. Returns whether the app exited.
 function leave(main) {
   main.app.emit('before-quit');
   for (const window of main.windows) if (!window.destroyed) window.close();
@@ -126,7 +126,7 @@ test('ao sair: erro de um motor ainda vivo mantém a espera até a saída', asyn
   assert.equal(finish(main), true);
 });
 
-// ---------- Aberto de novo enquanto espera ----------
+// ---------- Reopened while waiting ----------
 
 function confirmQuit(main) {
   const dashboard = main.openDashboard().load();
@@ -173,7 +173,7 @@ test('aberto de novo com o app no ar: mostra as duas janelas', async (t) => {
 test('Fechar pelo menu do Windows pede confirmação e reabre durante a espera só após confirmar', async (t) => {
   const main = await running(t);
   const dashboard = main.openDashboard().load();
-  dashboard.systemCommand(0xf063); // os 4 bits de baixo não contam
+  dashboard.systemCommand(0xf063); // the low 4 bits do not count
   dashboard.close();
   assert.equal(dashboard.destroyed, false);
   assert.equal(dashboard.sent.at(-1)[0], 'dashboard-close-requested');
@@ -279,7 +279,7 @@ test('ao sair: a última mensagem do motor não abre a dashboard, e a segunda ab
   assert.deepEqual([main.windows.length, main.app.relaunches], [2, 1]);
 });
 
-// ---------- Overlay fechado por outro programa, com a dashboard aberta ----------
+// ---------- Overlay closed by another program with the dashboard open ----------
 
 test('overlay fechado por fora: a dashboard é avisada e Mostrar overlay abre uma nova janela', async (t) => {
   const main = await bootMain();

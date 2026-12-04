@@ -1,15 +1,15 @@
 <script setup>
 import { isSingular, t } from '../i18n/index.js';
 
-// Liga das estatísticas e dos drops (W7): medianas e comparações nunca juntam ligas. Por padrão
-// aparece a liga em uso; as outras com mapas (e os mapas antigos, sem liga registrada) ficam a
-// um clique. É só um filtro da tela: não muda a liga em uso.
+// League for statistics and drops (W7): medians and comparisons never combine leagues. By default
+// the current league is shown. Other leagues with maps (and old maps without a recorded league) are
+// one click away. It only filters the view and does not change the current league.
 import { computed } from 'vue';
 import { leagueTabs } from '../league.js';
 import { leftOutShort, leftOutText } from './stats.js';
 
 const props = defineProps({
-  // stats.leagues ([{ league, runs }]), stats.league (a mostrada) e o id da liga em uso.
+  // stats.leagues ([{ league, runs }]), stats.league (the one shown), and the current league ID.
   buckets: { type: Array, default: () => [] },
   shown: { type: String, default: null },
   inUse: { type: String, default: null },

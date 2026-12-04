@@ -1,8 +1,8 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Breu na dashboard: canto inferior direito, discreto.
-// Clicar nele dá um miado. Durante o guia da primeira sessão, quem aparece é o Breu do guia.
+// Breu in the dashboard: unobtrusive in the lower-right corner.
+// Clicking him plays a meow. During the first-session guide, the guide's Breu is the one shown.
 import { computed } from 'vue';
 import Mascot from '../components/Mascot.vue';
 import { bindMascotSound, createSoundPlayer } from '../mascot-sound.js';

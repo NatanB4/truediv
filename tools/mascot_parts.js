@@ -1,33 +1,33 @@
-// Desenho do Breu em pixel art 24x24: paleta e partes desenhadas a mão (orelhas, rosto, olhos,
-// corpos, caudas, patas, efeitos e os quadros de perfil). Quem monta os quadros é o
-// tools/mascot_pixel.js; aqui só há dados. Cada parte é uma lista de retalhos
-// [linha, coluna, texto], em que '.' não pinta.
+// Breu's 24x24 pixel art: palette and hand-drawn parts (ears, face, eyes, bodies,
+// tails, paws, effects, and profile frames). The frames are assembled by
+// tools/mascot_pixel.js; this file is data only. Each part is a list of patches
+// [row, column, text], where '.' draws nothing.
 //
-// Luz de cima e da esquerda: `h` é o contorno iluminado (alto da cabeça, das orelhas e da
-// cauda), `o` o contorno na sombra. O corpo é quase da cor do painel do overlay; quem dá o
-// volume é o contorno.
+// Light from above and to the left: `h` is the lit outline (top of the head, ears, and
+// tail), `o` is the outline in shadow. The body is nearly the same color as the overlay panel;
+// the outline gives it volume.
 const N = 24;
 const E = '.'.repeat(N);
 
-// Cores com 8 dígitos são semitransparentes (meio pixel sobre qualquer fundo).
+// Colors with 8 digits are semitransparent (half a pixel over any background).
 const COL = {
-  o: '#3a4152', // contorno
-  h: '#5d6884', // contorno iluminado
-  k: '#14161c', // corpo
-  s: '#262b38', // linha interna; também o meio-tom entre contorno e corpo
-  y: '#f2c14e', // olhos e efeitos
-  a: '#c8902f', // sombra do olho, olho fechado
-  b: '#836b35', // meio-tom entre olho e corpo (pálpebra e pupila a meio pixel)
-  w: '#fff1c2', // brilho
-  p: '#e88aa2', // nariz, bochechas, língua
-  q: '#a85f78', // dentro da orelha e da boca
-  O: '#3a415280', // meio pixel de contorno
-  H: '#5d688480', // meio pixel de contorno iluminado
-  u: '#00000052', // sombra no chão
-  v: '#00000029', // ponta da sombra
+  o: '#3a4152', // outline
+  h: '#5d6884', // lit outline
+  k: '#14161c', // body
+  s: '#262b38', // inner line; also the midtone between outline and body
+  y: '#f2c14e', // eyes and effects
+  a: '#c8902f', // eye shadow, closed eye
+  b: '#836b35', // midtone between eye and body (half-pixel eyelid and pupil)
+  w: '#fff1c2', // highlight
+  p: '#e88aa2', // nose, cheeks, tongue
+  q: '#a85f78', // inside the ear and mouth
+  O: '#3a415280', // half a pixel of outline
+  H: '#5d688480', // half a pixel of lit outline
+  u: '#00000052', // shadow on the ground
+  v: '#00000029', // shadow tip
 };
-// Meio pixel entre dois vizinhos (quadros intermediários a meio pixel): só os pares que o
-// desenho usa; par novo dá erro no gerador em vez de inventar cor.
+// Half a pixel between two neighbors (intermediate frames at half-pixel offsets): only pairs the
+// drawing uses; a new pair fails in the generator instead of inventing a color.
 const MIX = { '.o': 'O', '.h': 'H', ko: 's', hk: 'o', ho: 'o', ks: 's', os: 'o', hs: 'o', '.O': '.', '.H': '.' };
 
 const rows = (list, r0 = 0) =>
@@ -35,19 +35,19 @@ const rows = (list, r0 = 0) =>
     if (text.length !== N) throw new Error(`linha ${r0 + i} com ${text.length} colunas: ${text}`);
     return [r0 + i, 0, text];
   });
-// Espelha em torno do eixo da cabeça (entre as colunas 9 e 10).
+// Mirrors about the head axis (between columns 9 and 10).
 const mirror = (patches) => patches.map(([r, c, s]) => [r, 19 - (c + s.length - 1), [...s].reverse().join('')]);
 
-// ---------- cabeça de frente (linhas 2-13): orelhas + rosto ----------
+// ---------- front-facing head (rows 2-13): ears + face ----------
 const EARS = {
   idle: rows(['....h..........h........', '...hkh........hko.......', '..hkqkh......hkqko......', '..hkqkkhhhhhhkkqko......'], 2),
-  // em pé e mais juntas (alerta, dica)
+  // upright and closer together (alert, tip)
   up: rows(['.....h........h.........', '....hkh......hko........', '...hkqkh....hkqko.......', '..hkkqkkhhhhkkqkko......'], 2),
-  // a da direita dobrada (orelha mexendo); `twitchL` é a outra
+  // right ear bent (ear twitch); `twitchL` is the other ear
   twitch: rows(['....h...................', '...hkh..........hh......', '..hkqkh......hhhkko.....', '..hkqkkhhhhhhkkqko......'], 2),
   twitchL: rows(['...............h........', '...hh.........hko.......', '..hkkhhh.....hkqko......', '..hkqkkhhhhhhkkqko......'], 2),
-  // caídas (triste, sonolento): as mesmas duas pontas, 1 px mais baixas e viradas para fora; a
-  // cabeça não muda de forma
+  // drooping (sad, sleepy): the same two tips, 1 px lower and turned outward; the
+  // head does not change shape
   droop: rows([E, '...h............h.......', '..hqkh........hkqo......', '..hkqkkhhhhhhkkqko......'], 2),
 };
 const FACE = rows(
@@ -65,12 +65,12 @@ const FACE = rows(
 );
 const MOUTH = {
   yawnSmall: [[12, 8, 'kqqk']],
-  // boca aberta: com o nariz, um bloco rosa de 2x2 (o contorno da cabeça não muda)
+  // open mouth: with the nose, a 2x2 pink block (the head outline does not change)
   yawnOpen: [[12, 8, 'kppk']],
   tongue: [[12, 8, 'kpkk']],
   smile: [[12, 8, 'skks']],
 };
-// Olhos 3x3 nas linhas 8-10 (colunas 5-7 e 12-14): brilho em cima à esquerda, sombra embaixo à direita.
+// 3x3 eyes in rows 8-10 (columns 5-7 and 12-14): highlight at the upper left, shadow at the lower right.
 const eyes = (l, r = l, r0 = 8) => [...l.map((s, i) => [r0 + i, 5, s]), ...r.map((s, i) => [r0 + i, 12, s])];
 const OPEN = ['wyy', 'yky', 'yya'];
 const JOY = ['kyk', 'yky', 'kkk'];
@@ -80,7 +80,7 @@ const BLUSH = [
 ];
 const EYES = {
   open: eyes(OPEN),
-  // pálpebra descendo: um terço (meio pixel na linha de cima), dois terços, fechado
+  // eyelid descending: one-third (half a pixel in the top row), two-thirds, closed
   lid1: eyes(['bbb', 'yky', 'yya']),
   lid2: eyes(['kkk', 'bbb', 'yya']),
   shut: eyes(['kkk', 'kkk', 'aaa']),
@@ -88,16 +88,16 @@ const EYES = {
   wide: [[7, 5, 'yyy'], [7, 12, 'yyy'], ...eyes(['wyy', 'yky', 'yya'])],
   lookL: eyes(['wyy', 'kyy', 'yya']),
   lookR: eyes(['wyy', 'yyk', 'yya']),
-  lookL1: eyes(['wyy', 'bby', 'yya']), // pupila a meio pixel
+  lookL1: eyes(['wyy', 'bby', 'yya']), // pupil at a half-pixel offset
   lookR1: eyes(['wyy', 'ybb', 'yya']),
   lookU: eyes(['wyy', 'yky', 'yyy', 'yya'], undefined, 7),
   joy: [...eyes(JOY), ...BLUSH],
   wink: [...eyes(JOY, OPEN), ...BLUSH],
-  // tristes: fechados, em arco para baixo
+  // sad: closed and curved downward
   sad: eyes(['kkk', 'yky', 'kyk']),
 };
 
-// ---------- corpos (linhas 13-22) ----------
+// ---------- bodies (rows 13-22) ----------
 const SIT = rows(
   [
     '....okkkkkkkkkko........',
@@ -113,9 +113,9 @@ const SIT = rows(
   ],
   13,
 );
-// Respirando: os flancos (linhas 15-17) abrem 1 px de cada lado.
+// Breathing: the sides (rows 15-17) expand by 1 px each.
 const SIT_BREATH = [...SIT, [15, 4, 'okkkkkkkkkko'], [16, 3, 'okkkkkkkkkkkko'], [17, 3, 'okkkkkkkkkkkko']];
-// Arrepiado: pontas de pelo no contorno.
+// Bristling: tufts of fur along the outline.
 const FLUFF = [...SIT, [15, 4, 'o'], [17, 3, 'o'], [19, 2, 'o'], [15, 15, 'o'], [21, 2, 'o']];
 const HEAD_FLUFF = [
   [7, 0, 'h'],
@@ -123,7 +123,7 @@ const HEAD_FLUFF = [
   [5, 1, 'h'],
   [8, 19, 'o'],
 ];
-// Agachado (antes do pulo, pouso): mais baixo e mais largo.
+// Crouching (before the jump, on landing): lower and wider.
 const SQUAT = rows(
   [
     '...okkkkkkkkkkkko.......',
@@ -136,7 +136,7 @@ const SQUAT = rows(
   ],
   16,
 );
-// Pão: corpo baixo e largo, patas guardadas, ponta da cauda aparecendo à direita.
+// Loaf: low, wide body, paws tucked away, tail tip visible on the right.
 const LOAF = rows(
   [
     '...oooooooooooooo.......',
@@ -149,20 +149,20 @@ const LOAF = rows(
   ],
   16,
 );
-// Espreguiçando: traseiro para cima, atrás da cabeça; patas da frente esticadas no chão.
+// Stretching: rear raised behind the head; front paws stretched along the ground.
 const STRETCH = [
   ...rows(['......oooooooo..........', '....ookkkkkkkkoo........', '...okkkkkkkkkkkko.......', '...okkkkkkkkkkkko.......', '...okkkkkkkkkkkko.......', '...okkkkkkkkkkkko.......'], 3),
   ...rows(['..okkkskkkkkkskkko......', '..okkkskkookkskkko......', '..okkkskokkokskkko......', '...oooooooooooooo.......'], 19),
 ];
 
-// ---------- caudas (à direita do corpo) ----------
+// ---------- tails (to the right of the body) ----------
 const BASE = [
   [18, 16, 'oookko'],
   [19, 16, 'kkkkko'],
   [20, 16, 'kkkko'],
   [21, 16, 'oooo'],
 ];
-// Parte de cima da cauda em repouso (linhas 13-17): é ela que balança.
+// Upper part of the resting tail (rows 13-17): the part that swings.
 const SWAY = [
   [13, 20, 'h'],
   [14, 19, 'hko'],
@@ -170,7 +170,7 @@ const SWAY = [
   [16, 18, 'hkko'],
   [17, 18, 'okko'],
 ];
-// Em pé, contornando a bochecha por fora.
+// Upright, wrapping around the outside of the cheek.
 const UP = [
   [6, 21, 'h'],
   [7, 20, 'hko'],
@@ -188,13 +188,13 @@ const UP = [
 const TAIL = {
   mid: [...SWAY, ...BASE],
   up: [...UP, ...BASE],
-  // 1 px mais baixa (a ponta sobe e desce no laço da dica)
+  // 1 px lower (the tip rises and falls in the tip loop)
   upLow: [[7, 21, 'h'], [8, 20, 'hko'], ...UP.slice(3), ...BASE],
-  // em pé e mais curta (alerta): tensa, sem curva
+  // upright and shorter (alert): tense, without a curve
   upShort: [[9, 20, 'hh'], [10, 19, 'hkko'], [11, 19, 'okko'], [12, 19, 'okko'], [13, 19, 'okko'], [14, 19, 'okko'], [15, 18, 'okko'], [16, 18, 'okko'], [17, 18, 'okko'], ...BASE],
-  // recolhida (pulo, tristeza, cochilo)
+  // tucked in (jump, sadness, nap)
   stub: [[16, 18, 'hh'], [17, 17, 'okko'], [18, 16, 'ookkko'], [19, 16, 'kkkkko'], [20, 16, 'kkkko'], [21, 16, 'oooo']],
-  // arrepiada: grossa, com pontas
+  // bristling: thick, with pointed tufts
   puff: [
     [10, 20, 'hh'],
     [11, 19, 'hkkho'],
@@ -209,13 +209,13 @@ const TAIL = {
     [20, 16, 'kkkkko'],
     [21, 16, 'ooooo'],
   ],
-  // rabinho em "?": q1 com a ponta enrolada para dentro, q2 com a ponta solta
-  // no espreguiçar: sai do traseiro, lá em cima
+  // "?"-shaped tail: q1 with the tip curled inward, q2 with the tip loose
+  // during the stretch: emerges from the raised rear
   stretch: [[0, 16, 'hh'], [1, 15, 'hkko'], [2, 15, 'hkko'], [3, 15, 'kkko']],
   stretchLean: [[0, 17, 'hh'], [1, 16, 'hkko'], [2, 15, 'hkko'], [3, 15, 'kkko']],
 };
 
-// ---------- patas levantadas ----------
+// ---------- raised paws ----------
 const ARM_LOW = [[12, 1, 'hh'], [13, 0, 'hkko'], [14, 0, 'okko'], [15, 1, 'okkk'], [16, 2, 'okk'], [17, 3, 'o']];
 const ARM_HIGH = [[10, 1, 'hh'], [11, 0, 'hkko'], [12, 0, 'okko'], [13, 1, 'okko'], [14, 1, 'okkk'], [15, 2, 'okk'], [16, 3, 'ok'], [17, 3, 'o']];
 const PAW = {
@@ -228,7 +228,7 @@ const PAW = {
   mouthLow: [[12, 5, 'oooo'], [13, 5, 'okko'], [14, 5, 'okko'], [15, 5, 'okko'], [16, 5, 'okko'], [17, 5, 'okko']],
 };
 
-// ---------- efeitos ----------
+// ---------- effects ----------
 const Z = (r, c) => [[r, c, 'yyyy'], [r + 1, c + 2, 'y'], [r + 2, c + 1, 'y'], [r + 3, c, 'yyyy']];
 const z = (r, c) => [[r, c, 'yy'], [r + 1, c + 1, 'y'], [r + 2, c + 1, 'yy']];
 const FX = {
@@ -250,7 +250,7 @@ const FX = {
   zSmall: z(2, 21),
   dustLand: [[21, 0, 'O'], [22, 0, 'oO'], [21, 22, 'O'], [22, 21, 'Oo']],
 };
-// Sombra no chão (linha 23): larga sentado, menor no ar.
+// Shadow on the ground (row 23): wide when seated, smaller in the air.
 const SHADOW = {
   sit: [[23, 3, 'vuuuuuuuuuuuuuuuuuv']],
   air: [[23, 5, 'vuuuuuuuuuuuuuv']],

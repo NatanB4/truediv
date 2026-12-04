@@ -1,12 +1,12 @@
-"""POST /labels: recebe recortes rotulados (pixels crus 64x64 RGB) para melhorar o leitor.
+"""POST /labels: receives labeled crops (raw 64x64 RGB pixels) to improve the reader.
 
-Não há parser de imagem aqui: o corpo é um JSON pequeno e de esquema fechado, e o servidor
-grava só os 12288 bytes de pixels num SQLite do volume, com nome gerado por ele (sha256).
-Nunca guarda IP: só o id de instalação com HMAC. A leitura (/labels/count e /labels/export)
-exige `Authorization: Bearer` com `TRUEDIV_LABELS_ADMIN_TOKEN`.
+There is no image parser here. The body is a small JSON object with a closed schema, and the server
+saves only the 12288 bytes of pixels to SQLite on the volume, using a name it generates (sha256).
+It never stores IPs, only the HMAC of the installation ID. Reading (/labels/count and /labels/export)
+requires `Authorization: Bearer` with `TRUEDIV_LABELS_ADMIN_TOKEN`.
 
-Limite de uma instância: os rate limits ficam em memória (net_guard.RateLimiter);
-a cota diária por instalação e a global ficam no banco e valem com 2+ réplicas."""
+Single-instance limit: rate limits are in memory (net_guard.RateLimiter).
+Per-installation and global daily quotas are in the database and apply across 2+ replicas."""
 
 import base64
 from hashlib import sha256
@@ -28,8 +28,8 @@ from .net_guard import RateLimiter, client_ip, network_of
 _LOG = logging.getLogger(__name__)
 
 ADMIN_TOKEN_ENV = "TRUEDIV_LABELS_ADMIN_TOKEN"
-MAX_LABELS = 50_000  # ~600 MB de pixels
-DISK_LIMIT = 0.8  # recusa novos envios com o volume acima de 80%
+MAX_LABELS = 50_000  # ~600 MB of pixels
+DISK_LIMIT = 0.8  # Rejects new uploads above 80% volume usage.
 INSTALL_DAY_LIMIT = 300
 INSTALL_HOUR_LIMIT, IP_HOUR_LIMIT, ADMIN_HOUR_LIMIT, HOUR = 120, 240, 60, 3600
 DAY = 24 * 3600
@@ -38,7 +38,7 @@ _JSON = [("Content-Type", "application/json; charset=utf-8")]
 
 
 def load_admin_token(environ: Mapping[str, str]) -> str | None:
-    """Token do admin, ou None (leitura desligada) com um log claro. Nunca derruba o boot."""
+    """Admin token or None (read access disabled), with a clear log message. Never prevents startup."""
     token = environ.get(ADMIN_TOKEN_ENV, "").strip()
     if not token:
         _LOG.warning("Leitura dos rótulos desligada: %s não configurado.", ADMIN_TOKEN_ENV)
@@ -65,7 +65,7 @@ class LabelStore:
             self.connection.execute("CREATE INDEX IF NOT EXISTS labels_voter ON labels (voter, created_at)")
 
     def insert(self, key: str, voter: str, label: dict, pixels: bytes, now: float) -> bool:
-        """False quando o mesmo recorte com o mesmo rótulo já existe (dedup)."""
+        """False when the same crop with the same label already exists (deduplication)."""
         with self.lock:
             cursor = self.connection.execute(
                 "INSERT OR IGNORE INTO labels (id, voter, item_id, quantity, catalog_version, resolution, source,"
@@ -95,7 +95,7 @@ class LabelStore:
 
 
 class LabelIntake:
-    """WSGI handler de /labels*. Lê o catálogo do feed (catalog.json) só para conferir o item_id."""
+    """WSGI handler for /labels*. Reads the feed catalog (catalog.json) only to verify item_id."""
 
     def __init__(self, directory: Path, salt: str, *, admin_token: str | None = None, proxy_hops: int = 0,
                  clock: Callable[[], float] = time.time, max_labels: int = MAX_LABELS,
@@ -114,7 +114,7 @@ class LabelIntake:
         return hmac.new(self.salt, b"labels:" + install_id.encode(), sha256).hexdigest()
 
     def _known_slugs(self) -> frozenset[str]:
-        """Ids de item aceitos: os do catálogo do servidor em formato slug (id, id sem prefixo e nome)."""
+        """Accepted item IDs: IDs from the server catalog in slug form (ID, ID without prefix, and name)."""
         path = self.directory / "catalog.json"
         try:
             stamp = path.stat().st_mtime_ns
@@ -131,7 +131,7 @@ class LabelIntake:
     def __call__(self, environ, start_response):
         try:
             return self._route(environ, start_response)
-        except Exception:  # inesperado: 500 genérico, detalhe só no log (sem o corpo)
+        except Exception:  # Unexpected error: generic 500, details only in the log (without the request body).
             _LOG.exception("Falha no envio de rótulos | rota=%s", environ.get("PATH_INFO"))
             return _reply(start_response, "500 Internal Server Error", {"error": "erro interno"})
 
@@ -150,9 +150,9 @@ class LabelIntake:
         return _reply(start_response, "404 Not Found", {"error": "não encontrado"})
 
     def _limit(self, limiter: RateLimiter, environ, start_response):
-        """A recusa do limite por origem (o IPv4 ou o /64 do IPv6, como nos votos), ou None para seguir."""
+        """Rate-limit rejection by origin (IPv4 or IPv6 /64, as for votes), or None to proceed."""
         network = network_of(client_ip(environ, self.proxy_hops))
-        if network is None:  # sem origem válida não há o que limitar: recusa, como nos votos
+        if network is None:  # Reject without a valid origin because there is nothing to rate-limit, as with votes.
             _LOG.warning("Pedido de rótulos sem endereço de origem válido. Confira TRUEDIV_PROXY_HOPS.")
             return _reply(start_response, "503 Service Unavailable", {"error": "indisponível"})
         wait = limiter.hit(network)
@@ -163,7 +163,7 @@ class LabelIntake:
         if refused:
             return refused
         raw_length = environ.get("CONTENT_LENGTH") or ""
-        if not raw_length.isdigit() or not 0 < int(raw_length) <= MAX_BODY_BYTES:  # antes de ler o corpo
+        if not raw_length.isdigit() or not 0 < int(raw_length) <= MAX_BODY_BYTES:  # Before reading the request body.
             return _invalid(start_response)
         try:
             data = self._parse(environ["wsgi.input"].read(int(raw_length)))
@@ -185,12 +185,12 @@ class LabelIntake:
             _LOG.warning("Rótulos recusados | cota global ou volume cheio")
             return _reply(start_response, "503 Service Unavailable", {"error": "indisponível"},
                           [("Retry-After", str(HOUR))])
-        self.store.insert(label_id(label, pixels), voter, label, pixels, now)  # duplicado: mesma resposta
+        self.store.insert(label_id(label, pixels), voter, label, pixels, now)  # Duplicate: same response.
         return _reply(start_response, "202 Accepted", {"ok": True})
 
     @staticmethod
     def _parse(body: bytes) -> dict:
-        # Esquema plano: um único objeto, sem listas. Barra JSON profundo antes de decodificar.
+        # Flat schema: a single object with no lists. Reject deeply nested JSON before decoding.
         if body.count(b"{") != 1 or b"[" in body:
             raise InvalidLabel("estrutura")
         try:
@@ -216,7 +216,7 @@ class LabelIntake:
             return refused
         query = parse_qs(environ.get("QUERY_STRING", ""))
         if {"token", "access_token", "key", "authorization"} & {name.lower() for name in query}:
-            return _invalid(start_response)  # segredo na query vaza em log: nem chega a conferir
+            return _invalid(start_response)  # A secret in the query leaks in logs, so do not even check for it there.
         header = environ.get("HTTP_AUTHORIZATION", "")
         given = header[7:].encode() if header.startswith("Bearer ") else b""
         if not hmac.compare_digest(given, self.admin_token):
@@ -265,5 +265,5 @@ def _too_many(start_response, wait: int):
 
 
 def disabled(_environ, start_response):
-    """Usado sem o salt: o envio de rótulos fica desligado e o feed segue."""
+    """Used without the salt. Label uploads stay disabled and the feed keeps running."""
     return _reply(start_response, "503 Service Unavailable", {"error": "envio de rótulos desligado"})

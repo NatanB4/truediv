@@ -1,5 +1,5 @@
-"""Banco preso no meio da abertura, com um mapa aberto: o motor espera (`db_wait`) e nunca diz que o banco está corrompido.
-O `quick_check` do diagnóstico vê um trecho preso como página estragada: quem decide antes é o erro que aconteceu."""
+"""Database locks mid-startup, with a map open: the engine waits (`db_wait`) and never reports corruption.
+The diagnostic `quick_check` sees a locked section as a damaged page. The original error takes precedence."""
 
 from contextlib import closing, nullcontext
 import json
@@ -18,13 +18,13 @@ from test_open_map_reads import opened
 from synthetic_grids import CACHE
 from truediv import db_backup, db_busy, db_recovery, engine, engine_start, run_check, store
 
-BAG = {f"item-{n}": [9, 0.37] for n in range(900)}  # grande: ocupa páginas só dela
+BAG = {f"item-{n}": [9, 0.37] for n in range(900)}  # large enough to occupy pages of its own
 MARK = b'"item-450"'
 
 
 @pytest.fixture
 def db(tmp_path, monkeypatch):
-    """Banco com um mapa aberto e lido, com uma cópia ao lado, e o motor parado."""
+    """Database with one open, read map, a backup alongside it, and the engine stopped."""
     freeze(monkeypatch)
     world = World(_engine(tmp_path))
     opened(world, False)
@@ -41,7 +41,7 @@ def _files(db):
 
 
 def _content(files):
-    """Sem o contador de gravações do cabeçalho (bytes 24-27 e 92-95): a prova de escrita soma 1 e não muda mais nada."""
+    """Exclude the header write counter (bytes 24-27 and 92-95): the write probe adds 1 without changing anything else."""
     return {name: data[:24] + data[28:92] + data[96:] for name, data in files.items()}
 
 
@@ -68,14 +68,14 @@ def _quick_retries(monkeypatch, limit):
 
 
 def _at_the_reads(monkeypatch, act):
-    """`act` roda entre o SELECT dos mapas e o das leituras do mapa aberto, e só uma vez."""
+    """`act` runs once between the map SELECT and the open map's reads SELECT."""
     hits = []
 
     def execute(self, sql, *args):
         if "FROM inventory_reads" in sql and "run_started_at = ? AND run_seed = ?" in sql and not hits:
             hits.append(sql)
             act()
-            sqlite3.Connection.execute(self, "PRAGMA shrink_memory")  # a página volta a ser lida do arquivo
+            sqlite3.Connection.execute(self, "PRAGMA shrink_memory")  # read the page from the file again
         return sqlite3.Connection.execute(self, sql, *args)
 
     monkeypatch.setattr(run_check.Connection, "execute", execute, raising=False)
@@ -89,7 +89,7 @@ def _waits(result):
 
 
 def _told(lines):
-    """O motor disse que espera pelo banco, uma vez só."""
+    """The engine said it was waiting for the database, exactly once."""
     return len([line for line in lines if line["type"] == "db_wait"]) == 1
 
 
@@ -117,7 +117,7 @@ def test_piece_of_the_file_held_by_another_program_is_a_wait(db, monkeypatch, ca
         hits = _at_the_reads(monkeypatch, hold)
         try:
             result = _main(db, monkeypatch, capsys)
-            assert hits and db_recovery.diagnose(db)["state"] == "corrupt"  # o engano que o motor não pode repetir
+            assert hits and db_recovery.diagnose(db)["state"] == "corrupt"  # the mistake the engine must avoid repeating
         finally:
             stream.seek(at)
             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 8)
@@ -126,7 +126,7 @@ def test_piece_of_the_file_held_by_another_program_is_a_wait(db, monkeypatch, ca
 
 
 def test_read_error_is_a_wait_even_if_the_check_calls_the_db_corrupted(db, monkeypatch, capsys):
-    """O mesmo engano em qualquer sistema: o erro de leitura na linha do mapa e o diagnóstico que vê página estragada."""
+    """The same mistake on any system: a map-row read error and a diagnostic that sees a damaged page."""
     def fail():
         error = sqlite3.OperationalError("disk I/O error")
         error.sqlite_errorname = "SQLITE_IOERR_READ"
@@ -224,7 +224,7 @@ def test_exclusive_lock_taken_between_the_map_and_its_reads_is_a_wait(db, monkey
 def test_really_corrupted_db_still_offers_the_way_out(db, monkeypatch, capsys, where):
     if where == "header":
         _corrupt(db)
-    else:  # só a página dos mapas: o arquivo abre, e a leitura deles é que falha
+    else:  # only the map page: the file opens and reading maps fails
         _damage(db, "runs")
     code, lines = _main(db, monkeypatch, capsys)
     assert code == db_recovery.DB_PROBLEM_EXIT
@@ -234,7 +234,7 @@ def test_really_corrupted_db_still_offers_the_way_out(db, monkeypatch, capsys, w
 @pytest.mark.parametrize("damaged", [True, False])
 @pytest.mark.parametrize("how", ["attribute", "header"])
 def test_read_only_db_waits_only_if_it_is_sound(db, monkeypatch, capsys, how, damaged):
-    """Somente leitura não impede o diagnóstico de ler: o corrompido tem saída, e o sadio espera."""
+    """Read-only access still lets the diagnostic read. A corrupt database gets a recovery path and a healthy one waits."""
     if how == "attribute" and getattr(os, "geteuid", lambda: 1)() == 0:
         pytest.skip("o root grava mesmo sem permissão")
     if damaged:
@@ -242,7 +242,7 @@ def test_read_only_db_waits_only_if_it_is_sound(db, monkeypatch, capsys, how, da
     mode = db.stat().st_mode
     if how == "attribute":
         db.chmod(stat.S_IREAD)
-    else:  # versão de gravação mais nova que a do SQLite: ele só lê
+    else:  # write version newer than SQLite's: it can only read
         with open(db, "r+b") as stream:
             stream.seek(18)
             stream.write(b"\x03")
@@ -257,7 +257,7 @@ def test_read_only_db_waits_only_if_it_is_sound(db, monkeypatch, capsys, how, da
     assert _files(db) == before
 
 
-# Erro que aconteceu x o que o diagnóstico vê: quem sai com a espera. None: o erro segue (queda do motor).
+# Actual error vs. what the diagnostic sees: which gets the wait code. None: propagate the error (engine crash).
 HELD = ["SQLITE_BUSY", "SQLITE_BUSY_SNAPSHOT", "SQLITE_LOCKED", "SQLITE_CANTOPEN", "SQLITE_IOERR", "SQLITE_IOERR_READ",
         "SQLITE_IOERR_WRITE", "SQLITE_PROTOCOL"]
 READ_ONLY = ["SQLITE_READONLY", "SQLITE_READONLY_DBMOVED", "SQLITE_PERM"]
@@ -288,6 +288,6 @@ def test_each_error_leaves_with_its_code(db, monkeypatch, capsys, name, codes, m
             continue
         result, lines = _main(db, monkeypatch, capsys)
         kinds = [line["kind"] for line in lines if line["type"] == "db_problem"]
-        waits = moment == "opening" and code == db_busy.DB_BUSY_EXIT  # na abertura quem espera é o motor
+        waits = moment == "opening" and code == db_busy.DB_BUSY_EXIT  # during startup, the engine waits
         assert (state, result, kinds) == (state, 0 if waits else code, [state] if code == 76 else [])
         assert _told(lines) is waits

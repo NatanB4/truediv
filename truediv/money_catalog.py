@@ -1,15 +1,15 @@
-"""Catálogo monetário oficial: ícones e nomes atuais do trade do Path of Exile 2.
+"""Official currency catalog: current Path of Exile 2 trade icons and names.
 
-Fonte (autorizada pelo usuário): `https://www.pathofexile.com/api/trade2/data/static`,
-o mesmo dado do site de trade. JSON de ~185 KB: categorias (Currency, Fragments, Runes,
+Source (authorized by the user): `https://www.pathofexile.com/api/trade2/data/static`,
+the same data used by the trade site. ~185 KB JSON with categories (Currency, Fragments, Runes,
 Essences, Breach, Ritual, Delirium, Expedition, Vaal, Abyss, Verisium, UncutGems,
-LineageSupportGems, Waystones) com id (o mesmo do poe.ninja), nome oficial e ícone no
-web.poecdn.com (~640 PNG distintos).
+LineageSupportGems, Waystones), ID (same as poe.ninja), official name, and icon on
+web.poecdn.com (~640 distinct PNGs).
 
-Em tempo de uso o app lê o cache local (`<cache>/.cache/official_money/`). Quando o feed
-publicar a seção `money_arts` no `/catalog.json`, ela substitui o download direto; até
-lá, `python -m truediv.money_catalog sync --cache data/cache` popula o cache (1x por dia
-basta; respeita ETag). Sem cache, o leitor segue com o catálogo do app e o RePoE.
+At runtime the app reads the local cache (`<cache>/.cache/official_money/`). When the feed
+publishes `money_arts` in `/catalog.json`, it replaces the direct download. Until then,
+`python -m truediv.money_catalog sync --cache data/cache` populates the cache (once a day is
+enough, and it honors ETag). Without a cache, the reader uses the app catalog and RePoE.
 """
 
 import argparse
@@ -28,18 +28,18 @@ CDN = "https://web.poecdn.com"
 _STATIC_MAX_BYTES = 4 * 1024 * 1024
 _ICON_MAX_BYTES = 512 * 1024
 _PNG = b"\x89PNG\r\n\x1a\n"
-_WRITE_FAILURES_MAX = 3  # gravações seguidas que falham: não é um ícone, é a pasta
+_WRITE_FAILURES_MAX = 3  # Consecutive write failures indicate a folder problem rather than a single icon problem.
 _LOG = logging.getLogger(__name__)
 
 
 def icon_file(image: str) -> str:
-    """Nome do arquivo local do ícone: o hash do poecdn muda quando a arte muda."""
+    """Local icon filename. The poecdn hash changes when the art changes."""
     parts = image.rstrip("/").split("/")
     return re.sub(r"\W+", "_", "_".join(parts[-2:]).removesuffix(".png")) + ".png"
 
 
 def parse_static(payload: dict) -> list[tuple[str, str, str, str]]:
-    """(categoria, id, nome, caminho do ícone) de cada entrada com ícone do poecdn."""
+    """(category, ID, name, icon path) for each entry with a poecdn icon."""
     rows = []
     for group in payload.get("result", []):
         for entry in group.get("entries", []):
@@ -65,7 +65,7 @@ class OfficialMoneyCatalog:
             self.rows = []
 
     def arts(self) -> list[Art]:
-        """Artes monetárias oficiais com ícone em cache. O id vira o do poe.ninja (exchange:)."""
+        """Official currency art with cached icons. Use the poe.ninja ID (exchange:)."""
         out = []
         for group, item_id, name, image in self.rows:
             path = self.icons / icon_file(image)
@@ -74,8 +74,8 @@ class OfficialMoneyCatalog:
         return out
 
     def sync(self) -> int:
-        """Baixa o static (se mudou) e os ícones que faltam. Devolve quantos ícones novos. Ícone que não baixa ou não
-        grava não derruba o resto; com o disco cheio ou a pasta negada, para na hora e levanta o erro do disco."""
+        """Downloads static data if changed and any missing icons. Returns the number of new icons. A failed icon download or write
+        does not stop the rest. A full disk or denied directory stops immediately and raises the disk error."""
         payload, etag = get_json(URL, _STATIC_MAX_BYTES, etag=self.etag)
         if payload is not None:
             rows = parse_static(payload)
@@ -93,12 +93,12 @@ class OfficialMoneyCatalog:
             try:
                 raw, _ = get_bytes(CDN + image, _ICON_MAX_BYTES, accept="image/png")
             except ERRORS:
-                continue  # um ícone que falha não derruba o resto; tenta de novo no próximo sync
+                continue  # One icon failing does not stop the others. Retry on the next sync.
             if not raw or not raw.startswith(_PNG):
                 continue
             try:
                 write_atomic(target, raw)
-            except OSError as error:  # fora do except da rede: com o disco cheio, baixava todos e não dizia nada
+            except OSError as error:  # Outside the network exception handler. A full disk used to let all downloads run without reporting the failure.
                 failures += 1
                 _LOG.warning("Ícone monetário %s não foi gravado (%s, errno %s).", target.name, type(error).__name__, error.errno)
                 if error.errno == errno.ENOSPC or failures >= _WRITE_FAILURES_MAX:

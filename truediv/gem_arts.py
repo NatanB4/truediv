@@ -1,13 +1,13 @@
-"""Biblioteca de artes de gema (RePoE PoE 2) para o leitor monetário e o veto de gema.
+"""Gem art library (RePoE PoE 2) for the currency reader and gem veto.
 
-Gemas de habilidade, suporte e meta não são monetárias nem únicas, mas a arte delas
-lembra anéis, amuletos e runas. Entram no leitor monetário como grupo "não monetário"
-(a moeda precisa vencer a gema) e servem ao veto de gema do teste de único (em uma medição:
-veta 12 de 13 falsos únicos da web; no nativo, o maior NCC de gema num único
-verdadeiro é 0,665, contra 0,89–0,93 em gemas reais).
+Skill, support, and meta gems are neither currency nor uniques, but their art
+resembles rings, amulets, and runes. They enter the currency reader as a "non-currency" group
+(the currency match must beat the gem) and are used for the gem veto in unique testing (in one measurement,
+they vetoed 12 of 13 false web uniques. In native captures, the highest gem NCC for an actual unique
+was 0.665, versus 0.89–0.93 for actual gems).
 
-As gemas de valor (Lineage, Uncut) com preço ficam de fora daqui: elas são monetárias
-e vêm do catálogo do feed.
+Valuable gems (Lineage, Uncut) with prices are excluded here because they are currency items
+and come from the feed catalog.
 """
 
 import json
@@ -34,7 +34,7 @@ def _stem(dds: str) -> str:
 
 
 def gem_index(payload: dict) -> dict[str, tuple[str, str, str]]:
-    """stem da arte → (nome, classe, caminho .dds) das gemas lançadas."""
+    """Art stem → (name, class, .dds path) of released gems."""
     out = {}
     for row in payload.values():
         dds = (row.get("visual_identity") or {}).get("dds_file")
@@ -57,7 +57,7 @@ class GemArtLibrary:
             return {}
 
     def arts(self) -> list[Art]:
-        """Gemas com arte já baixada, como artes não monetárias do leitor."""
+        """Gems whose art is already downloaded, as non-currency art for the reader."""
         out = []
         for stem, row in self._index().items():
             path = self.art_dir / f"{stem}.png"
@@ -66,7 +66,7 @@ class GemArtLibrary:
         return out
 
     def sync(self) -> tuple[int, int]:
-        """Atualiza o índice pelo RePoE e baixa as artes que faltam; (baixadas, falhas)."""
+        """Refreshes the index from RePoE and downloads missing art. Returns (downloaded, failures)."""
         payload, _ = get_json(f"{SOURCE}/base_items.min.json", _LIST_MAX_BYTES)
         if not isinstance(payload, dict):
             raise ValueError("base_items.min.json do RePoE em formato inesperado")
@@ -93,10 +93,10 @@ class GemArtLibrary:
         Thread(target=self._run, args=(log,), name="gem-arts", daemon=True).start()
 
     def _run(self, log) -> None:
-        for folder in (self.directory, self.art_dir):  # o que um motor morto deixou
+        for folder in (self.directory, self.art_dir):  # Leftovers from a dead engine.
             sweep_partials(folder)
         while not self.stop.is_set():
-            keep_running(lambda: self._sync_once(log), "Artes de gema")  # erro não previsto: pilha no log (F8)
+            keep_running(lambda: self._sync_once(log), "Artes de gema")  # Unexpected error: traceback in the log (F8).
             self.stop.wait(_CHECK_SECONDS)
 
     def _sync_once(self, log) -> None:

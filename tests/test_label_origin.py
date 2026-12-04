@@ -1,4 +1,4 @@
-"""Limite por origem do POST /labels e da leitura: o /64 inteiro é um cliente só, como nos votos. WSGI direto, sem rede."""
+"""Per-origin limit for POST /labels and reads: the whole /64 is one client, as with votes. Direct WSGI without networking."""
 
 import base64
 import io
@@ -31,14 +31,14 @@ def make(tmp_path):
 
 
 def _ask(intake, address, forwarded=None, path="/labels", **extra):
-    """Um pedido; o corpo vazio para logo depois do limite de origem (400), antes do limite por instalação."""
+    """One request. The empty body stops right after the origin limit (400), before the installation limit."""
     seen = []
     environ = {"REQUEST_METHOD": "POST" if path == "/labels" else "GET", "PATH_INFO": path, "REMOTE_ADDR": address,
                "wsgi.input": io.BytesIO(), **extra}
     if forwarded is not None:
         environ["HTTP_X_FORWARDED_FOR"] = forwarded
     intake(environ, lambda status, headers: seen.append((int(status[:3]), dict(headers))))
-    (answer,) = seen  # uma resposta só: recusado, o pedido não segue
+    (answer,) = seen  # one response: rejected, and the request goes no further
     return answer
 
 
@@ -52,7 +52,7 @@ def test_many_addresses_of_the_same_64_share_one_limit(make):
     assert _statuses(intake, addresses) == [400] * IP_HOUR_LIMIT + [429] * 4
     status, headers = _ask(intake, "2001:0DB8:1:2::ffff")
     assert status == 429 and int(headers["Retry-After"]) > 0
-    assert _ask(intake, "2001:db8:1:3::1")[0] == 400  # o /64 vizinho segue
+    assert _ask(intake, "2001:db8:1:3::1")[0] == 400  # the neighboring /64 goes through
 
 
 def test_different_64s_do_not_share(make):
@@ -78,8 +78,8 @@ def test_forged_forwarded_for_does_not_change_the_client(make):
     for n in range(IP_HOUR_LIMIT):
         assert _ask(behind, "10.0.0.1", f"2001:db8:{n:x}::1, 2001:db8:1:2::{n:x}")[0] == 400
     assert _ask(behind, "10.0.0.1", "9.9.9.9, 2001:db8:1:2:dead::1")[0] == 429
-    assert _ask(behind, "10.0.0.1", "2001:db8:1:2::1, 2001:db8:1:9::1")[0] == 400  # quem vale é a da direita
-    direct = make()  # sem proxy: o cabeçalho inteiro é do cliente
+    assert _ask(behind, "10.0.0.1", "2001:db8:1:2::1, 2001:db8:1:9::1")[0] == 400  # the rightmost entry counts
+    direct = make()  # no proxy: the entire header is from the client
     statuses = [_ask(direct, f"2001:db8:1:2::{n:x}", f"198.51.100.{n % 250}")[0] for n in range(PAST)]
     assert statuses == [400] * IP_HOUR_LIMIT + [429]
 

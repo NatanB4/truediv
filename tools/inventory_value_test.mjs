@@ -32,6 +32,6 @@ for (const [scenario, live, expected] of [
 ]) {
   test(`o cartão Inventário mostra o valor da ${scenario}`, async () => {
     const { text } = await draw('MapsView', { ...viewProps, live });
-    assert.equal(text.match(/Inventário (.*?) Última grade lida no Hideout/)?.[1], expected);
+    assert.equal(text.match(/Inventário (.*?) Última grade lida no Refúgio/)?.[1], expected);
   });
 }

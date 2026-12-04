@@ -1,12 +1,12 @@
-// F10: diálogo antes de apagar capturas (overlay/src/dashboard/captureDialog.js) e o caminho do comando
-// confirmado até o motor (overlay/electron/engine-commands.cjs). Rodar: node --test tools/capture_dialog_test.mjs
+// F10: dialog before deleting captures (overlay/src/dashboard/captureDialog.js) and the path of the confirmed command
+// to the engine (overlay/electron/engine-commands.cjs). Run: node --test tools/capture_dialog_test.mjs
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { captureDialog, captureSpan, captureSummary, removedText, sessionDeleteText, sessionImagesText, undoText } from '../overlay/src/dashboard/captureDialog.js';
 import { useActionLocks } from '../overlay/src/dashboard/useActionLocks.js';
 import './session_delete_cases.mjs';
-import './capture_confirm_cases.mjs'; // o diálogo no componente de verdade (roda junto: a lista de testes do package.json não muda)
+import './capture_confirm_cases.mjs'; // the dialog in the real component (runs here so the package.json test list stays unchanged)
 
 const TZ = 'America/Sao_Paulo';
 const preview = (extra) => ({

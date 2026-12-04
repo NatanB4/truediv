@@ -1,5 +1,5 @@
 MESSAGES = {
-    "engine.cost.cache_unsupported": "Cotação do cache só para Tablets e Waystones.",
+    "engine.cost.cache_unsupported": "Cotação do cache só para Tábuas e Pedras-guia.",
     "engine.cost.choose_item": "Escolha o item na lista do catálogo.",
     "engine.cost.component_invalid": "Componente inválido.",
     "engine.cost.component_name_missing": "Componente sem nome.",
@@ -25,9 +25,9 @@ MESSAGES = {
     "engine.cost.suggestion_limit": (
         "O consumo excede o limite do custo sugerido. Escolha outro custo para este mapa."
     ),
-    "engine.cost.tablet_missing": "Tablet não encontrado.",
-    "engine.cost.tablet_needs_use": "O Tablet precisa de pelo menos 1 uso.",
-    "engine.cost.tablet_reset": "Contagem do {label} zerada.",
-    "engine.cost.tablet_restored": "Contagem do {label} restaurada.",
+    "engine.cost.tablet_missing": "Tábua não encontrada.",
+    "engine.cost.tablet_needs_use": "A tábua precisa de pelo menos 1 uso.",
+    "engine.cost.tablet_reset": "Contagem de usos zerada para {label}.",
+    "engine.cost.tablet_restored": "Contagem de usos restaurada para {label}.",
     "engine.cost.uses_integer": "Usos: só número inteiro, sem casas decimais.",
 }

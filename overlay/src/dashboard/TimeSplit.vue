@@ -1,9 +1,9 @@
 <script setup>
 import { isSingular, t } from '../i18n/index.js';
 
-// Para onde vai o tempo (F10): uma barra segmentada alta (mapa, Hideout, loading, mortes e
-// outros) do período escolhido, legenda com a duração de cada parte e, à direita, a maior
-// perda em Div/h ("sem o Hideout, +3.2 div/h"). Cada parte abre um tooltip no hover e no foco.
+// Where time goes (F10): a tall segmented bar (map, Hideout, loading, deaths, and
+// other) for the selected period, a legend with each part's duration, and on the right, the biggest
+// Div/h loss ("without Hideout, +3.2 div/h"). Each segment opens a tooltip on hover and focus.
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import InfoPopover from './InfoPopover.vue';
 import { durationWords } from '../format.js';
@@ -13,7 +13,7 @@ import { ENGINE_WAIT } from '../engineTexts.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
-  // stats.periods[range].time ou null enquanto o motor não mandou.
+  // stats.periods[range].time or null until the engine sends it.
   time: { type: Object, default: null },
   waiting: Boolean,
 });
@@ -32,7 +32,7 @@ const deaths = computed(() => props.time?.deaths || 0);
 const partial = computed(() => measured.value > 0 && measured.value < (props.time?.runs || 0));
 const label = computed(() => visible.value.map((part) => `${part.label} ${durationWords(part.seconds)} (${pct(part.ratio)})`).join(', '));
 
-// Rótulo dentro do bloco só quando cabe (a partir de 7% da barra); o resto fica na legenda e no tooltip.
+// Label inside the segment only when it fits (from 7% of the bar). The rest stays in the legend and tooltip.
 const fits = (part) => part.ratio >= 0.07;
 const tip = ref(null);
 function showTip(part, event) {

@@ -1,24 +1,24 @@
 import { t } from './i18n/index.js';
-// Client.txt na dashboard: estado vindo do processo principal (electron/client-log-setup.cjs) e o que
-// mostrar. Funções puras (testadas em tools/client_log_test.mjs) e o estado compartilhado entre o passo
-// de primeiro uso (StartupCheck) e a seção Captura das Configurações.
+// Client.txt on the dashboard: state from the main process (electron/client-log-setup.cjs) and what
+// to show. Pure functions (tested in tools/client_log_test.mjs) and state shared by the first-use step
+// (StartupCheck) and the Capture section of Settings.
 import { ref } from 'vue';
 
-// O que o jogador precisa fazer: 'missing' (arquivo não existe), 'empty' (existe, mas o jogo nunca
-// escreveu nele) ou null (tudo certo, ou ainda sem resposta do processo principal).
+// What the player needs to do: 'missing' (file does not exist), 'empty' (exists but the game has never
+// written to it), or null (all good, or the main process has yet to respond).
 export function clientLogNeed(status) {
   if (!status || typeof status.path !== 'string') return null;
   if (!status.exists) return 'missing';
   return status.size === 0 ? 'empty' : null;
 }
 
-// Pasta do jogo achada sem o Client.txt (o jogo nunca rodou ali), para a dica "abra o jogo uma vez".
+// Game folder found without Client.txt (the game has never run there), for the "open the game once" tip.
 export function installHint(status) {
   const installs = status?.search?.installs;
   return Array.isArray(installs) && typeof installs[0] === 'string' ? installs[0] : null;
 }
 
-// Uma linha sobre o caminho em uso, para as Configurações.
+// One line about the path in use, for Settings.
 export function clientLogState(status) {
   if (!status) return { ok: null, text: t('settings.clientLog.checking') };
   const need = clientLogNeed(status);
@@ -48,7 +48,7 @@ async function run(kind, call) {
   }
 }
 
-// Ao voltar para a janela (o jogador abriu o jogo ou trocou o arquivo por fora), confere de novo.
+// Recheck on return to the window (the player opened the game or switched the file externally).
 export function useClientLog() {
   if (!started && api?.clientLogStatus) {
     started = true;
@@ -61,7 +61,7 @@ export function useClientLog() {
     busy,
     refresh,
     search: () => run('search', () => api.findClientLog()),
-    // Só confere de novo o arquivo em uso (o vazio que o jogo já pode ter preenchido).
+    // Recheck only the file in use (the empty one the game may have filled).
     recheck: () => run('search', async () => ({})),
     choose: () => run('choose', () => api.chooseClientLog()),
   };

@@ -1,11 +1,11 @@
-"""O nível do lucro de cada mapa ("firme", "~" ou "?") fora da lista: nas taxas, nas sessões e nas estatísticas.
+"""Each map's profit level ("firm", "~", or "?") outside the list: in rates, sessions, and statistics.
 
-A regra é a de `confidence.confidence`, a mesma do selo de cada mapa na tela; aqui ela só recebe os dados de outro
-lugar: a linha gravada (função `run_level` do SQLite) ou o mapa do tracker. Decisões do usuário de 30/11/2026:
-- G3: falta preço em mais da metade do loot e o lucro vira "?" (a constante e o motivo estão em confidence.py);
-- G2: o Div/h deixa de fora só os mapas "?" e diz quantos; o mapa "~" entra, e a taxa sai marcada "~".
+Uses `confidence.confidence`, the same rule as the map badge in the UI. Here its inputs come from
+the stored row (SQLite `run_level` function) or the tracker map. User decisions from 30/11/2026:
+- G3: when more than half the loot lacks prices, profit becomes "?" (constant and reason in confidence.py).
+- G2: Div/h excludes only "?" maps and reports how many. A "~" map is included and the rate is marked "~".
 
-Nada é gravado: o nível de um mapa antigo sai do que ele já tem no banco.
+Nothing is written. An old map's level comes from the data already in the database.
 """
 
 from collections.abc import Callable, Mapping
@@ -19,22 +19,22 @@ from truediv.quotes import Inventory, attach, fully_recorded
 from truediv.run_check import BROKEN, COLUMNS, READABLE_ARGS, BadText, Connection, decoded, mark_of, neutral, problem
 
 RunKey = tuple[str, int]
-Cells = Mapping[RunKey, Mapping[str, int]]  # `QualityStore.counts()`: por mapa, quantas células em cada situação
-_PENDING, _DISMISSED = "pending", "dismissed"  # os mesmos de quality_store.CellStatus
+Cells = Mapping[RunKey, Mapping[str, int]]  # `QualityStore.counts()`: number of cells in each state, per map.
+_PENDING, _DISMISSED = "pending", "dismissed"  # Same states as quality_store.CellStatus.
 
-# Desde quando há mapas sem liga escolhida, como está gravado. Em bytes, como as colunas: texto que não é UTF-8 nem chega
-# a uma função Python.
+# Since when there have been maps played without a selected league, as stored. Kept in bytes like the columns because non-UTF-8 text
+# cannot reach a Python function.
 _OPEN_SINCE = f"(SELECT CAST(value AS BLOB) FROM settings WHERE key = '{SETTING_OPEN_SINCE}')"
-# O nível de cada linha de `runs`. Mapa sem fim conta como não lido: quem sabe do mapa em andamento é o tracker.
+# Level for each `runs` row. A map without an end counts as unread because the tracker knows which map is current.
 LEVEL = f"run_level({READABLE_ARGS}, {_OPEN_SINCE})"
 
 
 def level_of(loot: Inventory, excluded: list[str], *, unread: bool, started_at: str, open_since: object, stale: int = 0,
              pending: int = 0, dismissed: int = 0, league: str | None = None, league_confirmed: bool = False,
              cost_unpriced: int = 0, damaged: bool = False, consumption_pending: bool = False) -> Level:
-    """`loot`: o gravado inteiro, com os "não foi drop" (`excluded`), que saem do lucro mas ainda provam de quando o mapa é
-    (`quotes.fully_recorded`). `unread`: entrada sem leitura, ou mapa que ficou aberto. `started_at` e `open_since`: de
-    `league_open.made_without_league`, a mesma regra de `QualityMixin._league_open`."""
+    """`loot`: all saved loot, including "not a drop" items (`excluded`), which are left out of profit but still show when the map is from
+    (`quotes.fully_recorded`). `unread`: unread entry or map left open. `started_at` and `open_since`: from
+    `league_open.made_without_league`, the same rule as `QualityMixin._league_open`."""
     doubt = not league_confirmed if league else made_without_league(league, started_at, open_since, fully_recorded(loot))
     return Level(map_confidence(counted(loot, excluded), missing=int(unread), stale=stale, pending=pending,
                                 dismissed=dismissed, league_unconfirmed=doubt, cost_unpriced=cost_unpriced,
@@ -42,10 +42,10 @@ def level_of(loot: Inventory, excluded: list[str], *, unread: bool, started_at: 
 
 
 def _stored(row: dict, pending: int, dismissed: int, open_since: object) -> Level:
-    """`row`: as `run_check.COLUMNS`. O mapa que não dá para somar também não tem nível que se sustente."""
+    """`row`: the `run_check.COLUMNS`. A map that cannot be summed has no reliable level either."""
     if problem(row) is not None:
         return Level.UNKNOWN
-    fixes = neutral(row)  # os mesmos campos neutros com que a lista o lê
+    fixes = neutral(row)  # Same neutral fields the list uses to read it.
     row |= fixes
     cost = RunCost.from_json(row["cost_json"])
     return level_of(attach(json.loads(row["loot_json"]), row["quotes_json"]), json.loads(row["excluded_json"]),
@@ -58,16 +58,16 @@ def _stored(row: dict, pending: int, dismissed: int, open_since: object) -> Leve
 
 
 def _saved(value: object) -> object:
-    """A data gravada de `SETTING_OPEN_SINCE`; None se não é texto que se leia."""
+    """Saved date from `SETTING_OPEN_SINCE`. None if it is not readable text."""
     text = decoded(value)
     return None if isinstance(text, BadText) else text
 
 
 class StoredLevel:
-    """A função `run_level` do SQLite. O nível de cada mapa fica guardado e só é refeito quando a linha (ou uma célula
-    dele) muda: as consultas passam por todos os mapas. `cells`: as células de cada mapa, as mesmas do selo da lista
-    (`QualityStore.counts`, que se liga aqui ao abrir). `open_since`: desde quando há mapas sem liga escolhida, como o
-    `LeagueDesk` sabe (ele se liga aqui ao abrir); sem ele, o que está gravado."""
+    """SQLite function `run_level`. Each map's level is cached and rebuilt only when its row or one of its cells
+    changes, because queries scan all maps. `cells`: cells for each map, the same as for the badge in the list
+    (`QualityStore.counts`, wired here on open). `open_since`: since when maps without a league choice exist, as known by
+    `LeagueDesk` (wired here on open). Without it, use the stored value."""
 
     def __init__(self) -> None:
         self.cells: Callable[[], Cells] = dict
@@ -93,29 +93,29 @@ class StoredLevel:
 
 
 def _waiting(cells: Cells, key: RunKey) -> tuple[int, int]:
-    """Quantas células do mapa estão à vista e quantas foram descartadas."""
+    """How many of the map's cells are visible and how many were dismissed."""
     found = cells.get(key, {})
     return found.get(_PENDING, 0), found.get(_DISMISSED, 0)
 
 
 def register(db: Connection) -> None:
     db.level = StoredLevel()
-    db.create_function("run_level", len(COLUMNS) + 1, db.level)  # não é determinística: as células não são argumento dela
+    db.create_function("run_level", len(COLUMNS) + 1, db.level)  # Not deterministic because the cells are not arguments.
 
 
 def live_level(db: Connection, run) -> Level:
-    """O nível de um mapa que está sendo lido agora, com as células dele no banco."""
+    """Level of a map currently being read, using its cells from the database."""
     since = db.level.since(db.execute(f"SELECT {_OPEN_SINCE}").fetchone()[0])
     return LiveLevels(db.level.cells, lambda: since).of(run, unread=run.missing_segments > 0)
 
 
 class LiveLevels:
-    """O nível de cada mapa do tracker, refeito só quando algo dele muda (o estado sai a cada segundo)."""
+    """Level of each map in the tracker, rebuilt only when that map changes (state is published every second)."""
 
     def __init__(self, cells: Callable[[], Cells] = dict, open_since: Callable[[], object] = lambda: None) -> None:
         self.cells, self.open_since = cells, open_since
-        self.read = True  # False: as células não são as do banco agora, e nenhum mapa conta como firme
-        self._seen: dict[int, tuple[tuple, Level]] = {}  # número do mapa → (do que ele saiu, nível)
+        self.read = True  # False: cell data is not current against the database, so no map counts as firm.
+        self._seen: dict[int, tuple[tuple, Level]] = {}  # Map number → (inputs, level).
 
     def of(self, run, unread: bool) -> Level:
         pending, dismissed = _waiting(self.cells(), (run.started_at.isoformat(), run.seed))

@@ -1,7 +1,7 @@
-"""Grades de inventário montadas com os ícones do catálogo versionado (data/cache), no lugar das capturas do jogador.
+"""Inventory grids built from versioned catalog icons (data/cache) in place of player captures.
 
-Cada célula ocupada tem o fundo tingido do jogo, a arte oficial e o número da pilha. As vazias têm fundo cinza
-com ruído e divisórias.
+Each occupied cell has the game's tinted background, the official artwork, and the stack count. Empty cells have
+a gray background with noise and dividers.
 """
 from pathlib import Path
 
@@ -23,7 +23,7 @@ def cell_box(r: int, c: int) -> tuple[int, int, int, int]:
 
 
 def grid(seed: int, cells: dict[tuple[int, int], tuple[str, int]]) -> tuple[np.ndarray, list[DetectedItem]]:
-    """A grade e o que está nela: (linha, coluna) -> (id da moeda, pilha)."""
+    """The grid and its contents: (row, column) -> (currency ID, stack count)."""
     rng = np.random.default_rng(seed)
     out = np.clip(EMPTY + rng.normal(0, 1.5, (H, W, 1)), 0, 255).repeat(3, axis=2)
     icons = {i.id: i for i in LocalCatalog(CACHE).items()}
@@ -38,7 +38,7 @@ def grid(seed: int, cells: dict[tuple[int, int], tuple[str, int]]) -> tuple[np.n
         if quantity > 1:
             number = np.zeros_like(cell)
             _draw_shipped_stack(number, str(quantity))
-            cell[cv2.dilate(number, np.ones((3, 3), np.uint8)) > 0] = 0  # o contorno preto do número, como no jogo
+            cell[cv2.dilate(number, np.ones((3, 3), np.uint8)) > 0] = 0  # the count's black outline, as in the game
             cell = np.maximum(cell, number)
         out[y0:y1, x0:x1] = cell
         found.append(DetectedItem(r, c, key, icons[key].name, quantity, 0.9, 1.0, 1.0 * quantity, 0.0))
@@ -50,7 +50,7 @@ def grid(seed: int, cells: dict[tuple[int, int], tuple[str, int]]) -> tuple[np.n
 
 
 def grids(count: int = 3) -> list[tuple[np.ndarray, list[DetectedItem]]]:
-    """Grades diferentes, cada uma com um bloco 3x4 de moedas, pilhas de 1 a 2 algarismos e células vazias."""
+    """Different grids, each with a 3x4 block of currency, one- or two-digit stacks, and empty cells."""
     out = []
     for k in range(count):
         rng = np.random.default_rng(100 + k)

@@ -1,11 +1,11 @@
-"""Correções de dado do catálogo de únicos: tamanho na grade diferente do que o catálogo traz.
+"""Unique catalog data corrections for grid sizes that differ from the catalog's.
 
-O catálogo mede o tamanho pelo próprio ícone (unique_catalog.cells_from_png). Quando o ícone vem num quadro
-que não é o do item no jogo (Threaded Light: quadro 2x2 com a arte encolhida, item 2x3 na tela), o leitor
-procurava a arte no tamanho errado e nunca achava. As correções ficam em `unique_catalog_fixes.json`, uma
-por item, com o motivo. O quadro certo é montado com o ícone oficial, sem mudar a escala (medido no Threaded
-Light: o melhor casamento com a tela é na escala 1,00, NCC 0,96), e entra como arte nova pelo caminho dos
-protótipos (unique_prototypes.pending).
+The catalog measures size from the icon itself (unique_catalog.cells_from_png). When an icon comes in a frame
+that differs from the in-game item (Threaded Light: 2x2 frame with compressed artwork, 2x3 item on screen), the reader
+searched for the art at the wrong size and never found it. Corrections live in `unique_catalog_fixes.json`, one
+per item, with a reason. Build the correct frame from the official icon without scaling it (measured on Threaded
+Light: best match to the screen is scale 1.00 with NCC 0.96) and add it as new art through the
+prototype path (unique_prototypes.pending).
 """
 
 from __future__ import annotations
@@ -23,15 +23,15 @@ import numpy as np
 from .image_file import sweep_partials, write_png
 
 FIXES_PATH = Path(__file__).with_name("unique_catalog_fixes.json")
-_NOT_WRITTEN: set[Path] = set()  # ícones corrigidos que não gravaram: um aviso por ícone, não um por rodada
-CELL_PX = 47  # pixels por célula nos ícones do catálogo (unique_catalog._CELL_PX)
+_NOT_WRITTEN: set[Path] = set()  # Corrected icons that could not be saved: one warning per icon instead of per pass.
+CELL_PX = 47  # Pixels per cell in catalog icons (unique_catalog._CELL_PX).
 
 
 @dataclass(frozen=True)
 class SizeFix:
     name: str
-    size: tuple[int, int]  # largura x altura em células, como o jogo desenha
-    top: int | None = None  # px do ícone entre o topo do quadro novo e o topo do ícone (None: centrado)
+    size: tuple[int, int]  # Width × height in cells, as the game draws it.
+    top: int | None = None  # Icon pixels between the top of the new frame and the top of the icon (None: centered).
 
 
 @lru_cache(maxsize=1)
@@ -47,9 +47,9 @@ def size_fixes(path: Path = FIXES_PATH) -> tuple[SizeFix, ...]:
 
 
 def refit(rgba: np.ndarray, size: tuple[int, int], top: int | None = None) -> np.ndarray | None:
-    """O ícone no quadro de `size` células, na escala em que veio (o jogo desenha a arte do mesmo tamanho; o
-    que muda é quantas células o item ocupa). Centrado na largura; na altura, a `top` px do topo ou centrado.
-    None se o ícone não cabe no quadro novo (a correção estaria errada)."""
+    """Icon in a frame of `size` cells at its original scale (the game draws artwork at the same size. Only
+    the number of cells the item spans changes). Center horizontally. Vertically, place at `top` px or center.
+    None if the icon does not fit the new frame (the correction would be wrong)."""
     width, height = size[0] * CELL_PX, size[1] * CELL_PX
     h, w = rgba.shape[:2]
     if w > width or h > height:
@@ -64,8 +64,8 @@ def refit(rgba: np.ndarray, size: tuple[int, int], top: int | None = None) -> np
 
 
 def fixed_icon(source: Path, fix: SizeFix, folder: Path) -> Path | None:
-    """Arquivo do ícone no quadro corrigido (criado na primeira vez; o nome leva o conteúdo do original e a
-    correção); None se o ícone não tem transparência ou não cabe no quadro novo."""
+    """Icon file in its corrected frame (created on first use, with the original content and correction reflected in the name).
+    None if the icon has no transparency or does not fit the new frame."""
     sweep_partials(folder)
     raw = source.read_bytes()
     tag = f"{fix.size[0]}x{fix.size[1]}" + ("" if fix.top is None else f"_t{fix.top}")
@@ -81,7 +81,7 @@ def fixed_icon(source: Path, fix: SizeFix, folder: Path) -> Path | None:
     folder.mkdir(parents=True, exist_ok=True)
     try:
         write_png(path, out)
-    except OSError as error:  # fica para a próxima rodada do leitor
+    except OSError as error:  # Leave it for the reader's next pass.
         if path not in _NOT_WRITTEN:
             _NOT_WRITTEN.add(path)
             logging.getLogger(__name__).warning("Ícone corrigido de %s não foi gravado (%s).", fix.name, type(error).__name__)

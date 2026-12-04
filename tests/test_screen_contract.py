@@ -1,6 +1,6 @@
-"""O contrato com a tela: mensagens do motor de verdade, com o esperado pela conta ingênua, que tools/coverage_test.mjs
-passa ao `useRunHistory.js`, ao coverage.js, ao rates.js e ao confidence.js de verdade. A regra que existe dos dois
-lados (o que entra no Div/h, a marca dele, o tempo mínimo) não pode divergir sem um dos dois testes cair."""
+"""UI contract: messages from the real engine, with expectations from the naive calculation. tools/coverage_test.mjs
+passes them to the real `useRunHistory.js`, coverage.js, rates.js, and confidence.js. The rules on both sides
+(what goes into Div/h, its badge, and minimum time) cannot diverge without failing one of the two tests."""
 
 from datetime import timedelta
 from fractions import Fraction
@@ -56,7 +56,7 @@ def _state(world: World) -> dict:
 
 
 def _map_rate(world: World, run) -> dict:
-    """O Div/h de um mapa só, à mão: o valor (None sem taxa), a marca e por que não tem."""
+    """Div/h for one map by hand: the value (None when no rate exists), badge, and reason for its absence."""
     mark, where, spent = level(world, run), state(world, run), seconds(world, run)
     blocked = where if where != "confirmed" else "unknown" if mark == "unknown" else ""
     value = float(naive(run)["profit"] * 3600 / Fraction(spent)) if not blocked and spent >= MINUTE else None
@@ -65,15 +65,15 @@ def _map_rate(world: World, run) -> dict:
 
 
 def _scene(world: World, name: str, messages: list[dict], choice, scope, period: str = "all") -> dict:
-    """`messages` na ordem em que chegam à tela; o esperado é o que o motor tem agora, pela soma ingênua."""
+    """`messages` in UI arrival order. Expected values are what the engine has now, by the naive sum."""
     runs = world.chosen(scope, period)
     rows = world.engine._history_runs(None, None if scope == "all" else scope)
     chosen = {(run.started_at.isoformat(), run.seed) for run in runs}
     parts = [row["confidence"] for row in rows if (row["started_at"], row["seed"]) in chosen
-             and (row["state"], row["confidence"]["level"]) != ("waiting", "firm")]  # sem a volta, nenhum mapa é firme ainda
+             and (row["state"], row["confidence"]["level"]) != ("waiting", "firm")]  # without the return, no map is firm yet
     leagues = {run.league for run in runs}
     last = [message for message in messages if message["type"] == "state"][-1]
-    return {"name": name, "stale": last != _state(world),  # o último `state` é de antes do que o esperado descreve
+    return {"name": name, "stale": last != _state(world),  # the last `state` predates what the expectation describes
              "choice": choice, "range": period, "messages": messages, "expected": naive_sum(runs),
             "rate": rate(world, runs), "session": rate(world, world.chosen(world.engine.session_id)),
             "maps": [_map_rate(world, run) for run in runs],
@@ -81,10 +81,10 @@ def _scene(world: World, name: str, messages: list[dict], choice, scope, period:
 
 
 def _scenes(world: World, count: int) -> list[dict]:
-    """Duas sessões com `count` mapas na ativa, e o mapa em andamento em cada ordem de `history` e `state`."""
+    """Two sessions with `count` maps in the active one and the in-progress map in each `history`/`state` order."""
     rng = random.Random(29)
-    # Os mapas sem liga daqui têm a procedência gravada: são mapas feitos sem liga, e nunca firmes. O motor grava desde
-    # quando isso acontece ao começar o primeiro (aqui eles vão direto para o banco, e a data tem de ir junto).
+    # The league-less maps here have provenance saved: they were run without a league and are never firm. The engine
+    # records when that starts at the first map (here they go directly into the database, so include the date).
     world.without_league_since(NOW - timedelta(days=365))
     first, second = world.session("Antiga"), world.session("Atual")
     world.add(first, 4, lambda number, at: random_run(rng, number, at), newest=timedelta(days=9), step=timedelta(days=2))
@@ -120,7 +120,7 @@ def _scenes(world: World, count: int) -> list[dict]:
     every("fechou e abriu outro: state depois", {choice: [old_state, before[choice], _state(world)] for choice in before})
     every("fechou e abriu outro: history depois", {choice: [old_state, message] for choice, message in both().items()})
     every("os dois juntos")
-    # correção no meio: um mapa perde o preço que tinha ("não foi drop"), outro ganha uma célula a conferir
+    # correction in between: one map loses its price ("não foi drop"), another gains a cell to review
     before, old_state = both(), _state(world)
     for run in world.engine.tracker.runs[:2]:
         key = {"started_at": run.started_at.isoformat(), "seed": run.seed}
@@ -130,14 +130,14 @@ def _scenes(world: World, count: int) -> list[dict]:
     world.engine.quality.add_unknowns(1, (world.engine.tracker.runs[2].started_at.isoformat(), world.engine.tracker.runs[2].seed), 1,
                                       [(0, 0, 1, "x.png")], 0)
     every("depois de corrigir dois mapas", {choice: [old_state, before[choice], _state(world), both()[choice]] for choice in before})
-    # só mapas "?" na sessão: a taxa não existe
+    # only "?" maps in the session: no rate
     for run in world.engine.tracker.runs:
         if run is not world.engine.tracker.current:
             run.missing_segments = run.missing_segments or 1
             world.engine.store.save(run, second)
     world.engine.tracker.version += 1
     every('só mapas "?"')
-    # sessão nova só com o mapa em andamento, sem dúvida nenhuma nele: ainda não há selo; com a volta lida, é firme
+    # new session with only the in-progress map, no uncertainty: no badge yet; with the return read, it is firm
     second = world.session("Só esperando")
     world.activate(second)
     run = world.enter_map(seconds_ago=100)
@@ -150,7 +150,7 @@ def _scenes(world: World, count: int) -> list[dict]:
 
 
 def _contract(world: World) -> dict:
-    """As amostras que não são mensagens: o tempo mínimo da taxa e a ordem dos motivos do selo."""
+    """Samples that are not messages: minimum rate time and badge reason order."""
     times = (0.0, 1.0, 59.0, 59.999999, 60.0, 60.000001, 61.0, 299.0, 3600.0, 12345.678)
     return {"scenes": _scenes(world, 7), "reasons": [reason.value for reason in Reason],
             "shown_rate": [RATE_MIN_SECONDS, RATE_FIRM_SECONDS],
@@ -168,8 +168,8 @@ def _close(found, expected) -> bool:
 
 
 def test_screen_fixture_is_what_the_engine_sends_today(world, monkeypatch):
-    """A amostra que a tela testa é a deste motor. Para refazê-la depois de mudar o contrato, rode este teste com
-    TRUEDIV_WRITE_FIXTURE=1."""
+    """The UI tests the sample from this engine. To regenerate it after changing the contract, run this test
+    with TRUEDIV_WRITE_FIXTURE=1."""
     monkeypatch.setattr(history_cache, "HISTORY_LIMIT", 3)
     made = json.loads(json.dumps(_contract(world), allow_nan=False))
     if os.environ.get("TRUEDIV_WRITE_FIXTURE"):
@@ -178,7 +178,7 @@ def test_screen_fixture_is_what_the_engine_sends_today(world, monkeypatch):
 
 
 def test_fixture_covers_every_kind_of_map(world, monkeypatch):
-    """A amostra só prova o contrato se tiver os casos: mapa firme, "~", "?" lido, parcial e aguardando."""
+    """The sample proves the contract only with all cases: firm, "~", read "?", partial, and waiting maps."""
     scenes = json.loads(FIXTURE.read_text(encoding="utf-8"))["scenes"]
     kinds = {(row["blocked"], row["level"]) for scene in scenes for row in scene["maps"]}
     assert kinds >= {("", "firm"), ("", "approx"), ("unknown", None), ("partial", None), ("waiting", None)}

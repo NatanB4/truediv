@@ -1,13 +1,13 @@
-"""Experimento: reconhecer únicos com um modelo leve treinado localmente.
+"""Experiment: recognize uniques using a lightweight model trained locally.
 
-Extrator pré-treinado pequeno (MobileNetV2 em ONNX, só CPU) + classificador
-referência por arte aprendida com exemplos sintéticos: cada ícone oficial do catálogo é
-colado em fundos do jogo (azul, vermelho), com runas nos sockets, escala,
-posição, brilho e JPEG variados. A comparação devolve os candidatos por
-similaridade; quem decide se é único é o limiar medido nos prints reais.
+Small pretrained feature extractor (MobileNetV2 in ONNX, CPU only) and a classifier
+using a reference per artwork learned from synthetic examples. Each official catalog icon is
+pasted onto game backgrounds (blue, red), with runes in sockets and varying scale,
+position, brightness, and JPEG settings. Comparison returns candidates by
+similarity. A threshold measured on real screenshots decides whether the item is unique.
 
-    python -m truediv.unique_ml train   # baixa o modelo (uma vez) e treina
-    python -m truediv.unique_ml eval    # mede no conjunto sintético separado
+    python -m truediv.unique_ml train   # downloads the model once and trains
+    python -m truediv.unique_ml eval    # measures on the separate synthetic set
 """
 
 import argparse
@@ -27,22 +27,22 @@ from .unique_catalog import UniqueCatalog
 
 MODEL_URL = "https://github.com/onnx/models/raw/main/validated/vision/classification/mobilenet/model/mobilenetv2-12.onnx"
 MODEL_SHA256 = "c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5"
-FEATURE_TENSOR = "472"  # vetor de 1.280 características antes da camada de classes
-# Menor que os 224 do ImageNet. 144 px: mesmo resultado de ponta a ponta que
-# 160 (76/77, 0 falsos) e mais rápido; 128 perde Morior Invictus, int8 perde 3 únicos.
+FEATURE_TENSOR = "472"  # Vector of 1,280 features before the class layer.
+# Smaller than the 224 used by ImageNet. 144 px: same end-to-end result as
+# 160 (76/77, 0 false matches) and faster. At 128, Morior Invictus is missed. Int8 misses 3 uniques.
 INPUT = 144
 _MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _STD = np.array([0.229, 0.224, 0.225], np.float32)
-# Fundos de célula ocupada medidos nos prints (BGR): azul comum e vermelho "não pode usar".
+# Occupied-cell backgrounds measured in screenshots (BGR): standard blue and red for items that cannot be used.
 _BACKGROUNDS = [(45, 16, 10), (4, 4, 44), (8, 8, 8)]
 
 
 def ensure_model(directory: Path) -> Path:
-    """Baixa o MobileNetV2 (uma vez), confere o hash e expõe a camada de características."""
+    """Downloads MobileNetV2 once, checks the hash, and exposes the feature layer."""
     features = directory / "mobilenetv2-features.onnx"
     if features.exists():
         return features
-    import onnx  # só para preparar o modelo; não é usado em tempo de leitura
+    import onnx  # Only for preparing the model. Not used during reading.
 
     directory.mkdir(parents=True, exist_ok=True)
     raw, _ = get_bytes(MODEL_URL, 32 * 1024 * 1024)
@@ -50,7 +50,7 @@ def ensure_model(directory: Path) -> Path:
         raise ValueError("Modelo baixado com hash diferente do esperado")
     model = onnx.load_from_string(raw)
     dims = model.graph.input[0].type.tensor_type.shape.dim
-    dims[2].dim_param, dims[3].dim_param = "height", "width"  # aceita entrada menor que 224 (média global no fim)
+    dims[2].dim_param, dims[3].dim_param = "height", "width"  # Accepts inputs smaller than 224 (global average pooling at the end).
     del model.graph.output[:]
     model.graph.output.extend([onnx.helper.make_tensor_value_info(FEATURE_TENSOR, onnx.TensorProto.FLOAT, ["batch_size", 1280])])
     onnx.checker.check_model(model)
@@ -63,8 +63,8 @@ class Embedder:
         import onnxruntime as ort
 
         options = ort.SessionOptions()
-        options.intra_op_num_threads = threads  # pouco: não disputa CPU com o jogo
-        # sem espera ativa entre as chamadas: −10–20% de CPU, mesmo tempo de leitura
+        options.intra_op_num_threads = threads  # Low thread count to avoid competing with the game for CPU time.
+        # No busy-waiting between calls: 10–20% less CPU with the same reading time.
         options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.session = ort.InferenceSession(str(model_path), options, providers=["CPUExecutionProvider"])
 
@@ -78,7 +78,7 @@ class Embedder:
 
 
 def _prepare(bgr: np.ndarray) -> np.ndarray:
-    """Encaixa o item num quadrado (sem distorcer a proporção) e normaliza como o ImageNet."""
+    """Fits the item into a square without distorting its aspect ratio and normalizes as in ImageNet."""
     h, w = bgr.shape[:2]
     scale = INPUT / max(h, w)
     resized = cv2.resize(bgr, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
@@ -92,7 +92,7 @@ def _prepare(bgr: np.ndarray) -> np.ndarray:
 
 
 def _runes(img: np.ndarray, cell: float, rng: np.random.Generator) -> None:
-    """Desenha 1-3 sockets com runa por cima do item, como no inventário."""
+    """Draws 1–3 rune sockets over the item as in the inventory."""
     h, w = img.shape[:2]
     for _ in range(int(rng.integers(0, 4))):
         cx, cy = int(rng.uniform(0.3, 0.7) * w), int(rng.uniform(0.25, 0.75) * h)
@@ -106,7 +106,7 @@ def _runes(img: np.ndarray, cell: float, rng: np.random.Generator) -> None:
 
 
 def synthesize(rgba: np.ndarray, width: int, height: int, rng: np.random.Generator) -> np.ndarray:
-    """Um exemplo do item como ele aparece na grade, com as variações do jogo."""
+    """One example of the item as it appears in the grid, including in-game variations."""
     cell = rng.uniform(44, 62)
     size = (round(width * cell), round(height * cell))
     bg = np.array(_BACKGROUNDS[int(rng.integers(len(_BACKGROUNDS)))], np.float32)
@@ -131,7 +131,7 @@ def synthesize(rgba: np.ndarray, width: int, height: int, rng: np.random.Generat
 
 @dataclass(frozen=True)
 class Reference:
-    """Uma arte conhecida: único, equipamento comum ("base") ou monetário (waystone, moeda...)."""
+    """Known artwork: unique, common equipment ("base"), or currency item (waystone, currency, and so on)."""
 
     name: str
     kind: str
@@ -150,7 +150,7 @@ def references(uniques: UniqueCatalog, bases: BaseCatalog | None = None) -> list
 
 def build_samples(refs: list[Reference], per_item: int, seed: int):
     rng = np.random.default_rng(seed)
-    # Uma amostra por arte: bases em vários níveis repetem a mesma imagem.
+    # One sample per artwork. Bases at several levels reuse the same image.
     seen, items = set(), []
     for ref in refs:
         if ref.path not in seen:
@@ -168,8 +168,8 @@ def build_samples(refs: list[Reference], per_item: int, seed: int):
 
 
 class UniqueClassifier:
-    """Uma referência (protótipo) por arte: a média das características dos exemplos
-    sintéticos. Artes iguais (variantes, níveis de base) viram uma classe só."""
+    """One reference (prototype) per artwork, using the mean of synthetic example features.
+    Identical art (variants, base levels) becomes a single class."""
 
     def __init__(self, prototypes: np.ndarray, names: list[str], kinds: list[str], sizes: np.ndarray) -> None:
         self.prototypes, self.names, self.kinds, self.sizes = prototypes, names, kinds, sizes
@@ -180,7 +180,7 @@ class UniqueClassifier:
         for index, item in enumerate(items):
             art_of.setdefault(sha256(item.path.read_bytes()).hexdigest(), []).append(index)
         groups: dict[tuple[str, str], list[Reference]] = {}
-        for ref in refs:  # junta todos os nomes que usam a mesma arte
+        for ref in refs:  # Groups all names that share the same artwork.
             groups.setdefault((sha256(ref.path.read_bytes()).hexdigest(), ref.kind), []).append(ref)
         prototypes, names, kinds, sizes = [], [], [], []
         for (art, kind), members in groups.items():
@@ -195,9 +195,9 @@ class UniqueClassifier:
         return cls(np.stack(prototypes).astype(np.float32), names, kinds, np.array(sizes))
 
     def rank(self, feature: np.ndarray, size: tuple[int, int] | None = None, top: int = 3):
-        """Candidatos (similaridade, nome, tipo) do mais parecido ao menos."""
+        """Candidates (similarity, name, type) from most to least similar."""
         sim = self.prototypes @ feature
-        if size is not None:  # o tamanho na grade elimina candidatos impossíveis
+        if size is not None:  # Grid size excludes impossible candidates.
             sim = np.where((self.sizes == size).all(axis=1), sim, -1.0)
         order = np.argsort(-sim)[:top]
         return [(float(sim[k]), self.names[k], self.kinds[k]) for k in order]
@@ -256,7 +256,7 @@ def main() -> int:
         print(f"Treinado em {time.perf_counter() - started:.0f} s → {classifier_path}")
         return 0
     model = UniqueClassifier.load(classifier_path)
-    items, images, labels = build_samples(refs, 4, seed=99)  # semente diferente: exemplos nunca vistos
+    items, images, labels = build_samples(refs, 4, seed=99)  # Different seed, so these examples were never seen.
     features = embedder.embed(images)
     hits = {"unique": [0, 0], "base": [0, 0], "monetary": [0, 0]}
     kind_ok = 0

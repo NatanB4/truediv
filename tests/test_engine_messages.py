@@ -1,4 +1,4 @@
-"""Contrato JSON do motor e referência pt-BR congelada antes da fase C."""
+"""Engine JSON contract and pt-BR reference frozen before phase C."""
 
 import ast
 import json
@@ -142,7 +142,7 @@ def test_vote_price_limit_is_numeric_and_portuguese_text_still_groups_it():
         build_vote("install-id", "Liga de teste", "chaos", 100_001, "sold")
     assert raised.value.args[0].fields == {
         "code": "engine.community.price_invalid", "params": {"limit": 100_000},
-        "message": "Informe um preço em divine maior que zero e até 100.000.",
+        "message": "Informe um preço em div maior que zero e até 100.000.",
     }
 
 

@@ -1,4 +1,4 @@
-"""Provas do estado enviado pelo motor com uma trava real no SQLite."""
+"""Verify state sent by the engine with a real SQLite lock."""
 
 from collections import Counter
 from dataclasses import replace
@@ -100,7 +100,7 @@ def test_dismissing_a_cell_on_an_old_map_updates_the_session_seal(engine, tmp_pa
         return confidence(payload, *args, **kwargs)
 
     def lock_after_stats(now):
-        result = stats(now)  # as taxas já leram a contagem atual; ainda falta publicar o selo
+        result = stats(now)  # rates already read the current count; the badge has yet to be published
         locks.append(Lock(tmp_path))
         return result
 

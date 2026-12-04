@@ -1,9 +1,9 @@
-"""Desempate entre ícones gêmeos do catálogo (runas, essências, líquidos da mesma família).
+"""Tie-breaking between near-identical catalog icons (runes, essences, and liquids from the same family).
 
-A correlação global quase empata entre ícones que só diferem no glifo da runa ou na cor do
-cristal/líquido. Aqui cada par perto do melhor é comparado só nos pixels onde os dois ícones
-diferem, numa resolução maior que a canônica e com correlação conjunta dos três canais
-(a cor conta, ao contrário do detalhe passa-alta). Cantos de texto (pilha e tier) ficam de fora.
+Overall correlation nearly ties for icons that differ only in the rune glyph or in the color of the
+crystal or liquid. Compare each pair near the top score using only the pixels where the two icons
+differ, at a higher resolution than the canonical one and with joint correlation across all three channels
+(so color counts, unlike in the high-pass detail). Text corners (stack and tier) are excluded.
 """
 
 from __future__ import annotations
@@ -13,10 +13,10 @@ import numpy as np
 
 SIZE = 64
 _SHIFT = 3
-_MIN_DIFF = 0.035  # diferença mínima (0–1, norma dos 3 canais) para um pixel entrar na comparação
-_DIFF_QUANTILE = 0.80  # e só os 20% de pixels que mais diferem
-_MIN_PIXELS = 24  # menos que isso: arte idêntica, nada a desempatar
-_MIN_LEAD = 0.04  # vantagem da correlação no detalhe para trocar o vencedor
+_MIN_DIFF = 0.035  # Minimum difference (0–1, norm across 3 channels) for including a pixel in the comparison.
+_DIFF_QUANTILE = 0.80  # Only the 20% of pixels that differ the most.
+_MIN_PIXELS = 24  # Below this, the art is identical and there is no tie to break.
+_MIN_LEAD = 0.04  # Required correlation advantage in the detail comparison to change the winner.
 
 
 def _signal(bgr: np.ndarray) -> np.ndarray:
@@ -43,7 +43,7 @@ class TwinResolver:
                 continue
             rgba = cv2.resize(rgba, (SIZE, SIZE), interpolation=cv2.INTER_AREA).astype(np.float32)
             alpha = rgba[:, :, 3:4] / 255
-            bgr = rgba[:, :, 2::-1] * alpha + background_bgr * (1 - alpha)  # PNG em RGBA
+            bgr = rgba[:, :, 2::-1] * alpha + background_bgr * (1 - alpha)  # PNG in RGBA.
             self._templates.append(_signal(bgr))
             self._gray.append(cv2.cvtColor(self._templates[-1], cv2.COLOR_BGR2GRAY))
             self._alpha.append(alpha[:, :, 0] > 0.3)
@@ -68,18 +68,18 @@ class TwinResolver:
         return self._pairs[key]
 
     def _aligned(self, cell_bgr: np.ndarray, anchor: int) -> np.ndarray | None:
-        """Sinal da célula no deslocamento (±3 px a 64 px) que melhor alinha com o ícone âncora."""
+        """Cell signal at the shift (±3 px at 64 px) that best aligns it with the anchor icon."""
         template = self._templates[anchor]
         if template is None:
             return None
         big = _signal(cv2.resize(cell_bgr, (SIZE + 2 * _SHIFT, SIZE + 2 * _SHIFT), interpolation=cv2.INTER_AREA))
-        # Alinha em cinza, sem máscara (barato); a comparação de cor vem depois.
+        # Align cheaply in grayscale without a mask. Color comparison comes later.
         scores = cv2.matchTemplate(cv2.cvtColor(big, cv2.COLOR_BGR2GRAY), self._gray[anchor], cv2.TM_CCOEFF_NORMED)
         _, _, _, (dx, dy) = cv2.minMaxLoc(scores)
         return big[dy:dy + SIZE, dx:dx + SIZE]
 
     def resolve(self, cell_bgr: np.ndarray, ranked: list[int]) -> int:
-        """Vencedor entre candidatos ordenados pela correlação global (o 1º é o atual)."""
+        """Winner among candidates sorted by overall correlation (the first is the current winner)."""
         winner = ranked[0]
         patch = self._aligned(cell_bgr, winner)
         if patch is None:

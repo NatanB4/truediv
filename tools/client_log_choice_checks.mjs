@@ -1,5 +1,5 @@
-// A escolha do jogador, a busca e o motor que não pôde ser trocado: overlay/electron/client-log-setup.cjs. Importado por
-// client_log_test.mjs (não roda sozinho).
+// The player's choice, the search, and the engine that could not be replaced: overlay/electron/client-log-setup.cjs. Imported by
+// client_log_test.mjs (does not run on its own).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
@@ -21,7 +21,7 @@ test("troca com o kill negado: devolve a falha, diz para fechar e abrir, e não 
   assert.equal(saved.clientLog, chosen, "o caminho fica salvo: ao reabrir, vale o novo");
   assert.equal((await api.status()).stale, true, "o motor no ar ainda lê o antigo");
   assert.equal(calls.sent.at(-1)[1].stale, true, "a dashboard recebe o aviso");
-  // Escolher de novo o mesmo arquivo: antes, dizia "Lendo o Client.txt" sem ter trocado nada.
+  // Selecting the same file again: previously said "Lendo o Client.txt" without changing anything.
   assert.deepEqual(await handlers["choose-client-log"]("dashboard"), { ok: false, message: MESSAGES.notApplied(chosen) });
   assert.equal(calls.restart, 2, "tenta de novo");
   denied = false;
@@ -100,7 +100,7 @@ test("a busca nunca grava por cima da escolha do jogador: Procurar de novo com o
   const answer = await picked.handlers["find-client-log"]("dashboard");
   assert.deepEqual(answer, { ok: true, message: MESSAGES.kept(chosen, found) });
   assert.equal(picked.saved.clientLog, chosen);
-  // Salvo por uma versão que não guardava a origem: conta como escolha.
+  // Saved by a version that did not store the source: counts as a choice.
   const old = setup({ files: { [chosen]: {}, [found]: {} }, detect: async () => ({ path: found }), settings: { clientLog: chosen } });
   await old.api.startup();
   await old.handlers["find-client-log"]("dashboard");
@@ -113,7 +113,7 @@ test("o que a própria busca achou pode ser trocado por outra busca; o escolhido
   const h = setup({ files: { [first]: {}, [second]: {} }, detect: async () => ({ path: answer }), settings: { clientLog: "Z:\\x\\logs\\Client.txt" } });
   await h.api.startup();
   assert.equal(h.saved.clientLog, first);
-  answer = second; // o jogador instalou o jogo em outro disco
+  answer = second; // the player installed the game on another drive
   assert.equal((await h.handlers["find-client-log"]("dashboard")).ok, true);
   assert.equal(h.saved.clientLog, second);
   const gone = setup({ files: { [second]: {} }, detect: async () => ({ path: second }), settings: { clientLog: first, clientLogFrom: "player" } });
@@ -136,7 +136,7 @@ test("o achado é gravado como achado (cede ao que está no disco), e o escolhid
 test("escolheu enquanto a busca corria, num disco que ainda não responde: a busca atrasada também não passa por cima", async () => {
   let release;
   const found = steamLog("C:\\Steam");
-  const chosen = "Z:\\PoE2\\logs\\Client.txt"; // o stat falha: conta como inexistente
+  const chosen = "Z:\\PoE2\\logs\\Client.txt"; // stat fails: treat the file as missing
   const h = setup({ files: { [found]: {} }, pick: chosen, detect: () => new Promise((resolve) => (release = resolve)) });
   await h.api.startup(10);
   await h.handlers["choose-client-log"]("dashboard");
@@ -154,8 +154,8 @@ test("antes de o motor subir, nada está desatualizado nem reinicia", async () =
   assert.equal((await h.api.status()).stale, false);
 });
 
-// O salvo está num disco que não responde: o `stat` fica preso até `release()`, que o faz falhar. O jogador escolhe no meio da
-// conferência que a busca faz depois de achar outro arquivo.
+// The saved file is on an unresponsive drive: `stat` stalls until `release()` makes it fail. The player picks a file during the
+// check that the search performs after finding another file.
 test("escolheu no meio da conferência do salvo: a busca, que já tinha achado outro, não passa por cima", async () => {
   const dead = "Z:\\PoE2\\logs\\Client.txt";
   const chosen = "D:\\PoE2\\logs\\Client.txt";
@@ -165,10 +165,10 @@ test("escolheu no meio da conferência do salvo: a busca, que já tinha achado o
   const stat = (file) => (file === dead ? new Promise((_, reject) => held.push(() => reject(new Error("ENOENT")))) : Promise.resolve({ isFile: () => true, size: 1 }));
   const release = () => held.splice(0).forEach((fail) => fail());
   const h = setup({ pick: chosen, settings: { clientLog: dead }, detect: async () => ({ path: found, installs: [] }), stat });
-  await h.api.startup(5); // o prazo passa, e o motor sobe
+  await h.api.startup(5); // the deadline passes and the engine starts
   h.api.forLaunch();
   release();
-  await tick(); // a busca achou outro e confere o salvo de novo
+  await tick(); // the search found another file and checks the saved one again
   assert.ok(held.length > 0, "a conferência ficou presa");
   await h.handlers["choose-client-log"]("dashboard");
   release();

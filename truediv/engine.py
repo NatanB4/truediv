@@ -1,7 +1,7 @@
-"""Loop único do TrueDiv: log → runs, captura na volta e leitura passiva no Hideout.
+"""TrueDiv's single loop: log → runs, capture on return, and passive reading in the Hideout.
 
-`python -m truediv.engine CLIENT_LOG --json` fala com o overlay por stdin/stdout,
-uma mensagem JSON por linha. Sem `--json`, imprime mensagens legíveis.
+`python -m truediv.engine CLIENT_LOG --json` talks to the overlay over stdin/stdout,
+one JSON message per line. Without `--json`, prints human-readable messages.
 """
 
 import argparse
@@ -69,13 +69,13 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
              NoticesMixin, BackgroundBackupMixin, DataMixin, LeagueMixin, UniquesMixin, CatalogMixin):
     def __init__(self, client_log: Path, cache: Path, out: Path, db: Path, emit: Callable[[dict], None], *args,
                  store: RunStore | None = None, background_logs: queue.SimpleQueue | None = None, **kwargs) -> None:
-        """`store`: o banco já aberto; sem ele, abre em `db`. Se não terminar de montar, fecha tudo, banco inclusive."""
-        # Threads em segundo plano não escrevem no stdout do protocolo: mandam
-        # a mensagem por esta fila, e o loop principal registra.
+        """`store`: the already open database. If absent, opens `db`. If setup cannot finish, closes everything, including the database."""
+        # Background threads keep the protocol's stdout clear by sending messages
+        # through this queue for the main loop to log.
         self.background_logs = queue.SimpleQueue() if background_logs is None else background_logs
-        route_logging(self.background_logs.put)  # avisos do `logging` (feeds, threads) vão para o truediv.log
+        route_logging(self.background_logs.put)  # Warnings from `logging` (feeds, threads) go to truediv.log.
         self.store = engine_start.open_store(db) if store is None else store
-        self.opening = True  # banco que trava agora: quem abre espera e monta de novo (engine_start)
+        self.opening = True  # If the database becomes locked now, the opener waits and rebuilds (engine_start).
         try:
             self._assemble(client_log, cache, out, db, emit, *args, **kwargs)
             self.opening = False
@@ -91,39 +91,39 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
                   offline: bool = False, leagues: LeagueIndexClient | None = None, env_league: str = "") -> None:
         self.tail = ClientTail(client_log)
         self.health = Health(self.tail, offline)
-        self.health.doctor.notify = self.log  # o motivo vai para o jogador uma vez; depois fica no estado
+        self.health.doctor.notify = self.log  # The player sees the reason once. After that it remains in the state.
         self.health.doctor.retract = self._take_back
         self._desktop = None
         self.out = out
         self.log_path = db.parent / "truediv.log"
-        self.capture_log_path = db.parent / "capture_log.jsonl"  # uma linha por tentativa de leitura
-        # Banco travado por outro programa: cada consulta espera no máximo isto, não os 5 s do sqlite3 (A2).
+        self.capture_log_path = db.parent / "capture_log.jsonl"  # One line per reading attempt.
+        # Database locked by another program: each query waits at most this long instead of sqlite3's 5 s (A2).
         self.store.db.execute(f"PRAGMA busy_timeout = {DB_BUSY_MS}")
-        # A liga em uso vem do banco (escolha do jogador): o catálogo e as cotações nascem nela.
-        # Modo sem rede (TRUEDIV_PRICE_FEED_URL=off): sem cliente de preços, só o cache em disco (`price_cache`).
+        # The active league comes from the database (the player's choice), and the catalog and quotes start in that league.
+        # Offline mode (TRUEDIV_PRICE_FEED_URL=off): no price client, only the disk cache (`price_cache`).
         self.price_feed = price_feed
         saved_prices = self._open_league(cache, price_cache or price_feed, leagues, env_league)
         self.reader = InventoryReader(self.catalog)
         self.health.inventory_key = self.store.setting("inventory_key")
-        self.quality = QualityStore(self.store.db)  # leituras e células não reconhecidas (confiança do lucro)
-        self.notices = NoticeDesk(self.store.db)  # caixa de avisos da sessão (W1)
-        self.picks = UniquePicks(self.quality)  # únicos não identificados e o nome escolhido (v5)
+        self.quality = QualityStore(self.store.db)  # Readings and unrecognized cells (profit confidence).
+        self.notices = NoticeDesk(self.store.db)  # Session inbox (W1).
+        self.picks = UniquePicks(self.quality)  # Unidentified uniques and their selected names (v5).
         self.quality.prune(datetime.now().astimezone())
         self.recent_unknowns = RecentUnknowns()
         self.crops = db.parent / "unknown_cells"
-        self.label_uploader = None  # cliente do envio opcional; montado no main() quando há servidor
+        self.label_uploader = None  # Optional upload client, set up in main() when a server is configured.
         self.label_upload_on = self.store.setting("label_upload") == "on"
         self.emit = emit
         self.costs = CostDesk(self.store, self.catalog)
         self.stats = StatsDesk(self.store)
         self.payloads = Payloads(self.catalog)
-        league = lambda: self.catalog.snapshot().league  # noqa: E731 - a liga do feed vale também aqui
+        league = lambda: self.catalog.snapshot().league  # noqa: E731 - Use the feed's league here too.
         if community:
             community.league = league
         self.community = community_prices.CommunityDesk(self.store, community, league, self._feed_names(uniques))
         self.payloads.quote = self.community.pricing.describe
-        self.ranges = QuoteRanges()  # faixa baixa/média/alta de cada item
-        # Procedência de cada pilha (preço, fonte, data, taxa): entra por `Pricing.reprice`, que toda leitura já chama.
+        self.ranges = QuoteRanges()  # Low/mid/high range for each item.
+        # Provenance of each stack (price, source, date, rate) comes through `Pricing.reprice`, which every reading already calls.
         self.book = QuoteBook(self.catalog, self._feed_names(uniques), self.payloads.name, self.ranges.describe,
                               lambda: self.community.updated_at)
         self.book.attach(self.community.pricing)
@@ -131,13 +131,13 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             self.ranges.set_feed(saved_prices)
             self.book.set_feed(saved_prices)
         self.exchange = exchange
-        if exchange:  # Currency Exchange no PC só se o servidor não trouxe a faixa das moedas
+        if exchange:  # Currency Exchange on the PC only if the server did not provide currency ranges.
             exchange.needed, exchange.league = self.ranges.needed, league
             exchange.rate = lambda: self.catalog.snapshot().exalted_per_divine
-        self.extra_arts = extra_arts  # tábuas, waystones e gemas do feed (lidas na partida)
-        self.gems = gems  # artes de gema do RePoE: não monetárias, veto de gema
+        self.extra_arts = extra_arts  # Tablets, waystones, and gems from the feed (read on startup).
+        self.gems = gems  # RePoE gem art: non-currency gems for the gem veto.
         self.unique_reader = self._unique_reader(uniques, models, saved_prices, cache)
-        if self.unique_reader:  # cotação do cache dos tablets e waystones das estratégias (N2)
+        if self.unique_reader:  # Cached quotes for strategy tablets and waystones (N2).
             self.costs.extra_price = self._extra_price
         self.prices = PriceCycle(self.catalog, self.ranges, self.community, price_feed, community, exchange,
                                  self.log, self._update_unique_prices, cache_reader=self.price_cache)
@@ -149,14 +149,14 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         self._passive = _Passive()
         self._backup_job = db_backup.DailyJob(self.store.db, db_backup.folder_for(self.store.path))
         self._message = WAITING_RETURN
-        self._open_sessions()  # pode trocar o tracker pelos mapas da sessão continuada
+        self._open_sessions()  # May replace the tracker with the maps from the resumed session.
         self._tag_session()
         self._apply_initial_location()
         self.keep_first_state()
 
     def _feed_names(self, uniques: UniqueCatalog | None) -> Callable[[], dict[str, str]]:
-        """Id do feed → nome dos únicos e extras: liga as chaves do app ao preço comunitário."""
-        # Chamado por item de loot: só remonta quando um catálogo troca ou cresce (threads de download).
+        """Feed ID → name for uniques and extras, mapping app keys to community prices."""
+        # Called per loot item. Rebuild only when a catalog changes or grows (download threads).
         cache: dict[tuple, dict[str, str]] = {}
 
         def names() -> dict[str, str]:
@@ -169,23 +169,34 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         return names
 
     def _update_unique_prices(self, prices: dict) -> None:
-        self.book.set_feed(prices)  # o livro de procedência e os leitores trocam de snapshot juntos
+        self.book.set_feed(prices)  # The provenance book and readers switch snapshots together.
         if self.unique_reader:
             self.unique_reader.update_prices(prices)
 
     def _apply_initial_location(self) -> None:
-        """Motor (re)iniciado com o jogo já numa área: dentro do mapa da run aberta, a entrada
-        em andamento continua sem base (a volta fica marcada, não vira loot nem base velha). O mapa
-        que fechou com o app continua se o Client.txt mostra o jogador nele (RunTracker.replayed)."""
+        """Engine (re)started with the game already in an area. Inside the map of the open run, the
+        current entry still has no baseline (the return is flagged and does not become loot or a stale-baseline reading). A map
+        closed with the app continues if Client.txt shows the player is in it (RunTracker.replayed)."""
         watcher, times = self.tail.watcher, getattr(self.tail, "times", None)
         shift = self.tracker.clock_shift = times.shift if times is not None else timedelta(0)
         entries, since = getattr(watcher, "entries", ()), getattr(watcher, "first_at", None)
-        if shift:  # o último mapa começou antes de um salto do relógio: o histórico vai para a linha do tempo dele
+        if shift:  # The last map started before a clock jump. History goes on the map's timeline.
             entries, since = watcher.entries_in(shift, times.now()), min(since, since - shift) if since else None
         self.tracker.replayed(entries, since)
+        now = times.now() if times is not None else datetime.now().astimezone()
+        running = self.health.game_running
+        instance = getattr(watcher, "instance", None)
+        loaded_at = getattr(watcher, "loaded_at", None)
+        if running is False and watcher.last_at is not None:
+            run = self.tracker.current
+            self.tracker.finish_replayed_map(now, watcher.last_at, instance if watcher.loaded else None, loaded_at)
+            if run is not None:
+                self.log("Processo do jogo já encerrado na abertura do motor.", show=False)
+                self._persist()
+            return
         if watcher.area and watcher.loaded:
             area, seed = watcher.area
-            self.tracker.resume(area, seed, datetime.now().astimezone() - shift, getattr(watcher, "instance", None))
+            self.tracker.resume(area, seed, now, instance, loaded_at=loaded_at if running is True else None)
 
     def log(self, message: str, *, show: bool = True) -> None:
         if show and not isinstance(message, MessageText):
@@ -197,19 +208,19 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             self.emit({"type": "log", "at": at.isoformat(), **message.fields})
 
     def _take_back(self, text: str) -> None:
-        """O motivo acabou: o rodapé não segue com o texto dele (uma mensagem mais nova fica)."""
+        """The reason has cleared. Remove its footer text and keep any newer message."""
         if self._message == text:
             self._message = WAITING_RETURN
 
     def _write_log(self, line: str) -> None:
-        """Histórico em data/truediv.log para entender capturas que falharam."""
+        """History in data/truediv.log for understanding failed captures."""
         try:
             if self.log_path.exists() and self.log_path.stat().st_size > LOG_MAX_BYTES:
                 self.log_path.replace(self.log_path.with_suffix(".log.1"))
             with self.log_path.open("a", encoding="utf-8") as stream:
                 stream.write(line + "\n")
         except OSError:
-            return  # log é diagnóstico: falhar aqui não pode parar a captura
+            return  # The log is diagnostic. Failure here cannot stop capture.
 
     def _flush_background_logs(self) -> None:
         while not self.background_logs.empty():
@@ -218,27 +229,29 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
     def run(self, desktop: WindowsInventory) -> None:
         guard = self._engine_guard
         guard.run("pasta das capturas", lambda: self.out.mkdir(parents=True, exist_ok=True))
-        guard.run("retenção das capturas", self._prune_captures)  # padrão: guardar tudo
+        guard.run("retenção das capturas", self._prune_captures)  # Default: keep everything.
         self._desktop = desktop
         self._apply_inventory_key()
-        self._warn_reader_off()  # leitor de únicos desligado por modelo corrompido (engine_reading)
-        self._warn_catalog()  # catálogo de itens ausente ou corrompido (engine_catalog)
+        self._warn_reader_off()  # Unique reader disabled due to a corrupt model (engine_reading).
+        self._warn_catalog()  # Item catalog missing or corrupt (engine_catalog).
         processed = None
         guard.run("estado da tela", lambda: self.publish(force=True))
         while True:
             if self._handle_commands():
-                self._flush_background_logs()  # inclui a pilha de falhas na última cópia ao fechar
+                self._flush_background_logs()  # Include the failure traceback for the last backup before closing.
                 return
-            # F8: cada fase da volta é cercada; erro não previsto vai para o log com a pilha e o motor segue.
+            # F8: each return phase is guarded. Unexpected errors go to the log with tracebacks, and the engine continues.
             polled, self._spent_polled = self._spent_polled, self._db_spent
             arrival = guard.run("leitura do Client.txt", self.tail.poll)
             back = arrival is not None and arrival is not processed
             self._feed_log(save=not back)
+            if guard.run("fim do processo do jogo", self._check_game_exit):
+                processed, back = arrival, False
             if back:
-                processed, self._spent_seen = arrival, polled  # a volta foi escrita depois da conferência anterior do log
+                processed, self._spent_seen = arrival, polled  # The return was written after the previous log check.
                 guard.run("captura da volta", self._arrival_guarded, arrival, desktop)
                 guard.run("gravação da volta", self._persist)
-            elif self._focus_wait is not None:  # volta esperando o foco do jogo (inclui a passiva)
+            elif self._focus_wait is not None:  # Return waiting for the game to regain focus, including passive readings.
                 guard.run("espera do foco", self._focus_tick, desktop)
             elif self.tracker.location is Location.HIDEOUT:
                 guard.run("leitura passiva", self._passive_check, desktop)
@@ -269,36 +282,36 @@ def main() -> int:
 
     def emit(message: dict) -> None:
         if args.json:
-            print(wire.dumps(message), flush=True)  # nunca Infinity/NaN: o Electron descartaria a linha (C2)
+            print(wire.dumps(message), flush=True)  # Never Infinity/NaN. Electron would discard the line (C2).
         elif message["type"] == "log":
             print(f"[{datetime.now():%H:%M:%S}] {message['message']}", flush=True)
 
-    install_thread_hook()  # thread que morre por erro não previsto deixa a pilha no log (F8)
+    install_thread_hook()  # A thread that dies due to an unexpected error leaves its traceback in the log (F8).
     lock = EngineLock()
     commands: queue.Queue[dict] = queue.Queue()
-    running = False  # o laço já começou: erro daqui em diante não é "não foi possível iniciar"
+    running = False  # The loop has started. Errors from here on are beyond the "could not start" case.
     startup_problem = None
     try:
         if not lock.acquire():
             emit({"type": "log", **say("engine.startup.already_running")})
             return 1
-        if args.json:  # desde já: o pedido de sair é ouvido mesmo enquanto o banco não abre
+        if args.json:  # Listen for the quit request right away, even while the database cannot open.
             threading.Thread(target=stdin_reader, args=(commands,), daemon=True).start()
-        # Rodando do repositório, completa o que falta em data/ antes dos leitores (o app instalado não passa aqui).
+        # When running from the repository, fill in missing files in data/ before setting up the readers. The installed app skips this.
         seeded = dev_seed.complete(args.cache, lambda text: emit({"type": "log", **text.fields}))
         feed_url = os.environ.get("TRUEDIV_PRICE_FEED_URL", DEFAULT_URL).strip()
-        # A liga é a que o jogador escolhe na dashboard; a variável só vale enquanto ele não escolheu.
+        # The league is the player's dashboard choice. The variable applies only until the player selects one.
         env_league = os.environ.get("TRUEDIV_PRICE_FEED_LEAGUE", "").strip()
         feeds = Feeds(feed_url, args.cache)
         gems = GemArtLibrary(args.cache)
-        official = OfficialMoneyCatalog(args.cache)  # trade2 static da GGG (User-Agent do feed_http, com o contato do repositório)
+        official = OfficialMoneyCatalog(args.cache)  # GGG trade2 static (feed_http User-Agent, with repository contact).
 
         copies: list[Path] = []
         background_logs: queue.SimpleQueue[str] = queue.SimpleQueue()
-        route_logging(background_logs.put)  # desde já: o que a abertura do banco avisa também vai para o truediv.log
+        route_logging(background_logs.put)  # Log database startup notices to truediv.log from the start.
 
         def build() -> Engine:
-            store, engine = engine_start.open_store(args.db, copies), None  # espera aqui, com o motor por montar
+            store, engine = engine_start.open_store(args.db, copies), None  # Wait here, before setting up the engine.
             try:
                 engine = Engine(args.client_log, args.cache, args.out, args.db, emit, feeds.price_feed, feeds.uniques,
                                 args.cache.parent / "models", feeds.extras, gems, feeds.community, feeds.exchange,
@@ -323,13 +336,13 @@ def main() -> int:
             read_attempts = read_attempts + 1 if read_error == name else 1
             read_error = name
             if read_attempts == READ_ATTEMPTS:
-                read_attempts = 0  # se ainda estiver indisponível, espera antes de repetir o diagnóstico
+                read_attempts = 0  # If it is still unavailable, wait before repeating diagnostics.
                 startup_problem = db_recovery.problem(args.db, verify_read=True)
             return startup_problem is not None
 
         engine = engine_start.open_when_possible(build, emit, commands, refuses=refuses)
         if engine is None:
-            return 0  # o overlay fechou enquanto o banco não abria: nada foi lido nem gravado
+            return 0  # The overlay closed while the database could not open. Nothing was read or written.
         engine.commands = commands
         closing = [("a lista de ligas e as cotações", feed.stop.set) for feed in (
             feeds.price_feed, feeds.leagues, feeds.uniques, feeds.extras, gems, feeds.community, feeds.exchange) if feed]
@@ -339,7 +352,7 @@ def main() -> int:
             with WindowsInventory() as desktop:
                 engine.log(message_text("engine.startup.reading", log_path=str(args.client_log),
                                         captures_path=str(args.out.resolve())))
-                for message, show in seeded:  # depois do "Lendo", que sobrescreveria o aviso de falha
+                for message, show in seeded:  # After "Reading", which would overwrite the failure notice.
                     engine.log(message, show=show)
                 for feed in (feeds.price_feed, feeds.community, feeds.exchange):
                     if feed:
@@ -356,36 +369,36 @@ def main() -> int:
                 try:
                     engine.run(desktop)
                 except Exception as error:
-                    # Escapou dos cercos do laço: a pilha fica no truediv.log e a tela diz que o motor vai
-                    # reiniciar (o Electron sobe outro); não é a mensagem de partida, o motor já rodava.
+                    # Escaped the loop's safeguards. Save the traceback in truediv.log and tell the UI the engine will
+                    # restart (Electron launches another one). The engine was already running, so the startup message does not apply.
                     engine.log(f"O motor parou por erro inesperado: {type(error).__name__}\n{stack(error)}", show=False)
                     emit({"type": "log", **say("engine.startup.restarting")})
                     raise
         finally:
-            # Tudo já foi gravado no `quit`: o banco fecha aqui, por último, e não na morte do processo.
+            # `quit` already wrote everything. Close the database here, last, before the process dies.
             closing.append(("o banco", lambda: engine_start.close_store(engine.store)))
             engine_start.close_all(closing, lambda text: engine.log(text, show=False))
-        return engine.exit_code  # RESTART_EXIT depois de restaurar o banco
+        return engine.exit_code  # RESTART_EXIT after restoring the database.
     except KeyboardInterrupt:
         return 0
     except (NewerSchemaError, sqlite3.DatabaseError) as error:
-        if startup_problem is None and held(error):  # a única exceção é uma leitura já confirmada na partida
-            return DB_BUSY_EXIT  # em uso por outro programa: o Electron espera e tenta de novo
-        # F6: banco que não abre (corrompido ou de app mais novo). Sai sem laço: o Electron não reinicia com
-        # DB_PROBLEM_EXIT e mostra a mensagem com a saída (db_recovery: restaurar a cópia ou banco novo).
+        if startup_problem is None and held(error):  # The only exception is a reading already confirmed at startup.
+            return DB_BUSY_EXIT  # Another program has it open. Electron waits and tries again.
+        # F6: database does not open (corrupt or from a newer app). Exit without looping. Electron stops restarting on
+        # DB_PROBLEM_EXIT and shows recovery instructions (db_recovery: restore the backup or start a new database).
         found = startup_problem or db_recovery.problem(args.db)
         if not running:
             engine_start.note(args.db, f"O motor não subiu: {type(error).__name__}\n{stack(error)}")
         if found is None:
             if unavailable(error):
-                return DB_BUSY_EXIT  # não deixa gravar, e não está corrompido
-            raise  # o banco abre: o erro é outro, segue o caminho de sempre (traceback e reinício)
+                return DB_BUSY_EXIT  # Prevents writing without indicating corruption.
+            raise  # Database opens. This is another error, so follow the normal path (traceback and restart).
         emit(found)
         emit({"type": "log", **{key: found[key] for key in ("code", "params", "message")}})
         return db_recovery.DB_PROBLEM_EXIT
     except Exception as error:
         if running:
-            raise  # já registrado no truediv.log com a pilha; o Electron reinicia o motor
+            raise  # Already logged in truediv.log with the traceback. Electron restarts the engine.
         engine_start.failed(args.db, error, emit)
         if isinstance(error, (ScreenShotError, OSError, ValueError)):
             return 1

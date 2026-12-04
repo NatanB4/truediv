@@ -1,5 +1,6 @@
-"""Preço não finito, booleano ou texto (QA: único a `Infinity`): vira sem cotação, marcado, nunca 0 nem número na soma. O
-servidor e o cache recusam na entrada; a leitura gravada, o nome de único e o rótulo, ao sair do banco (truediv/quotes.py)."""
+"""A non-finite, boolean, or text price (QA: unique priced at `Infinity`) is marked unpriced and never becomes 0 or
+enters the sum. The server and cache reject it on input. Saved reads, unique names, and labels reject it when read
+from the database (truediv/quotes.py)."""
 
 from datetime import UTC, datetime
 import json

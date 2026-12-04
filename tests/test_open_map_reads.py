@@ -1,5 +1,5 @@
-"""Mapa que ficou aberto com uma leitura ilegível: ao abrir o app ele nunca é confirmado nem firme, e nada gravado muda.
-A marca nasce na leitura da linha (`SessionStore.runs`), não de um conserto no banco."""
+"""Map left open with an unreadable read: on app startup, it is never confirmed or firm, and saved data never changes.
+The badge comes from reading the row (`SessionStore.runs`), without repairing the database."""
 
 from datetime import timedelta
 import json
@@ -34,7 +34,7 @@ def world(tmp_path, monkeypatch):
 
 
 def opened(world: World, second: bool):
-    """Mapa aberto, sem célula a conferir (ela mascara o selo); com `second`, a reentrada ficou sem leitura."""
+    """Open map with no cell to review (it masks the badge). With `second`, re-entry went unread."""
     run = played(world, end=False)
     if second:
         for minutes, area, seed in ((10, "MapPit", 7), (12, HIDEOUT, 1)):
@@ -128,7 +128,7 @@ def test_map_still_open_and_already_marked_is_not_marked_again(world):
     assert [r.missing_segments for r in world.engine.sessions.runs(1)] == [1]
 
 
-# Dois mapas na sessão: o 7 (o primeiro) fechado e o 8 aberto, cada um com a sua leitura.
+# Two maps in the session: 7 (the first) closed and 8 open, each with its own read.
 SHORT_READ = '{"divine": []}'
 
 
@@ -145,7 +145,7 @@ def marks(world: World) -> dict[int, int]:
 
 
 def both(world: World, tmp_path) -> dict[int, tuple[str, str]]:
-    """O que a tela mostra de cada mapa ao reabrir."""
+    """What the UI shows for each map on reopening."""
     world.engine.store.close()
     world.engine = _engine(tmp_path)
     ask(world, cmd="state")
@@ -209,7 +209,7 @@ def test_text_that_is_not_utf8_in_any_column_of_the_read_marks_the_map(world, co
 
 
 def spilled(world: World, seed: int) -> None:
-    """A leitura do mapa cresce até ocupar páginas de estouro do SQLite."""
+    """The map read grows to occupy SQLite overflow pages."""
     db = world.engine.store.db
     [(raw,)] = db.execute("SELECT loot_json FROM inventory_reads WHERE run_seed = ?", (seed,)).fetchall()
     items = {f"item-{n}": [1, 0.0] for n in range(900)}
@@ -227,7 +227,7 @@ def test_unreadable_page_of_a_read_never_keeps_the_app_closed(world, tmp_path, b
     path = tmp_path / "truediv.db"
     data = bytearray(path.read_bytes())
     page = data.index(b'"item-600"') // size * size
-    data[page:page + 4] = b"\xff" * 4  # o elo para a página seguinte
+    data[page:page + 4] = b"\xff" * 4  # pointer to the next page
     path.write_bytes(data)
     raw = sqlite3.connect(path)
     with pytest.raises(sqlite3.DatabaseError, match="malformed"):
@@ -243,14 +243,14 @@ def test_unreadable_page_of_a_read_never_keeps_the_app_closed(world, tmp_path, b
 
 
 def taken(path):
-    """O banco inteiro preso por outra conexão."""
+    """The whole database locked by another connection."""
     other = sqlite3.connect(path)
     other.execute("BEGIN EXCLUSIVE")
     return other.close
 
 
 def part_taken(path):
-    """Um trecho do arquivo preso por outro programa (antivírus, nuvem): o SQLite diz erro de disco, não trava."""
+    """A range of the file locked by another program (antivirus, cloud sync): SQLite reports a disk error instead of a lock."""
     import msvcrt
     at = path.read_bytes().index(b'"item-600"')
     file = path.open("r+b")
@@ -276,7 +276,7 @@ def test_locked_database_is_not_a_damaged_read(world, tmp_path, monkeypatch, hol
     world.engine.store.close()
     connections = []
 
-    def blocked(db, run):  # a trava cai entre a leitura dos mapas e a das leituras
+    def blocked(db, run):  # the lock arrives between reading maps and fetching reads
         connections.append(db)
         db.execute("PRAGMA busy_timeout = 0")
         free = hold(tmp_path / "truediv.db")

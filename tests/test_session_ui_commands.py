@@ -1,4 +1,4 @@
-"""QA dos comandos de sessão: o que o motor confere por conta própria nas correções de interface."""
+"""Session command QA: what the engine checks itself for the UI fixes."""
 
 from pathlib import Path
 
@@ -8,21 +8,21 @@ from truediv.payloads import Payloads
 
 
 def test_open_choice_answered_twice_creates_only_one_new_session(tmp_path):
-    """M8: duplo clique em "Começar nova sessão" na pergunta da abertura (ou resposta atrasada)."""
+    """M8: double-click "Começar nova sessão" at the startup prompt (or a late response)."""
     previous, engine = _engine_with_previous_session(tmp_path)
     before = len(engine.sessions.list())
     engine.send(cmd="session_open_choice", choice="new")
     created = engine.session_id
     assert created != previous and engine.session_prompt is None
-    engine.send(cmd="session_open_choice", choice="new")  # a pergunta já foi respondida
+    engine.send(cmd="session_open_choice", choice="new")  # the prompt has already been answered
     assert engine.session_id == created
     assert len(engine.sessions.list()) == before + 1
-    engine.send(cmd="session_open_choice", choice="continue", remember=True)  # nem a memória muda
+    engine.send(cmd="session_open_choice", choice="continue", remember=True)  # even memory stays unchanged
     assert engine.store.setting("session_on_open") is None
 
 
 def test_run_payload_lists_the_excluded_items_with_names():
-    """A1: os itens "não foi drop" vêm no payload do mapa, para a dashboard devolver depois do aviso."""
+    """A1: "não foi drop" items arrive in the map payload so the dashboard can restore them after the warning."""
 
     class Item:
         name, category, icon_path = "Chaos Orb", "Currency", Path("nao-existe.png")
@@ -38,7 +38,7 @@ def test_run_payload_lists_the_excluded_items_with_names():
 
 
 def test_record_payload_from_the_store_carries_excluded_and_drops_it_from_loot(tmp_path):
-    """A1 num payload real: run gravada com um item "não foi drop", lida do banco e montada como o histórico."""
+    """A1 in a real payload: saved run with a "não foi drop" item, read from the database and built like history."""
     from datetime import datetime, timedelta, timezone
 
     from truediv.runs import Run, Stack

@@ -1,4 +1,4 @@
-"""Leitura do stdin do motor direto do descritor (G4): montagem das linhas e o que nunca pode matar o motor."""
+"""Read engine stdin directly from the descriptor (G4): reconstruct lines and never let input kill the engine."""
 
 import io
 import json
@@ -39,7 +39,7 @@ def _read(monkeypatch, stdin):
 
 
 def _read_pipe(monkeypatch, *pieces):
-    """Os comandos que o `stdin_reader` tira de um pipe de verdade; o outro lado escreve e fecha."""
+    """The commands `stdin_reader` extracts from a real pipe. The other end writes and closes."""
     reading, writing = os.pipe()
 
     def write():
@@ -60,12 +60,12 @@ def _read_pipe(monkeypatch, *pieces):
 
 
 @pytest.mark.parametrize("chunks, lines", [
-    ((b'{"cmd"', b': "st', b'ate"}', b"\n"), [STATE]),  # partida em vários pedaços
-    ((b"a\nb\nc\n",), [b"a", b"b", b"c"]),  # várias num pedaço só
+    ((b'{"cmd"', b': "st', b'ate"}', b"\n"), [STATE]),  # startup in multiple chunks
+    ((b"a\nb\nc\n",), [b"a", b"b", b"c"]),  # several lines in one chunk
     ((b"a\nb", b"c\nd\n"), [b"a", b"bc", b"d"]),
-    ((b"a\n", b"\n", b"b\n"), [b"a", b"", b"b"]),  # linha vazia
-    ((b"a\r", b"\nb\r\n"), [b"a\r", b"b\r"]),  # o JSON ignora o \r do fim
-    ((b"a\nb",), [b"a", b"b"]),  # última sem quebra
+    ((b"a\n", b"\n", b"b\n"), [b"a", b"", b"b"]),  # empty line
+    ((b"a\r", b"\nb\r\n"), [b"a\r", b"b\r"]),  # JSON ignores the trailing \r
+    ((b"a\nb",), [b"a", b"b"]),  # last line without a newline
     ((), []),
 ])
 def test_chunks_become_lines(chunks, lines):
@@ -73,7 +73,7 @@ def test_chunks_become_lines(chunks, lines):
 
 
 def test_every_way_to_split_the_bytes_gives_the_same_lines():
-    """Pedaços de 1 byte até o texto inteiro: o caractere UTF-8 partido no meio não muda nada."""
+    """Chunks from 1 byte to the whole text: a UTF-8 character split across chunks changes nothing."""
     data = '{"name": "Átlas ✓ 🗺"}\r\n\n{"cmd": "x"}'.encode()
     expected = ['{"name": "Átlas ✓ 🗺"}\r', "", '{"cmd": "x"}']
     for size in range(1, len(data) + 1):
@@ -83,16 +83,16 @@ def test_every_way_to_split_the_bytes_gives_the_same_lines():
 
 def test_line_ceiling_drops_only_the_big_line(monkeypatch):
     monkeypatch.setattr(engine_loop, "MAX_LINE_BYTES", 8)
-    assert _lines(b"12345678\n", b"ok\n") == [b"12345678", b"ok"]  # no teto ainda passa
-    assert _lines(b"123456789\nok\n") == [b"ok"]  # num pedaço só, com a quebra
-    assert _lines(b"12345678", b"9\nok\n") == [b"ok"]  # o pedaço que estoura traz a quebra
-    assert _lines(b"123456789", b"0", b"more\nok\n") == [b"ok"]  # o resto da linha grande não vira linha
-    assert _lines(b"ok\n123456789") == [b"ok"]  # fim do pipe no meio da linha grande
+    assert _lines(b"12345678\n", b"ok\n") == [b"12345678", b"ok"]  # still accepted at the limit
+    assert _lines(b"123456789\nok\n") == [b"ok"]  # in one chunk with the newline
+    assert _lines(b"12345678", b"9\nok\n") == [b"ok"]  # the chunk that exceeds the limit contains the newline
+    assert _lines(b"123456789", b"0", b"more\nok\n") == [b"ok"]  # the rest of the large line does not become another line
+    assert _lines(b"ok\n123456789") == [b"ok"]  # end of pipe in the middle of the large line
     assert _lines(b"123456789\n123456789\nok\n") == [b"ok"]
 
 
 def test_line_ceiling_is_one_mebibyte_to_the_byte(monkeypatch):
-    """O teto de verdade, sem trocar a constante: 1 MiB exato passa, um byte a mais não."""
+    """The real limit, without changing the constant: exactly 1 MiB passes, one byte more fails."""
     assert MAX_LINE_BYTES == 1_048_576
     exact = b'{"cmd": "' + b"a" * (1_048_576 - 11) + b'"}'
     assert len(exact) == 1_048_576
@@ -113,7 +113,7 @@ def test_big_line_is_never_kept_in_memory():
     assert list(pipe_lines(read)) == []
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
-    assert peak < 4 << 20  # 64 MiB lidos, sem guardar
+    assert peak < 4 << 20  # 64 MiB read without keeping it
 
 
 def test_dropped_lines_are_counted_by_reason_and_never_shown(monkeypatch, caplog):
@@ -166,7 +166,7 @@ def test_bad_lines_from_the_pipe_are_skipped_and_quit_comes_once(monkeypatch):
                          ids=["list", "object", "at-the-ceiling"])
 @pytest.mark.parametrize("source", ["pipe", "stream"])
 def test_line_nested_too_deep_is_skipped(monkeypatch, deep, source):
-    """o `RecursionError` do JSON matava a thread e o motor recebia `quit`."""
+    """The JSON `RecursionError` killed the thread, and the engine received `quit`."""
     if source == "pipe":
         commands = _read_pipe(monkeypatch, deep, b"\n", STATE, b"\n")
     else:
@@ -176,7 +176,7 @@ def test_line_nested_too_deep_is_skipped(monkeypatch, deep, source):
 
 
 def test_line_nested_too_deep_is_skipped_in_a_thread():
-    """No motor a leitura roda numa thread, com a pilha menor."""
+    """The engine reads in a thread with a smaller stack."""
     commands = queue.Queue()
     thread = threading.Thread(target=stdin_reader, args=(commands, [b"[" * 900_000, STATE]))
     thread.start()
@@ -209,12 +209,12 @@ def test_read_error_still_sends_quit_once(monkeypatch):
     commands = queue.Queue()
     with pytest.raises(OSError, match="pipe quebrado"):
         stdin_reader(commands)
-    assert _drain(commands) == ["state", "quit"]  # a linha pela metade não vira comando
+    assert _drain(commands) == ["state", "quit"]  # a partial line does not become a command
 
 
 @pytest.mark.parametrize("packaged", [False, True], ids=["repo", "packaged"])
 def test_stdin_redirected_from_a_file(tmp_path, packaged):
-    """O 0x1A (fim de arquivo em modo texto) e o CRLF não cortam a leitura, nem com o stdin reconfigurado."""
+    """0x1A (end of file in text mode) and CRLF do not truncate the read, even with stdin reconfigured."""
     setup = "import engine_entry; engine_entry._reconfigure_streams()" if packaged else ""
     code = f"""
 import sys, queue, json
@@ -230,12 +230,12 @@ print(json.dumps([commands.get_nowait() for _ in range(commands.qsize())]))
     with source.open("rb") as stdin:
         done = subprocess.run([sys.executable, "-u", "-c", code], stdin=stdin, capture_output=True, timeout=60,
                               cwd=tmp_path, creationflags=QUIET)
-    assert done.returncode == 0 and done.stderr.count(b"Linha do overlay descartada") == 1  # só a do 0x1A
+    assert done.returncode == 0 and done.stderr.count(b"Linha do overlay descartada") == 1  # only the 0x1A line
     assert b"Traceback" not in done.stderr and len(done.stderr.splitlines()) == 1
     assert json.loads(done.stdout) == [{"cmd": "state"}, {"cmd": "nome", "x": "Átlas"}, {"cmd": "quit"}]
 
 
-# A ordem dos comandos que chegam durante a espera do banco (M5)
+# The order of commands arriving while waiting for the database (M5)
 @pytest.mark.parametrize("last", [{"cmd": "state"}, {"cmd": "quit"}], ids=["state", "quit"])
 def test_orders_that_arrive_during_and_after_the_wait_keep_their_order(last):
     commands, tries = queue.Queue(), []
@@ -247,7 +247,7 @@ def test_orders_that_arrive_during_and_after_the_wait_keep_their_order(last):
         tries.append(1)
         if len(tries) == 1:
             raise sqlite3.OperationalError("database is locked")
-        commands.put({"cmd": "profile_activate", "id": 2})  # chegam enquanto o motor é montado
+        commands.put({"cmd": "profile_activate", "id": 2})  # arrive while the engine is being assembled
         commands.put(last)
         return "motor"
 

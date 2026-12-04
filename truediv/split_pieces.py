@@ -1,21 +1,21 @@
-"""Coluna de moedas 1x1 que o contorno juntou numa peça só: volta a ser lida célula a célula.
+"""A column of 1x1 currency cells joined into one outline is reread cell by cell.
 
-O solver de contorno às vezes une duas ou três células 1x1 vizinhas (em geral uma coluna:
-Scroll of Wisdom + Omen, waystones empilhadas) numa peça 1x2/1x3. Ela não é único (NOT_UNIQUE)
-e, por ter mais de uma célula, não passava pelo leitor de moedas nem pelo MoneyReader: as moedas
-sumiam (18 dos 27 monetários perdidos na amostra de medição).
+The outline solver sometimes joins two or three neighboring 1x1 cells (usually a column:
+Scroll of Wisdom + Omen or stacked waystones) into one 1x2/1x3 piece. It is NOT_UNIQUE,
+and because it spans more than one cell neither the currency reader nor MoneyReader used to read it. Currency
+disappeared (18 of the 27 missed valuables in the measurement sample).
 
-Aqui só as peças NOT_UNIQUE em linha de 2 ou 3 células são relidas. Cada célula vale sozinha e só com
-leitura confiante: o catálogo de moedas com confiança >= COIN_MIN ou, se ele não lê, o MoneyReader
-com nota >= MONEY_MIN e folga >= MONEY_LEAD sobre a melhor arte não monetária. Depois de separar a peça,
-células ocupadas sem identificação ficam para conferência. Peça sem nenhuma célula aceita fica como estava.
+Only linear NOT_UNIQUE pieces of 2 or 3 cells are reread here. Each cell qualifies on its own and only with
+a confident reading: currency catalog confidence >= COIN_MIN, or, if it cannot read the cell, MoneyReader
+score >= MONEY_MIN and lead >= MONEY_LEAD over the best non-currency art. After splitting the piece,
+occupied cells without identification stay for review. Pieces without any accepted cells remain as they were.
 
-Waystones numa coluna seguem a mesma regra por célula. Se o painel esconde a arte e sobra o algarismo,
-a célula ocupada fica para conferência.
+Waystones in a column follow the same per-cell rule. If a panel covers the art and leaves the numeral,
+the occupied cell goes to review.
 
-Limiares tirados das peças NOT_UNIQUE multi-célula em uma amostra de desenvolvimento, conferidas à vista: as 111 leituras do catálogo eram moedas de verdade
-(a menor com 0,87); no MoneyReader, as falsas eram todas Splinter of Esh em equipamento ou célula
-vazia, com nota 0,65–0,69, e as verdadeiras tinham nota >= 0,75 e folga >= 0,245.
+Thresholds from multi-cell NOT_UNIQUE pieces in a development sample checked by eye: all 111 catalog readings were real currency
+(the lowest confidence was 0.87). All MoneyReader false matches were Splinter of Esh on equipment or an empty
+cell, scoring 0.65–0.69. Actual matches scored >= 0.75 with a lead >= 0.245.
 """
 
 from __future__ import annotations
@@ -32,14 +32,14 @@ from .unique_money import common_gear
 COIN_MIN = 0.85
 MONEY_MIN = 0.75
 MONEY_LEAD = 0.20
-# Peça com texto ou caixa de tooltip por cima (a máscara que os únicos já usam): a caixa esconde a divisa e o
-# contorno junta as células sem evidência, então a célula que mostra o fundo de célula ocupada num canto vale
-# com a nota normal do MoneyReader (0,60 em vez de MONEY_MIN) e a mesma folga. Nas células de peças assim
-# (amostras de medição) as três leituras novas são certas, com folga 0,21, 0,26 e 0,38
-# (Exalted Orb sob o "ALT Inspect", Orb of Transmutation sob uma caixa, Artificer's Shard). Abaixo de
-# MONEY_LEAD ficam 5 falsas ou duvidosas (0,06–0,13: ponta de um tapete, pedaços de equipamento, um orbe lido
-# como outro) e 2 prováveis certas (0,17 e 0,19). Sem o fundo num canto fica de fora uma célula vazia debaixo
-# das teclas do tooltip, que casava com Chaos Shard (0,62, folga 0,21).
+# Piece covered by text or a tooltip box (same mask the unique reader already uses). The box hides the boundary, so
+# the outline joins cells without evidence. A cell showing an occupied-cell background in a corner qualifies
+# at MoneyReader's usual score (0.60 instead of MONEY_MIN), with the same lead. Among cells from such pieces
+# (measurement samples), all three new readings are correct, with leads of 0.21, 0.26, and 0.38
+# (Exalted Orb under "ALT Inspect", Orb of Transmutation under a box, Artificer's Shard). Below
+# MONEY_LEAD are 5 false or ambiguous readings (0.06–0.13: tapestry tip, equipment fragments, an orb read
+# as another) and 2 likely correct ones (0.17 and 0.19). Requiring background in a corner excludes an empty cell
+# under tooltip keys that matched Chaos Shard (0.62, lead 0.21).
 
 
 def confident_coin(item: DetectedItem) -> bool:
@@ -49,19 +49,19 @@ def confident_coin(item: DetectedItem) -> bool:
 def reread(pieces: list[Piece], read_coins: Callable, read_money: Callable, is_money_hit: Callable,
            twins: Callable | None = None, covered: Callable | None = None,
            *, overlay_leftover: Callable | None = None):
-    """Relê as peças candidatas: `read_coins(células)` -> SnapshotResult do leitor de moedas;
-    `read_money(footprints 1x1)` -> leituras do MoneyReader; `twins(itens)` -> {(linha, coluna): MoneyHit}
-    dos gêmeos de fora do catálogo confirmados (money_twins), aplicado às leituras do catálogo como no
-    caminho normal. `covered(footprint)` devolve as células de peça coberta por texto ou tooltip que
-    mostram o fundo de célula ocupada. Elas usam o piso normal e MONEY_LEAD. `overlay_leftover` exclui da
-    conferência células explicadas pelo painel do tooltip.
-    Mesmo retorno de split()."""
+    """Rereads candidate pieces: `read_coins(cells)` -> currency reader SnapshotResult.
+    `read_money(footprints 1x1)` -> MoneyReader readings. `twins(items)` -> {(row, column): MoneyHit}
+    for confirmed out-of-catalog twins (money_twins), applied to catalog readings as in the
+    normal path. `covered(footprint)` returns cells in a piece covered by text or a tooltip that
+    show an occupied-cell background. They use the normal minimum and MONEY_LEAD. `overlay_leftover` excludes
+    cells explained by the tooltip panel from review.
+    Same return as split()."""
     cells = merged_cells(pieces)
     if not cells:
         return pieces, SnapshotResult(), {}
     coins = read_coins(cells)
     confirmed = twins(coins.items) if twins is not None else {}
-    if confirmed:  # gêmeo de fora confirmado: a célula sai do catálogo e fica com a leitura do MoneyReader
+    if confirmed:  # Confirmed out-of-catalog twin: replace the catalog's cell result with the MoneyReader result.
         coins = replace(coins, items=[i for i in coins.items if (i.row, i.col) not in confirmed])
     read = {(i.row, i.col) for i in coins.items if confident_coin(i)}
     todo = [rc for rc in cells if rc not in read and rc not in confirmed]
@@ -73,20 +73,20 @@ def reread(pieces: list[Piece], read_coins: Callable, read_money: Callable, is_m
 
 
 def merged_cells(pieces: list[Piece]) -> list[tuple[int, int]]:
-    """(linha, coluna) das células das peças NOT_UNIQUE com mais de uma célula."""
+    """(row, column) of cells from NOT_UNIQUE pieces spanning more than one cell."""
     return [(r, c) for p in pieces if is_candidate(p) for r, c in footprint_cells(p.footprint)]
 
 
 def split(pieces: list[Piece], coins: SnapshotResult, hits: dict[tuple[int, int], MoneyHit | None],
           is_money_hit: Callable[[MoneyHit | None], bool], trusted: set[tuple[int, int]] = frozenset(),
           loose: set[tuple[int, int]] = frozenset(), *, overlay_leftover: Callable | None = None):
-    """Peças relidas célula a célula. `coins`: leitor de moedas nas células de merged_cells; `hits`: MoneyReader
-    nas células que o catálogo não aceitou (`trusted`: as que vêm do money_twins). Devolve (peças novas, leituras do
-    catálogo aceitas e células para conferência, leituras do MoneyReader aceitas por Footprint 1x1).
-    `loose`: células ocupadas de peças com texto ou tooltip por cima."""
+    """Pieces reread cell by cell. `coins`: currency reader runs on merged_cells cells. `hits`: MoneyReader runs
+    on cells rejected by the catalog (`trusted`: hits from money_twins). Returns (new pieces, accepted catalog
+    readings and cells for review, accepted MoneyReader readings by 1x1 Footprint).
+    `loose`: occupied cells of pieces covered by text or a tooltip."""
     occupied = {(i.row, i.col): i for i in coins.items}
     accepted = {rc: i for rc, i in occupied.items() if confident_coin(i)}
-    # `trusted`: gêmeos de fora já confirmados pelo money_twins (a regra deles vale, como no caminho normal)
+    # `trusted`: out-of-catalog twins already confirmed by money_twins (its rule applies, as in the normal path).
     money = {rc: h for rc, h in hits.items() if rc not in accepted and is_money_hit(h)
              and (rc in trusted or (h.score >= MONEY_MIN and h.score - h.other >= MONEY_LEAD)
                   or (rc in loose and h.score - h.other >= MONEY_LEAD))}
@@ -104,7 +104,7 @@ def split(pieces: list[Piece], coins: SnapshotResult, hits: dict[tuple[int, int]
                 ready[piece.footprint] = money[rc]
             elif (rc in occupied and rc not in accepted and not common_gear(piece, hits.get(rc))
                   and (overlay_leftover is None or not overlay_leftover(rc))):
-                # Mantém o recorte para conferência sem reaplicar o limiar normal do leitor monetário.
+                # Keeps the crop for review without reapplying the usual currency reader threshold.
                 unread[rc] = replace(occupied[rc], item_id=None, name=None, value_divine_unit=None,
                                      value_divine_total=None, value_exalted_total=None)
     items = accepted | unread
@@ -117,17 +117,17 @@ def split(pieces: list[Piece], coins: SnapshotResult, hits: dict[tuple[int, int]
 
 
 def is_candidate(p: Piece) -> bool:
-    """Peça em linha de 2 ou 3 células e não única."""
+    """Linear piece of 2 or 3 cells, classified as non-unique."""
     return in_line(p.footprint) and p.verdict is Verdict.NOT_UNIQUE
 
 
 def in_line(f: Footprint) -> bool:
-    """Forma em linha de 2 ou 3 células (1x2, 1x3, 2x1, 3x1). Nas amostras de medição, todas as leituras
-    aceitas vinham dessas formas; 2x2, 2x3, 2x4 e 1x4 (3.376 de 4.486 células relidas, quase tudo
-    equipamento) não deram nenhuma e só custavam tempo."""
+    """Linear shape of 2 or 3 cells (1x2, 1x3, 2x1, 3x1). In measurement samples, all accepted
+    readings came from these shapes. 2x2, 2x3, 2x4, and 1x4 (3,376 of 4,486 reread cells, mostly
+    equipment) yielded none and only cost time."""
     return min(f.width, f.height) == 1 and max(f.width, f.height) in (2, 3)
 
 
 def footprint_cells(f: Footprint) -> list[tuple[int, int]]:
-    """(linha, coluna) das células de uma peça, linha a linha."""
+    """(row, column) of a piece's cells, row by row."""
     return [(r, c) for r in range(f.row, f.row + f.height) for c in range(f.col, f.col + f.width)]

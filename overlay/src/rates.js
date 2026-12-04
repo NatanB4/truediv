@@ -1,6 +1,6 @@
 import { isSingular, t } from './i18n/index.js';
-// Taxa por hora com pouco tempo de mapa (item 16 do parecer v2): uma taxa extrapolada de
-// poucos minutos não pode parecer número firme. Abaixo de 5 min, "—"; de 5 a 10 min, "~".
+// Hourly rate with little map time (item 16 of review v2): a rate extrapolated from
+// a few minutes must not look firm. Below 5 min, "—"; from 5 to 10 min, "~".
 import { mapRate } from './coverage.js';
 import { signedRate, writable } from './format.js';
 
@@ -8,20 +8,20 @@ export const RATE_MIN_SECONDS = 300;
 export const RATE_FIRM_SECONDS = 600;
 export const tooShort = () => t('common.rates.enoughTimeRate');
 
-// Mapas "?" fora de uma conta; vazio quando não há.
+// "?" maps excluded from a calculation; empty if none.
 export const outText = (count) =>
   count > 0 ? t('common.rates.incompleteProfitExcluded', { count, value2: isSingular(count) ? t('common.map') : t('common.maps') }) : '';
 
-// { text, title, state }: state = none (sem taxa), provisional (estimada) ou firm.
+// { text, title, state }: state = none (no rate), provisional (estimated), or firm.
 export function provisionalRate(value, seconds) {
   if (value == null || !writable(Number(value)) || !(seconds >= RATE_MIN_SECONDS)) return { text: '—', title: tooShort(), state: 'none' };
   if (seconds < RATE_FIRM_SECONDS) return { text: `~${signedRate(value)}`, title: t('common.rates.provisionalRateLessThanMinMaps'), state: 'provisional' };
   return { text: signedRate(value), title: '', state: 'firm' };
 }
 
-// A taxa com a marca dos mapas da conta (G2): `level` é o que o motor manda em `rate_level` ou o que coverage.js soma.
-// Com algum mapa "~", ela sai "~" (state = approx); pouco tempo (none e provisional) vale primeiro. `seconds` é o tempo
-// dos mapas que estão na conta, não o de todos. `leftOut`: quantos "?" ficaram fora dela; sem taxa, o motivo são eles.
+// The rate with the included maps' marker (G2): `level` comes from the engine's `rate_level` or the aggregation in coverage.js.
+// With any "~" map, it shows "~" (state = approx); insufficient time (none and provisional) takes precedence. `seconds` is the time
+// of maps counted, rather than all maps. `leftOut`: how many "?" maps were excluded; if there is no rate, they are the reason.
 export function markedRate(value, seconds, level, leftOut = 0) {
   const rate = provisionalRate(value, seconds);
   if (rate.state === 'none' && leftOut > 0) return { ...rate, title: outText(leftOut) };
@@ -29,7 +29,7 @@ export function markedRate(value, seconds, level, leftOut = 0) {
   return { text: `~${rate.text}`, title: t('common.rates.estimatedRateLeastOneCountedMap'), state: 'approx' };
 }
 
-// Mapa que ainda só tem o custo de entrada.
+// Map that still only has an entry cost.
 export const ENTRY_ONLY = {
   text: '—',
   get title() {
@@ -38,8 +38,8 @@ export const ENTRY_ONLY = {
   state: 'none',
 };
 
-// O Div/h de um mapa só como a tabela, o overlay e a barra mínima o escrevem. `shown`: o número na tela (a animação até o valor);
-// o mapa "?" e o que espera a volta ficam "—" e dizem por quê.
+// Div/h for a single map as formatted in the table, overlay, and minimal bar. `shown`: number on screen (animation toward the value);
+// a "?" map and one awaiting return show "—" and explain why.
 export function mapRateText(run, shown) {
   if (!run) return markedRate(null);
   const { value, level, blocked } = mapRate(run);

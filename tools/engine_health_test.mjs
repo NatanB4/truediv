@@ -1,5 +1,5 @@
-// Testes do estado do motor (L16) e da verificação ao abrir (W6): overlay/src/engineHealth.js.
-// Rodar: node --test tools/engine_health_test.mjs
+// Tests for the engine state (L16) and the startup check (W6): overlay/src/engineHealth.js.
+// Run: node --test tools/engine_health_test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -103,7 +103,7 @@ test("cada problema traz a ação que resolve", () => {
     ),
   );
   assert.equal(rows.log.action.kind, "choose-log");
-  assert.equal(rows.game.ok, null); // esperando o jogo não é problema
+  assert.equal(rows.game.ok, null); // waiting for the game is not a problem
   assert.equal(rows.key.action.kind, "settings-key");
   assert.equal(rows.price.action.kind, "refresh-prices");
   assert.equal(rows.screen.action.kind, "place-overlay");

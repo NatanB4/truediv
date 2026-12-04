@@ -6,7 +6,7 @@ const COUNT_MAX_MS = 1100;
 const COUNT_FULL_DISTANCE = 10;
 const EFFECT_LIFETIME_MS = 530;
 
-// A paleta vai do cinza do texto secundário ao verde de lucro, bege Divine e branco de destaque do DS v1.2.
+// The palette ranges from secondary text gray to profit green, Divine beige, and DS v1.2 highlight white.
 const GAIN_TIERS = [
   { name: 'neutral', min: 0, pixels: 3, shift: 0 },
   { name: 'green', min: 0.35, pixels: 7, shift: 0 },
@@ -42,7 +42,7 @@ function gainTier(divine) {
 }
 
 export function tierOf(divine, reference) {
-  // A revelação mede os drops pela mediana do mapa. Uma mediana equivale à entrada na faixa Divine.
+  // The reveal measures drops against the map median. One median is the threshold for the Divine tier.
   const comparable = reference > 0 ? (divine / reference) * DIVINE_TIER.min : divine;
   return gainTier(comparable).name;
 }
@@ -72,7 +72,7 @@ export function useCountUp(target, duration, resetKey) {
     const timed = Number.isFinite(hint) && hint > 0;
     const distance = Math.min(Math.abs(end - start) / COUNT_FULL_DISTANCE, 1);
     const span = timed ? hint : COUNT_MIN_MS + distance * (COUNT_MAX_MS - COUNT_MIN_MS);
-    // A duração da revelação já começa antes do primeiro frame, junto com o item.
+    // The reveal duration starts before the first frame, along with the item.
     let started = timed ? performance.now() : undefined;
 
     function tick(now) {

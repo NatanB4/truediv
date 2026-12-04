@@ -1,13 +1,13 @@
-"""Únicos não identificados de cada mapa e o nome que o jogador escolheu (tabela `unique_picks`, v5).
+"""Unidentified uniques for each map and the name selected by the player (`unique_picks` table, v5).
 
-O leitor marca a peça única sem nome confiável com a chave `contracts.UNIDENTIFIED_UNIQUE_KEY`, sem valor.
-Cada peça que entra no loot de um mapa ganha uma linha aqui, com as sugestões do leitor (`candidates`, que
-podem estar todas erradas). Quando o jogador escolhe o nome, a linha passa a "named" e guarda as duas pilhas
-trocadas no loot: a do não identificado que saiu e a do `unique:<nome>` que entrou, com a cotação da hora.
-Desfazer devolve a troca com essas mesmas pilhas.
+The reader marks a unique without a reliable name with the key `contracts.UNIDENTIFIED_UNIQUE_KEY` and no value.
+Each piece added to a map's loot gets a row here with reader suggestions (`candidates`, which
+may all be wrong). When the player chooses a name, the row becomes "named" and stores both stacks
+swapped in the loot: the unidentified stack that was removed and the new `unique:<name>` stack, with the quote at the time.
+Undo reverses the swap using those same stacks.
 
-A quantidade de não identificados no loot é a verdade: mapa antigo (ou com a base trocada à mão) pode ter
-peças sem linha, e o jogador escolhe do mesmo jeito, sem sugestões.
+The count of unidentified items in loot is authoritative. An old map (or one whose baseline changed manually) may have
+pieces without rows, and the player can still choose without suggestions.
 """
 
 from collections.abc import Callable
@@ -25,8 +25,8 @@ MAX_CANDIDATES = 4
 
 
 class PickStatus(StrEnum):
-    PENDING = "pending"  # à vista, esperando o jogador dizer o nome
-    NAMED = "named"  # o jogador escolheu; o `unique:<nome>` está no loot no lugar do não identificado
+    PENDING = "pending"  # Visible, waiting for the player to supply a name.
+    NAMED = "named"  # The player chose a name. Loot now has `unique:<name>` in place of the unidentified item.
 
 
 def _utc(at: datetime) -> str:
@@ -38,8 +38,8 @@ def _same_piece(a: UnidentifiedUnique, b: UnidentifiedUnique) -> bool:
 
 
 def new_pieces(after: tuple, base: tuple, gained: int) -> list[UnidentifiedUnique]:
-    """As `gained` peças da volta que são loot: primeiro as que não estavam na base (cada peça da base casa
-    uma vez só); se faltar (o jogador mexeu na bolsa), completa com as outras da volta."""
+    """The `gained` return pieces that count as loot: first those absent from the baseline (each baseline piece matches
+    at most once). If there are too few (player moved inventory items), fill in with other return pieces."""
     left, fresh, kept = list(base), [], []
     for piece in after:
         match = next((i for i, old in enumerate(left) if _same_piece(piece, old)), None)
@@ -51,7 +51,7 @@ def new_pieces(after: tuple, base: tuple, gained: int) -> list[UnidentifiedUniqu
 
 
 def translate(inventory: dict, named: list[tuple[str, Stack, Stack]]) -> dict:
-    """O inventário com os não identificados já trocados pelos nomes escolhidos (um por peça, na ordem)."""
+    """Inventory with unidentified pieces replaced with selected names (one per piece, in order)."""
     unknown = inventory.get(UNIDENTIFIED_UNIQUE_KEY)
     if unknown is None or not named:
         return inventory
@@ -70,13 +70,13 @@ def translate(inventory: dict, named: list[tuple[str, Stack, Stack]]) -> dict:
 
 
 class UniquePicks:
-    """Linhas de `unique_picks` no mesmo SQLite das runs. As trocas no loot entram na mesma transação da
-    linha (`QualityStore._correct`): ou as duas gravam, ou nenhuma."""
+    """`unique_picks` rows in the same SQLite database as runs. Loot swaps and the row are written in the same
+    transaction (`QualityStore._correct`), so both are saved or neither is saved."""
 
     def __init__(self, quality: QualityStore) -> None:
         self.quality = quality
         self.db = quality.db
-        db_schema.ensure_unique_pick_tables(self.db)  # banco aberto sem o RunStore (demo, testes)
+        db_schema.ensure_unique_pick_tables(self.db)  # Database opened without RunStore (demo, tests).
         self._pending: dict[RunKey, list[dict]] | None = None
         self._seen = -1
 
@@ -105,7 +105,7 @@ class UniquePicks:
         return next(iter(legible(rows, _record)), None)
 
     def pending(self, run: RunKey) -> list[dict]:
-        """Peças à vista de um mapa, na ordem em que entraram (cache refeito a cada mudança)."""
+        """Visible pieces for a map in the order added (cache rebuilds on every change)."""
         if self._pending is None or self._seen != self.version:
             rows = self.db.execute(
                 """SELECT id, run_started_at, run_seed, entry, row, col, width, height, candidates_json, confidence, status,
@@ -119,7 +119,7 @@ class UniquePicks:
         return self._pending.get(run, [])
 
     def named(self, run: RunKey, entry: int | None = None) -> list[tuple[str, Stack, Stack]]:
-        """Trocas já feitas num mapa (as da entrada pedida primeiro, depois as sem entrada): (chave, entrou, saiu)."""
+        """Swaps already made for a map (requested entry first, then swaps without an entry): (key, added, removed)."""
         rows = self.db.execute(
             """SELECT entry, item_id, stack_json, removed_json FROM unique_picks
                WHERE run_started_at = ? AND run_seed = ? AND status = ? ORDER BY id""",
@@ -129,7 +129,7 @@ class UniquePicks:
 
     def name(self, pick_id: int, at: datetime, item_id: str, stack: Stack, gone: Stack,
              write_run: Callable[[], object]) -> None:
-        """Peça pendente → com nome, junto com o loot do mapa trocado."""
+        """Pending piece → named, together with the map's updated loot."""
         self.quality._correct(
             """UPDATE unique_picks SET status = ?, item_id = ?, stack_json = ?, removed_json = ?, changed_at = ?
                WHERE id = ? AND status = ?""",
@@ -138,7 +138,7 @@ class UniquePicks:
 
     def name_new(self, run: RunKey, at: datetime, item_id: str, stack: Stack, gone: Stack,
                  write_run: Callable[[], object]) -> int:
-        """Peça sem linha (mapa antigo, base trocada): a linha já nasce com o nome, na mesma transação da troca."""
+        """Piece without a row (old map or changed baseline). Create the row with its name in the swap's transaction."""
         return self.quality._correct(
             """INSERT INTO unique_picks (run_started_at, run_seed, status, item_id, stack_json, removed_json, changed_at)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -146,7 +146,7 @@ class UniquePicks:
              _utc(at)), write_run)
 
     def unname(self, pick_id: int, at: datetime, write_run: Callable[[], object]) -> None:
-        """Desfaz: a peça volta a pendente (com as mesmas sugestões), junto com o loot destrocado."""
+        """Undo: piece returns to pending with the same suggestions, and the loot swap is reversed."""
         self.quality._correct(
             """UPDATE unique_picks SET status = ?, item_id = NULL, stack_json = NULL, removed_json = NULL, changed_at = ?
                WHERE id = ? AND status = ?""",

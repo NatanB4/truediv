@@ -14,7 +14,7 @@ SIGNALS = (signal.SIGINT, signal.SIGTERM)
 
 
 class NoHandler(Exception):
-    """O servidor não registrou o tratador dentro do prazo."""
+    """Server did not register the handler before the deadline."""
 
 
 def _free_port() -> int:
@@ -31,8 +31,8 @@ def _healthy(port: int) -> bool:
 
 
 def _stop_with_sigint(main, port: int, deadline: float = 10) -> bool:
-    """Roda `main` na thread principal e manda o SIGINT quando /health responde; devolve se respondeu.
-    O sinal nunca chega ao tratador do pytest: o padrão (KeyboardInterrupt) abortaria a suíte inteira."""
+    """Run `main` on the main thread and send SIGINT when /health responds. Return whether it responded.
+    The signal never reaches pytest's handler: the default (KeyboardInterrupt) would abort the entire suite."""
     finished, healthy = Event(), []
 
     def no_handler(_signum, _frame):
@@ -48,13 +48,13 @@ def _stop_with_sigint(main, port: int, deadline: float = 10) -> bool:
                 healthy.append(True)
                 break
             sleep(0.05)
-        if not finished.is_set():  # no fim do prazo também: senão um servidor travado prende a suíte
+        if not finished.is_set():  # at the deadline too, otherwise a stuck server hangs the suite
             signal.raise_signal(signal.SIGINT)
 
     thread = Thread(target=stopper)
     thread.start()
     try:
-        main()  # sem exceção = código de saída 0
+        main()  # no exception = exit code 0
     finally:
         finished.set()
         for s in SIGNALS:
@@ -85,7 +85,7 @@ def test_sigterm_shuts_down_cleanly(tmp_path, monkeypatch, caplog):
 
 
 def test_server_that_fails_before_its_handler_does_not_interrupt_the_suite():
-    """Ex.: porta ocupada. O SIGINT do fim do prazo caía no tratador padrão e abortava o pytest inteiro."""
+    """Example: port in use. The deadline SIGINT went to the default handler and aborted all of pytest."""
     started = monotonic()
 
     def busy_port():
@@ -93,13 +93,13 @@ def test_server_that_fails_before_its_handler_does_not_interrupt_the_suite():
 
     with pytest.raises(OSError, match="porta em uso"):
         _stop_with_sigint(busy_port, _free_port(), deadline=30)
-    assert monotonic() - started < 15  # não espera o prazo: o servidor já saiu
-    sleep(0.1)  # um sinal atrasado apareceria aqui
+    assert monotonic() - started < 15  # do not wait for the deadline: the server already exited
+    sleep(0.1)  # a late signal would show up here
 
 
 def test_server_stuck_before_its_handler_fails_only_this_test():
     def stuck():
-        for _ in range(400):  # em fatias: no Linux o sinal pedido por outra thread não acorda um sleep longo
+        for _ in range(400):  # in slices: on Linux, a signal requested by another thread does not wake a long sleep
             sleep(0.05)
 
     started = monotonic()

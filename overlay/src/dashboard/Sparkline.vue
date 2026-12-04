@@ -4,24 +4,24 @@ import { t } from '../i18n/index.js';
 import { computed, ref } from 'vue';
 import { writable, fixed } from '../format.js';
 
-// Linha fina com área suave e tooltip no ponto mais próximo do mouse.
+// Thin line with a soft area fill and a tooltip at the point nearest the mouse.
 const props = defineProps({
   points: { type: Array, default: () => [] }, // [{ value, label }]
   color: { type: String, default: '#e8b75a' },
   format: { type: Function, default: (v) => fixed(v, 2) },
-  // Altura em px (a escala interna do SVG não muda).
+  // Height in px (the internal SVG scale does not change).
   height: { type: Number, default: 48 },
-  // Linha de 1 px no zero.
+  // 1 px line at zero.
   zero: Boolean,
-  // Curva acumulada: começa no 0 (antes do primeiro ponto) e mostra o valor inicial e o atual nas pontas.
-  // `endLabel` formata o rótulo das pontas (curto, sem unidade).
+  // Cumulative curve: starts at 0 (before the first point) and shows the initial and current values at the ends.
+  // `endLabel` formats the end labels (short, no unit).
   endLabel: { type: Function, default: null },
 });
 const W = 300;
 const H = 48;
 const hover = ref(null);
 
-// Ponto que não dá para desenhar (não finito) fica de fora da curva.
+// A point that cannot be drawn (non-finite) is left out of the curve.
 const points = computed(() => props.points.filter((p) => writable(p.value)));
 const series = computed(() => (props.endLabel && points.value.length ? [{ value: 0, label: t('dashboard.sparkline.home') }, ...points.value] : points.value));
 const bounds = computed(() => {

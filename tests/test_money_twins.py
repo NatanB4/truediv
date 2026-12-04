@@ -1,4 +1,4 @@
-"""Gêmeo de fora do catálogo de moedas (truediv/money_twins.py)."""
+"""Twin outside the currency catalog (truediv/money_twins.py)."""
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,7 +21,7 @@ def _texture(seed):
 
 
 def _icon(texture, bgr):
-    """Mesma silhueta/luz (textura) com outra cor: o par Omen of Dextral Annulment x Omen of Corruption."""
+    """Same silhouette/lighting (texture) with another color: Omen of Dextral Annulment vs. Omen of Corruption."""
     t = (texture - texture.min()) / (np.ptp(texture) + 1e-6)
     rgb = np.clip(t[:, :, None] * np.array(bgr, np.float32), 0, 255).astype(np.uint8)
     return np.dstack([rgb, np.full((47, 47), 255, np.uint8)])
@@ -47,7 +47,7 @@ def _setup(tmp_path):
     for i, (name, icon) in enumerate(icons.items()):
         path = tmp_path / f"{i}.png"
         cv2.imwrite(str(path), icon)
-        item_id = "inside-omen" if name == "Inside Omen" else f"exchange:{i}"  # id sem ':' = catálogo do app
+        item_id = "inside-omen" if name == "Inside Omen" else f"exchange:{i}"  # ID without ':' = app catalog
         arts.append(Art(name, True, "Ritual", path, item_id))
     ring = tmp_path / "ring.png"
     cv2.imwrite(str(ring), _icon(_texture(3), (200, 200, 200)))
@@ -66,12 +66,12 @@ def test_outside_twin_replaces_the_catalog_reading_only_when_it_wins(tmp_path):
     hit = twins.confirm(red, "Inside Omen")
     assert hit is not None and hit.art.name == "Outside Omen" and twins.reader.is_money_hit(hit)
     purple = cell_region(_grid_with(icons["Inside Omen"], 4, 4), 4, 4)
-    assert twins.confirm(purple, "Inside Omen") is None  # sem confirmação, fica a leitura do catálogo
+    assert twins.confirm(purple, "Inside Omen") is None  # without confirmation, keep the catalog read
 
 
 def test_item_that_is_not_a_twin_never_replaces_the_catalog_reading(tmp_path):
-    # o bloco 3 retirado entregava a célula ao MoneyReader, que escolhia qualquer arte (mesmo uma que
-    # bate perfeito, como aqui); só um gêmeo da leitura do catálogo pode trocar
+    # removing block 3 handed the cell to MoneyReader, which chose any artwork (even an exact match,
+    # as here); only a twin of the catalog read can replace it
     twins, icons = _setup(tmp_path)
     stranger = cell_region(_grid_with(icons["Outside Stranger"], 1, 1), 1, 1)
     assert twins.reader.read(stranger).art.name == "Outside Stranger"
@@ -106,8 +106,8 @@ def test_outline_does_not_add_a_candidate_from_another_category(official_runes):
 
 
 @pytest.mark.parametrize(("catalog_name", "outside_name"), [
-    ("Perfect Ward Rune", "Lesser Ward Rune"),  # alfa 0,699, abaixo de 0,80 mesmo na mesma família
-    ("Greater Mind Rune", "Lesser Glacial Rune"),  # alfa 0,908, mas cinza 0,640 entre famílias
+    ("Perfect Ward Rune", "Lesser Ward Rune"),  # alpha 0.699, below 0.80 even within the same family
+    ("Greater Mind Rune", "Lesser Glacial Rune"),  # alpha 0.908, but grayscale 0.640 between families
 ])
 def test_rune_outline_excludes_insufficiently_similar_pairs(official_runes, catalog_name, outside_name):
     arts = [official_runes[catalog_name], official_runes[outside_name]]
@@ -125,13 +125,13 @@ def test_confirm_many_uses_only_catalog_reads_and_caches_by_pixels(tmp_path):
     cache = PixelLRU(16)
     first = twins.confirm_many(grid, items, cache)
     assert list(first) == [(2, 3)] and first[(2, 3)].art.name == "Outside Omen"
-    twins.confirm = None  # 2ª captura com os mesmos pixels: sai do cache, sem recalcular
+    twins.confirm = None  # second capture with the same pixels: from cache, no recomputation
     assert twins.confirm_many(grid, items, cache)[(2, 3)].art.name == "Outside Omen"
 
 
 def test_colour_confirms_a_twin_that_wins_by_a_small_lead(tmp_path, monkeypatch):
-    """Na amostra de medição: Essence of Enhancement lida como Flames. O gêmeo vencia o NCC fino por 0,03–0,04 (abaixo de LEAD);
-    com a cor da célula perto do ícone dele e longe do ícone lido, a folga menor (COLOR_LEAD) basta."""
+    """In the measurement sample, Essence of Enhancement was read as Flames. The twin won fine NCC by 0.03–0.04 (below
+    LEAD). With the cell's color close to its icon and far from the read icon, the smaller margin (COLOR_LEAD) suffices."""
     from truediv.money_twins import COLOR_LEAD, LEAD
 
     paths = {}
@@ -148,18 +148,18 @@ def test_colour_confirms_a_twin_that_wins_by_a_small_lead(tmp_path, monkeypatch)
     red = cell_region(_grid_with(_icon(_texture(1), RED), 2, 3), 2, 3)
     purple = cell_region(_grid_with(_icon(_texture(1), PURPLE), 2, 3), 2, 3)
     scores.update({0: 0.90, 1: 0.90 + (COLOR_LEAD + LEAD) / 2})
-    assert twins.confirm(red, names[0]).art.name == names[1]  # folga pequena, a cor confirma
-    assert twins.confirm(purple, names[0]) is None  # a mesma folga com a cor da leitura: fica o catálogo
-    monkeypatch.setattr("truediv.money_twins.is_dimmed", lambda cell: True)  # esmaecida pelo filtro de busca
-    assert twins.confirm(red, names[0]) is None  # célula esmaecida: a cor clareada não decide
+    assert twins.confirm(red, names[0]).art.name == names[1]  # small lead, color confirms it
+    assert twins.confirm(purple, names[0]) is None  # same lead with the read item's color: keep the catalog item
+    monkeypatch.setattr("truediv.money_twins.is_dimmed", lambda cell: True)  # dimmed by the search filter
+    assert twins.confirm(red, names[0]) is None  # dimmed cell: brightened color does not decide
     scores[1] = 0.90 + LEAD + 0.01
-    assert twins.confirm(red, names[0]).art.name == names[1]  # com a folga inteira (LEAD), como antes
+    assert twins.confirm(red, names[0]).art.name == names[1]  # full lead (LEAD), as before
     monkeypatch.setattr("truediv.money_twins.is_dimmed", lambda cell: False)
     scores[1] = 0.90 + (COLOR_LEAD + LEAD) / 2
     liquid = [replace(a, name=n) for a, n in zip(arts, ("Liquid Inside", "Liquid Outside"))]
     twins.reader.arts, twins.rows = liquid, {"Liquid Inside": [0], "Liquid Outside": [1]}
     twins.outside = {"Liquid Inside": ["Liquid Outside"]}
-    assert twins.confirm(red, "Liquid Inside") is None  # só entre essências (líquidos: liquid_color)
+    assert twins.confirm(red, "Liquid Inside") is None  # only between essences (liquids: liquid_color)
     twins.reader.arts, twins.rows, twins.outside = arts, {names[0]: [0], names[1]: [1]}, {names[0]: [names[1]]}
     scores[1] = 0.90 + COLOR_LEAD / 2
-    assert twins.confirm(red, names[0]) is None  # folga abaixo de COLOR_LEAD: nem a cor troca
+    assert twins.confirm(red, names[0]) is None  # lead below COLOR_LEAD: color still cannot switch it

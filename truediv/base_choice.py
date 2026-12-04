@@ -1,4 +1,4 @@
-"""Base escolhida à mão para uma entrada de mapa: recalcula o loot só daquela entrada."""
+"""Manually selected baseline for a map entry. Recalculates loot for that entry only."""
 
 from truediv.quality_store import BaseKind, EntryRead
 from truediv.quotes import combined, removed, resized
@@ -6,10 +6,10 @@ from truediv.runs import Inventory, gained
 
 
 def swap_entry_loot(run_loot: Inventory, old: Inventory, new: Inventory) -> Inventory:
-    """Loot do mapa com o loot de uma entrada trocado (as outras entradas e os rótulos ficam).
+    """Map loot with the loot from one entry replaced (other entries and labels stay).
 
-    Sai o que a entrada tinha posto e entra o novo, cada parte com a cotação da sua leitura:
-    o que veio das outras entradas não é reavaliado."""
+    Remove what the entry added and add the replacement, valuing each part at the quote from its own reading.
+    Loot from other entries is not revalued."""
     loot: Inventory = {}
     for key in dict.fromkeys([*run_loot, *new]):
         stack, gone, added = run_loot.get(key), old.get(key), new.get(key)
@@ -29,7 +29,7 @@ def entry_loot(entry: EntryRead, base: Inventory, pending: dict[str, str] | None
 
 
 def marks_after(entry: EntryRead, missing: int, stale: list[int], manual: bool) -> tuple[int, list[int]]:
-    """Marcas de "sem base" e "base velha" do mapa com a entrada na base escolhida (ou de volta à automática)."""
+    """Map flags for missing or stale baselines with the entry using the selected baseline (or back on the automatic one)."""
     stale = [number for number in stale if number != entry.entry]
     if entry.base_kind is BaseKind.NONE:
         missing = max(0, missing - 1) if manual else missing + 1

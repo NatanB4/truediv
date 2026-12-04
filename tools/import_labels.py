@@ -1,11 +1,11 @@
-"""Importa o JSONL exportado do servidor (/labels/export) para a quarentena local.
+"""Import the JSONL exported by the server (/labels/export) into local quarantine.
 
-Uso (isolado, sem site-packages do usuário nem diretório atual no path):
+Usage (isolated, with neither user site-packages nor the current directory on the path):
     python -I tools/import_labels.py export.jsonl [--out data/labels_inbox]
 
-Cada linha é validada de novo (esquema estrito, tamanho exato dos pixels e sha256 do id). O PNG é
-gerado aqui, por código local e confiável, a partir dos pixels crus; nada de fora é executado,
-descompactado ou aberto por decoder. Nome de arquivo = id sha256 validado, nunca texto do servidor."""
+Each line is validated again (strict schema, exact pixel size, and SHA-256 of the ID). The PNG is
+generated here by trusted local code from the raw pixels; nothing external is run,
+decompressed, or opened by a decoder. Filename = validated SHA-256 ID, never text from the server."""
 
 import argparse
 import json
@@ -15,7 +15,7 @@ import sys
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))  # com `-I` o diretório do script não entra sozinho
+sys.path.insert(0, str(ROOT))  # with `-I` the script directory is not added automatically
 
 from truediv.label_format import HEX64, MAX_BODY_BYTES, SIDE, InvalidLabel, check_label, label_id  # noqa: E402
 
@@ -25,7 +25,7 @@ RECORD_FIELDS = frozenset({"id", "item_id", "quantity", "catalog_version", "reso
 
 
 def encode_png(pixels: bytes) -> bytes:
-    """PNG RGB 8 bits escrito à mão (zlib + CRC): sem Pillow, sem decoder sobre dado externo."""
+    """Handwritten 8-bit RGB PNG (zlib + CRC): no Pillow, and no decoder processing external data."""
     rows = b"".join(b"\0" + pixels[y * SIDE * 3:(y + 1) * SIDE * 3] for y in range(SIDE))
 
     def chunk(kind: bytes, data: bytes) -> bytes:
@@ -54,7 +54,7 @@ def check_record(line: bytes) -> tuple[str, dict, bytes]:
 
 
 def _lines(handle):
-    """Linhas do arquivo; uma linha maior que o limite vira um marcador, sem carregá-la inteira."""
+    """File lines; a line longer than the limit becomes a marker without being read in full."""
     while True:
         line = handle.readline(MAX_BODY_BYTES + 2)
         if not line:
@@ -68,7 +68,7 @@ def _lines(handle):
 
 
 def import_file(source: Path, out: Path) -> tuple[int, int, int]:
-    """Devolve (gravados, repetidos, rejeitados)."""
+    """Return (written, duplicates, rejected)."""
     out.mkdir(parents=True, exist_ok=True)
     saved = repeated = rejected = 0
     with source.open("rb") as handle:

@@ -1,4 +1,4 @@
-; Só as funções de close-app.nsh, sem instalar nada: silencioso, sem administrador, resultado em TD_OUT.
+; Exercise only the close-app.nsh functions. Runs silently without administrator privileges or installation and writes results to TD_OUT.
 Unicode true
 RequestExecutionLevel user
 SilentInstall silent

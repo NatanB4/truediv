@@ -5,8 +5,8 @@ import { XMarkIcon } from '@heroicons/vue/24/outline';
 import { pill } from '../dashboard/ui.js';
 import OverlayControls from './OverlayControls.vue';
 
-// Folha inferior: cabeçalho, número e sessão continuam visíveis por cima, como prévia ao vivo.
-// Só o visual do overlay; fonte de preço, cotações, dica e sessão ficam na dashboard.
+// Bottom sheet: the header, number, and session stay visible above it as a live preview.
+// Only the overlay appearance. Price source, prices, tip, and session are in the dashboard.
 const settings = defineModel({ type: Object, required: true });
 defineProps({ mode: { type: String, default: 'extended' }, sessionId: { type: Number, default: null } });
 defineEmits(['close', 'dashboard', 'mode', 'corner']);

@@ -1,5 +1,5 @@
-// Peças dos testes da vista Mapas (tools/period_totals_checks.mjs): a soma ingênua, um motor de mentira que segue o contrato de
-// truediv/period_totals.py e a vista de verdade (useRunHistory.js) sem tela.
+// Parts of the Maps view tests (tools/period_totals_checks.mjs): the naive sum, a fake engine that follows the contract in
+// truediv/period_totals.py, and the real view (useRunHistory.js) without a display.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { combineConfidence } from '../overlay/src/confidence.js';
@@ -20,7 +20,7 @@ export function random(seed) {
   return (limit) => ((n = (n * 1103515245 + 12345) % 2147483648), Math.floor((n / 2147483648) * limit));
 }
 
-// A soma ingênua: um mapa de cada vez.
+// The naive sum: one map at a time.
 export function naive(maps) {
   const sum = { maps: 0, gross: 0, cost: 0, loot: 0, deaths: 0, seconds: 0, firm: 0, firmSeconds: 0, counted: 0, left: 0, level: null };
   for (const m of maps) {
@@ -52,7 +52,7 @@ const confidenceOf = (loot, level) => ({
   reasons: level === 'firm' ? [] : [{ code: level === 'approx' ? 'unpriced' : 'no_base', count: 2 }],
 });
 
-// Motor de mentira: sessões com mapas, a ativa, o mapa em andamento, e as duas mensagens que a tela recebe.
+// Fake engine: sessions with maps, the active session, the map in progress, and the two messages the screen receives.
 export class Motor {
   constructor(limit = LIMIT) {
     Object.assign(this, { limit, sessions: new Map(), active: null, minute: 0 });
@@ -72,7 +72,7 @@ export class Motor {
     for (let i = 0; i < count; i += 1) {
       this.minute += 10;
       const extra = { loot_divine: 1, cost_divine: 0, deaths: 1, seconds: 300, state: 'confirmed', active: false, league: 'Aldur', ...build(this.runs.length) };
-      // Um em cada oito mapas lidos tem o lucro "?" (mais da metade do loot sem preço): fora do Div/h.
+      // One in eight maps read has "?" for profit (more than half the loot has no price): exclude it from Div/h.
       const read = this.minute % 80 === 0 ? 'unknown' : extra.loot_divine % 2 ? 'firm' : 'approx';
       const level = extra.state === 'partial' ? 'unknown' : read;
       this.runs.push({ number: this.runs.length + 1, seed: this.minute, started_at: iso(this.minute), name: 'Pit', level, ...extra });
@@ -139,8 +139,8 @@ export class Motor {
   }
 }
 
-// A vista Mapas sem tela: o estado ao vivo, as sessões e o histórico de verdade.
-// `whole`: a sessão ativa inteira à vista (período "Tudo"), quando a tela mostra também o Div/h com Hideout.
+// The Maps view without a display: live state, sessions, and real history.
+// `whole`: the entire active session in view ("All" period), when the screen also shows Div/h including Hideout.
 export function screen(t, { choice = 'active', range = 'all', whole = false } = {}) {
   const live = reactive(initialLive());
   const mapsRange = ref(range);
@@ -163,7 +163,7 @@ export function screen(t, { choice = 'active', range = 'all', whole = false } = 
   return { ...view, live, mapsRange, asked, feed };
 }
 
-// Tudo o que a tela mostra, contra a soma ingênua dos mapas de verdade.
+// Everything the screen shows, checked against the naive sum of the real maps.
 export function assertShows(history, maps, text = '') {
   const expected = naive(maps);
   const shown = history.totals.value;
@@ -192,7 +192,7 @@ export function assertShows(history, maps, text = '') {
   assert.equal(new Set(listed).size, listed.length, `${text}: mapa repetido na lista`);
   const loot = mergeLoot(history.runs.value).reduce((sum, item) => sum + item.total, 0);
   near(loot, expected.gross, `${text}: painel de loot`);
-  // O mapa que espera a volta não é firme ainda; a dúvida dele conta.
+  // The map awaiting a return is not final yet; its uncertainty counts.
   const combined = combineConfidence(maps.filter((m) => m.state !== 'waiting' || ['approx', 'unknown'].includes(m.confidence.level)));
   assert.equal(history.confidence.value?.level, combined?.level, `${text}: confiança`);
   assert.deepEqual(history.confidence.value?.maps, combined?.maps, `${text}: mapas por nível`);

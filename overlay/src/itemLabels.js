@@ -32,7 +32,7 @@ const categoryKeys = {
   Other: 'dashboard.categories.other',
 };
 
-// Categorias que versões anteriores do motor enviavam com o rótulo em português.
+// Categories that earlier engine versions sent with Portuguese labels.
 const legacyCategories = new Map([
   ['Únicos', 'Uniques'],
   ['Tábuas', 'Tablets'],

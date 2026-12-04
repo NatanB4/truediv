@@ -8,7 +8,7 @@ Breu ficam em `overlay/src/mascot-texts.js` e as versões em texto em
 ## Como funciona
 
 - **Quando aparece:** quando a dashboard abre e a sessão está confirmada. O
-  guia pausa dentro de mapas e volta no Hideout. Se a dashboard ficar fechada
+  guia pausa dentro de mapas e volta no Refúgio. Se a dashboard ficar fechada
   durante toda a primeira sessão, o guia pendente abre em texto depois.
 - **Controle é do jogador:** avança no botão "Próximo" (ou Enter); "Pular"
   encerra em qualquer passo (ou Esc). Nada avança sozinho.
@@ -25,7 +25,7 @@ Breu ficam em `overlay/src/mascot-texts.js` e as versões em texto em
 | # | Assunto | Balões | Pose e gesto | Elemento apontado |
 | --- | --- | --- | --- | --- |
 | 1 | Apresentação | "Oi, eu sou o Breu. Fico de olho no seu loot." / "São cinco paradas rápidas. Pode pular quando quiser." | `tip` com `tip-wave` | nenhum; o Breu fica no centro, abaixo do cabeçalho |
-| 2 | Base do loot | "No Hideout eu leio seu inventário. Essa é a base." / "Loot é só o que entrar depois dela, durante o mapa." | `tip` | o painel de loot do mapa atual |
+| 2 | Base do loot | "No Refúgio eu leio seu inventário. Essa é a base." / "Loot é só o que entrar depois dela, durante o mapa." | `tip` | o painel de loot do mapa atual |
 | 3 | Estratégia × sessão | "Sessão é um período de jogo que começa do zero." / "Estratégia é quanto custa entrar no mapa." | `tilt` e depois `tip` | primeiro o seletor de sessão no cabeçalho; no segundo balão, o botão "Estratégias" |
 | 4 | Overlay | "O overlay fica sobre o jogo, pequeno e quieto." / "Use este botão para mostrar ou ocultar o overlay." | `happy` | o botão do overlay no cabeçalho da dashboard |
 | 5 | Selo de custo | "Lucro é loot menos custo. O selo vê os itens da estratégia." / "Âmbar: só parte deles sumiu do inventário. Confira o custo." | `alert` (sem `alert-hop`: é explicação, não aviso) | o selo de custo de um mapa no registro de mapas ("Sumiu do inventário", "Não sumiu do inventário", "Sumiu em parte") |

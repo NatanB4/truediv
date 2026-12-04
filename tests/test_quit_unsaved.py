@@ -1,4 +1,4 @@
-"""Fechar sem conseguir gravar: a frase diz quantos mapas faltam de verdade, e não aparece quando nenhum falta."""
+"""Close when saving fails: the sentence says how many maps are actually missing and does not appear if none are."""
 
 from datetime import timedelta
 from types import SimpleNamespace
@@ -45,8 +45,8 @@ class Game:
         self.lock = Lock(self.folder, kind)
 
     def quit(self):
-        """Fecha o motor e devolve quantos mapas a frase diz que faltam (None: não disse) e quantos faltam de verdade:
-        os que, gravados agora, mudariam a linha do banco, e os que têm a volta esperando por ele."""
+        """Close the engine and return how many maps the sentence says are missing (None if silent), and how many really
+        are: those whose rows would change if saved now, and those with their return waiting for the database."""
         engine = self.engine
         engine.sent.clear()
         engine.commands.put({"cmd": "quit"})
@@ -81,7 +81,7 @@ def game(tmp_path):
 
 
 def reopened(game, turn=True):
-    """O app fechado e aberto de novo, com os dois mapas lidos do banco; com `turn`, o laço já deu uma volta."""
+    """The app closed and reopened, with both maps read from the database. With `turn`, the loop ran once."""
     game.engine.commands.put({"cmd": "quit"})
     assert game.engine._handle_commands() is True
     game.engine.store.close()
@@ -135,7 +135,7 @@ def test_area_event_that_changes_no_map_is_not_a_map_to_save(game, kind):
     game.locked(kind)
     game.hideout()
     game.engine._retry_writes()
-    assert len(game.engine._unsaved) == 2  # o `_persist` põe os dois últimos na fila, mudados ou não
+    assert len(game.engine._unsaved) == 2  # `_persist` queues the last two, changed or unchanged
     assert game.quit() == (None, 0)
 
 
@@ -160,13 +160,13 @@ def test_map_whose_return_waits_for_the_database_is_counted_once(game, monkeypat
     late, = [late for late in game.engine._late_reads if late.back is not None]
     assert late.back.run is game.engine.tracker.runs[-1]
     waiting, game.engine._unsaved = game.engine._unsaved, {}
-    assert game.engine._missing_maps() == 1  # a volta sem ganho deixa o mapa igual ao gravado, e ainda assim falta
+    assert game.engine._missing_maps() == 1  # the zero-gain return leaves the map identical to the saved one, but is still pending
     game.engine._unsaved = waiting
     assert game.quit() == (1, 1)
 
 
 def test_map_saved_by_another_command_is_not_counted(game):
-    """O custo e o loot corrigidos à mão gravam por outro caminho."""
+    """Manually corrected cost and loot are saved through another path."""
     game.map(1)
     game.map(2)
     run = game.engine.tracker.runs[0]
@@ -194,7 +194,7 @@ def test_session_changed_during_the_lock_counts_only_the_open_map(game, kind):
 def test_map_that_never_saves_is_the_only_one_counted(game):
     game.map(1)
     game.map(2)
-    game.engine.tracker.runs[0].deaths = 2**70  # o SQLite não guarda
+    game.engine.tracker.runs[0].deaths = 2**70  # SQLite does not store it
     game.engine._persist()
     game.engine.commands.put({"cmd": "quit"})
     assert game.engine._handle_commands() is True
@@ -216,7 +216,7 @@ def test_lock_that_ended_before_the_quit_leaves_nothing_to_say(game):
 @LOCKS
 @pytest.mark.parametrize("busy", [False, True], ids=["seen", "unseen"])
 def test_return_saved_before_the_capture_is_not_counted_again(game, kind, busy):
-    """A volta gravada antes da captura: só o mapa que ficou aberto tem o que gravar."""
+    """Return saved before capture: only the map left open has anything to save."""
     game.map(1)
     at = T0 + timedelta(minutes=30)
     game.engine.tail.events = [AreaGenerated(at, "MapPit", 2), AreaLoaded(at, "MapPit", 2),

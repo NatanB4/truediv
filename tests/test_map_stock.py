@@ -38,7 +38,7 @@ def test_maps_are_limited_by_the_item_that_runs_out_first():
     assert stock["maps"] == 3 and stock["short"] == ["Breach Tablet"]
     assert {i["id"]: (i["have"], i["need"], i["maps"]) for i in stock["items"]} == {
         "breach-tablet": (3, 1.0, 3), "crisis": (9, 2.0, 4)}
-    assert stock["unchecked"] == ["Waystone T15"]  # fora do catálogo: nunca vira 0
+    assert stock["unchecked"] == ["Waystone T15"]  # outside the catalog: never becomes 0
     assert stock["profile"] == "Breach" and stock["read_at"] == AT.isoformat()
 
 
@@ -71,7 +71,7 @@ def test_nothing_to_count_without_active_profile_or_catalog_items():
     assert map_stock(manual_only, Catalog(), _inventory(crisis=3), True, AT) is None
     gone = {"name": "x", "components": [{"kind": "catalog", "item_id": "sumiu", "quantity": 1},
                                         {"kind": "catalog", "item_id": "crisis", "quantity": 0}]}
-    assert map_stock(gone, Catalog(), _inventory(crisis=3), True, AT) is None  # zero não conta
+    assert map_stock(gone, Catalog(), _inventory(crisis=3), True, AT) is None  # zero does not count
 
 
 def test_active_profile_feeds_the_stock(tmp_path):
@@ -94,4 +94,4 @@ def test_demo_walks_through_every_stock_tone():
 
     catalog = LocalCatalog(Path("data/cache"))
     maps = [_demo_stock(t, DEMO_PROFILE, catalog, AT)["maps"] for t in (6, 18, 28.5, 30)]
-    assert maps == [3, 1, None, 0]  # verde, âmbar, leitura parcial sem número, rosa
+    assert maps == [3, 1, None, 0]  # green, amber, partial read without a number, pink

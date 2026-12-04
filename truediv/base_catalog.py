@@ -1,8 +1,8 @@
-"""Catálogo de bases (arte de itens normais/mágicos/raros) para o experimento de únicos.
+"""Base catalog (normal, magic, and rare item art) for the unique-item experiment.
 
-Fonte: RePoE (dados extraídos do jogo para PoE 2), que traz nome, classe, tamanho
-na grade e a arte em PNG. As bases servem de referência de "não é único": se o
-item se parece mais com uma base do que com qualquer único, ele não é único.
+Source: RePoE (data extracted from the PoE 2 client), with the name, class, size
+on the grid, and PNG art. Bases serve as non-unique references: if an item looks
+more like a base than any unique item, it is not unique.
 """
 
 from dataclasses import asdict, dataclass
@@ -16,7 +16,7 @@ from urllib.parse import quote, urlsplit
 from .catalog import _atomic_write
 from .feed_http import ERRORS, get_bytes, get_json
 
-SOURCE = "https://repoe-fork.github.io/poe2"  # dados do cliente do PoE 2 (o PoE 1 fica em outro caminho)
+SOURCE = "https://repoe-fork.github.io/poe2"  # PoE 2 client data (PoE 1 uses a different path).
 ICON_HOST = "repoe-fork.github.io"
 
 
@@ -27,8 +27,8 @@ _LIST_MAX_BYTES = 16 * 1024 * 1024
 _ICON_MAX_BYTES = 1024 * 1024
 _PNG = b"\x89PNG\r\n\x1a\n"
 _PAUSE = 0.1
-# Toda arte de inventário entra como referência de "não é único" (equipamento,
-# waystones, soul cores, fragmentos...), menos o que não aparece como item solto.
+# All inventory art serves as a non-unique reference (equipment,
+# waystones, soul cores, fragments, and so on), except for art that never appears as a standalone item.
 _SKIP_CLASSES = {"HiddenItem", "Active Skill Gem", "Support Skill Gem", "Meta Skill Gem", "QuestItem", "PantheonSoul"}
 _LOG = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class BaseItem:
 
     @property
     def is_equipment(self) -> bool:
-        """Equipamento ocupa várias células; o resto (waystone, moeda...) é sempre 1x1."""
+        """Equipment spans multiple cells. Everything else (waystones, currency, and so on) is always 1x1."""
         return self.domain in {"item", "flask"}
 
     @property
@@ -63,7 +63,7 @@ def parse_bases(payload: dict) -> dict[str, BaseItem]:
             dds = row["visual_identity"]["dds_file"]
             if not (1 <= width <= 4 and 1 <= height <= 4) or not dds.startswith("Art/2DItems/") or not dds.endswith(".dds"):
                 continue
-            url = f"{SOURCE}/{quote(dds.removesuffix('.dds'))}.png"  # há caminhos com espaço
+            url = f"{SOURCE}/{quote(dds.removesuffix('.dds'))}.png"  # Some paths contain spaces.
             if not is_poe2_art(url):
                 continue
             bases[key] = BaseItem(key, str(row["name"]), str(row["item_class"]), width, height, url,

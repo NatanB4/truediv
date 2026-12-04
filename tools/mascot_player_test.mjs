@@ -1,11 +1,11 @@
-// Testes do tocador do Breu (overlay/src/mascot-player.js), com relógio e sorteio falsos.
-// Rodar: node --test tools/mascot_player_test.mjs
+// Tests for Breu's animation player (overlay/src/mascot-player.js), with fake clock and random selection.
+// Run: node --test tools/mascot_player_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLINK, GESTURES, IDLE_SCHEDULE, LOOPS, MICRO_SCHEDULE, REDUCED_HOLD_MS, gestureMs } from '../overlay/src/mascot-gestures.js';
 import { createMascotPlayer } from '../overlay/src/mascot-player.js';
 
-// Relógio falso: os temporizadores disparam em ordem quando o tempo avança.
+// Fake clock: timers fire in order when time advances.
 function setup({ random = () => 0 } = {}) {
   let time = 0;
   let seq = 0;
@@ -81,12 +81,12 @@ test('no mapa: só a pose parada, sem micro, ocioso, laço nem transição; pisc
   assert.deepEqual(new Set(log.frames), new Set(['idle']), 'nenhum gesto em um minuto de mapa');
   assert.ok(log.blinks.length > 0, 'ainda pisca');
   clear();
-  // Aviso calado no mapa: a pose muda, sem o pulinho nem a exclamação piscando.
+  // Silent alert on a map: change the pose without the little hop or blinking exclamation mark.
   player.update('alert', 'alert-hop');
   assert.deepEqual(log.frames, ['alert']);
   advance(5_000);
   assert.deepEqual(new Set(log.frames), new Set(['alert']));
-  // Dormir e acordar: troca direta.
+  // Going to sleep and waking up: switch directly.
   clear();
   player.update('sleep');
   assert.deepEqual(log.frames, ['sleep']);
@@ -121,7 +121,7 @@ test('movimento reduzido: evento vira pose parada por 3 s; nada mais se mexe', (
   assert.deepEqual(log.frames, ['ok'], 'prejuízo: a pose `ok` no lugar do gesto');
   advance(REDUCED_HOLD_MS);
   assert.equal(player.state().frame, 'idle');
-  // Transição e reação trocam direto para a pose de destino.
+  // A transition and reaction switch directly to the target pose.
   clear();
   player.update('sleep');
   assert.deepEqual(log.frames, ['sleep']);
@@ -163,7 +163,7 @@ test('interrupção: evento corta micro e ocioso; reação corta micro mas não 
   assert.equal(player.state().playing, 'jackpot', 'reação não corta evento');
   advance(gestureMs('jackpot'));
   assert.equal(player.state().playing, null);
-  // Depois do gesto, o laço do estado.
+  // After the gesture, the state loop.
   assert.equal(player.state().frame, 'happy');
 });
 
@@ -211,7 +211,7 @@ test('a pálpebra some quando o quadro deixa de ter o olho aberto no lugar', () 
   player.start('idle');
   advance(BLINK.minMs);
   assert.equal(player.state().blink, 1);
-  player.update('happy', 'jackpot'); // olhos de alegria: sem pálpebra por cima
+  player.update('happy', 'jackpot'); // happy eyes: no eyelid overlay
   assert.equal(player.state().blink, 0);
 });
 
@@ -224,7 +224,7 @@ test('quadro parado do guia (`still`) fica no lugar do laço e do micro', () => 
 });
 
 test('parado de verdade: num minuto de Hideout, o Breu fica no quadro de repouso na maior parte do tempo', () => {
-  // Sorteio determinístico variado (LCG), para um minuto típico.
+  // Varied deterministic random selection (LCG) for a typical minute.
   let seed = 7;
   const random = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296), seed / 4294967296);
   const { player, log, advance } = setup({ random });

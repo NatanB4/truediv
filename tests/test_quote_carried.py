@@ -1,5 +1,5 @@
-"""O valor que o leitor traz não decide sozinho (frente 2 de 30/11): vencido, carregado da leitura anterior ou
-comunitário velho, quem diz quanto vale agora é o livro de procedência. Fixtures em test_quote_expiry.py."""
+"""The reader's value does not decide on its own (30/11 workstream 2). For an expired, carried-over, or stale community
+price, the provenance ledger determines its worth now. Fixtures in test_quote_expiry.py."""
 
 import copy
 from datetime import timedelta
@@ -40,12 +40,12 @@ def test_expired_unique_is_out_of_the_sum_even_if_the_reader_still_brings_a_valu
     assert all(stack.unpriced == stack.quantity for stack in gone.values())
     assert book.current("unique:Ring") is None and book.official("tablet:Breach Tablet", 0.5) == 0.0
     state = catalog.validity()
-    assert state["state"] == "expired" and state["expired"] == 3  # único e tábua também contam no estado
+    assert state["state"] == "expired" and state["expired"] == 3  # unique and tablet also count in the state
 
 
 def test_community_mode_does_not_compound_on_a_piece_carried_from_the_last_reading(tmp_path, clock):
-    """A leitura com o mouse por cima (covered_read) reaproveita o valor JÁ usado da peça escondida. Ele entrava
-    como se fosse o da poe.ninja, e o comunitário subia 1,5× a cada leitura: 2 → 3 → 4,5 → 6,75..."""
+    """Reading with the mouse over the grid (covered_read) reuses the hidden item's ALREADY applied value. It was
+    treated as the poe.ninja value, and the community price climbed 1.5× on each read: 2 → 3 → 4.5 → 6.75..."""
     catalog = FeedCatalog(write(tmp_path, [row("divine", 1.0), row("chaos", 0.1)]))
     payload = feed([("exchange:chaos", 0.1, T0), ("unique:a", 2.0, T0)])
     _, pricing = books(catalog, payload, lambda: NAMES)
@@ -57,7 +57,7 @@ def test_community_mode_does_not_compound_on_a_piece_carried_from_the_last_readi
         bag = pricing.reprice({key: Stack(stack.quantity, stack.value_divine_unit) for key, stack in bag.items()})
         assert bag["chaos"].value_divine_unit == pytest.approx(0.15) and bag["chaos"].lots[0].ninja == 0.1
         assert bag["unique:Ring"].value_divine_unit == pytest.approx(3.0) and bag["unique:Ring"].lots[0].ninja == 2.0
-    clock.forward(days=8)  # e a peça carregada não traz de volta um preço vencido
+    clock.forward(days=8)  # and the carried-over piece does not bring back an expired price
     bag = pricing.reprice({key: Stack(stack.quantity, stack.value_divine_unit) for key, stack in bag.items()})
     assert all(stack.unpriced == stack.quantity for stack in bag.values())
 
@@ -70,19 +70,19 @@ def test_outdated_community_price_stops_deciding(tmp_path, clock):
     pricing.set_quotes({"exchange:chaos": CommunityQuote(0.12, 9, None, None, 0.1, False, False, 9),
                         "unique:a": only}, T0)
     pricing.names = lambda: NAMES
-    clock.forward(days=14)  # a validade do voto no servidor
+    clock.forward(days=14)  # vote lifetime on the server
     assert pricing.choose("chaos", 0.1) == (0.12, "community") and pricing.choose("unique:Ring", 0.0)[0] == 3.0
     clock.forward(seconds=1)
     assert pricing.expired and pricing.choose("chaos", 0.1) == (0.1, "ninja")
     bag = pricing.reprice({"chaos": Stack(2, 0.1), "unique:Ring": Stack(1, 0.0)})
     assert bag["chaos"].lots[0].source == "catalog" and bag["unique:Ring"].unpriced == 1
     assert pricing.describe("unique:Ring", 3.0)["community_divine"] is None
-    pricing.set_quotes({"unique:a": only}, clock.at + timedelta(days=3))  # data no futuro: também não vale
+    pricing.set_quotes({"unique:a": only}, clock.at + timedelta(days=3))  # future date: also invalid
     assert pricing.choose("unique:Ring", 0.0) == (0.0, "ninja")
 
 
 def test_divine_read_outside_the_app_catalog_is_still_the_unit(tmp_path, clock):
-    """Catálogo parcial sem a Divine: o leitor monetário a lê pelo catálogo oficial, com a chave do feed."""
+    """Partial catalog without Divine: the monetary reader reads it via the official catalog using the feed key."""
     catalog = FeedCatalog(write(tmp_path, [row("chaos", 0.1)]))
     book, pricing = books(catalog, feed([("exchange:divine", 1.0, T0)]))
     for days in (0, 8, 400):
@@ -92,26 +92,26 @@ def test_divine_read_outside_the_app_catalog_is_still_the_unit(tmp_path, clock):
 
 
 def test_value_above_every_current_quote_of_the_item_is_not_trusted(tmp_path, clock):
-    """O valor que o leitor dá nunca passa da menor cotação do item; acima dela, ele é de outra hora."""
+    """The reader's value never exceeds the item's lowest quote. Above it, the value comes from another time."""
     catalog = FeedCatalog(write(tmp_path, [row("divine", 1.0)]))
     book, _ = books(catalog, feed([("unique:a", 2.0, T0 - timedelta(days=6)), ("unique:b", 9.0, T0)]), lambda: NAMES)
     assert book.origin("unique:Ring", 8.0) == ItemQuote(2.0, "ninja", iso(T0 - timedelta(days=6)))
     assert book.origin("unique:Ring", 2.0).value == 2.0 and book.origin("unique:Ring", 1.5).value == 1.5
-    clock.forward(days=3)  # a de 2 venceu: a menor que vale é a de 9
+    clock.forward(days=3)  # the quote at 2 expired: the lowest valid one is at 9
     assert book.origin("unique:Ring", 8.0) == ItemQuote(8.0, "ninja", iso(T0)) and book.current("unique:Ring") == 9.0
 
 
 def test_rows_kept_by_key_follow_the_snapshot_and_the_names(tmp_path, clock):
-    """As cotações achadas por chave ficam guardadas, mas nunca as de um snapshot ou de um catálogo anterior."""
+    """Quotes found by key are cached, but never retained from a previous snapshot or catalog."""
     names = {"unique:a": "Ring"}
     book, _ = books(FeedCatalog(write(tmp_path, [row("divine", 1.0)])), None, lambda: names)
     book.set_feed(feed([("unique:a", 2.0, T0), ("unique:b", 1.0, T0)]))
     assert book.current("unique:Ring") == 2.0 and book.current("unique:Crown") is None
-    book.set_feed(feed([("unique:a", 5.0, T0), ("unique:b", 1.0, T0)]))  # snapshot novo
+    book.set_feed(feed([("unique:a", 5.0, T0), ("unique:b", 1.0, T0)]))  # new snapshot
     assert book.current("unique:Ring") == 5.0
-    names = {"unique:a": "Crown", "unique:b": "Ring"}  # único renomeado na fonte: o catálogo novo chega depois
+    names = {"unique:a": "Crown", "unique:b": "Ring"}  # unique renamed at the source: the new catalog arrives later
     assert book.current("unique:Ring") == 1.0 and book.current("unique:Crown") == 5.0
-    book.set_feed({"league": "Forbidden Rites", "quotes": {}})  # troca de liga: nada fica
+    book.set_feed({"league": "Forbidden Rites", "quotes": {}})  # league switch: nothing stays
     assert book.current("unique:Ring") is None and book.current("unique:Crown") is None
 
 
@@ -125,8 +125,8 @@ def test_stamp_gets_the_official_value_and_not_the_one_the_reader_brought(tmp_pa
 
 
 def test_community_value_of_the_last_reading_never_comes_back_as_the_official_one(tmp_path, clock):
-    """Sob o tooltip, a peça traz o valor usado. Sem cotação própria (o preço é o de um nome empatado, ou só o
-    comunitário o tem), ele virava a cotação oficial e sobrevivia ao comunitário que venceu."""
+    """Under the tooltip, the piece carries the used value. Without a quote of its own (price from a tied name, or only
+    the community source has it), it became the official quote and outlived the expired community price."""
     catalog = FeedCatalog(write(tmp_path, [row("divine", 1.0)]))
     _, pricing = books(catalog, feed([("unique:other", 5.0, T0)]), lambda: {"unique:other": "Other", "unique:tied": "Tied",
                                                                            "unique:only": "Only"})
@@ -139,16 +139,16 @@ def test_community_value_of_the_last_reading_never_comes_back_as_the_official_on
         bag = pricing.reprice({key: Stack(1, stack.value_divine_unit) for key, stack in bag.items()})
         assert bag["unique:Tied"].value_divine_unit == pytest.approx(7.5) and bag["unique:Tied"].lots[0].ninja == 5.0
         assert bag["unique:Only"] == first["unique:Only"] and bag["unique:Only"].lots[0].source == "community_only"
-    clock.forward(days=15)  # o comunitário venceu: o que só ele cotava fica sem cotação
+    clock.forward(days=15)  # community quote expired: anything quoted only by it becomes unpriced
     gone = pricing.reprice({key: Stack(1, stack.value_divine_unit) for key, stack in bag.items()})
     assert gone["unique:Only"].unpriced == 1 and gone["unique:Only"].lots[0].source == "none"
-    pricing.forget()  # troca de liga: nem o oficial da outra economia fica (o valor usado: teste abaixo)
+    pricing.forget()  # switch leagues: even the official price from the other economy is dropped (used value: test below)
     assert pricing._ninja == {}
 
 
 
 def test_value_used_in_one_league_never_becomes_the_official_one_of_the_next(tmp_path):
-    """A peça sob o tooltip traz o comunitário da liga anterior: na troca, o oficial dela (0,10) não pode voltar."""
+    """The piece under the tooltip carries the previous league's community price. On switching, its official price (0.10) must not return."""
     desk = CommunityDesk(RunStore(tmp_path / "t.db"), None, lambda: "Runes of Aldur")
     desk.pricing.mode = "community"
     desk.pricing.set_quotes({"exchange:chaos": CommunityQuote(50.0, 40, None, None, 0.1, False, False, 40)})
@@ -163,10 +163,10 @@ def test_community_price_uses_the_same_clock_of_the_quotes(tmp_path, clock):
     _, pricing = books(catalog, feed([("exchange:divine", 1.0, T0)], at=T0))
     pricing.set_quotes({}, T0 - timedelta(days=14))
     assert not pricing.expired
-    clock.at = T0 - timedelta(hours=20)  # PC 20 h atrás: a idade se mede pela hora do snapshot, e não pela dele
+    clock.at = T0 - timedelta(hours=20)  # PC 20 h behind: age is measured by the snapshot's clock rather than the PC's
     pricing.set_quotes({}, T0 - timedelta(days=14, hours=10))
     assert pricing.expired
-    clock.at = T0 - timedelta(days=3)  # atrás demais: o relógio não mede a idade de nada
+    clock.at = T0 - timedelta(days=3)  # too far behind: the clock cannot measure the age of anything
     pricing.set_quotes({}, T0 - timedelta(days=3))
     assert pricing.expired
 
@@ -181,9 +181,9 @@ def test_last_known_price_of_a_tied_name_is_the_cheapest_one(clock):
     assert prices.value(Piece(Footprint(0, 0, 1, 1), ("Ring", "Amulet"), UNIQUE_MIN + 0.3)) is None
 
 
-# ---- Peça carregada é a que traz a marca da leitura anterior, não a que tem o mesmo valor
+# ---- A carried-over piece bears the previous read's mark; equality of value is insufficient
 def carried(bag):
-    """O que a leitura com o tooltip por cima monta com tudo escondido: as peças e o valor da última leitura."""
+    """What reading under a tooltip composes when everything is hidden: pieces and value from the last read."""
     return inventory_of([Spot(frozenset({(0, n)}), key, stack.quantity) for n, (key, stack) in enumerate(bag.items())], {}, bag)
 
 
@@ -214,8 +214,8 @@ def community(value, ninja):
 
 @pytest.mark.parametrize("mode", ["community", "ninja"])
 def test_fresh_official_equal_to_the_community_used_before_is_not_a_carried_piece(tmp_path, clock, mode):
-    """Oficial 8 e comunitário 20 dão 12; o snapshot novo traz a oficial 12 e o leitor lê 12: era tomado pela peça
-    carregada, saía 12 com a oficial 8 e ficava preso até o preço mudar."""
+    """Official 8 and community 20 yield 12. The new snapshot has official 12, and the reader reads 12. It used to be
+    mistaken for the carried-over piece, stayed at 12 with official 8, and was stuck until the price changed."""
     names = {"unique:a": "Ring", "unique:b": "Belt"}
     book, pricing = books(FeedCatalog(write(tmp_path, [row("divine", 1.0)])),
                           feed([("unique:a", 8.0, T0), ("unique:b", 4.0, T0)]), lambda: names)
@@ -228,23 +228,23 @@ def test_fresh_official_equal_to_the_community_used_before_is_not_a_carried_piec
     book.set_feed(newer)
     pricing.mode = mode
     used = {"community": (18.0, 5.0), "ninja": (12.0, 5.0)}[mode]
-    for _ in range(3):  # leituras frescas: o leitor dá a oficial de agora
+    for _ in range(3):  # fresh reads: the reader gives the current official price
         bag = pricing.reprice({"unique:Ring": Stack(1, 12.0), "unique:Belt": Stack(2, 5.0)})
         assert (bag["unique:Ring"].value_divine_unit, bag["unique:Belt"].value_divine_unit) == used
         assert (bag["unique:Ring"].lots[0].mid, bag["unique:Belt"].lots[0].mid) == (12.0, 5.0)
-    for _ in range(3):  # e a carregada dela não sobe de novo nem perde a oficial
+    for _ in range(3):  # its carried-over piece neither rises again nor loses the official price
         bag = pricing.reprice(carried(bag))
         assert (bag["unique:Ring"].value_divine_unit, bag["unique:Belt"].value_divine_unit) == used
         assert (bag["unique:Ring"].lots[0].mid, bag["unique:Belt"].lots[0].mid) == (12.0, 5.0)
-    # A carregada da primeira leitura tem o mesmo valor (12) e continua a ser da oficial dela (8).
+    # The first read's carried-over piece has the same value (12) and still comes from its own official quote (8).
     pricing.mode = "community"
     old = pricing.reprice(carried(first))
     assert (old["unique:Ring"].value_divine_unit, old["unique:Ring"].lots[0].ninja) == (12.0, 8.0)
 
 
 def test_value_of_another_candidate_equal_to_an_expired_row_of_the_name_is_kept(tmp_path, clock):
-    """A arte é de Ring ou de Crown e o leitor usa a menor, a da Crown (2,0). O Ring tem uma linha vencida de 2,0 e a
-    que vale é 9,0: o livro achava que o valor era o da vencida e cobrava 9,0."""
+    """The artwork is Ring or Crown, and the reader uses the lower quote, Crown's (2.0). Ring has an expired line at 2.0
+    and a valid one at 9.0. The ledger thought the value came from the expired line and charged 9.0."""
     names = {"unique:a": "Ring", "unique:b": "Ring", "unique:c": "Crown"}
     payload = feed([("unique:a", 2.0, T0 - timedelta(days=8)), ("unique:b", 9.0, T0), ("unique:c", 2.0, T0)])
     book, pricing = books(FeedCatalog(write(tmp_path, [row("divine", 1.0)])), payload, lambda: names)
@@ -252,14 +252,14 @@ def test_value_of_another_candidate_equal_to_an_expired_row_of_the_name_is_kept(
     read = UniquePrices(payload, names, moment=book.catalog.moment).value(piece)
     assert read == 2.0 and book.origin("unique:Ring", read).value == 2.0
     bag = pricing.reprice({"unique:Ring": Stack(1, read)})
-    for _ in range(3):  # a peça dela, carregada, também não é de uma linha que venceu
+    for _ in range(3):  # its carried-over piece did not come from an expired line either
         assert bag["unique:Ring"].value == 2.0
         bag = pricing.reprice(carried(bag))
 
 
 def test_carried_value_of_another_candidate_survives_the_expiry_of_the_nearest_row(tmp_path, clock):
-    """A data gravada é a da linha mais próxima do nome (9,0); ela vencer não faz do valor (2,0) uma cotação vencida,
-    nem quando ele coincide com outra linha do nome, que já estava vencida na leitura."""
+    """The saved date is from the closest line for the name (9.0). Its expiry does not make the value (2.0) an expired
+    quote, even if it matches another line for the name that had already expired at read time."""
     names = {"unique:a": "Ring", "unique:b": "Ring", "unique:c": "Ring"}
     payload = feed([("unique:a", 9.0, T0 - timedelta(days=6)), ("unique:b", 11.0, T0), ("unique:c", 2.0, T0 - timedelta(days=8))])
     _, pricing = books(FeedCatalog(write(tmp_path, [row("divine", 1.0)])), payload, lambda: names)
@@ -269,8 +269,8 @@ def test_carried_value_of_another_candidate_survives_the_expiry_of_the_nearest_r
 
 
 def test_carried_piece_follows_its_row_when_the_snapshot_renews_the_date(tmp_path, clock):
-    """Lida com a linha de um snapshot, o preço se repete no seguinte com outra data, e é essa que vence: sai do mesmo
-    jeito. Com o preço mudado, a peça guarda o antigo (não passa da de agora), até uma linha dele vencer."""
+    """Read with a line from one snapshot, then the same price appears in the next one with a different date, and that
+    one expires: exclude it the same way. If the price changes, keep the old value (no higher than today's) until a line for it expires."""
     names = {"unique:a": "Ring", "unique:b": "Ring"}
     book, pricing = books(FeedCatalog(write(tmp_path, [row("divine", 1.0)])),
                           feed([("unique:a", 2.0, T0), ("unique:b", 4.0, T0)]), lambda: names)
@@ -285,7 +285,7 @@ def test_carried_piece_follows_its_row_when_the_snapshot_renews_the_date(tmp_pat
     swap(("unique:a", 2.0, clock.at), ("unique:b", 4.0, clock.at + timedelta(hours=12)))
     clock.forward(days=7, hours=6)
     assert pricing.reprice(carried(bag))["unique:Ring"].value == 4.0
-    swap(("unique:a", 3.0, clock.at), ("unique:b", 4.0, clock.at))  # preço novo: fica o antigo, como sempre
+    swap(("unique:a", 3.0, clock.at), ("unique:b", 4.0, clock.at))  # new price: keep the old one, as always
     kept = pricing.reprice(carried(bag))
     assert kept["unique:Ring"].value == 2.0
     swap(("unique:a", 2.0, clock.at - timedelta(days=8)), ("unique:b", 4.0, clock.at))
@@ -294,7 +294,7 @@ def test_carried_piece_follows_its_row_when_the_snapshot_renews_the_date(tmp_pat
 
 @pytest.mark.parametrize("mode", ["ninja", "community"])
 def test_carried_piece_never_brings_back_the_price_of_the_row_that_expired(tmp_path, clock, mode):
-    """As duas peças vieram da linha que venceu: vale a menor das que sobraram, e o comunitário parte dela."""
+    """Both pieces came from the expired line. Use the lowest remaining quote, and base the community price on it."""
     names = {"unique:a": "Ring", "unique:b": "Ring", "tablet:x": "Breach", "tablet:y": "Breach"}
     old = T0 - timedelta(days=6)
     payload = feed([("unique:a", 2.0, old), ("unique:b", 4.0, T0), ("tablet:x", 0.5, old), ("tablet:y", 0.75, T0)])
@@ -319,13 +319,13 @@ def test_marked_value_is_an_ordinary_number_everywhere_else(tmp_path, clock):
     assert unit == 0.1 and repr(unit) == "0.1" and json.dumps([unit]) == "[0.1]" and hash(unit) == hash(0.1)
     assert sqlite3.connect(":memory:").execute("SELECT ?, typeof(?)", (unit, unit)).fetchone() == (0.1, "real")
     assert type(unit * 1) is float and copy.deepcopy(bag) == bag
-    assert {type(lot.unit) for lot in lots} == {float}  # a marca não vai para a procedência gravada
+    assert {type(lot.unit) for lot in lots} == {float}  # the mark does not go into saved provenance
     assert json.loads(dump_pairs(bag))["unique:Ring"] == [3, 0.1] and '"u": 0.1' in dump_quotes(bag)
 
 
 def test_the_mark_survives_the_tracker_and_the_covered_read_of_the_engine(eng, monkeypatch):  # noqa: F811
-    """O caminho do motor (`_covered_read`, com o tracker guardando a última leitura): sem a marca, o comunitário de um
-    item sem linha no livro subiria 1,5x a cada leitura com o mouse em cima, e o total do mapa junto."""
+    """Engine path (`_covered_read`, with tracker retaining the last read). Without the mark, the community price of an item
+    without a ledger line would climb 1.5x per read with the mouse over it, taking the map total with it."""
     pricing = Pricing("community")
     pricing.set_quotes({"exchange:chaos": community(50.0, 1.0)}, T0)
     monkeypatch.setattr(quote_age, "now", lambda: T0)
@@ -335,7 +335,7 @@ def test_the_mark_survives_the_tracker_and_the_covered_read_of_the_engine(eng, m
     covered_engine.show(eng, covered_engine.BASE, 0.3)
     covered_engine.show(eng, covered_engine.MOVED, 0.1)
     reads = eng.reads
-    covered_engine.show(eng, covered_engine.TIP, 1.0)  # o tooltip cobre o chaos: a peça vem da última leitura
+    covered_engine.show(eng, covered_engine.TIP, 1.0)  # the tooltip covers the chaos: the piece comes from the last read
     bag = eng.tracker.last_inventory
     assert eng.reads > reads and eng.tracker.last_inventory_fresh and set(bag) == {"chaos", "vaal", "divine"}
     assert (bag["chaos"], bag["vaal"], bag["divine"]) == (Stack(10, 1.5), Stack(3, 1.0), Stack(1, 1.0))

@@ -1,6 +1,6 @@
-"""Cotação vencida no motor (banco, estado, custo, histórico) e na leitura da imagem, que não pode mudar.
+"""Expired quote in the engine (database, state, cost, history) and in image recognition, which must stay the same.
 
-O motor de teste é o de test_league.py (banco, catálogo em disco e cliente do feed de verdade, sem rede)."""
+The test engine is from test_league.py (database, catalog on disk, and real feed client, without networking)."""
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -56,11 +56,11 @@ def test_a_map_played_eight_days_later_without_network(tmp_path, server, clock):
     before = engine.rows("loot_json, quotes_json, loot_divine")
     assert before[0][2] == pytest.approx(10 * CHAOS[ALDUR] + 2)
 
-    clock.at = NOW + EIGHT  # o mesmo motor, sem rede
+    clock.at = NOW + EIGHT  # the same engine, offline
     engine.play(2, {"chaos": 20, "divine": 3}, {"chaos": 50, "divine": 7})
     rows = engine.rows("loot_json, quotes_json, loot_divine")
-    assert rows[0] == before[0]  # o mapa já gravado mantém o valor congelado
-    assert rows[1][2] == 4.0  # só as 4 Divines: os 30 Chaos ficam de fora
+    assert rows[0] == before[0]  # the saved map retains its frozen value
+    assert rows[1][2] == 4.0  # only the 4 Divines: exclude the 30 Chaos
     first, second = (engine._with_quality(engine.payloads.run(run, 0.0, run is engine.tracker.current))
                      for run in engine.tracker.runs)
     assert first["loot_divine"] == pytest.approx(2.7) and first["unpriced_items"] == 0
@@ -78,10 +78,10 @@ def test_a_map_played_eight_days_later_without_network(tmp_path, server, clock):
 
     engine.tracker.close_session(engine.clock)
     engine._persist()
-    reopened = LeagueEngine(tmp_path)  # reabrir, ainda sem rede: igual
+    reopened = LeagueEngine(tmp_path)  # reopen, still offline: unchanged
     assert reopened.catalog.quote("chaos").value is None and reopened.catalog.get("divine").value_divine == 1.0
     assert reopened.rows("loot_json, quotes_json, loot_divine") == rows
-    reopened.download()  # o servidor de mentira responde com a data de NOW: continua vencido
+    reopened.download()  # the fake server responds with NOW's date: still expired
     assert reopened.prices.status()["quotes"]["state"] == "expired"
 
 
@@ -94,7 +94,7 @@ def test_expiring_with_the_engine_open_refreshes_the_screen_and_says_so_once(tmp
 
     def tick():
         wall[0] += price_cycle.AGE_SECONDS
-        cycle.tick(in_map=True)  # vale até dentro do mapa: ninguém troca preço, só conta o que venceu
+        cycle.tick(in_map=True)  # applies even inside the map: nobody changes price, just counts what expired
 
     tick()
     assert (cycle.version, logs) == (0, []) and cycle.status()["quotes"]["state"] == "ok"
@@ -114,15 +114,15 @@ def test_refresh_without_a_league_says_what_is_missing(tmp_path, clock):
     feed_client = SimpleNamespace(fetch=lambda: pytest.fail("sem liga não há o que baixar"), last_status=None)
     cycle = PriceCycle(catalog, SimpleNamespace(), CommunityDesk(store, None, lambda: ""), feed_client, None, None,
                        lambda *_, **__: None)
-    answer = cycle.request()  # antes: "Preços sem mudança desde o último download."
+    answer = cycle.request()  # previously: "Preços sem mudança desde o último download."
     assert answer["status"] == "error" and "liga" in answer["message"]
     assert cycle.status()["quotes"]["state"] == "no_league" and cycle.status()["loaded"] is False
     store.close()
 
 
-# ---- A leitura da imagem não muda com o relógio
+# ---- Image recognition does not change with the clock
 def _flux(tmp_path, levels, when):
-    """Catálogo de verdade, em disco, com uma família de mesma arte (só o preço e o nível mudam)."""
+    """Real on-disk catalog, with a family sharing artwork (only price and level differ)."""
     icons = tmp_path / "icons"
     icons.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -138,7 +138,7 @@ CELLS = {(0, 1), (1, 4), (3, 9), (4, 0)}
 
 def _picture(reader, cells=None):
     img = _inventory(_flux_icon(), {(0, 1): 2, (1, 4): 0, (3, 9): 3, (4, 0): 0})
-    result = reader.read(img, RECT) if cells is None else reader.read_positions(img, RECT, cells)  # o caminho do motor
+    result = reader.read(img, RECT) if cells is None else reader.read_positions(img, RECT, cells)  # the engine path
     return [(i.row, i.col, i.item_id, i.name, i.quantity, repr(i.confidence)) for i in result.items]
 
 
@@ -160,8 +160,8 @@ def test_missing_quote_loses_to_a_quoted_level(tmp_path, clock, with_feed, price
 
 @pytest.mark.parametrize("with_feed", [False, True])
 def test_reading_never_changes_with_the_clock_while_the_engine_is_open(tmp_path, clock, with_feed):
-    """O nível 2 é o mais caro. O valor para somar vence; o que a leitura usa para desempatar foi decidido ao
-    abrir (ou na troca do snapshot) e fica: a mesma imagem dá o mesmo item, com a mesma confiança."""
+    """Level 2 is the most expensive. The value for totals expires. The reader's tie-break value is decided at startup
+    (or on snapshot switch) and stays: the same image returns the same item with the same confidence."""
     local = _flux(tmp_path, {2: 2.67, 3: 0.04}, NOW)
     payload = feed([("exchange:flux-2", 5.0, NOW), ("exchange:flux-3", 0.02, NOW)], ALDUR, NOW) if with_feed else None
     catalog = _catalog(tmp_path, payload)
@@ -169,17 +169,17 @@ def test_reading_never_changes_with_the_clock_while_the_engine_is_open(tmp_path,
     fresh = [_picture(reader) for reader in opened]
     assert {(r, c): item for r, c, item, *_ in fresh[0]} == {
         (0, 1): "flux-2", (1, 4): "flux-3", (3, 9): "flux-3", (4, 0): "flux-3"}
-    for days in (6, 8, 400, -400):  # vencido, muito vencido e relógio para trás
+    for days in (6, 8, 400, -400):  # expired, long expired, and clock moved backward
         clock.at = NOW + timedelta(days=days)
         for reader, before in zip(opened, fresh):
-            reader._cell_cache.clear()  # sem o cache por pixels, a célula é decidida de novo
+            reader._cell_cache.clear()  # without pixel cache, decide the cell again
             assert _picture(reader) == before and _picture(reader, CELLS) == before, days
-    assert catalog.quote("flux-3").value is None  # o valor para somar, esse venceu
+    assert catalog.quote("flux-3").value is None  # the value for totals has expired
 
 
 def test_reading_of_an_engine_opened_with_expired_quotes_is_the_one_it_always_was(tmp_path, clock):
-    """Aberto com tudo vencido, o desempate não tem preço e vale o menor nível, como antes desta regra (mudar isso
-    é decisão à parte, no branch do desempate pelo último valor)."""
+    """When everything has expired at startup, tie-breaking has no price and uses lowest level, as before this rule
+    (changing this is a separate decision in the branch for last-value tie-breaking)."""
     _flux(tmp_path, {2: 2.67, 3: 0.04}, NOW)
     clock.at = NOW + EIGHT
     expired = [("exchange:flux-2", 5.0, NOW), ("exchange:flux-3", 0.02, NOW)]
@@ -189,7 +189,7 @@ def test_reading_of_an_engine_opened_with_expired_quotes_is_the_one_it_always_wa
 
 
 def test_frozen_value_follows_the_swap_and_not_the_clock(tmp_path, clock):
-    """Cada linha: quando o snapshot entrou e o que a leitura passa a usar, do feed ou do catálogo em cache."""
+    """Each row: when the snapshot was applied and what the read starts using, from the feed or cached catalog."""
     local = write(tmp_path, [row("a", 1.5, NOW - timedelta(days=5)), row("b", 2.5, NOW)], ALDUR, NOW)
     catalog = FeedCatalog(local)
     value = lambda: {item.id: item.value_divine for item in catalog.items()}  # noqa: E731
@@ -197,20 +197,20 @@ def test_frozen_value_follows_the_swap_and_not_the_clock(tmp_path, clock):
     payload = feed([("exchange:a", 9.0, NOW - timedelta(days=6)), ("exchange:b", 8.0, NOW)], ALDUR, NOW)
     catalog.apply(payload)
     assert value() == {"a": 9.0, "b": 8.0}
-    clock.at = NOW + timedelta(days=2, hours=1)  # as duas cotações de `a` venceram: nada troca sozinho
+    clock.at = NOW + timedelta(days=2, hours=1)  # both quotes for `a` expired: nothing switches on its own
     assert value() == {"a": 9.0, "b": 8.0} and catalog.quote("a").value is None
-    catalog.apply(payload)  # o mesmo snapshot entra de novo: a vencida sai, vale a do catálogo em cache aberto em dia
+    catalog.apply(payload)  # the same snapshot is reapplied: drop the expired quote, use the cached catalog quote loaded while valid
     assert value() == {"a": 1.5, "b": 8.0}
     catalog.use_league("Forbidden Rites")
     assert value() == {"a": 0.0, "b": 0.0}
-    catalog.use_league(None)  # nenhuma liga: o do catálogo em cache, só para desempatar
+    catalog.use_league(None)  # no league: cached catalog for tie-breaking only
     assert value() == {"a": 1.5, "b": 2.5} and catalog.quote("b").value is None
     assert FeedCatalog(LocalCatalog(tmp_path), None).get("b").value_divine == 2.5
 
 
 @pytest.mark.parametrize(("age", "used"), [(timedelta(days=7), 9.0), (timedelta(days=7, microseconds=1), 1.5)])
 def test_frozen_value_of_the_feed_counts_up_to_exactly_seven_days(tmp_path, clock, age, used):
-    """O limite da leitura é o de sempre: com 7 dias exatos vale a do feed; um instante depois, a do catálogo em cache."""
+    """The reader's limit is unchanged: at exactly 7 days the feed quote applies; an instant later, use the cached catalog."""
     catalog = FeedCatalog(write(tmp_path, [row("a", 1.5, NOW)], ALDUR, NOW))
     catalog.apply(feed([("exchange:a", 9.0, NOW - age)], ALDUR, NOW))
     assert catalog.get("a").value_divine == used
@@ -236,7 +236,7 @@ def _cells(catalog, quotes):
         money_prices = MoneyPrices(quotes)
 
         @staticmethod
-        def currency_value(key):  # como o engine_reading
+        def currency_value(key):  # as in engine_reading
             item = catalog.get(key)
             return item.value_divine if item else None
 
@@ -244,7 +244,7 @@ def _cells(catalog, quotes):
 
 
 def test_money_reader_family_is_decided_at_the_swap_too(tmp_path, clock, monkeypatch):
-    """Gema bruta e Flux no leitor monetário: o membro sem romano sai pelo preço da troca, do feed ou do catálogo."""
+    """Uncut gem and Flux in the monetary reader: the member without a Roman numeral is decided by exchange, feed, or catalog price."""
     quotes = feed([("exchange:uncut-skill-gem-1", 0.78, NOW), ("exchange:uncut-skill-gem-20", 0.0016, NOW)], ALDUR, NOW)
     catalog = FeedCatalog(write(tmp_path, [row("flux-2", 2.67, NOW), row("flux-3", 0.04, NOW)], at=NOW))
     monkeypatch.setattr("truediv.money_variants.read_level", lambda cell: None)
@@ -262,7 +262,7 @@ def test_money_reader_family_is_decided_at_the_swap_too(tmp_path, clock, monkeyp
         clock.at = NOW + timedelta(days=days)
         assert read() == (arts[20].name, arts[3].name), days
     assert cells.money_prices.value(arts[20]) == 0.0 and cells.money_prices.tie(arts[20]) == 0.0016
-    clock.at = NOW + EIGHT  # trocado já vencido: sem preço, vale o menor nível, como antes desta regra
+    clock.at = NOW + EIGHT  # switched after expiry: no price, so use lowest level, as before this rule
     stale, arts = _cells(FeedCatalog(LocalCatalog(tmp_path)), quotes)
     assert resolver(stale, arts)() == (arts[1].name, arts[2].name)
 
@@ -284,16 +284,16 @@ def test_money_reader_keeps_missing_and_zero_distinct_at_the_tie(clock, monkeypa
 
 
 def test_choosing_a_league_forgets_what_was_read_without_it(tmp_path, clock):
-    """A célula sem romano lida antes da escolha voltava do cache por pixels com o membro decidido sem preço
-    nenhum (ou com o de outra liga), e o valor era o dele."""
-    _flux(tmp_path, {2: 2.67, 3: 0.04}, NOW - timedelta(days=30))  # catálogo embutido vencido, como o do PC novo
+    """A cell without Roman numeral read before selection was returned from pixel cache with a member chosen without
+    any price (or with another league's price), and the value came from that member."""
+    _flux(tmp_path, {2: 2.67, 3: 0.04}, NOW - timedelta(days=30))  # expired bundled catalog, like on a new PC
     catalog = FeedCatalog(LocalCatalog(tmp_path), None)
     motor = ReadingMixin()
     motor.reader, motor.unique_reader = InventoryReader(catalog, VisionConfig()), None
     assert {(r, c): i for r, c, i, *_ in _picture(motor.reader, CELLS)}[(1, 4)] == "flux-2"
     catalog.use_league(ALDUR)
     catalog.apply(feed([("exchange:flux-2", 5.0, NOW), ("exchange:flux-3", 0.02, NOW)], ALDUR, NOW))
-    assert {(r, c): i for r, c, i, *_ in _picture(motor.reader, CELLS)}[(1, 4)] == "flux-2"  # do cache: a decisão antiga
+    assert {(r, c): i for r, c, i, *_ in _picture(motor.reader, CELLS)}[(1, 4)] == "flux-2"  # from cache: the old decision
     motor.unique_reader = SimpleNamespace(_money_cache=PixelLRU(4))
     motor.unique_reader._money_cache.put(b"x", "leitura sem liga")
     motor._forget_readings()
@@ -309,7 +309,7 @@ def test_reader_prices_expire_at_the_moment_of_use(clock):
     piece = Piece(Footprint(0, 0, 1, 1), ("Ring", "Amulet"), UNIQUE_MIN + 0.3)
     assert uniques.value(piece) == 1.0 and money.value(tablet) == 0.5 and uniques.by_name == {"Ring": 2.0, "Amulet": 1.0}
     clock.at = NOW + timedelta(days=3)
-    # Na dúvida entre dois nomes vale o mais barato; a cotação dele venceu, e a do mais caro não o substitui.
+    # When two names are uncertain, choose the cheaper one. Its quote expired, and the more expensive one does not replace it.
     assert uniques.value(piece) is None and uniques.by_name == {"Ring": 2.0}
     assert uniques.value(Piece(Footprint(0, 0, 1, 1), ("Ring",), UNIQUE_MIN + 0.3)) == 2.0
     clock.at = NOW + EIGHT
@@ -330,7 +330,7 @@ def test_confidence_marks_what_expired_instead_of_calling_it_firm(tmp_path, cloc
 
 
 def test_reading_time_has_no_hidden_zero_price(tmp_path, clock):
-    """Uma pilha cotada a 0 é preço; uma vencida, não. As duas chegam do leitor com valor 0."""
+    """A stack quoted at 0 has a price; an expired one does not. Both come from the reader with value 0."""
     catalog = FeedCatalog(write(tmp_path, [row("scrap", 0.0, NOW), row("chaos", 0.13, NOW - EIGHT)], at=NOW))
     from truediv.quote_book import QuoteBook
 
@@ -358,12 +358,12 @@ def test_each_kind_of_expiry_refreshes_the_screen_once_and_the_log_speaks_once(t
         return cycle.version, catalog.validity()["state"], cycle.status()["community_expired"]
 
     assert after() == (0, "ok", False)
-    assert after(days=5, hours=1) == (1, "partial", False)  # `b` venceu
-    assert after(days=5, hours=2) == (1, "partial", False)  # nada mudou
-    assert after(days=6, hours=1) == (2, "partial", False)  # só a taxa venceu
-    assert after(wait=1.0, days=7, hours=1) == (2, "expired", False)  # `a` venceu, mas ainda não é hora de conferir
+    assert after(days=5, hours=1) == (1, "partial", False)  # `b` expired
+    assert after(days=5, hours=2) == (1, "partial", False)  # nothing changed
+    assert after(days=6, hours=1) == (2, "partial", False)  # only the rate expired
+    assert after(wait=1.0, days=7, hours=1) == (2, "expired", False)  # `a` expired, but the next check is not due yet
     assert after(days=7, hours=1) == (3, "expired", False) and len(logs) == 1
-    assert after(days=13, hours=1) == (4, "expired", True) and len(logs) == 1  # só o comunitário: 14 dias, e calado
+    assert after(days=13, hours=1) == (4, "expired", True) and len(logs) == 1  # community only: 14 days, and silent
     store.close()
 
 
@@ -376,7 +376,7 @@ def test_only_the_count_of_expired_quotes_changing_is_enough(tmp_path, monkeypat
     cycle = PriceCycle(catalog, SimpleNamespace(), CommunityDesk(store, None, lambda: ALDUR), None, None, None,
                        lambda *_, **__: None)
     versions = []
-    for days in (0, 4, 5, 6):  # ok → parcial → parcial → parcial, com mais uma vencida a cada vez
+    for days in (0, 4, 5, 6):  # ok → partial → partial → partial, with one more expired each time
         clock.at = NOW + timedelta(days=days, hours=1)
         wall[0] += price_cycle.AGE_SECONDS
         cycle.tick(in_map=False)

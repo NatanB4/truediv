@@ -1,14 +1,14 @@
-"""Lucro do mapa contra a sua mediana, para a revelação do overlay (F5).
+"""Map profit versus its median, for the overlay reveal (F5).
 
-Referência: o lucro mediano das suas runs fechadas e lidas, sem as de lucro "?", no mesmo mapa
-(área), na mesma liga e com a mesma estratégia, sem os jackpots (as mesmas regras de
-`stats.jackpots`). Se a run tem nível e há amostra suficiente no mesmo nível,
-compara só com esse nível; senão, com o mapa em qualquer nível.
+Reference: median profit of your closed, read runs, excluding "?" profit, on the same map
+(area), in the same league, and with the same strategy, excluding jackpots (same rules as
+`stats.jackpots`). If the run has a level and the sample at that level is large enough,
+compare at that level only. Otherwise, compare with the map at any level.
 
-Só sai com pelo menos `MIN_RUNS` mapas na amostra: abaixo disso a mediana é
-ruído e a revelação não mostra a linha. Se o lucro do mapa que acabou de ser lido é "?", também não sai: um
-lucro incompleto não se compara com a mediana. `confidence` é o nível dele e `median_confidence`, o da
-mediana ("approx" se algum mapa dela é "~").
+Requires at least `MIN_RUNS` maps in the sample. Below that, the median is
+noise and the reveal omits the line. If the map just read has "?" profit, omit it as well because
+incomplete profit cannot be compared with the median. `confidence` is the map's level and `median_confidence` is the
+median's level ("approx" if any of its maps is "~").
 """
 
 import json
@@ -25,11 +25,11 @@ from truediv.stats import Sample, jackpots, samples
 from truediv.store import RunStore
 
 MIN_RUNS = 5
-RECENT_RUNS = 60  # as mais recentes: o jogador melhora e a mediana acompanha
-MULTIPLE_FROM = 1.5  # a partir daqui o texto vira "2.1× a sua mediana"
-EVEN_SHARE = 0.05  # diferença até 5% da mediana (ou 0,01 div) é "na sua mediana"
+RECENT_RUNS = 60  # Use the most recent runs, so the median can follow the player's improvement.
+MULTIPLE_FROM = 1.5  # At or above this point, text becomes "2.1× your median".
+EVEN_SHARE = 0.05  # A difference up to 5% of the median (or 0.01 div) counts as "at your median".
 EVEN_FLOOR = 0.01
-DISPLAY_ZERO = 5e-7  # até aqui signed() no overlay mostra zero, mesmo com seis casas
+DISPLAY_ZERO = 5e-7  # At or below this point, signed() in the overlay shows zero even with six decimal places.
 
 
 def _records(store: RunStore, run: Run) -> list[dict]:
@@ -63,7 +63,7 @@ def _base_samples(records: list[dict]) -> list[Sample]:
 
 
 def compare(profit: float, reference: float) -> dict:
-    """Tipo de texto: "multiple" (2.1×), "above", "below" ou "even" (na mediana)."""
+    """Text type: "multiple" (2.1×), "above", "below", or "even" (at the median)."""
     delta = profit - reference
     ratio = profit / reference if reference > DISPLAY_ZERO and profit > 0 else None
     if ratio is not None and ratio >= MULTIPLE_FROM:
@@ -76,7 +76,7 @@ def compare(profit: float, reference: float) -> dict:
 
 
 def median_comparison(store: RunStore, run: Run) -> dict | None:
-    """Campo `median` da revelação; None sem amostra suficiente ou com o lucro do mapa "?"."""
+    """Reveal's `median` field. None with insufficient samples or "?" map profit."""
     own = live_level(store.db, run)
     if own is Level.UNKNOWN:
         return None

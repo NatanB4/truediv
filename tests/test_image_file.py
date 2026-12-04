@@ -1,4 +1,4 @@
-"""Imagem por caminho (truediv/image_file.py): os mesmos pixels do cv2.imread, em qualquer pasta, e escrita atômica."""
+"""Image by path (truediv/image_file.py): same pixels as cv2.imread, in any folder, and atomic writing."""
 import ast
 import errno
 import io
@@ -39,7 +39,7 @@ def _saved(image: Image.Image, fmt: str = "PNG", **kw) -> bytes:
 
 
 def _samples() -> dict[str, bytes]:
-    """Todo tipo de arquivo: alfa, paleta (com e sem transparência), 16 bits, perfil de cor, gama, EXIF, outros formatos."""
+    """Every file type: alpha, palettes (with and without transparency), 16 bits, color profiles, gamma, EXIF, other formats."""
     rgba, rgb = Image.fromarray(RGBA, "RGBA"), Image.fromarray(RGBA[:, :, :3], "RGB")
     icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
     gamma = PngImagePlugin.PngInfo()
@@ -51,7 +51,7 @@ def _samples() -> dict[str, bytes]:
                         "p256": rgb.quantize(256), "p16": rgb.quantize(16), "p2": rgb.quantize(2)}.items():
         out[f"{name}.png"] = _saved(image)
         out[f"{name}_gama.png"] = _saved(image, pnginfo=gamma)
-        if name in {"rgba", "rgb", "p256"}:  # o perfil sRGB é de cor: em cinza o PNG fica inválido
+        if name in {"rgba", "rgb", "p256"}:  # sRGB is a color profile: a grayscale PNG with it is invalid
             out[f"{name}_perfil.png"] = _saved(image, icc_profile=icc)
     out["p_trns.png"] = _saved(rgb.quantize(32), transparency=bytes(range(0, 256, 8)))
     out["l_trns.png"] = _saved(rgb.convert("L"), transparency=10)
@@ -69,7 +69,7 @@ def _samples() -> dict[str, bytes]:
 SAMPLES = _samples()
 
 
-# --- os mesmos pixels do cv2.imread ---------------------------------------------------------------------
+# --- the same pixels as cv2.imread -----------------------------------------------------------------------
 @pytest.mark.parametrize("name", sorted(SAMPLES))
 def test_every_kind_of_file_has_the_same_pixels_as_imread(tmp_path, name):
     path = tmp_path / name
@@ -77,13 +77,13 @@ def test_every_kind_of_file_has_the_same_pixels_as_imread(tmp_path, name):
     for flag in FLAGS:
         ours, theirs = read_image(path, flag), cv2.imread(str(path), flag)
         assert theirs is not None and _same(ours, theirs), (name, flag)
-    assert _same(read_image(path), cv2.imread(str(path)))  # o padrão também
+    assert _same(read_image(path), cv2.imread(str(path)))  # the default too
     assert _same(read_image(str(path)), cv2.imread(str(path)))
 
 
 def test_shipped_arts_have_the_same_pixels_as_imread(monkeypatch):
-    """Amostra (1 em 25) da semente e do catálogo versionado; a comparação com todas está no relatório da mudança."""
-    monkeypatch.chdir(ROOT)  # caminho relativo: o imread abre mesmo que a pasta do repositório tenha acento
+    """Sample (1 in 25) of seed and versioned catalog. The comparison with all files is in the change report."""
+    monkeypatch.chdir(ROOT)  # relative path: imread opens it even if the repository folder has accented characters
     arts = sorted(p for folder in ("seed/data/cache/.cache", "data/cache/icons") for p in Path(folder).rglob("*.png"))
     assert len(arts) > 3500
     different = [str(p) for p in arts[::25] for flag in FLAGS if not _same(read_image(p, flag), cv2.imread(str(p), flag))]
@@ -107,10 +107,10 @@ def test_folder_is_none_like_imread(tmp_path):
     assert read_image(tmp_path) is None and cv2.imread(str(tmp_path)) is None
 
 
-# --- qualquer pasta --------------------------------------------------------------------------------------
+# --- any folder -----------------------------------------------------------------------------------------
 @pytest.fixture(params=["absolute", "relative"])
 def place(request, tmp_path, monkeypatch):
-    """Pasta com o nome pedido, pelo caminho absoluto ou pelo relativo à pasta atual."""
+    """Folder with the requested name, by absolute path or relative to the current folder."""
     monkeypatch.chdir(tmp_path)
 
     def make(name: str) -> Path:
@@ -148,7 +148,7 @@ def test_fixed_icon_is_written_in_any_folder(place, folder):
 
 
 def test_no_module_opens_an_image_by_path_with_opencv():
-    """`cv2.imread`/`imwrite` falha calado em pasta com acento: todo acesso por caminho passa pelo image_file."""
+    """`cv2.imread`/`imwrite` fails silently in folders with accented characters. All path access goes through image_file."""
     found = []
     for path in sorted((ROOT / "truediv").rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -158,10 +158,10 @@ def test_no_module_opens_an_image_by_path_with_opencv():
     assert found == []
 
 
-# --- escrita atômica -------------------------------------------------------------------------------------
+# --- atomic writes --------------------------------------------------------------------------------------
 @pytest.fixture
 def synced(monkeypatch):
-    """O que existe na pasta no instante do fsync: o destino ainda não mudou e o temporário já está inteiro."""
+    """Folder contents at fsync: the destination has not changed yet, and the temporary file is already complete."""
     seen, fsync = [], os.fsync
 
     def spy(fd):
@@ -205,7 +205,7 @@ def test_failed_write_keeps_the_old_file_and_leaves_no_rest(tmp_path, monkeypatc
         def broken(partial):
             handle = real(partial)
 
-            def close_and_fail():  # como o CPython: o close libera o arquivo e depois devolve o erro do flush
+            def close_and_fail():  # like CPython: close releases the file before returning the flush error
                 handle.close()
                 full()
             steps = {step: getattr(handle, step) for step in ("write", "flush", "fileno", "close")}
@@ -230,7 +230,7 @@ def test_rest_that_cannot_be_removed_does_not_hide_the_error(tmp_path, monkeypat
 
 @pytest.mark.parametrize("error", [KeyboardInterrupt, SystemExit, MemoryError, ValueError])
 def test_any_interruption_leaves_no_rest(tmp_path, monkeypatch, error):
-    """Não só erro de disco: o motor sendo encerrado no meio também não deixa temporário."""
+    """Beyond disk errors, engine shutdown mid-write also leaves no temporary file."""
     def stop(*_):
         raise error
     monkeypatch.setattr(image_file.os, "replace", stop)
@@ -240,7 +240,7 @@ def test_any_interruption_leaves_no_rest(tmp_path, monkeypatch, error):
 
 
 def test_temporary_is_in_the_same_folder(tmp_path, monkeypatch):
-    """Noutra pasta, o `os.replace` deixa de ser atômico (ou nem funciona, se for outro disco)."""
+    """In another folder, `os.replace` stops being atomic (or fails entirely if on a different disk)."""
     seen, replace = [], os.replace
     monkeypatch.setattr(image_file.os, "replace", lambda a, b: seen.append((Path(a).parent, Path(a).suffix)) or replace(a, b))
     write_atomic(tmp_path / "a.png", PNG)
@@ -249,7 +249,7 @@ def test_temporary_is_in_the_same_folder(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(os.name != "nt", reason="trava de trecho do Windows")
 def test_flush_and_close_that_fail_for_real_leave_no_rest(tmp_path, monkeypatch):
-    """Sem dublê: outro descritor trava o trecho (LockFileEx), e o flush e o close do temporário falham de verdade."""
+    """Without a test double: another descriptor locks the range (LockFileEx), and temp file flush and close really fail."""
     import ctypes
     from ctypes import wintypes
 
@@ -261,7 +261,7 @@ def test_flush_and_close_that_fail_for_real_leave_no_rest(tmp_path, monkeypatch)
 
     def locking(partial):
         handle = real(partial)
-        other = k32.CreateFileW(handle.name, 0xC0000000, 7, None, 3, 0x80, None)  # leitura, escrita e apagar liberados
+        other = k32.CreateFileW(handle.name, 0xC0000000, 7, None, 3, 0x80, None)  # allow read, write, and delete
         held.append(wintypes.HANDLE(other))
         overlapped = (ctypes.c_byte * 32)()
         assert k32.LockFileEx(held[-1], 3, 0, 0x7FFFFFFF, 0, ctypes.byref(overlapped)), ctypes.get_last_error()
@@ -324,13 +324,13 @@ def test_icon_and_list_are_written_atomically(tmp_path, monkeypatch, synced, lib
     _, icon, index, sync = library(tmp_path, monkeypatch)
     sync()
     assert icon.read_bytes() == PNG and json.loads(index.read_text(encoding="utf-8"))
-    assert sorted(synced) == sorted([len(PNG), index.stat().st_size])  # os dois passaram pelo fsync, já inteiros
+    assert sorted(synced) == sorted([len(PNG), index.stat().st_size])  # both passed through fsync already complete
     assert [p for p in tmp_path.rglob("*") if p.suffix == ".tmp"] == []
 
 
 @pytest.mark.parametrize("library", [_gems, _official])
 def test_icon_that_did_not_fit_on_disk_does_not_stay_half_written(tmp_path, monkeypatch, library):
-    """Antes o ícone cortado ficava na pasta, e como o arquivo existia ninguém baixava de novo."""
+    """Previously the truncated icon stayed in the folder, and because the file existed, nobody fetched it again."""
     _, icon, _, sync = library(tmp_path, monkeypatch)
     replace = os.replace
 
@@ -359,7 +359,7 @@ def test_fixed_icon_that_cannot_be_written_is_left_for_the_next_round(tmp_path, 
     monkeypatch.setattr(unique_catalog_fixes, "_NOT_WRITTEN", set())
     monkeypatch.setattr(unique_catalog_fixes, "write_png", full)
     folders = [tmp_path / "fixed", tmp_path / "outra"]
-    for _ in range(3):  # o leitor tenta a cada minuto: um aviso por ícone, não um por minuto
+    for _ in range(3):  # the reader tries every minute: one warning per icon, not per minute
         assert [fixed_icon(source, fix, folder) for folder in folders] == [None, None]
     assert len(caplog.records) == 2 and all(fix.name in r.getMessage() for r in caplog.records)
     monkeypatch.setattr(unique_catalog_fixes, "write_png", write_png)
@@ -367,4 +367,4 @@ def test_fixed_icon_that_cannot_be_written_is_left_for_the_next_round(tmp_path, 
     assert path.exists()
     path.unlink()
     monkeypatch.setattr(unique_catalog_fixes, "write_png", full)
-    assert fixed_icon(source, fix, folders[0]) is None and len(caplog.records) == 3  # voltou a falhar: avisa de novo
+    assert fixed_icon(source, fix, folders[0]) is None and len(caplog.records) == 3  # failed again: warn again

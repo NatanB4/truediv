@@ -1,16 +1,16 @@
-// O que cada mapa dá (F6): pede ao motor a tabela da sessão e do período e guarda a resposta.
-// Mesmo padrão de sessions.js: o Dashboard repassa as mensagens por `onMessage`.
+// What each map drops (F6): ask the engine for the session and period table and retain the response.
+// Same pattern as sessions.js: Dashboard forwards messages via `onMessage`.
 import { computed, ref } from 'vue';
 import { outsideTexts } from './mapDropsOutside.js';
 
 export const COMMAND = 'map_drops';
-// Igual a MIN_APPEARANCES do motor (truediv/map_drops.py).
+// Same as the engine's MIN_APPEARANCES (truediv/map_drops.py).
 export const MIN_APPEARANCES = 3;
 
 export function useMapDrops(api) {
   const data = ref(null);
   const wanted = ref(null);
-  // A tabela e os textos dos mapas de fora dela saem da mesma resposta, e só da que foi pedida por último.
+  // The table and the text about excluded maps come from the same response, and only from the latest request.
   const answer = computed(() => (data.value && data.value.key === wanted.value ? data.value : null));
   const maps = computed(() => answer.value?.maps ?? null);
   const outside = computed(() => (maps.value ? outsideTexts(answer.value) : null));
@@ -21,8 +21,8 @@ export function useMapDrops(api) {
     return { session, range, league };
   });
 
-  // `keep`: atualização do mesmo pedido (um mapa fechou); a tabela atual fica até a resposta.
-  // `league`: a liga dos mapas (W7); sem ela, a tabela é a da liga em uso. Drops de ligas diferentes não se somam.
+  // `keep`: refresh of the same request (a map closed); keep the current table until the response.
+  // `league`: the maps' league (W7); if omitted, the table is for the league in use. Drops from different leagues are never combined.
   function request(session, range, { keep = false, league = null } = {}) {
     if (session === null || session === undefined) return;
     if (!keep) data.value = null;

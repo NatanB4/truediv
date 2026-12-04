@@ -44,18 +44,18 @@ def test_repoe_importer_only_adds_names_the_catalog_does_not_have():
 
 def test_feed_merges_extras_without_overriding_poe_ninja_and_drops_stale_repoe(tmp_path):
     market = Market()
-    ninja_name = market.active  # o único que o poe.ninja de teste cota
+    ninja_name = market.active  # the only unique the test poe.ninja quotes
     stale = validate(_extra(id="unique:Old Copy", name=ninja_name, source="repoe"))
     (tmp_path / "catalog.json").write_text(json.dumps({"schema_version": 1, "items": {stale["id"]: stale}}),
-                                           encoding="utf-8")  # cópia antiga do RePoE
+                                           encoding="utf-8")  # old RePoE copy
     extras = [validate(_extra(price_divine=3)),
               validate(_extra(id=f"unique:{ninja_name}", name=ninja_name, source="repoe"))]
     refresh(market, "auto", tmp_path, extras)
     catalog = json.loads((tmp_path / "catalog.json").read_text(encoding="utf-8"))["items"]
     prices = json.loads((tmp_path / "prices.json").read_text(encoding="utf-8"))["quotes"]
     assert catalog["unique:Patua"]["width"] == 1
-    assert "unique:Old Copy" not in catalog  # o poe.ninja passou a ter esse nome: a cópia sai
-    assert catalog[f"unique:{ninja_name}"].get("source") != "repoe"  # e a entrada dele vence
+    assert "unique:Old Copy" not in catalog  # poe.ninja now has this name: remove the copy
+    assert catalog[f"unique:{ninja_name}"].get("source") != "repoe"  # and its entry wins
     manual = [q for q in prices.values() if q["item_id"] == "unique:Patua"]
     assert manual and manual[0]["value_divine"] == 3.0 and manual[0]["source"] == "manual"
 
@@ -73,7 +73,7 @@ def test_client_accepts_extra_entries_with_declared_size(tmp_path, monkeypatch):
     catalog.items = parse_catalog(payload)
     catalog.fetch_icon(catalog.items["unique:Patua"])
     item = catalog.items["unique:Patua"]
-    assert (item.width, item.height) == (1, 1)  # 212 px não vira 4x4: o tamanho declarado vale
+    assert (item.width, item.height) == (1, 1)  # 212 px does not become 4x4: the declared size wins
     assert catalog.measure_cached_icons() == 0
 
 

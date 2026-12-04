@@ -4,17 +4,17 @@ import { t } from '../i18n/index.js';
 import { computed } from 'vue';
 import { ArrowDownCircleIcon, ExclamationCircleIcon, MinusCircleIcon } from '@heroicons/vue/16/solid';
 
-// O leitor de tela ouve só o rótulo (o selo fica dentro do botão da linha); a frase vai no title.
-// Selo do custo do mapa (Sprint 6): o que a estratégia previa contra o que sumiu do
-// inventário antes de entrar. Só informa; o custo se edita no painel do mapa.
+// The screen reader reads only the label (the badge is inside the row button). The sentence goes in the title.
+// Map cost badge (Sprint 6): what the strategy expected versus what disappeared from the
+// inventory before entering. Informational only. Cost is edited in the map panel.
 const props = defineProps({
   check: { type: String, default: null },
-  // Com texto: "Sumiu do inventário" ao lado do ícone (painel do custo); sem: só o ícone (tabela).
-  // Sumir não prova gasto (o item pode ter ido para o baú): o selo diz só o que foi visto.
+  // With text: "Disappeared from inventory" next to the icon (cost panel). Without text: just the icon (table).
+  // Disappearance does not prove spending (the item may have gone into the stash). The badge only reports what was seen.
   labeled: Boolean,
 });
 const BADGES = {
-  // Ícone neutro: sumir não é confirmação de gasto (verde e ✓ ficam para confirmação de verdade).
+  // Neutral icon: disappearance does not confirm spending (green and ✓ are reserved for actual confirmation).
   confirmed: {
     icon: ArrowDownCircleIcon,
     color: 'text-slate-300',

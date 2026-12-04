@@ -1,6 +1,6 @@
 # How TrueDiv was built
 
-[Português](como-foi-feito.md)
+English | [Português](como-foi-feito.md) | [日本語](how-it-was-built.ja.md)
 
 TrueDiv was *vibe coded*. AI agents wrote the code. I play Path of Exile 2
 and defined the product, the capture rules, and what could ship.

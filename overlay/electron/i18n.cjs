@@ -1,6 +1,8 @@
 ﻿const { LANGUAGES, resolveLanguage, translate } = require('../src/i18n/core.js');
 
-let language = 'pt-BR';
+const { DEFAULT_LANGUAGE, LEGACY_LANGUAGE } = require('../src/i18n/languages.js');
+
+let language = LEGACY_LANGUAGE;
 
 function setLanguage(value) {
   if (LANGUAGES.includes(value)) language = value;
@@ -16,4 +18,4 @@ function t(key, params) {
   return translate(language, key, params, logMissing);
 }
 
-module.exports = { LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t };
+module.exports = { DEFAULT_LANGUAGE, LEGACY_LANGUAGE, LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t };

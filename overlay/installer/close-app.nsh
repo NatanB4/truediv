@@ -1,36 +1,36 @@
-﻿; Encerra o TrueDiv e o motor desta instalação antes de mexer nos arquivos, e confere se a pasta é do programa.
-; Incluído por installer.nsh; as funções valem no instalador e, com o prefixo `un.`, no desinstalador.
+﻿; Close this installation's TrueDiv app and engine before touching files, and verify the program folder.
+; Included by installer.nsh. The same functions run in the uninstaller with the `un.` prefix.
 ;
-; O jeito padrão do electron-builder depende do PowerShell, encerra à força logo de cara e, sem o PowerShell (política da
-; empresa), só vê o TrueDiv.exe: o truediv-engine.exe ficava preso na pasta. Aqui é a API do Windows, pelo caminho completo
-; de cada exe (outra instalação ou uma cópia de teste aberta não é tocada): primeiro o pedido para fechar, para o motor
-; gravar o mapa em andamento, e só depois do prazo o encerramento.
+; The electron-builder default uses PowerShell and force-closes immediately. If company policy blocks PowerShell,
+; it sees only TrueDiv.exe and leaves truediv-engine.exe in the folder. The Windows API checks each executable's full path,
+; leaving other installations and test copies alone. Request a graceful exit first so the engine can save the current map,
+; then force termination once the timeout expires.
 
 !include LogicLib.nsh
 !include "${__FILEDIR__}\paths.nsh"
 !include "${__FILEDIR__}\folder.nsh"
 
-!define TD_CLOSE_MS 15000 ; para o app e o motor saírem sozinhos; o app espera até 8 s o motor gravar (ENGINE_QUIT_MS, main.cjs)
-!define TD_KILL_MS 5000 ; para o encerrado sumir da lista (num PC ocupado, demora)
-!define TD_EXIT_ADMIN 3 ; precisa de administrador
-!define TD_EXIT_FOLDER 4 ; a pasta é a dos dados do jogador
-!define TD_EXIT_RUNNING 5 ; o app não pôde ser encerrado
-!define TD_EXIT_CONTENT 6 ; a pasta que seria apagada tem o que o instalador não pôs
+!define TD_CLOSE_MS 15000 ; Allow the app and engine to exit on their own. The app gives the engine up to 8 s to save (ENGINE_QUIT_MS in main.cjs).
+!define TD_KILL_MS 5000 ; Allow terminated processes to disappear from the list, which can take longer on a busy PC.
+!define TD_EXIT_ADMIN 3 ; Administrator privileges required
+!define TD_EXIT_FOLDER 4 ; The folder holds player data
+!define TD_EXIT_RUNNING 5 ; The app could not be closed
+!define TD_EXIT_CONTENT 6 ; The folder slated for deletion contains files the installer did not place there
 
 !macro TRUEDIV_FUNCTIONS UN
 
-; $R0: caminho completo do exe. $R1: 0 só conta, 1 pede para fechar, 2 encerra. Devolve em $R2 quantos continuam no ar.
+; $R0 is the full executable path. $R1 selects count only (0), request close (1), or terminate (2). $R2 returns the count still running.
 Function ${UN}truedivSweep
-  Push $0 ; foto dos processos
+  Push $0 ; Process snapshot
   Push $1 ; PROCESSENTRY32W
-  Push $2 ; há mais?
+  Push $2 ; More processes?
   Push $3 ; pid
-  Push $4 ; nome do exe
-  Push $5 ; processo aberto
-  Push $6 ; caminho do exe dele
+  Push $4 ; Executable name
+  Push $5 ; Open process handle
+  Push $6 ; Process executable path
   Push $7
   Push $8
-  Push $9 ; janela
+  Push $9 ; Window
 
   StrCpy $R2 0
   System::Call 'kernel32::CreateToolhelp32Snapshot(i 2, i 0) p .r0'
@@ -43,7 +43,7 @@ Function ${UN}truedivSweep
     StrLen $7 $4
     StrCpy $8 $R0 "" -$7
     ${If} $8 == $4
-      ; encerrar (0x1) + consultar (0x1000) + esperar (0x100000); sem direito de encerrar, só consultar e esperar
+      ; Terminate (0x1), query (0x1000), and wait (0x100000). Without terminate permission, only query and wait.
       System::Call 'kernel32::OpenProcess(i 0x101001, i 0, i r3) p .r5'
       ${If} $5 = 0
         System::Call 'kernel32::OpenProcess(i 0x101000, i 0, i r3) p .r5'
@@ -51,7 +51,7 @@ Function ${UN}truedivSweep
       ${If} $5 <> 0
         StrCpy $7 ${NSIS_MAX_STRLEN}
         System::Call 'kernel32::QueryFullProcessImageNameW(p r5, i 0, w .r6, *i r7 r7) i .r8'
-        ; o mesmo arquivo, qualquer que seja o jeito de escrever o caminho (curto, com .., UNC, junção)
+        ; Match file identity regardless of path spelling (short name, .., UNC, or junction).
         Push $6
         Call ${UN}truedivKey
         Pop $7
@@ -75,7 +75,7 @@ Function ${UN}truedivSweep
             System::Call 'kernel32::TerminateProcess(p r5, i 1)'
             System::Call 'kernel32::WaitForSingleObject(p r5, i 3000)'
           ${EndIf}
-          ; 258 (WAIT_TIMEOUT): ainda vivo
+          ; 258 (WAIT_TIMEOUT) means the process is still running.
           System::Call 'kernel32::WaitForSingleObject(p r5, i 0) i .r8'
           ${If} $8 = 258
             IntOp $R2 $R2 + 1
@@ -101,7 +101,7 @@ Function ${UN}truedivSweep
   Pop $0
 FunctionEnd
 
-; $R1 como acima, no app e no motor. Devolve em $R2 a soma.
+; Apply $R1 as above to the app and engine. Return the combined count in $R2.
 Function ${UN}truedivSweepAll
   Push $0
   StrCpy $R0 "$INSTDIR\${PRODUCT_FILENAME}.exe"
@@ -113,7 +113,7 @@ Function ${UN}truedivSweepAll
   Pop $0
 FunctionEnd
 
-; Espera até $R3 ms por todos saírem. Devolve em $R2 quantos ficaram.
+; Wait up to $R3 ms for all processes to exit. Return the count still running in $R2.
 Function ${UN}truedivWait
   Push $0
   Push $1
@@ -133,7 +133,7 @@ Function ${UN}truedivWait
   Pop $0
 FunctionEnd
 
-; Fecha o app e o motor. Devolve em $R2 quantos não puderam ser fechados.
+; Close the app and engine. Return the count that could not be closed in $R2.
 Function ${UN}truedivClose
   Push $R1
   Push $R3
@@ -144,7 +144,7 @@ Function ${UN}truedivClose
     Call ${UN}truedivWait
   ${EndIf}
   ${If} $R2 > 0
-    ; não saiu: encerra os dois. O motor do app de verdade morre junto com ele (o Node põe o filho num job do Windows).
+    ; Terminate both if still running. The real app's engine exits with it because Node puts the child in a Windows job.
     StrCpy $R1 2
     Call ${UN}truedivSweepAll
     ${If} $R2 > 0
@@ -172,7 +172,7 @@ FunctionEnd
   !define TD_UN ""
   !define TD_FOLDER_TEXT "Escolha outra pasta para o programa. Nada foi alterado."
 
-  ; Na escolha da pasta, o botão de instalar fica desligado na pasta dos dados.
+  ; Disable the Install button when the data folder is selected.
   Function .onVerifyInstDir
     Push $R2
     Call truedivDataFolder
@@ -184,10 +184,10 @@ FunctionEnd
   FunctionEnd
 !endif
 
-; A pasta que vai ser apagada ou gravada ($INSTDIR) é a dos dados? E, no desinstalador, tem o que o instalador não pôs? Sai com o
-; código próprio, sem mexer em nada.
+; Check whether $INSTDIR is the data folder and, on uninstall, whether it contains anything the installer did not place there.
+; On failure, exit with the corresponding code before making changes.
 !macro truedivCheckFolder
-  ; opção escondida do electron-builder que apaga a pasta dos dados inteira (o desinstalador a procura de um jeito, o instalador de outro)
+  ; Hidden electron-builder option that deletes the entire data folder. The installer and uninstaller look for it differently.
   ClearErrors
   ${GetParameters} $R0
   ${GetOptions} $R0 "--delete-app-data" $R1
@@ -210,7 +210,7 @@ FunctionEnd
   !endif
 !macroend
 
-; ITEM: o que está na pasta FOLDER e não é do programa ("" se nada).
+; ITEM is the first entry in FOLDER that does not belong to the program, or "" if there is none.
 !macro truedivRefuse ITEM FOLDER
   ${If} "${ITEM}" != ""
     MessageBox MB_OK|MB_ICONSTOP "A pasta ${FOLDER} tem o que o instalador do TrueDiv não pôs ali: ${ITEM}$\r$\n$\r$\nContinuar apagaria isso. Nada foi alterado: guarde em outro lugar e tente de novo." /SD IDOK
@@ -219,7 +219,7 @@ FunctionEnd
   ${EndIf}
 !macroend
 
-; Antes de qualquer arquivo ser tocado: pasta conferida, app e motor fechados. Nunca espera uma resposta no modo silencioso.
+; Verify the folder and close the app and engine before touching any files. Silent mode never waits for a response.
 !macro truedivPrepare
   !insertmacro truedivCheckFolder
   StrCpy $R1 0

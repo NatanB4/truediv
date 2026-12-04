@@ -1,5 +1,5 @@
-"""Entrada do motor empacotado (tools/packaging/engine_entry.py): "Reparar dados" com o app aberto (M2 da recuperação), o aviso
-da primeira abertura (D12) e dois motores ao mesmo tempo."""
+"""Packaged engine entry point (tools/packaging/engine_entry.py): "Reparar dados" while the app is open (recovery M2),
+the first-start notice (D12), and two engines at once."""
 
 import json
 import sys
@@ -15,7 +15,7 @@ ENGINE = ("engine", "Client.txt", "--json")
 
 @pytest.fixture
 def entry(tmp_path, monkeypatch, capsys):
-    """O `engine_entry` numa pasta de dados e com uma semente de teste; `run(modo)` devolve o código e as mensagens."""
+    """`engine_entry` with a test data folder and seed. `run(modo)` returns the exit code and messages."""
     seed = _seed(tmp_path)
     seed_sync.write_manifest(seed, seed.parent / seed_sync.MANIFEST_NAME)
     for name, value in (("SEED", seed), ("MANIFEST", seed.parent / seed_sync.MANIFEST_NAME), ("DATA", tmp_path / "data"),
@@ -40,7 +40,7 @@ def types(lines):
     return [line["type"] for line in lines]
 
 
-# M2 da recuperação
+# Recovery M2
 def test_repair_mode_prints_the_summary_and_holds_the_lock(entry):
     code, lines = entry.run("repair")
     assert code == 0 and lines[-1]["type"] == "seed_repair" and lines[-1]["copied"] == 3
@@ -49,7 +49,7 @@ def test_repair_mode_prints_the_summary_and_holds_the_lock(entry):
 
 @pytest.mark.parametrize("mode", [("repair",), ENGINE])
 def test_lock_is_held_while_every_file_is_copied(entry, mode):
-    """Soltar a trava antes deixaria o motor abrir e ler um arquivo pela metade."""
+    """Releasing the lock earlier would let the engine open and read a partial file."""
     held, real = [], seed_sync.atomic_copy
     entry.patch(seed_sync, "atomic_copy", lambda *args, **kw: held.append(list(entry.locks)) or real(*args, **kw))
     entry.run(*mode)
@@ -59,7 +59,7 @@ def test_lock_is_held_while_every_file_is_copied(entry, mode):
 
 @pytest.mark.parametrize("mode", ["repair", "--repair"])
 def test_repair_with_the_app_open_refuses_and_touches_nothing(entry, mode):
-    """Antes, recopiava por baixo os arquivos que o motor estava lendo."""
+    """Previously it recopied files underneath the engine while it was reading them."""
     entry.run("repair")
     broken = entry.data / "cache" / "icons" / "a.png"
     broken.write_bytes(b"corrompido")
@@ -83,7 +83,7 @@ def test_repair_releases_the_lock_even_when_it_breaks(entry):
     assert entry.locks == ["hold", "release"]
 
 
-# D12: a primeira abertura diz que está preparando os dados
+# D12: first startup says it is preparing data
 def test_first_opening_says_it_is_preparing_before_it_copies(entry):
     seen, real = [], seed_sync.atomic_copy
     entry.patch(seed_sync, "atomic_copy", lambda *args, **kw: seen.append(list(entry.said)) or real(*args, **kw))
@@ -98,9 +98,9 @@ def test_first_opening_says_it_is_preparing_before_it_copies(entry):
     assert lines[1] == {
         "type": "log", "code": "engine.seed.first_time", "params": {"files": 3},
         "message": text
-    }  # a tela de hoje já mostra o `log`
+    }  # today's UI already shows the `log`
     assert lines[2] == {"type": "preparing", "done": True, "files": 3, "failed": 0}
-    assert seen == [["preparing", "log"]] * 3  # antes da cópia, não depois
+    assert seen == [["preparing", "log"]] * 3  # before copying, rather than afterward
 
 
 def test_opening_with_everything_in_place_says_nothing(entry):
@@ -156,7 +156,7 @@ def test_seed_that_did_not_copy_is_told_by_the_engine_with_the_right_reason(entr
     assert code == 0 and lines[2] == {"type": "preparing", "done": True, "files": 3, "failed": 3}
     text = ("Disco cheio: os dados do TrueDiv não foram preparados por inteiro. Libere espaço no disco e abra de novo."
             if full else "3 arquivos do TrueDiv não foram preparados: alguns itens podem não ser reconhecidos. Abra de novo.")
-    assert dev_seed.complete(entry.data / "cache", print) == [(text, True)]  # o motor diz depois do "Lendo ..."
+    assert dev_seed.complete(entry.data / "cache", print) == [(text, True)]  # the engine says it after "Lendo ..."
 
 
 def test_folder_that_cannot_be_listed_does_not_stop_the_opening(entry):
@@ -168,11 +168,11 @@ def test_folder_that_cannot_be_listed_does_not_stop_the_opening(entry):
     assert code == 0 and types(lines) == ["motor subiu"] and (entry.data / "cache" / "catalog.json").exists()
 
 
-# Dois motores
+# Two engines
 def test_second_engine_does_not_touch_the_files_the_first_one_is_reading(entry):
     entry.patch(engine_entry.engine_lock, "hold", lambda: None)
     code, lines = entry.run(*ENGINE)
-    assert types(lines) == ["motor subiu"]  # o `main` do motor é que diz que já há outro
+    assert types(lines) == ["motor subiu"]  # the engine's `main` reports that another is already running
     assert not entry.data.exists()
 
 

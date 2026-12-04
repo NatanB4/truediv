@@ -1,7 +1,7 @@
-// Regras dos sons do Breu, puras: testes em tools/mascot_sound_test.mjs.
-// O tocador fica em mascot-sound.js.
+// Pure rules for Breu's sounds: tests in tools/mascot_sound_test.mjs.
+// The player is in mascot-sound.js.
 
-// Grupos de variações (um arquivo sorteado por vez, sem repetir o último do grupo).
+// Variation groups (draw one file at a time without repeating the group's last file).
 export const SOUND_GROUPS = {
   meow: ['meow-1', 'meow-2', 'meow-3'],
   mrrp: ['mrrp-1', 'mrrp-2'],
@@ -10,7 +10,7 @@ export const SOUND_GROUPS = {
   happy: ['meow-happy-1', 'meow-happy-2', 'meow-happy-3'],
   tip: ['tip'],
 };
-// Som de cada fala (várias entradas e falas caladas são mudas).
+// Sound for each line (multiple entries and quiet lines are silent).
 const TIP_SOUNDS = {
   'loot-base': 'tip',
   'inventory-unread': 'alert',
@@ -20,7 +20,7 @@ const TIP_SOUNDS = {
   loss: 'sad',
   'new-session': 'mrrp',
 };
-// Vozes (miados) ainda em escolha pelo usuário: ficam mudas até as gravações finais chegarem.
+// The user is still selecting voices (meows): they stay silent until the final recordings arrive.
 export const VOICE_GROUPS = new Set(['meow', 'mrrp', 'alert', 'sad', 'happy']);
 export const VOICE_READY = false;
 export const SAME_GROUP_GAP_MS = 10_000;
@@ -36,17 +36,17 @@ export function pickVariant(group, last, random = Math.random) {
 }
 
 /**
- * Pode tocar o grupo agora?
- * @param ctx     { enabled (Sons do Breu), mascot (Breu à vista), location, windowHidden, dashboard, now }
- * @param lastAt  { grupo: ms } da última vez de cada grupo.
+ * Can this group play now?
+ * @param ctx     { enabled (Breu sounds), mascot (Breu visible), location, windowHidden, dashboard, now }
+ * @param lastAt  { group: ms } for the last playback of each group.
  */
 export function canPlay(group, ctx, lastAt = {}) {
   const { enabled = true, mascot = true, location = 'hideout', windowHidden = false, dashboard = false, now = Date.now() } = ctx;
   if (!group || !SOUND_GROUPS[group] || !enabled || !mascot) return false;
   if (VOICE_GROUPS.has(group) && !VOICE_READY) return false;
-  // Nunca durante o mapa (só no Hideout ou na revelação).
+  // Never during a map (only in Hideout or during the reveal).
   if (location === 'map') return false;
-  // A dashboard escondida não toca; o overlay toca, porque fica sobre o jogo.
+  // A hidden dashboard does not play sounds; the overlay does because it stays over the game.
   if (dashboard && windowHidden) return false;
   return lastAt[group] == null || now - lastAt[group] >= SAME_GROUP_GAP_MS;
 }

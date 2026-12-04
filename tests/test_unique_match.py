@@ -13,7 +13,7 @@ CAL = replace(Calibration.load(), socket_votes=18, mask_rune_sockets=False)
 
 
 def _icon(seed, w=2, h=1):
-    """Ícone RGBA de w x h células (47 px por célula), com desenho aleatório e borda transparente."""
+    """RGBA icon of w x h cells (47 px per cell), with a random pattern and transparent border."""
     rng = np.random.default_rng(seed)
     rgb = cv2.GaussianBlur(rng.integers(0, 255, (h * 47, w * 47, 3), dtype=np.uint8), (5, 5), 0)
     alpha = np.zeros((h * 47, w * 47), np.uint8)
@@ -22,7 +22,7 @@ def _icon(seed, w=2, h=1):
 
 
 def _grid_with(icon, f, cal=CAL):
-    """Grade 12x5 com o ícone desenhado como o jogo: esticado pela escala, centralizado."""
+    """12x5 grid with the icon drawn as in the game: scaled and centered."""
     grid = np.full((262, 630, 3), (45, 16, 10), np.uint8)
     cw, ch = 630 / 12, 262 / 5
     s = cal.pixels_per_cell * cal.scale((f.width, f.height))
@@ -50,7 +50,7 @@ def test_the_right_art_scores_high_and_another_art_low(tmp_path):
     matcher = _matcher(tmp_path, [right, other])
     region = matcher.region(_grid_with(right, f), f)
     right_ncc, other_ncc = matcher.ncc(region, 0), matcher.ncc(region, 1)
-    assert right_ncc > 0.75 and other_ncc < 0.3  # meia resolução borra o ruído do ícone sintético
+    assert right_ncc > 0.75 and other_ncc < 0.3  # half resolution blurs synthetic icon noise
 
 
 def test_missing_icon_cannot_be_compared(tmp_path):
@@ -83,7 +83,7 @@ def test_head_round_trip_and_similarity_shape(tmp_path):
 
 
 def test_small_items_have_no_socket_mask(tmp_path):
-    """Anel redondo não pode ser apagado como se fosse socket (Stone of Lazhwar)."""
+    """A round ring must not be erased as if it were a socket (Stone of Lazhwar)."""
     matcher = ArtMatcher([None], np.array([(1, 1)]), replace(CAL, socket_votes=10, mask_rune_sockets=True))
     grid = np.full((262, 630, 3), (45, 16, 10), np.uint8)
     cv2.circle(grid, (26, 26), 14, (20, 20, 20), -1)
@@ -94,8 +94,8 @@ def test_small_items_have_no_socket_mask(tmp_path):
 
 @pytest.mark.parametrize("data", ["seed/data", "data"])
 def test_every_art_of_the_shipped_head_has_a_readable_icon(data):
-    """Se faltar ícone de alguma arte da cabeça, o NCC dela vira −1 e o único some. Vale para a semente versionada
-    (o que um clone e o instalador levam) e para os dados em uso nesta máquina."""
+    """If an icon for artwork in the head is missing, its NCC becomes −1 and the unique disappears. This applies to
+    the versioned seed (as shipped in a clone and installer) and data in use on this machine."""
     from truediv.unique_head import HEAD_FILE
 
     root = Path(__file__).resolve().parents[1] / data
@@ -123,24 +123,24 @@ def test_text_mask_finds_a_line_of_light_text_on_a_dark_box():
     cv2.rectangle(grid, (100, 90), (260, 106), (16, 14, 12), -1)
     cv2.putText(grid, "Quality: +20%", (104, 102), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (205, 205, 200), 1, cv2.LINE_AA)
     mask = text_mask(grid)
-    assert mask[96:101, 110:140].all()  # o miolo da palavra "Quality:" sai do NCC ("+20%" é curta demais)
-    assert not mask[150:].any() and not mask[:, 300:].any()  # e nada além dela
+    assert mask[96:101, 110:140].all()  # the middle of "Quality:" is excluded from NCC ("+20%" is too short)
+    assert not mask[150:].any() and not mask[:, 300:].any()  # and nothing else
 
 
 def test_text_mask_ignores_stack_numbers_borders_and_socket_rims():
     from truediv.unique_match import text_mask
 
     grid = _dark_grid()
-    cv2.putText(grid, "10", (60, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (230, 230, 230), 1, cv2.LINE_AA)  # pilha
-    cv2.line(grid, (200, 60), (300, 60), (60, 90, 220), 2)  # borda de célula selecionada
-    for cx in (420, 470):  # aros de dois sockets lado a lado
+    cv2.putText(grid, "10", (60, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (230, 230, 230), 1, cv2.LINE_AA)  # stack count
+    cv2.line(grid, (200, 60), (300, 60), (60, 90, 220), 2)  # selected cell border
+    for cx in (420, 470):  # rings of two sockets side by side
         cv2.circle(grid, (cx, 150), 18, (10, 10, 10), -1)
         cv2.circle(grid, (cx, 150), 18, (200, 200, 200), 2, cv2.LINE_AA)
     assert not text_mask(grid).any()
 
 
 def _reference_ncc(matcher, region, k):
-    """O NCC mascarado como era antes do cache de pesos (máscara e molde refeitos a cada chamada)."""
+    """Masked NCC as before weight caching (mask and template rebuilt for every call)."""
     from numpy.lib.stride_tricks import sliding_window_view
 
     t, alpha = matcher._template(k)
@@ -165,14 +165,14 @@ def test_cached_ncc_weights_give_the_same_score_with_and_without_blocked_pixels(
     matcher = _matcher(tmp_path, [right, other])
     region = matcher.region(_grid_with(right, f), f)
     assert not region.blocked.any()
-    for _ in range(2):  # a 2ª vez sai do cache de pesos sem nada bloqueado
+    for _ in range(2):  # second call comes from weight cache with nothing blocked
         assert [matcher.ncc(region, k) for k in (0, 1)] == [_reference_ncc(matcher, region, k) for k in (0, 1)]
     assert set(matcher._unblocked) == {0, 1}
     blocked = region.blocked.copy()
-    blocked[:, : blocked.shape[1] // 3] = True  # um terço tapado: pesos da máscara desta janela, sem cache
+    blocked[:, : blocked.shape[1] // 3] = True  # one-third covered: mask weights for this window, no cache
     covered = type(region)(region.pixels, blocked)
     assert matcher.ncc(covered, 0) == _reference_ncc(matcher, covered, 0) != matcher.ncc(region, 0)
-    assert matcher.ncc(covered, 1) == _reference_ncc(matcher, covered, 1)  # 2ª arte: janela livre do cache da região
+    assert matcher.ncc(covered, 1) == _reference_ncc(matcher, covered, 1)  # second artwork: clear window from region cache
     assert len(covered.free) == 1 and set(matcher._alpha3) == {0, 1}
-    blocked[:] = True  # tudo tapado: máscara pequena demais
+    blocked[:] = True  # completely covered: mask too small
     assert matcher.ncc(type(region)(region.pixels, blocked), 0) == -1.0

@@ -80,7 +80,7 @@ def test_run_freezes_active_cost_and_records_consumption_as_suggestion():
     cost = price_profile(validate_profile(PROFILE, catalog), catalog)
     tracker = RunTracker(lambda: cost)
     tracker.snapshot({"ancient-crisis-fragment": Stack(5, 0.8), "exalted": Stack(20, 0.002)})
-    tracker.snapshot({"ancient-crisis-fragment": Stack(3, 0.8), "exalted": Stack(20, 0.002)})  # usou 2 no monólito
+    tracker.snapshot({"ancient-crisis-fragment": Stack(3, 0.8), "exalted": Stack(20, 0.002)})  # used 2 at the monolith
     go(tracker, "MapIceCave", 7, 0, 2)
     run = tracker.current
     assert run.cost is cost
@@ -127,11 +127,11 @@ def test_old_database_gets_new_columns(tmp_path):
     assert record["cost"] is None and record["consumed"] == {}
 
 
-# F15: mapa antigo, fora dos 500 mais recentes (o `history` da tela tem teto; a busca do custo, não)
+# F15: old map outside the latest 500 (the screen's `history` has a limit; the cost lookup has none)
 def _desk_with_old_map(tmp_path, newer):
-    """Um mapa antigo e `newer` mapas mais novos, todos fora do tracker (outra sessão)."""
+    """An old map and `newer` newer maps, all outside the tracker (another session)."""
     store = RunStore(tmp_path / "runs.db")
-    store.db.execute("PRAGMA synchronous = OFF")  # muitos mapas: banco de teste, sem esperar o disco
+    store.db.execute("PRAGMA synchronous = OFF")  # many maps: test database, with no waiting for disk
     desk = CostDesk(store, FakeCatalog())
     desk.handle("profile_save", {"profile": PROFILE}, RunTracker())
     for number in range(newer + 1):
@@ -149,7 +149,7 @@ def test_cost_of_an_old_map_is_found_by_its_key_whatever_came_after_it(tmp_path,
     assert desk.handle("run_cost", {**old, "source": "profile", "profile_id": profile_id}, RunTracker())
     total = price_profile(store.profiles()[0], FakeCatalog()).total
     assert store.run_record(T0.isoformat(), 1000)["cost"].total == pytest.approx(total)
-    desk.handle("run_cost", {**old, "source": "suggestion"}, RunTracker())  # usa o consumo gravado no mapa
+    desk.handle("run_cost", {**old, "source": "suggestion"}, RunTracker())  # use the consumption saved with the map
     assert store.run_record(T0.isoformat(), 1000)["cost"].total == pytest.approx(0.006)
     assert sum(1 for (cost,) in store.db.execute("SELECT cost_json FROM runs") if cost) == 1, "só o mapa pedido mudou"
 
@@ -170,7 +170,7 @@ def test_cost_of_a_map_that_does_not_exist_is_a_clear_error_and_changes_nothing(
 
 @pytest.mark.parametrize("extra", [{}, {"confirm": False}, {"confirm": None}, {"confirm": 1}, {"confirm": "true"}, {"confirm": [True]}])
 def test_strategy_is_deleted_only_with_the_confirmation_in_the_request(tmp_path, extra):
-    """O diálogo é da tela; quem protege é o motor: sem `confirm: true` no pedido, nada sai."""
+    """The screen shows the dialog and the engine enforces it. Without `confirm: true` in the request, nothing is removed."""
     store, tracker = RunStore(tmp_path / "db.sqlite"), RunTracker()
     desk = CostDesk(store, FakeCatalog())
     desk.handle("profile_save", {"profile": PROFILE}, tracker)

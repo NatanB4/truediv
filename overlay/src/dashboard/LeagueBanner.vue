@@ -1,16 +1,16 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Avisos da liga em faixa inteira (W7): liga em uso sem confirmação (pede a confirmação, com o
-// botão que resolve), liga que saiu da lista do servidor (pede outra) e sessão com mapas de mais
-// de uma liga (os totais somam economias).
+// Full-width league notices (W7): unconfirmed current league (asks for confirmation, with the
+// button to resolve it), league that was removed from the server list (asks for another), and session with maps from more than
+// one league (totals combine economies).
 import { computed } from 'vue';
 import { ExclamationTriangleIcon } from '@heroicons/vue/16/solid';
 import { leagueWarnings } from '../league.js';
 
 const props = defineProps({
   league: { type: Object, default: null },
-  // "Começar sessão nova" já pedido: espera a resposta do motor.
+  // "Start new session" already requested: wait for the engine response.
   sessionBusy: Boolean,
 });
 const emit = defineEmits(['confirm', 'open', 'new-session']);

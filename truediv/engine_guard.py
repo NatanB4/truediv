@@ -1,18 +1,18 @@
-"""Erro inesperado no motor (F8 da auditoria de 28/11): registra o tipo e a pilha e o motor segue.
+"""Unexpected engine error (F8 from the 28/11 audit): log the type and traceback and keep the engine running.
 
-Antes, qualquer exceção fora das previstas num comando, numa volta do laço principal ou numa thread
-derrubava o motor (ou matava a thread em silêncio). No reinício, a entrada do mapa em andamento ficava como
-não lida, e com o disco cheio o motor caía em laço. Agora:
-- `Guard.run` cerca um passo do motor (um comando, uma fase do laço). O erro vai para o truediv.log com o
-  tipo e a pilha, e a tela recebe uma mensagem genérica pelo canal de sempre (`{"type": "error"}`), ou a de
-  disco cheio. O mesmo erro no mesmo lugar (o laço roda a cada 50 ms) volta a ser registrado só depois de
-  `REPEAT_SECONDS`, com a contagem do que repetiu. Nada é engolido sem deixar a pilha no log. O que o banco ou o
-  disco têm (travado, cheio, sem acesso, ilegível) chega com o nome certo (`db_trouble.py`);
-- `keep_running` faz o mesmo numa volta de laço de thread: o erro vai para o log (com a pilha) e a thread
-  segue para a próxima volta, em vez de morrer e deixar o recurso parado para sempre;
-- `route_logging` manda os avisos do `logging` dos módulos (feeds, threads) para o truediv.log pela fila do
-  motor (as threads não escrevem no stdout do protocolo), e `install_thread_hook` registra a pilha de
-  qualquer thread que morra mesmo assim.
+Previously, any unexpected exception in a command, a main loop iteration, or a thread
+brought the engine down (or silently killed the thread). On restart, the current map entry showed as
+unread, and a full disk sent the engine into a crash loop. Now:
+- `Guard.run` guards one engine step (a command or loop phase). Errors go to truediv.log with the
+  type and traceback, and the UI receives a generic message on the existing channel (`{"type": "error"}`) or the
+  disk-full message. The same error in the same place (the loop runs every 50 ms) is logged again only after
+  `REPEAT_SECONDS`, with a repeat count. Every caught error leaves a traceback in the log. Database or
+  disk problems (locked, full, inaccessible, or unreadable) are reported by their proper names (`db_trouble.py`).
+- `keep_running` does the same for one pass through a thread's loop. The error is logged with its traceback, and the thread
+  continues to the next pass without dying and leaving the feature stopped forever.
+- `route_logging` routes modules' `logging` warnings (feeds, threads) to truediv.log through the engine
+  queue (threads do not write to protocol stdout), and `install_thread_hook` logs the traceback of
+  any thread that still dies.
 """
 
 from collections.abc import Callable
@@ -24,7 +24,7 @@ import time
 import traceback
 
 from truediv.messages import MessageText, message_text
-from truediv.db_trouble import Trouble, classify, disk_full  # noqa: F401 - `disk_full` reexportado
+from truediv.db_trouble import Trouble, classify, disk_full  # noqa: F401 - Re-export `disk_full`.
 
 _LOG = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ DB_BUSY = message_text("engine.error.db_busy")
 COMMAND_BUSY = message_text("engine.command.db_busy")
 DB_UNAVAILABLE = message_text("engine.error.db_unavailable")
 DB_CORRUPT = message_text("engine.error.db_corrupt")
-SHARED = (DISK_FULL, DB_BUSY, DB_UNAVAILABLE, DB_CORRUPT)  # o mesmo problema visto de vários lugares
+SHARED = (DISK_FULL, DB_BUSY, DB_UNAVAILABLE, DB_CORRUPT)  # The same problem observed in several places.
 REPEAT_SECONDS = 60.0
 
 
@@ -44,17 +44,17 @@ def stack(error: BaseException) -> str:
 
 
 def note(db_path: Path, text: str) -> None:
-    """Acrescenta uma linha ao log local quando não há motor para gravá-la."""
+    """Appends a line to the local log when no engine is available to log it."""
     try:
         db_path.parent.mkdir(parents=True, exist_ok=True)
         with (db_path.parent / "truediv.log").open("a", encoding="utf-8") as stream:
             stream.write(f"{datetime.now().astimezone():%Y-%m-%d %H:%M:%S%z} {text}\n")
     except OSError:
-        return  # a falha no log não deve esconder a exceção do comando
+        return  # Logging failure must not hide the command exception.
 
 
 def validation_message(error: ValueError, fallback: MessageText, log: Callable) -> MessageText:
-    """Mostra a validação explícita do motor e deixa qualquer outro detalhe no log local."""
+    """Shows explicit engine validation errors and keeps all other details in the local log."""
     text = error.args[0] if error.args else None
     if isinstance(text, MessageText):
         return text
@@ -63,8 +63,8 @@ def validation_message(error: ValueError, fallback: MessageText, log: Callable) 
 
 
 def message_for(error: BaseException, message: MessageText, *, command: bool = False) -> MessageText:
-    """O motivo que a tela mostra: disco cheio, banco travado, sem acesso ou ilegível; senão `message`. Num
-    comando do jogador (`command`), o banco travado é recusado antes de mexer em nada (`engine_commands`)."""
+    """The reason displayed in the UI: disk full or database locked, inaccessible, or unreadable. Otherwise, `message`.
+    A player command (`command`) is rejected before making changes if the database is locked (`engine_commands`)."""
     kind = classify(error)
     if kind is Trouble.FULL or disk_full(error):
         return DISK_FULL
@@ -76,19 +76,19 @@ def message_for(error: BaseException, message: MessageText, *, command: bool = F
 
 
 class Guard:
-    """Um por motor. `log` grava no truediv.log; `notify` manda a mensagem para a tela."""
+    """One per engine. `log` writes to truediv.log, and `notify` sends the message to the UI."""
 
     def __init__(self, log: Callable[[str], None], notify: Callable[[MessageText], None],
                  clock: Callable[[], float] = time.monotonic) -> None:
         self._log, self._notify, self._clock = log, notify, clock
-        self._seen: dict[tuple[str, str], tuple[float, int]] = {}  # (onde, tipo) -> (próximo registro, repetidas)
-        self._told: dict[str, float] = {}  # aviso do banco -> até quando não se repete
-        self.telling = False  # aviso do banco saindo agora: não é a resposta do comando em atendimento
+        self._seen: dict[tuple[str, str], tuple[float, int]] = {}  # (location, type) -> (next log time, repeat count)
+        self._told: dict[str, float] = {}  # Database warning -> time until it can repeat.
+        self.telling = False  # The database warning going out now is independent of the command currently being handled.
 
     def report(self, where: str, error: BaseException, message: MessageText = GENERIC, *, every: bool = False,
                command: bool = False) -> None:
-        """`every`: registra e avisa toda vez (comando do jogador sempre tem resposta); sem ele, o mesmo erro
-        no mesmo lugar só volta depois de `REPEAT_SECONDS` (fases do laço de 50 ms)."""
+        """`every`: logs and notifies every time (player commands always get a response). Without it, the same error
+        at the same location repeats only after `REPEAT_SECONDS` (phases of the 50 ms loop)."""
         key, now = (where, type(error).__name__), self._clock()
         due, repeats = self._seen.get(key, (0.0, 0))
         if now < due and not every:
@@ -104,8 +104,8 @@ class Guard:
             self.tell(text)
 
     def tell(self, text: MessageText) -> None:
-        """Aviso do banco ou do disco, no máximo um a cada `REPEAT_SECONDS`: a mesma trava é achada em vários
-        lugares (a tela, a leitura, o mapa, o custo), e para o jogador é um problema só."""
+        """Database or disk warning, at most one per `REPEAT_SECONDS`. The same lock is found in several
+        places (UI, reading, map, cost), but the player sees one problem."""
         now = self._clock()
         if now >= self._told.get(text, 0.0):
             self._told[text] = now + REPEAT_SECONDS
@@ -116,29 +116,29 @@ class Guard:
                 self.telling = False
 
     def settled(self) -> None:
-        """O problema do banco passou: o próximo avisa na hora."""
+        """The database problem cleared. The next one is reported immediately."""
         self._told.clear()
 
     def run(self, where: str, step: Callable, *args, message: MessageText = GENERIC, default=None, every: bool = False,
             command: bool = False):
-        """`step(*args)`; erro inesperado vai para `report` e devolve `default`."""
+        """`step(*args)`. An unexpected error goes to `report` and returns `default`."""
         try:
             return step(*args)
-        except Exception as error:  # noqa: BLE001 - registrado com o tipo e a pilha (F8): o motor segue
+        except Exception as error:  # noqa: BLE001 - Log the exception type and stack trace (F8) and keep the engine running.
             self.report(where, error, message, every=every, command=command)
             return default
 
 
 def keep_running(step: Callable[[], object], name: str) -> None:
-    """Uma volta do laço de uma thread: erro inesperado vai para o log com a pilha e o laço segue."""
+    """One pass through a thread's loop. Log an unexpected error with its traceback and keep looping."""
     try:
         step()
-    except Exception:  # noqa: BLE001 - a pilha vai para o log (logging.exception); a thread não morre
+    except Exception:  # noqa: BLE001 - Log the stack trace (logging.exception) and keep the thread running.
         _LOG.exception("%s: erro inesperado; tenta de novo na próxima volta.", name)
 
 
 class _QueueHandler(logging.Handler):
-    """Avisos do `logging` → texto (com a pilha, se houver) na fila que o laço do motor grava no log."""
+    """`logging` warnings → text (with traceback, if any) in the queue the engine loop writes to the log."""
 
     sink: Callable[[str], None] | None = None
 
@@ -148,7 +148,7 @@ class _QueueHandler(logging.Handler):
             return
         try:
             sink(self.format(record))
-        except Exception:  # noqa: BLE001 - o próprio log falhou: segue o padrão do logging
+        except Exception:  # noqa: BLE001 - Logging itself failed. Fall back to standard logging.
             self.handleError(record)
 
 
@@ -157,7 +157,7 @@ _HANDLER.setFormatter(logging.Formatter("%(name)s: %(message)s"))
 
 
 def route_logging(sink: Callable[[str], None]) -> None:
-    """Avisos (WARNING para cima) dos módulos `truediv.*` vão para `sink`. Chamar de novo só troca o destino."""
+    """Warnings (WARNING and above) from `truediv.*` modules go to `sink`. Calling again only changes the destination."""
     _HANDLER.sink = sink
     logger = logging.getLogger("truediv")
     if _HANDLER not in logger.handlers:
@@ -165,7 +165,7 @@ def route_logging(sink: Callable[[str], None]) -> None:
 
 
 def install_thread_hook() -> None:
-    """Thread que morre por erro não previsto: a pilha vai para o log do motor, além do stderr de sempre."""
+    """A thread dying from an unexpected error leaves its traceback in the engine log in addition to the usual stderr."""
     if getattr(threading.excepthook, "_truediv", False):
         return
     previous = threading.excepthook

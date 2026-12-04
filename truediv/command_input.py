@@ -1,30 +1,30 @@
-"""Números e ids dos comandos do overlay, conferidos antes de qualquer uso.
+"""Overlay command numbers and IDs, checked before any use.
 
-A ponte do Electron só filtra os nomes dos campos. Sem esta conferência, `int(True)` e `int(1.5)` viravam o id 1
-(apagavam ou ativavam a estratégia errada), e um inteiro acima do que o SQLite guarda (`2**64`, que o
-`JSON.stringify` manda assim) ou um `1e999` (infinito no Python) estouravam dentro do comando.
+The Electron bridge filters only field names. Without this check, `int(True)` and `int(1.5)` became ID 1
+(deleting or activating the wrong strategy), and an integer above SQLite's limit (`2**64`, which
+`JSON.stringify` sends as is) or `1e999` (infinity in Python) caused an error inside the command.
 """
 
 import math
 
 from truediv.messages import message_text
-SQLITE_MAX = 2**63 - 1  # maior inteiro que o SQLite guarda
+SQLITE_MAX = 2**63 - 1  # Largest integer SQLite can store.
 OUT_OF_RANGE = message_text("engine.command.number_out_of_range")
 
 
 def is_int(value: object) -> bool:
-    """Inteiro de verdade: `True` não é 1 e `1.5` não é 1."""
+    """An actual integer: `True` and `1.5` are both distinct from 1."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
 def strict_id(value: object) -> int | None:
-    """Id de banco: inteiro de verdade, de 1 até o maior inteiro do SQLite; senão None."""
+    """Database ID: an actual integer from 1 through SQLite's maximum integer. Otherwise, None."""
     return value if is_int(value) and 0 < value <= SQLITE_MAX else None
 
 
 def out_of_range(message: object) -> bool:
-    """O pedido traz um número que nenhum comando aceita (float não finito ou inteiro fora do SQLite)? Só percorre: o
-    texto do caminho de cada elemento multiplicava por milhares a memória de um pedido pequeno."""
+    """Does the request contain a number no command accepts (a non-finite float or an integer outside the SQLite range)? Only walk the data.
+    Building the path text for each element multiplied memory usage for a small request by thousands."""
     stack: list[object] = [message]
     while stack:
         value = stack.pop()

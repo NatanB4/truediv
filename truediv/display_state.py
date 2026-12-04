@@ -1,4 +1,4 @@
-"""O que o Windows responde sobre a tela: há um programa em tela cheia exclusiva? Só consulta."""
+"""Windows display state: is an app running in exclusive fullscreen? Performs a query only."""
 
 import ctypes
 import sys
@@ -7,7 +7,7 @@ _D3D_FULL_SCREEN = 3  # QUNS_RUNNING_D3D_FULL_SCREEN
 
 
 def exclusive_fullscreen() -> bool | None:
-    """O Windows diz que há um programa Direct3D em tela cheia exclusiva agora? `None`: não dá para saber."""
+    """Does Windows report a Direct3D app running in exclusive fullscreen right now? `None` means it is unknown."""
     if sys.platform != "win32":
         return None
     state = ctypes.c_int()

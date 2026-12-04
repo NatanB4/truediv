@@ -36,7 +36,7 @@ def test_feed_get_and_post_use_app_user_agent(monkeypatch, package_version):
 class Market(PoeNinja):
     active = "First League"
     unavailable: set[str]
-    gems = False  # categorias de gema só nos testes que pedem
+    gems = False  # gem categories only in tests that request them
     fetched = "2026-11-24T12:00:00+00:00"
 
     def __init__(self):
@@ -212,7 +212,7 @@ def test_new_unique_quotes_do_not_renew_the_exchange_rate_used_for_costs(tmp_pat
         if url.path == "/prices.json" and snapshot_format != "dated":
             payload = json.loads(body)
             if snapshot_format == "invalid-date" and clock == T0 + timedelta(days=8):
-                payload["rate_fetched_at"] = "2026-11-27"  # sem fuso
+                payload["rate_fetched_at"] = "2026-11-27"  # no time zone
             else:
                 payload.pop("rate_fetched_at", None)
             if snapshot_format == "legacy-flat":
@@ -273,7 +273,7 @@ def test_valuable_gems_are_priced_and_uncut_levels_are_grouped(tmp_path):
     items = json.loads((tmp_path / "catalog.json").read_text(encoding="utf-8"))["items"]
     by_id = {q["item_id"]: q["value_divine"] for q in prices.values()}
     assert by_id["exchange:oisins-oath"] == pytest.approx(3.0)
-    assert items["exchange:oisins-oath"]["name"] == "Oisín's Oath"  # o cliente casa pelo nome (acentos)
+    assert items["exchange:oisins-oath"]["name"] == "Oisín's Oath"  # client matches by name (accents)
     uncut = items["exchange:uncut-skill-gem-20"]
     assert (uncut["group"], uncut["level"]) == ("Uncut Skill Gem", 20)
     assert by_id["exchange:uncut-skill-gem-1"] < by_id["exchange:uncut-skill-gem-20"]
@@ -291,33 +291,33 @@ def test_gem_quotes_reach_the_client_money_prices_but_not_the_cell_reader(tmp_pa
     market = Market()
     market.gems = True
     refresh(market, "auto", tmp_path)
-    client = PriceFeedClient("https://feed.example.com", "First League", tmp_path / "app")  # só a validação, sem rede
+    client = PriceFeedClient("https://feed.example.com", "First League", tmp_path / "app")  # validation only, no network
     payload = client._validate(json.loads((tmp_path / "prices.json").read_text(encoding="utf-8")))
-    collected = datetime.fromisoformat(market.fetched)  # relógio fixo: com o de hoje, a cotação vence 7 dias depois
+    collected = datetime.fromisoformat(market.fetched)  # fixed clock: compared with its "today", the quote expires 7 days later
     prices = MoneyPrices(payload, now=collected + timedelta(hours=1))
     icon = Path("x.png")
-    # as artes oficiais (trade2 static) usam o id do poe.ninja com o prefixo "exchange:"
+    # official artwork (trade2 static) uses the poe.ninja ID with the "exchange:" prefix
     assert prices.value(Art("Oisín's Oath", True, "LineageSupportGems", icon, "exchange:oisins-oath")) == pytest.approx(3.0)
     assert prices.value(Art("Uncut Skill Gem (Level 20)", True, "UncutGems", icon, "exchange:uncut-skill-gem-20")) \
         == pytest.approx(8.0)
-    late = MoneyPrices(payload, now=collected + timedelta(days=8))  # e a validade continua valendo
+    late = MoneyPrices(payload, now=collected + timedelta(days=8))  # and expiration still applies
     assert late.value(Art("Oisín's Oath", True, "LineageSupportGems", icon, "exchange:oisins-oath")) == 0.0
-    # o leitor de células do app (catálogo 1x1 do poe.ninja) não passa a conhecer gemas
+    # the app's cell reader (poe.ninja 1x1 catalog) does not start recognizing gems
     assert not {"LineageSupportGems", "UncutGems"} & set(DEFAULT_TYPES)
 
 
-# W7/L8: duas ligas no ar ao mesmo tempo. O servidor coleta as duas e não escolhe por ninguém.
+# W7/L8: two leagues live at once. The server collects both and chooses for nobody.
 class Economy(PoeNinja):
-    """Fonte com duas ligas, cada uma com a sua economia (taxa e preço diferentes)."""
+    """Source with two leagues, each with its own economy (different rates and prices)."""
 
     listed = ("Forbidden Rites", "Runes of Aldur")
     divine_per_exalted = {"Forbidden Rites": 0.01, "Runes of Aldur": 0.002, "Standard": 0.004}
     fetched = "2026-11-27T12:00:00+00:00"
 
     def __init__(self):
-        self.no_data: set[str] = set()  # liga listada, mas ainda sem cotação (primeiro dia)
+        self.no_data: set[str] = set()  # league listed but not yet quoted (first day)
         self.offline: set[str] = set()
-        self.unavailable: set[tuple[str, str]] = set()  # (liga, categoria) que falha
+        self.unavailable: set[tuple[str, str]] = set()  # (league, category) that fails
         self.calls: list[tuple[str, str]] = []
 
     def fetch(self, route, **params):
@@ -352,7 +352,7 @@ def value_of(snapshot, item):
 
 def test_two_leagues_in_the_feed_get_one_snapshot_each_and_an_index(tmp_path):
     source, app = Economy(), application(tmp_path)
-    assert request(app, "/leagues.json")[0].startswith("503")  # antes da primeira coleta
+    assert request(app, "/leagues.json")[0].startswith("503")  # before first collection
     result = refresh(source, "auto", tmp_path)
     assert result.collected == ("Forbidden Rites", "Runes of Aldur") and result.failed == ()
 
@@ -365,13 +365,13 @@ def test_two_leagues_in_the_feed_get_one_snapshot_each_and_an_index(tmp_path):
     assert [(row["id"], row["name"], row["quotes"]) for row in index["leagues"]] == [
         ("Forbidden Rites", "Forbidden Rites", 3), ("Runes of Aldur", "Runes of Aldur", 3)]
     assert all(row["fetched_at"] == source.fetched for row in index["leagues"])
-    # O `prices.json` sem liga fica só para os clientes antigos; o app novo nunca pede sem o nome.
+    # League-less `prices.json` remains for old clients only; the new app always requests a name.
     assert json.loads(request(app, "/prices.json")[2])["league"] == "Forbidden Rites"
     assert snapshot_of(app, "Standard")[0].startswith("404")
 
 
 def test_a_league_without_data_does_not_block_the_others(tmp_path):
-    """Primeiro dia de liga nova: ela aparece no índice sem cotação, e a outra liga segue atualizada."""
+    """First day of a new league: appears in the index without quotes, while the other league stays up to date."""
     source = Economy()
     source.no_data.add("Runes of Aldur")
     result = refresh(source, "auto", tmp_path)
@@ -379,7 +379,7 @@ def test_a_league_without_data_does_not_block_the_others(tmp_path):
     index = json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]
     assert [(row["id"], row["fetched_at"], row["quotes"]) for row in index] == [
         ("Forbidden Rites", source.fetched, 3), ("Runes of Aldur", None, 0)]
-    # A liga da frente falhar não apaga nem troca o que já estava publicado; o erro dela é relançado.
+    # Failure in the first league neither deletes nor replaces published data; its error is raised again.
     source.no_data = {"Forbidden Rites"}
     with pytest.raises(ValueError, match="moedas"):
         refresh(source, "auto", tmp_path)
@@ -394,7 +394,7 @@ def test_network_failure_stops_the_cycle_instead_of_failing_league_by_league(tmp
     source.offline = set(source.listed)
     with pytest.raises(OSError):
         refresh(source, "auto", tmp_path)
-    assert source.calls == [("Forbidden Rites", "Currency")]  # a segunda liga nem é tentada
+    assert source.calls == [("Forbidden Rites", "Currency")]  # the second league is never attempted
     assert [row["quotes"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [3, 3]
 
 
@@ -411,7 +411,7 @@ def test_configured_leagues_and_the_cap_of_the_automatic_list(tmp_path, monkeypa
 
 
 def test_snapshot_dates_each_category_so_a_stale_one_shows(tmp_path):
-    """L8: a data geral do snapshot é a da categoria mais nova e esconderia a que falhou."""
+    """L8: the snapshot's overall date comes from the newest category and would hide the failed one."""
     source = Economy()
     refresh(source, "Runes of Aldur", tmp_path)
     first = source.fetched
@@ -422,7 +422,7 @@ def test_snapshot_dates_each_category_so_a_stale_one_shows(tmp_path):
     assert snapshot["fetched_at"] == source.fetched
     assert snapshot["categories"] == {
         "Currency": {"fetched_at": source.fetched, "quotes": 1},
-        "Fragments": {"fetched_at": first, "quotes": 1},  # a coleta falhou: fica a data da última que deu certo
+        "Fragments": {"fetched_at": first, "quotes": 1},  # collection failed: keep the date of the last success
         "UniqueAccessories": {"fetched_at": source.fetched, "quotes": 1},
     }
 

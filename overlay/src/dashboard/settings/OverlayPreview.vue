@@ -46,7 +46,7 @@ onUpdated(() => {
   if (!previousSize || !el?.offsetWidth || !el.offsetHeight) return;
   if (previousSize[0] === el.offsetWidth && previousSize[1] === el.offsetHeight) return;
 
-  // O layout assume o tamanho final imediatamente. A transformação começa na caixa que já estava visível.
+  // The layout takes its final size immediately. The transform starts at the box that was already visible.
   el.style.transition = 'none';
   el.style.transform = 'none';
   const current = el.getBoundingClientRect();
@@ -71,7 +71,7 @@ const SAMPLE_LOOT = [
 </script>
 
 <template>
-  <!-- Modo Mínimo: barra horizontal fiel ao OverlayPreviewCard.vue -->
+  <!-- Minimal mode: horizontal bar matching OverlayPreviewCard.vue -->
   <div
     v-if="mode === 'minimal'"
     ref="card"
@@ -95,7 +95,7 @@ const SAMPLE_LOOT = [
     <span class="text-[0.75em] text-[#d4d4d8]">Delirium</span>
   </div>
 
-  <!-- Modos Estendido e Compacto: fiéis ao OverlayPreviewCard.vue -->
+  <!-- Extended and Compact modes: match OverlayPreviewCard.vue -->
   <div
     v-else
     ref="card"

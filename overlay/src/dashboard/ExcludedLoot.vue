@@ -2,19 +2,19 @@
 import { itemLabel } from '../itemLabels.js';
 import { t } from '../i18n/index.js';
 
-// Itens que o jogador tirou do loot deste mapa ("não foi drop"), com "Devolver" (A1 do QA de abuso da interface):
-// o aviso com "Desfazer" some em alguns segundos; esta lista fica enquanto o mapa estiver escolhido.
+// Items the player removed from this map's loot ("not a drop"), with "Restore" (A1 from UI abuse QA):
+// the "Undo" notice disappears after a few seconds. This list stays as long as the map remains selected.
 import { ref, useId } from 'vue';
 import { createClickGuard } from './clickGuard.js';
 
 defineProps({
-  // [{ id, name, icon }] do payload do mapa (`excluded`).
+  // [{ id, name, icon }] from the map payload (`excluded`).
   items: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['restore']);
 const open = ref(false);
 const listId = useId();
-// O item devolvido some e o de baixo sobe para o lugar dele: o 2º clique de um duplo clique não devolve outro.
+// The restored item disappears and the one below moves up into its place. The second click of a double-click does not restore another item.
 const guard = createClickGuard();
 function restore(item) {
   if (guard.blocked()) return;

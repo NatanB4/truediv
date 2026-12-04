@@ -1,8 +1,8 @@
-"""Monetários do UniqueReader: leituras do MoneyReader com cache por pixels, veto de gema, gêmeos de fora do
-catálogo e as entradas do inventário (únicos e monetários) com as chaves e categorias de cada um.
+"""Currency items in UniqueReader: MoneyReader readings cached by pixel, gem veto, out-of-catalog twins,
+and inventory entries (uniques and currency items) with their respective keys and categories.
 
-Separado de unique_reader.py (que fica com o contorno, a CNN, o NCC e a ordem do caminho do motor) sem mudar
-nenhuma conta: os métodos são os mesmos, num mixin que o UniqueReader herda.
+Split out from unique_reader.py, which keeps segmentation, the CNN, NCC, and execution order, without changing
+the calculations. The same methods now live in a mixin inherited by UniqueReader.
 """
 from dataclasses import replace
 from typing import Callable
@@ -19,21 +19,21 @@ from .stacking import stacks
 
 PREFIX = "unique:"
 CATEGORY = "Uniques"
-# Monetários fora do catálogo de moedas do app: tábuas (preço do feed, o menor entre
-# as raridades), waystones (sem preço público: aparecem valendo 0) e outros 1x1 do
-# RePoE (cotação do poe.ninja pelo nome, quando houver).
+# Currency items outside the app's currency catalog: tablets (feed price, lowest across
+# rarities), waystones (no public price, displayed with value 0), and other 1x1 items from
+# RePoE (poe.ninja quote by name, when available).
 MONEY_PREFIXES = {"Tablet": ("tablet:", "Tablets"), "Waystone": ("waystone:", "Waystones")}
 OTHER_MONEY = ("money:", "OtherMoney")
-MONEY_CACHE_SIZE = 2048  # leituras monetárias e vetos de gema guardados entre capturas
-_MISSING = object()  # a leitura monetária pode ser None (catálogo sem monetário)
+MONEY_CACHE_SIZE = 2048  # Currency readings and gem vetoes cached across captures.
+_MISSING = object()  # A currency reading can be None (catalog has no currency items).
 
 
 def common_gear(piece: Piece, hit: MoneyHit | None) -> bool:
-    """Peça sem item de valor que é equipamento comum (não único, sem valor), e não um item de valor que falhou.
+    """Piece with no valuable item that is common equipment (non-unique, valueless), distinct from a missed valuable item.
 
-    Único em dúvida (faixa ambígua) nunca é comum. Moedas, fragmentos, runas e waystones são 1x1:
-    uma peça maior que não é único é equipamento. Numa 1x1, é comum quando uma arte não monetária
-    (base de anel, amuleto, joia ou gema) explica o recorte com folga sobre a melhor monetária."""
+    An ambiguous unique is never common. Currency, fragments, runes, and waystones are 1x1.
+    A larger non-unique piece is equipment. A 1x1 piece is common if non-currency art
+    (ring base, amulet, jewel, or gem) explains the crop with a clear lead over the best currency art."""
     if piece.verdict is Verdict.AMBIGUOUS:
         return False
     if piece.footprint.width * piece.footprint.height > 1:
@@ -51,28 +51,28 @@ def money_key(art: Art) -> str:
 
 
 class MoneyCells:
-    """Mixin do UniqueReader: usa self.money, self.twins, self._money_cache, self._money_arts, self.prices,
-    self.money_prices, self.currency_value e self.catalog."""
+    """UniqueReader mixin: uses self.money, self.twins, self._money_cache, self._money_arts, self.prices,
+    self.money_prices, self.currency_value, and self.catalog."""
 
-    twins = None  # OutsideTwins (money_twins); sem MoneyReader, nenhum
+    twins = None  # OutsideTwins (money_twins). None without MoneyReader.
     liquids = None  # LiquidColor (liquid_color)
     last_recognized_cells: frozenset[tuple[int, int]] = frozenset()
-    # Peças que não viraram item de valor na última leitura: (contorno, é equipamento comum?).
-    # Equipamento comum (não único, sem valor) não conta como "não reconhecido"; o resto é
-    # item de valor que pode ter falhado (deixa a leitura parcial).
+    # Pieces not identified as valuable in the last reading: (outline, common equipment?).
+    # Common equipment (non-unique, valueless) does not count as "unrecognized". Other pieces may be
+    # missed valuables and make the reading partial.
     last_other_pieces: tuple[tuple[Footprint, bool], ...] = ()
-    last_value_pieces: tuple[Footprint, ...] = ()  # contornos das peças que viraram item de valor
-    last_value_items: tuple[tuple[Footprint, str, int], ...] = ()  # (contorno, chave, quantidade)
-    last_unidentified: tuple[UnidentifiedUnique, ...] = ()  # únicos sem nome confiável da última leitura
-    last_pending_items: tuple[DetectedItem, ...] = ()  # arte lida, nível ou quantidade para conferência
+    last_value_pieces: tuple[Footprint, ...] = ()  # Outlines of pieces identified as valuable.
+    last_value_items: tuple[tuple[Footprint, str, int], ...] = ()  # (outline, key, quantity).
+    last_unidentified: tuple[UnidentifiedUnique, ...] = ()  # Uniques without reliable names from the last reading.
+    last_pending_items: tuple[DetectedItem, ...] = ()  # Artwork read, with level or quantity sent to review.
     currency_tie = None
 
     def _coin_checks(self, grid: np.ndarray, result: SnapshotResult):
-        """Veto de gema e leituras do catálogo de moedas trocadas pelo MoneyReader."""
+        """Gem veto and currency catalog readings replaced by MoneyReader."""
         return self._gem_vetoes(grid, result), self._replaced_reads(grid, result.items)
 
     def _money_value(self, name: str) -> float | None:
-        """Cotação congelada para o desempate do VariantResolver, do catálogo de moedas ou do feed."""
+        """Frozen quote for VariantResolver tie-breaking, from the currency catalog or feed."""
         art = self.money.by_name.get(name) if self.money is not None else None
         if art is None:
             return None
@@ -81,8 +81,8 @@ class MoneyCells:
         return self.money_prices.tie(art) if value is None else value
 
     def _replaced_reads(self, grid: np.ndarray, items) -> dict:
-        """Leituras do catálogo que trocam de item: gêmeo de fora confirmado (money_twins) e, nas outras,
-        líquido de emoção trocado pela cor (liquid_color). {(linha, coluna): MoneyHit}."""
+        """Catalog readings replaced with another item: a confirmed out-of-catalog twin (money_twins), or, for other cases,
+        an emotion liquid corrected by color (liquid_color). {(row, column): MoneyHit}."""
         out = self.twins.confirm_many(grid, items, self._money_cache) if self.twins is not None else {}
         if self.liquids is not None:
             rest = [i for i in items if (i.row, i.col) not in out]
@@ -90,13 +90,13 @@ class MoneyCells:
         return out
 
     def _gem_vetoes(self, grid: np.ndarray, result: SnapshotResult) -> set[tuple[int, int]]:
-        """Células lidas pelo catálogo de moedas em que uma gema bate claramente melhor."""
+        """Cells read by the currency catalog for which a gem is a clearly better match."""
         read = [i for i in result.items if i.art_read]
         regions = [cell_region(grid, i.row, i.col) for i in read]
         keys = [pixel_key(region, "gema", i.name) for region, i in zip(regions, read)]
         beats = [self._money_cache.get(key) for key in keys]
         missing = [k for k, value in enumerate(beats) if value is None]
-        if missing:  # em lote: mesma resposta que uma célula por vez
+        if missing:  # Batched, with the same results as one cell at a time.
             for k, value in zip(missing, self.money.gem_beats_many([regions[k] for k in missing],
                                                                    [read[k].name for k in missing])):
                 beats[k] = value
@@ -104,7 +104,7 @@ class MoneyCells:
         return {(i.row, i.col) for i, value in zip(read, beats) if value}
 
     def _money_many(self, grid: np.ndarray, cells: list[Footprint]) -> list[MoneyHit | None]:
-        """Leituras monetárias das células, reaproveitando as de pixels já lidos."""
+        """Currency readings by cell, reusing readings for previously seen pixels."""
         regions = [cell_region(grid, f.row, f.col) for f in cells]
         keys = [pixel_key(region, "monetário") for region in regions]
         hits = [self._money_cache.get(key, _MISSING) for key in keys]
@@ -116,7 +116,7 @@ class MoneyCells:
         return hits
 
     def _read_money(self, grid: np.ndarray, cells: list[Footprint], read_quantity=None) -> tuple[dict, dict]:
-        """Leituras monetárias das células e, das que são monetárias, a pilha (na resolução original)."""
+        """Currency readings by cell and stack counts for currency cells (at original resolution)."""
         hits = dict(zip(cells, self._money_many(grid, cells)))
         quantities = {}
         if read_quantity is not None:
@@ -138,7 +138,7 @@ class MoneyCells:
             if unique:
                 if piece.named:
                     key, value = PREFIX + piece.name, self.prices.value(piece) or 0.0
-                else:  # único sem nome confiável: aparece, sem valor, e o jogador diz o que é (contracts.py)
+                else:  # Unique without a reliable name. Shown without value so the player can name it (contracts.py).
                     key, value = UNIDENTIFIED_UNIQUE_KEY, 0.0
                     unidentified.append(UnidentifiedUnique(f.row, f.col, f.width, f.height,
                                                            piece.suggestions or piece.names, round(piece.score, 3)))
@@ -147,7 +147,7 @@ class MoneyCells:
                 recognized.update((r, c) for r in range(f.row, f.row + f.height) for c in range(f.col, f.col + f.width))
                 values.append(f)
             elif self.money is not None and self.money.is_money_hit(hit):
-                # Item sem pilha: o número do canto não multiplica o valor.
+                # Non-stackable item: the number in the corner does not multiply value.
                 quantity = read_quantity(f.row, f.col) if read_quantity and stacks(hit.art) else 1
                 key = money_key(hit.art)
                 if hit.level_pending or quantity is None:
@@ -173,9 +173,9 @@ class MoneyCells:
         return found
 
     def label_items(self) -> list[tuple[str, str, str, str | None, float | None, bool]]:
-        """Itens que só este leitor conhece (únicos e monetários fora do catálogo de moedas), para a
-        conferência rotular um item lido errado: (chave, nome, categoria, ícone URI ou None, valor em div ou
-        None sem cotação, empilha?)."""
+        """Items known only to this reader (uniques and currency items absent from the currency catalog), so
+        review can label a misread item: (key, name, category, icon URI or None, value in div or
+        None when unquoted, stackable?)."""
         rows: dict[str, tuple[str, str, str, str | None, float | None, bool]] = {}
         unique_prices = self.prices.by_name
         for item in list(self.catalog.items.values()):
@@ -196,8 +196,8 @@ class MoneyCells:
         return list(rows.values())
 
     def label_item(self, key: str) -> tuple[str, float, bool] | None:
-        """Nome, valor (0 sem cotação) e se empilha, de uma chave de `label_items`; None se este leitor não
-        conhece a chave. Um monetário rotulado passa a ter nome e ícone no `describe`, como se tivesse sido lido."""
+        """Name, value (0 if unquoted), and whether stackable for a key from `label_items`. None if this reader does not
+        know the key. A labeled valuable gets its name and icon in `describe` as though the reader had recognized it."""
         if key.startswith(PREFIX):
             name = key.removeprefix(PREFIX)
             if name.strip() and any(item.name == name for item in list(self.catalog.items.values())):
@@ -210,7 +210,7 @@ class MoneyCells:
         return art.name, self.money_prices.value(art), stacks(art)
 
     def _arts_by_key(self) -> dict[str, Art]:
-        """Chave → arte dos monetários de `_label_arts`, montado uma vez (a lista do MoneyReader não muda)."""
+        """Key → currency artwork from `_label_arts`, built once (the MoneyReader list does not change)."""
         index = getattr(self, "_label_index", None)
         if index is None:
             index = self._label_index = {}
@@ -219,12 +219,12 @@ class MoneyCells:
         return index
 
     def _label_arts(self) -> list[Art]:
-        """Artes monetárias fora do catálogo de moedas do app (as de dentro se rotulam pelo catálogo)."""
+        """Currency artwork outside the app's currency catalog. Art in the catalog is labeled through it."""
         arts = self.money.arts if self.money is not None else []
         return [a for a in arts if a.money and a.name.strip() and not (a.item_id and ":" not in a.item_id)]
 
     def describe(self, key: str) -> tuple[str, str, str | None] | None:
-        """Nome, categoria e ícone (URI) de uma chave deste leitor; None se for do catálogo de moedas."""
+        """Name, category, and icon (URI) for a key from this reader. None for a currency catalog key."""
         if key == UNIDENTIFIED_UNIQUE_KEY:
             return UNIDENTIFIED_UNIQUE_NAME, CATEGORY, None
         if key.startswith(PREFIX):
@@ -232,23 +232,23 @@ class MoneyCells:
             item = next((i for i in list(self.catalog.items.values()) if i.name == name), None)
             icon = self.catalog.icon_path(item) if item else None
             return name, CATEGORY, icon.resolve().as_uri() if icon and icon.exists() else None
-        # Lida nesta execução ou, depois de reabrir o app, pela chave (rótulo da conferência, histórico).
+        # Read during this execution or, after reopening the app, recovered by key (review label, history).
         art = self._money_arts.get(key) or self._arts_by_key().get(key)
         if art is None or (art.item_id and ":" not in art.item_id):
-            return None  # moeda do catálogo do app: nome e ícone vêm de lá
+            return None  # App currency catalog item: get name and icon from that catalog.
         category = MONEY_PREFIXES.get(art.kind, OTHER_MONEY)[1]
         return art.name, category, art.path.resolve().as_uri() if art.path.exists() else None
 
 
 def _merged(a: SnapshotResult, b: SnapshotResult) -> SnapshotResult:
-    """Duas leituras do leitor de moedas em posições diferentes, somadas."""
+    """Combines two currency reader readings at different positions."""
     return replace(a, items=list(a.items) + list(b.items), empty_cells=a.empty_cells + b.empty_cells,
                    unrecognized_cells=a.unrecognized_cells + b.unrecognized_cells,
                    total_divine=a.total_divine + b.total_divine, total_exalted=a.total_exalted + b.total_exalted)
 
 
 def _without(result: SnapshotResult, cells: set[tuple[int, int]]) -> SnapshotResult:
-    """O resultado do leitor de moedas sem as leituras das células dadas (viram não reconhecidas)."""
+    """Currency reader result with readings for specified cells removed so they become unrecognized."""
     items, gone = [], []
     for item in result.items:
         if (item.row, item.col) not in cells or not item.art_read:
@@ -265,7 +265,7 @@ def _without(result: SnapshotResult, cells: set[tuple[int, int]]) -> SnapshotRes
 
 
 def _add(found: Inventory, key: str, value: float, quantity: int = 1) -> None:
-    """Soma um item; dois iguais ficam com o menor preço."""
+    """Adds an item. Equal items keep the lower price."""
     if key in found:
         found[key] = Stack(found[key].quantity + quantity, min(value, found[key].value_divine_unit))
     else:

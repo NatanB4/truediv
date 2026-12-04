@@ -1,10 +1,10 @@
 <script setup>
 import { isSingular, t } from '../i18n/index.js';
 
-// O que cada mapa dá (F6): à esquerda os mapas do período (mais jogados primeiro); à direita,
-// os drops do mapa escolhido: em quantos mapas o item aparece, quanto vem quando aparece, quanto
-// vale por mapa e a fatia do loot. Só itens com 3 aparições ou mais (um item mal lido uma vez
-// não vira "drop"); o resto soma em "Outros itens", e as fatias fecham 100% do valor cotado.
+// What each map drops (F6): on the left, the maps in the period (most played first). On the right,
+// drops for the selected map: how many maps the item appears in, how much drops when it appears, what it
+// is worth per map, and its share of loot. Only items with 3 or more appearances (an item misread once
+// does not become a "drop"). The rest is added to "Other items", and shares add up to 100% of the priced value.
 import { computed, inject, ref, watch } from 'vue';
 import { ChevronDownIcon } from '@heroicons/vue/16/solid';
 import { prefixOf, suffixOf } from '../confidence.js';
@@ -17,9 +17,9 @@ import { categoryLabel, itemLabel, UNIDENTIFIED_UNIQUE } from '../itemLabels.js'
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
-  // Resposta do motor (lista de mapas) ou null enquanto carrega.
+  // Engine response (list of maps) or null while loading.
   maps: { type: Array, default: null },
-  // Por que a tabela está vazia ou menor que o histórico (mapDropsOutside.js): { empty: { title, detail }, note } ou null.
+  // Why the table is empty or smaller than history (mapDropsOutside.js): { empty: { title, detail }, note } or null.
   outside: { type: Object, default: null },
   hasUnreadable: Boolean,
 });
@@ -77,7 +77,7 @@ const UNKNOWN = suffixOf({ level: 'unknown' });
 const hasUnpriced = (entry) => (entry.unpriced ?? entry.unpriced_runs ?? 0) > 0;
 function hasQuotedUnits(entry, value = entry.value_per_map) {
   if (entry.quantity != null) return entry.quantity > entry.unpriced;
-  // Resposta de um motor anterior à contagem de unidades.
+  // Response from an engine predating unit counts.
   return !hasUnpriced(entry) || value > 0;
 }
 
@@ -106,7 +106,7 @@ const shareNote = computed(() => {
   return t('dashboard.maps.drops.sharesPricedValue', { coverage });
 });
 
-// Setas ↑↓ na lista de mapas, como uma lista de seleção.
+// ↑↓ keys in the map list, like a selection list.
 function onKey(event) {
   if (!props.maps?.length || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
   event.preventDefault();
@@ -122,7 +122,7 @@ const rowLayout = computed(() => [
     : 'grid-cols-[minmax(150px,1.6fr)_minmax(128px,1.2fr)_64px_120px]',
 ]);
 const plural = (n) => `${n} ${isSingular(n) ? t('common.map') : t('common.maps')}`;
-// Níveis vistos no mapa (mesma leitura do F4): "nível 79" ou "níveis 79–80".
+// Levels seen for the map (same reading as F4): "level 79" or "levels 79–80".
 const levelsText = (levels) =>
   isSingular(levels.length)
     ? t('dashboard.maps.drops.level', { value1: levels[0] })

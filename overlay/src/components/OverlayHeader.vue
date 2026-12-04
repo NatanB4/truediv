@@ -19,24 +19,24 @@ import { MODE_LABEL, NEXT_MODE } from './modes.js';
 const props = defineProps({
   hovered: Boolean,
   passthrough: Boolean,
-  // Com "clique atravessa", cursor sobre a barra: ela recebe o mouse e dá para arrastar.
+  // With click-through on and the cursor over the bar, it receives mouse input and can be dragged.
   barHover: Boolean,
   mode: { type: String, default: 'extended' },
   location: { type: String, default: 'unknown' },
   statusText: { type: String, default: engineStartingText },
   icon: { type: String, default: null },
-  // Tempo do mapa ativo (exibido à direita quando não está em hover nos botões).
+  // Active map time (shown on the right when the buttons are not hovered).
   time: { type: String, default: '' },
-  // Aviso curto ao trocar de modo ("Modo compacto"), no lugar do status.
+  // Short notice when switching modes ("Compact mode"), in place of the status.
   toast: { type: String, default: '' },
-  // Escala do texto do usuário (1 = 100%).
+  // User text scale (1 = 100%).
   scale: { type: Number, default: 1 },
 });
 const large = computed(() => props.scale > 1.2);
 const reducedMotion = injectReducedMotion();
 defineEmits(['settings', 'next-mode', 'dashboard', 'toggle-passthrough', 'hide']);
 
-// Ícone do modo de destino: o botão mostra para onde vai.
+// Target mode icon: the button shows where it goes.
 const ICONS = { extended: ArrowsPointingOutIcon, compact: ArrowsPointingInIcon, minimal: Bars2Icon };
 const next = computed(() => NEXT_MODE[props.mode]);
 const modeTitle = computed(() => t('overlay.header.currentModeClick', { value1: MODE_LABEL[props.mode], value2: MODE_LABEL[next.value] }));
@@ -55,8 +55,8 @@ const button = 'w-6 h-6 rounded-md flex items-center justify-center text-slate-3
     ]"
   >
     <div :class="['flex items-center gap-[0.55em] min-w-0', hovered && 'pr-[132px]']">
-      <!-- Com aviso, o nome sai para o texto caber no espaço do status. -->
-      <!-- Com texto grande (> 120%), fica só o símbolo da marca e o status cabe. -->
+      <!-- With a notice, the name is hidden so the text fits in the status area. -->
+      <!-- With large text (> 120%), only the brand symbol remains so the status fits. -->
       <BrandLogo v-if="!toast" size="xs" :variant="large ? 'mark' : 'lockup'" />
       <span class="flex items-center gap-[0.35em] text-[0.74em] text-[#d4d4d8] min-w-0" aria-live="polite">
         <span :class="['w-[0.42em] h-[0.42em] rounded-full shrink-0', dotClass]"></span>
@@ -69,14 +69,14 @@ const button = 'w-6 h-6 rounded-md flex items-center justify-center text-slate-3
         hovered && 'opacity-0',
       ]"
     >
-      <!-- Os botões somem fora do hover: sem este sinal, ninguém vê que o clique está atravessando. -->
+      <!-- The buttons disappear outside hover. Without this indicator, no one can tell click-through is on. -->
       <span v-if="passthrough" class="text-rose-300" role="img" :aria-label="t('overlay.header.clickThrough')"
         ><CursorArrowRaysIcon class="w-[1.3em] h-[1.3em]"
       /></span>
       {{ time || '–' }}
     </span>
-    <!-- Opacidade, não display:none: a área no-drag precisa existir para o Windows
-         entregar o mouse ao app; sem ela a barra vira zona de arrastar e os botões somem. -->
+    <!-- Opacity rather than display:none: the no-drag area has to exist so Windows can
+         deliver mouse input to the app. Without it the bar becomes a drag area and the buttons disappear. -->
     <div
       :class="[
         'no-drag absolute right-[0.35em] top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity duration-200 motion-reduce:transition-none',

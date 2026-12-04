@@ -1,8 +1,8 @@
-"""Catálogo local de únicos: nome, base, tamanho na grade e ícone em cache.
+"""Local unique catalog: name, base, grid size, and cached icon.
 
-Vem do `/catalog.json` do feed (que é cumulativo) e serve ao leitor de itens
-grandes. O tamanho sai do link do ícone do poecdn, que traz `w` e `h`
-codificados. Localmente o catálogo também é cumulativo: nada sai dele.
+Comes from the feed's cumulative `/catalog.json` and serves the reader for large
+items. Read the size from the poecdn icon link, which encodes `w` and `h`.
+The local catalog is cumulative too. Entries are never removed.
 """
 
 import base64
@@ -18,17 +18,17 @@ from .catalog import _atomic_write
 from .feed_http import ERRORS, get_bytes, get_json, require_https
 
 ICON_HOST = "web.poecdn.com"
-# Entradas do catálogo extra (únicos que o poe.ninja não tem) trazem largura e
-# altura explícitas e o ícone do RePoE, que tem outra resolução (~106 px/célula).
+# Extra catalog entries (uniques poe.ninja omits) include explicit width and
+# height and a RePoE icon, at a different resolution (~106 px/cell).
 EXTRA_ICON_HOSTS = {"repoe-fork.github.io", "cdn.poe2db.tw"}
-WEBP_ICON_HOSTS = {"cdn.poe2db.tw"}  # só daqui aceita WEBP (vira PNG RGBA no cache)
+WEBP_ICON_HOSTS = {"cdn.poe2db.tw"}  # Accept WEBP from this source only (cache it as RGBA PNG).
 _ICON_MAX_PX = 1024
 _CATALOG_MAX_BYTES = 16 * 1024 * 1024
 _ICON_MAX_BYTES = 512 * 1024
 _PNG = b"\x89PNG\r\n\x1a\n"
-_CELL_PX = 47  # célula do inventário nos ícones do poecdn (scale 1)
+_CELL_PX = 47  # Inventory cell in poecdn icons (scale 1).
 _CHECK_SECONDS = 6 * 3600
-_ICON_PAUSE = 0.2  # educado com o CDN: ~5 ícones por segundo
+_ICON_PAUSE = 0.2  # Rate limit for the CDN: ~5 icons per second.
 _LOG = logging.getLogger(__name__)
 
 
@@ -48,13 +48,13 @@ class UniqueItem:
 
 
 def grid_size(icon_url: str) -> tuple[int, int]:
-    """Lê largura e altura (em células) do link de ícone do poecdn."""
+    """Reads width and height (in cells) from a poecdn icon link."""
     parts = urlsplit(icon_url)
     if parts.scheme != "https" or parts.hostname != ICON_HOST or "/gen/image/" not in parts.path:
         raise ValueError("Ícone fora do poecdn")
     token = parts.path.split("/gen/image/", 1)[1].split("/", 1)[0]
     meta = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))[2]
-    if meta.get("realm") != "poe2":  # só itens do PoE 2; o poecdn também serve o PoE 1
+    if meta.get("realm") != "poe2":  # Only PoE 2 items. Poecdn also serves PoE 1.
         raise ValueError("Ícone que não é do PoE 2")
     width, height = meta["w"], meta["h"]
     if not all(isinstance(v, int) and 1 <= v <= 4 for v in (width, height)):
@@ -63,7 +63,7 @@ def grid_size(icon_url: str) -> tuple[int, int]:
 
 
 def cells_from_png(raw: bytes) -> tuple[int, int]:
-    """Tamanho real na grade pela arte: o link às vezes pede outro (33 de 718)."""
+    """Actual grid size from the art. The link sometimes requests a different size (33 of 718)."""
     if not raw.startswith(_PNG) or raw[12:16] != b"IHDR":
         raise ValueError("PNG sem cabeçalho IHDR")
     width, height = int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
@@ -74,7 +74,7 @@ def cells_from_png(raw: bytes) -> tuple[int, int]:
 
 
 def _extra_size(row: dict) -> tuple[int, int]:
-    """Tamanho declarado de uma entrada extra (ícone fora do poecdn)."""
+    """Declared size of an extra entry (icon outside poecdn)."""
     parts = urlsplit(str(row.get("icon", "")))
     if parts.scheme != "https" or parts.hostname not in EXTRA_ICON_HOSTS or row.get("realm") != "poe2":
         raise ValueError("Entrada extra sem ícone permitido ou sem realm poe2")
@@ -89,7 +89,7 @@ def _is_webp(raw: bytes) -> bool:
 
 
 def webp_to_png(raw: bytes) -> bytes:
-    """WEBP (poe2db) -> PNG RGBA, com limite de dimensão; ValueError se não decodificar."""
+    """WEBP (poe2db) -> RGBA PNG, with a dimension limit. Raises ValueError if decoding fails."""
     from io import BytesIO
 
     from PIL import Image, UnidentifiedImageError
@@ -110,7 +110,7 @@ def _from_poecdn(url: str) -> bool:
 
 
 def parse_catalog(payload: dict) -> dict[str, UniqueItem]:
-    """Extrai os únicos válidos; entradas quebradas são puladas, não derrubam o resto."""
+    """Extracts valid uniques. Skips malformed entries without stopping the rest."""
     if payload.get("schema_version") != 1 or not isinstance(payload.get("items"), dict):
         raise ValueError("Catálogo do feed em formato desconhecido")
     uniques = {}
@@ -158,7 +158,7 @@ class UniqueCatalog:
         _atomic_write(self.path, json.dumps({"etag": self.etag, "items": rows}, ensure_ascii=False).encode())
 
     def sync(self) -> int:
-        """Atualiza a lista; devolve quantos únicos novos entraram (0 se 304)."""
+        """Updates the list. Returns the number of new uniques added (0 on 304)."""
         payload, etag = get_json(self.url, _CATALOG_MAX_BYTES, etag=self.etag)
         if payload is None:
             return 0
@@ -167,8 +167,8 @@ class UniqueCatalog:
         for key, item in fresh.items():
             known = self.items.get(key)
             if known and known.icon_url == item.icon_url:
-                item = replace(item, width=known.width, height=known.height)  # mantém o tamanho medido na arte
-            self.items[key] = item  # cumulativo: o que sumiu do feed continua aqui
+                item = replace(item, width=known.width, height=known.height)  # Preserves the size measured from the artwork.
+            self.items[key] = item  # Cumulative: entries removed from the feed remain here.
         self.etag = etag
         self._save()
         return added
@@ -182,7 +182,7 @@ class UniqueCatalog:
     def fetch_icon(self, item: UniqueItem) -> Path:
         poecdn = _from_poecdn(item.icon_url)
         if poecdn:
-            grid_size(item.icon_url)  # só baixa do poecdn ou das fontes extras permitidas
+            grid_size(item.icon_url)  # Downloads only from poecdn or allowed extra sources.
         elif urlsplit(item.icon_url).hostname not in EXTRA_ICON_HOSTS:
             raise ValueError("Ícone fora das fontes permitidas")
         host = urlsplit(item.icon_url).hostname
@@ -192,7 +192,7 @@ class UniqueCatalog:
             raw = webp_to_png(raw)
         if not raw or not raw.startswith(_PNG):
             raise ValueError("Ícone não é PNG")
-        # O tamanho pela arte só vale para o poecdn (47 px/célula); o extra é declarado.
+        # Art-based size is used only for poecdn (47 px/cell). Extra art has a declared size.
         width, height = cells_from_png(raw) if poecdn else (item.width, item.height)
         self.icons.mkdir(parents=True, exist_ok=True)
         path = self.icon_path(item)
@@ -202,11 +202,11 @@ class UniqueCatalog:
         return path
 
     def measure_cached_icons(self) -> int:
-        """Confere o tamanho dos ícones já baixados; devolve quantos foram corrigidos."""
+        """Checks dimensions of downloaded icons. Returns how many were corrected."""
         fixed = 0
         for item in list(self.items.values()):
             if not _from_poecdn(item.icon_url):
-                continue  # entradas extras: tamanho declarado, a arte tem outra resolução
+                continue  # Extra entries have declared sizes, since the artwork has a different resolution.
             try:
                 cells = cells_from_png(self.icon_path(item).read_bytes()[:32])
             except (FileNotFoundError, *ERRORS):

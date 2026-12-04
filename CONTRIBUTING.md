@@ -20,7 +20,7 @@ rede, telemetria ou fonte de preço nova sem discutir antes.
 1. Um assunto por branch, com teste que falha sem a mudança.
 2. Rode os comandos de "Testar" do README e diga o que não rodou. Teste nunca usa o servidor de produção.
 3. Commits no formato [Conventional Commits](https://www.conventionalcommits.org/pt-br/). Código em inglês.
-4. Mudou o que o app lê, grava ou envia? Atualize os dois READMEs.
+4. Mudou o que o app lê, grava ou envia? Atualize todos os READMEs.
 5. Código, ícone, som ou fonte de terceiros: só com a licença e a origem no pull request.
 
 ## English
@@ -41,5 +41,5 @@ network access, telemetry or a price source without discussing it first.
 1. One subject per branch, with a test that fails without the change.
 2. Run the "Testing" commands from the README and say what you did not run. Tests never use the production server.
 3. Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Code in English.
-4. Did you change what the app reads, stores or sends? Update both READMEs.
+4. Did you change what the app reads, stores or sends? Update every README.
 5. Third-party code, icon, sound or font: only with its license and origin in the pull request.

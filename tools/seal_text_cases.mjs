@@ -1,5 +1,5 @@
-// O que o selo do conjunto e o aviso de cobertura dizem (ConfidenceBadge.vue, coverageNote): cada frase verdadeira em todo estado.
-// Importado por tools/coverage_test.mjs. As confianças são as de combineConfidence (a mesma conta do motor, confidence.combine).
+// What the group badge and coverage notice say (ConfidenceBadge.vue, coverageNote): every message must hold true in every state.
+// Imported by tools/coverage_test.mjs. Confidence values are from combineConfidence (the same calculation as the engine's confidence.combine).
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { combineConfidence, confidenceTitle, firmPercent, LEVEL_TEXT } from '../overlay/src/confidence.js';
@@ -21,7 +21,7 @@ const map = (level, firm, total, code) => ({
 });
 const FIRM = map('firm', 9, 9);
 const GUESS = map('approx', 4, 5, 'wide_range');
-const STALE = map('approx', 5, 5, 'stale_base'); // "~" com todo o preço firme
+const STALE = map('approx', 5, 5, 'stale_base'); // "~" with all prices firm
 const LOST = map('unknown', 2, 2, 'no_base');
 const start = (code) => ({ level: 'unknown', loot_divine: 0, firm_divine: 0, reasons: [{ code, count: 1 }], maps: { firm: 0, approx: 0, unknown: 0 } });
 const attribute = (html, name) => html.split(` ${name}="`)[1]?.split('"')[0];
@@ -56,7 +56,7 @@ test('selo do conjunto "~": mostra a parte firme, menos quando é tudo', async (
   const cases = [
     [[GUESS], '80% firme · 1 mapa a conferir', /Preço firme em 80% do valor/],
     [[FIRM, GUESS, STALE], '94% firme · 2 mapas a conferir', /Preço firme em 94% do valor/],
-    // "100% firme" ao lado do "~" se contradiz.
+    // "100% firm" beside "~" is contradictory.
     [[STALE], '1 mapa a conferir', /^Base antiga\. O loot pode incluir itens que já estavam no inventário\.$/m],
     [[FIRM, STALE, STALE], '2 mapas a conferir', /^2 entradas com base antiga$/m],
   ];
@@ -77,7 +77,7 @@ test('selo do conjunto firme: só o nome, e sem mapa nenhum não há selo', asyn
   assert.equal((await draw('ConfidenceBadge', { confidence: combineConfidence([]) })).text, '');
 });
 
-// A parte firme de um mapa, igual no selo, no título e no "Conferir o lucro": só no "~", e só abaixo de 100%.
+// The firm portion of a map, identical in the badge, title, and "Review profit": only for "~", and only below 100%.
 const SHARES = [
   ['approx', 0.8, 80],
   ['approx', 0.943, 94],
@@ -120,7 +120,7 @@ test('a parte firme, no título: só no "~" e abaixo de 100%, e o do número é 
 
 test('a parte firme, no "Conferir o lucro": só no "~" e abaixo de 100%', async () => {
   for (const [level, share, percent] of SHARES) {
-    const confidence = { ...one(level, share), manual_base: true }; // a base à mão mostra o quadro também no firme
+    const confidence = { ...one(level, share), manual_base: true }; // a manual baseline shows the box for firm maps too
     for (const state of ['confirmed', 'waiting']) {
       const { text } = await draw('RunCheck', { run: { state, started_at: 'a', seed: 1, confidence } });
       assert.match(text, /Conferir o lucro/);
@@ -135,7 +135,7 @@ const OUT_OLD = { short: '2 na conta', title: 'O Div/h usa só os 2 mapas da con
 
 test('aviso de cobertura: fala dos mapas da conta e nunca os chama de confirmados', () => {
   const ok = run('confirmed');
-  const lost = run('confirmed', 'unknown'); // lido, mas fora da conta: os confirmados são mais que os da conta
+  const lost = run('confirmed', 'unknown'); // read but excluded: there are more confirmed maps than included maps
   const cases = [
     [[ok, run('confirmed', 'approx'), lost], '2 na conta', 'O Div/h usa só os 2 mapas da conta. Fora dele: 1 com lucro incompleto (?).'],
     [[ok, run('partial')], '1 na conta', 'O Div/h usa só o mapa da conta. Fora dele: 1 com lucro incompleto (?).'],
@@ -145,7 +145,7 @@ test('aviso de cobertura: fala dos mapas da conta e nunca os chama de confirmado
   ];
   for (const [runs, short, title] of cases) assert.deepEqual(coverageNote(rateTotals(runs)), { short, title });
   for (const runs of [[], [ok], [ok, ok]]) assert.equal(coverageNote(rateTotals(runs)), null);
-  // Motor antigo, sem `counted`: a conta é a dos lidos, que pode ter "?".
+  // Old engine without `counted`: use the number of maps read, which can include "?".
   assert.deepEqual(coverageNote({ confirmed: 2, partial: 1, waiting: 0 }), OUT_OLD);
 });
 

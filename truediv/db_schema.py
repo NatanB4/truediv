@@ -1,17 +1,18 @@
-"""Versão do esquema do banco do TrueDiv (`PRAGMA user_version`) e migrações em ordem.
+"""TrueDiv database schema version (`PRAGMA user_version`) and ordered migrations.
 
-- Banco novo ou de antes da versão (user_version 0): a migração 1 cria o que falta das
-  tabelas e colunas de hoje. Ela é idempotente (só cria o que não existe), então um banco
-  já completo de antes da versão só ganha o número.
-- Cada migração roda numa transação e grava a versão no fim: tudo ou nada. Antes de
-  migrar um banco com dados, quem abre faz uma cópia `pre_migration` (truediv/db_backup.py).
-- Banco de uma versão mais nova que a do app: `NewerSchemaError`; o motor não abre (abrir
-  e gravar com o esquema velho poderia estragar o que a versão nova gravou).
+- New or pre-versioned database (user_version 0): migration 1 creates missing tables and
+  columns from today's schema. It is idempotent (creates only what is missing), so an already complete
+  pre-versioned database only gains the version number.
+- Each migration runs in a transaction and records its version at the end, all or nothing.
+  Before migrating a database with data, the opener makes a `pre_migration` backup (truediv/db_backup.py).
+- Database from a newer app version: `NewerSchemaError`. The engine refuses to open (opening and writing
+  with the old schema could damage what the new version wrote).
 
-Para mudar o esquema: acrescente uma função `_vN` em `MIGRATIONS` e suba `SCHEMA_VERSION`.
+To change the schema, add a `_vN` function to `MIGRATIONS` and increment `SCHEMA_VERSION`.
 """
 
 from datetime import datetime
+import logging
 import sqlite3
 from typing import Callable
 
@@ -20,7 +21,7 @@ ACTIVE_SETTING = "active_session"
 
 
 class NewerSchemaError(Exception):
-    """O banco é de uma versão mais nova do app."""
+    """The database is from a newer app version."""
 
 
 _RUNS = """
@@ -38,16 +39,16 @@ CREATE TABLE IF NOT EXISTS runs (
     PRIMARY KEY (started_at, seed)
 )
 """
-# Colunas que entraram por ALTER TABLE antes da versão do esquema.
+# Columns added through ALTER TABLE before schema versioning.
 _RUN_COLUMNS = {
     "cost_json": "TEXT",
     "consumed_json": "TEXT NOT NULL DEFAULT '{}'",
     "stale_entries_json": "TEXT NOT NULL DEFAULT '[]'",
     "hideout_seconds": "REAL NOT NULL DEFAULT 0",
-    "session_id": "INTEGER",  # sessão do jogador (truediv/sessions.py), ou NULL para mapas ainda sem sessão
-    "excluded_json": "TEXT NOT NULL DEFAULT '[]'",  # itens marcados como "não foi drop"
-    # Nível da área e tempo de loading (total e logo depois de morrer): NULL nas runs anteriores,
-    # para as estatísticas separarem "sem medida" de zero.
+    "session_id": "INTEGER",  # Player session (truediv/sessions.py), or NULL for maps without a session yet.
+    "excluded_json": "TEXT NOT NULL DEFAULT '[]'",  # Items marked as "not a drop".
+    # Area level and loading time (total and immediately after death). NULL for older runs,
+    # so statistics can distinguish "not measured" from zero.
     "area_level": "INTEGER",
     "loading_seconds": "REAL",
     "death_seconds": "REAL",
@@ -63,7 +64,7 @@ _TABLES = [
 
 
 def _v1(db: sqlite3.Connection) -> None:
-    """O esquema de 2026-11-27 (runs com todas as colunas, perfis, ajustes e sessões)."""
+    """Schema as of 2026-11-27 (runs with all columns, profiles, settings, and sessions)."""
     db.execute(_RUNS)
     present = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
     for column, kind in _RUN_COLUMNS.items():
@@ -73,8 +74,8 @@ def _v1(db: sqlite3.Connection) -> None:
         db.execute(statement)
 
 
-# Leituras do inventário e células não reconhecidas (truediv/quality_store.py). Até a v2 elas
-# eram criadas pelo QualityStore depois da migração, fora da versão.
+# Inventory readings and unrecognized cells (truediv/quality_store.py). Through v2,
+# QualityStore created them after migration, outside version control for the schema.
 _QUALITY = [
     """CREATE TABLE IF NOT EXISTS inventory_reads (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -117,14 +118,14 @@ _QUALITY = [
 
 
 def _v2(db: sqlite3.Connection) -> None:
-    """As tabelas do QualityStore (inventory_reads, unknown_cells) e os índices delas, com o mesmo
-    SQL de antes: banco que já as tinha só ganha o número; nenhuma linha é criada ou alterada."""
+    """QualityStore tables (inventory_reads, unknown_cells) and their indexes, with the same
+    SQL as before. A database that already had them only gains the version number. No rows are created or changed."""
     for statement in _QUALITY:
         db.execute(statement)
 
 
 def ensure_quality_tables(db: sqlite3.Connection) -> None:
-    """Para quem abre o QualityStore numa conexão que não passou pelo `migrate` (demo, testes)."""
+    """For callers opening QualityStore on a connection that has not been through `migrate` (demo, tests)."""
     for statement in _QUALITY:
         db.execute(statement)
     _v6(db)
@@ -133,7 +134,7 @@ def ensure_quality_tables(db: sqlite3.Connection) -> None:
     db.commit()
 
 
-# Caixa de avisos da sessão (truediv/notices.py, W1).
+# Session inbox (truediv/notices.py, W1).
 _NOTICES = [
     """CREATE TABLE IF NOT EXISTS notices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -152,32 +153,32 @@ _NOTICES = [
 
 
 def _v3(db: sqlite3.Connection) -> None:
-    """A tabela da caixa de avisos (W1). Só cria; nenhuma outra tabela muda."""
+    """Inbox table (W1). Only creates the table, without changing any other tables."""
     for statement in _NOTICES:
         db.execute(statement)
 
 
 def ensure_notice_tables(db: sqlite3.Connection) -> None:
-    """Para quem abre o NoticeDesk numa conexão que não passou pelo `migrate` (demo, testes)."""
+    """For callers opening NoticeDesk on a connection that has not been through `migrate` (demo, tests)."""
     for statement in _NOTICES:
         db.execute(statement)
     db.commit()
 
 
-# Liga e procedência do valor (W7). Só colunas novas: nenhuma linha é reescrita.
+# League and price provenance (W7). New columns only. No rows are rewritten.
 _LEAGUE_COLUMNS = {
     "runs": {
-        "league": "TEXT",  # liga em uso quando o mapa começou; NULL = não registrada
-        "league_confirmed": "INTEGER NOT NULL DEFAULT 0",  # 1 = o jogador tinha escolhido ou confirmado a liga
-        "quotes_json": "TEXT",  # procedência por pilha (truediv/quotes.py); NULL = não registrada
+        "league": "TEXT",  # League in use when the map started. NULL = not recorded.
+        "league_confirmed": "INTEGER NOT NULL DEFAULT 0",  # 1 = the player had selected or confirmed the league.
+        "quotes_json": "TEXT",  # Per-stack provenance (truediv/quotes.py). NULL = not recorded.
     },
-    "sessions": {"league": "TEXT"},  # liga em uso quando a sessão começou; NULL = não registrada
+    "sessions": {"league": "TEXT"},  # League in use when the session started. NULL = not recorded.
 }
 
 
 def _v4(db: sqlite3.Connection) -> None:
-    """Liga em cada mapa e sessão e procedência do valor de cada pilha de loot (W7). As linhas de
-    antes ficam com NULL ("liga não registrada", "procedência não registrada"): nada é inventado."""
+    """League for each map and session, and price provenance for each loot stack (W7). Older rows
+    keep NULL ("league not recorded", "provenance not recorded"). No values are invented."""
     for table, columns in _LEAGUE_COLUMNS.items():
         present = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
         for column, kind in columns.items():
@@ -186,9 +187,9 @@ def _v4(db: sqlite3.Connection) -> None:
     db.execute("CREATE INDEX IF NOT EXISTS runs_league ON runs (league, started_at)")
 
 
-# Únicos não identificados (truediv/unique_picks.py): uma linha por peça que entrou no loot de um mapa
-# sem nome confiável, com as sugestões do leitor e, depois que o jogador escolhe, o nome e as duas pilhas
-# trocadas no loot (para desfazer com a mesma procedência).
+# Unidentified uniques (truediv/unique_picks.py): one row per piece added to a map's loot
+# without a reliable name, with the reader's suggestions and, after player selection, the name and the two
+# swapped loot stacks (so undo uses the same provenance).
 _UNIQUE_PICKS = [
     """CREATE TABLE IF NOT EXISTS unique_picks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -212,20 +213,20 @@ _UNIQUE_PICKS = [
 
 
 def _v5(db: sqlite3.Connection) -> None:
-    """A tabela dos únicos não identificados e o nome escolhido pelo jogador. Só cria; nada muda nas outras."""
+    """Table for unidentified uniques and the player-selected name. Only creates the table, without changing the others."""
     for statement in _UNIQUE_PICKS:
         db.execute(statement)
 
 
 def ensure_unique_pick_tables(db: sqlite3.Connection) -> None:
-    """Para quem abre o UniquePicks numa conexão que não passou pelo `migrate` (demo, testes)."""
+    """For callers opening UniquePicks on a connection that has not been through `migrate` (demo, tests)."""
     for statement in _UNIQUE_PICKS:
         db.execute(statement)
     db.commit()
 
 
 def _v6(db: sqlite3.Connection) -> None:
-    """A família detectada e a pilha exata da confirmação, usadas para mostrar o rótulo e desfazer."""
+    """The detected family and exact stack from confirmation, used to display the label and support undo."""
     columns = {row[1] for row in db.execute("PRAGMA table_info(unknown_cells)")}
     if "waystone" not in columns:
         db.execute("ALTER TABLE unknown_cells ADD COLUMN waystone INTEGER NOT NULL DEFAULT 0")
@@ -234,7 +235,7 @@ def _v6(db: sqlite3.Connection) -> None:
 
 
 def _v7(db: sqlite3.Connection) -> None:
-    """Identidade da pilha pendente na leitura e na diferença a conferir."""
+    """Identity of the pending stack in the reading and in the difference to check."""
     reads = {row[1] for row in db.execute("PRAGMA table_info(inventory_reads)")}
     if "pending_quantities" not in reads:
         db.execute("ALTER TABLE inventory_reads ADD COLUMN pending_quantities TEXT")
@@ -246,7 +247,7 @@ def _v7(db: sqlite3.Connection) -> None:
 
 
 def _v8(db: sqlite3.Connection) -> None:
-    """Guarda a marca de consumo incompleto junto ao mapa."""
+    """Stores the incomplete consumption flag alongside the map."""
     if "consumption_pending" not in {row[1] for row in db.execute("PRAGMA table_info(runs)")}:
         db.execute("ALTER TABLE runs ADD COLUMN consumption_pending INTEGER NOT NULL DEFAULT 0")
 
@@ -260,7 +261,7 @@ def _consumption_cell(db: sqlite3.Connection) -> None:
 
 
 def _v9(db: sqlite3.Connection) -> None:
-    """Preserva a marca dos mapas para os quais ainda não se gravava a diferença a conferir."""
+    """Preserves the flag for maps whose difference to check was not yet being recorded."""
     _consumption_cell(db)
     if "consumption_untracked" not in {row[1] for row in db.execute("PRAGMA table_info(runs)")}:
         db.execute("ALTER TABLE runs ADD COLUMN consumption_untracked INTEGER NOT NULL DEFAULT 0")
@@ -268,7 +269,7 @@ def _v9(db: sqlite3.Connection) -> None:
 
 
 def _v10(db: sqlite3.Connection) -> None:
-    """A evidência da v9 não guarda o subtotal lido nem quantas pilhas faltavam."""
+    """The v9 evidence records neither the subtotal read nor how many stacks were missing."""
     db.execute("""UPDATE runs SET consumption_pending = 1, consumption_untracked = 1
                   WHERE (started_at, seed) IN (
                       SELECT run_started_at, run_seed FROM unknown_cells
@@ -278,12 +279,12 @@ def _v10(db: sqlite3.Connection) -> None:
 
 
 def _v11(db: sqlite3.Connection) -> None:
-    """Distingue nomes gerados de texto salvo pelo jogador."""
+    """Distinguishes generated names from text saved by the player."""
     if "name_kind" in {row[1] for row in db.execute("PRAGMA table_info(sessions)")}:
         return
     db.execute("ALTER TABLE sessions ADD COLUMN name_kind TEXT")
-    # A sessão "Anterior" vinha primeiro na migração antiga e herdava as duas datas dos mapas.
-    # Cópias antigas podem ter só as chaves dos mapas: sem as datas, o nome fica literal.
+    # The "Previous" session came first in the old migration and inherited both dates from the maps.
+    # Old backups may have only the map keys. Without dates, the name stays literal.
     run_columns = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
     if {"session_id", "started_at", "ended_at"} <= run_columns:
         db.execute("""UPDATE sessions AS s SET name_kind = 'previous'
@@ -292,8 +293,8 @@ def _v11(db: sqlite3.Connection) -> None:
                         AND (s.started_at, s.ended_at) = (
                             SELECT MIN(r.started_at), COALESCE(MAX(r.ended_at), MAX(r.started_at))
                             FROM runs AS r WHERE r.session_id = s.id)""")
-    # Só o nome que coincide com o minuto gravado tem a assinatura do padrão antigo.
-    # O esquema 10 não distinguia um nome digitado que coincidisse exatamente.
+    # Only a name matching the recorded minute has the old default's signature.
+    # Schema 10 could not distinguish an entered name that matched exactly.
     rows = db.execute("SELECT s.id, s.name, s.started_at FROM sessions AS s WHERE s.name_kind IS NULL").fetchall()
     for session_id, name, started_at in rows:
         try:
@@ -304,7 +305,31 @@ def _v11(db: sqlite3.Connection) -> None:
             db.execute("UPDATE sessions AS s SET name_kind = 'date' WHERE s.id = ?", (session_id,))
 
 
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11]
+def _v12(db: sqlite3.Connection) -> None:
+    """Completes run tables in incomplete backups that passed restore validation.
+
+    V1 added the migration columns but assumed the original columns already existed.
+    Recovered fields stay null. The reading rule keeps the record and excludes maps without measurements
+    from sums. RunStore already backs up databases with data before migration.
+    """
+    original = {"area": "TEXT", "ended_at": "TEXT", "entries": "INTEGER", "deaths": "INTEGER",
+                "map_seconds": "REAL", "loot_divine": "REAL", "loot_json": "TEXT", "missing_segments": "INTEGER"}
+    present = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
+    missing = [column for column in original if column not in present]
+    for column in missing:
+        db.execute(f"ALTER TABLE runs ADD COLUMN {column} {original[column]}")
+    if missing:
+        logging.getLogger(__name__).warning("Tabela runs incompleta: colunas ausentes restauradas sem valores (%s).",
+                                           ", ".join(missing))
+
+
+def _v13(db: sqlite3.Connection) -> None:
+    """Records which incomplete totals already include loot from a covered return."""
+    if "tooltip_partial_segments" not in {row[1] for row in db.execute("PRAGMA table_info(runs)")}:
+        db.execute("ALTER TABLE runs ADD COLUMN tooltip_partial_segments INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11, _v12, _v13]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 
@@ -313,7 +338,7 @@ def version(db: sqlite3.Connection) -> int:
 
 
 def pending(db: sqlite3.Connection) -> int:
-    """Quantas migrações faltam; NewerSchemaError se o banco é de um app mais novo."""
+    """Number of migrations remaining. Raises NewerSchemaError for a database from a newer app."""
     current = version(db)
     if current > SCHEMA_VERSION:
         raise NewerSchemaError(f"banco no esquema {current}; este app conhece até o {SCHEMA_VERSION}")
@@ -321,27 +346,27 @@ def pending(db: sqlite3.Connection) -> int:
 
 
 def has_data(db: sqlite3.Connection) -> bool:
-    """Alguma tabela do usuário com linhas (runs, sessões, leituras, ajustes...)."""
+    """Whether any user table contains rows (runs, sessions, readings, settings, and so on)."""
     tables = [row[0] for row in db.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
     return any(db.execute(f'SELECT 1 FROM "{name}" LIMIT 1').fetchone() for name in tables)
 
 
 def migrate(db: sqlite3.Connection, migrations: list | None = None) -> int:
-    """Roda as migrações que faltam, em ordem, cada uma numa transação; devolve quantas rodou."""
+    """Runs outstanding migrations in order, each in a transaction, and returns the number run."""
     steps = MIGRATIONS if migrations is None else migrations
     current = version(db)
     if current > len(steps):
         raise NewerSchemaError(f"banco no esquema {current}; este app conhece até o {len(steps)}")
     for number in range(current + 1, len(steps) + 1):
-        db.commit()  # nada pendente de antes entra na transação da migração
+        db.commit()  # Keep any earlier pending work out of the migration transaction.
         try:
             db.execute("BEGIN IMMEDIATE")
             steps[number - 1](db)
             db.execute(f"PRAGMA user_version = {number}")
             db.execute("COMMIT")
         except BaseException:
-            if db.in_transaction:  # BEGIN que falhou (banco travado) não abriu transação
+            if db.in_transaction:  # A failed BEGIN (locked database) did not open a transaction.
                 db.execute("ROLLBACK")
             raise
     return len(steps) - current

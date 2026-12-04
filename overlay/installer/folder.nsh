@@ -1,9 +1,9 @@
-﻿; O que há na pasta do programa: só o que o instalador pôs? Atualizar e desinstalar apagam a pasta inteira, então o que não é do
-; programa (o banco, as capturas, o clone do repositório, um arquivo qualquer) impede. Incluído por close-app.nsh.
+﻿; Check that the program folder contains only entries placed by the installer. Updating and uninstalling delete the entire folder,
+; so any unrelated entry (database, screenshots, repository clone, or other file) blocks the operation. Included by close-app.nsh.
 ;
-; Os nomes da raiz, de resources e de engine são estes (o check-package.cjs para o build se o pacote tiver outro). Daí para dentro,
-; vale a lista que vai no pacote (resources\files.txt, feita no build); uma instalação antiga, sem a lista, só é conferida pelo nome
-; dos arquivos de dados.
+; These are the allowed names in the root, resources, and engine folders. check-package.cjs rejects builds with other package entries.
+; Deeper entries use resources\files.txt, generated at build time and shipped with the package. Older installations without the list
+; are checked only for known data file names.
 
 !macro TRUEDIV_KNOWN NAME
   ${If} $1 == "${NAME}"
@@ -11,7 +11,7 @@
   ${EndIf}
 !macroend
 
-; O arquivo de caminho $5 está na lista? Põe 1 em $3 se estiver.
+; Set $3 to 1 if the file at $5 is in the list.
 !macro TRUEDIV_IN_LIST
   StrCpy $4 $5 "" $R5
   StrCpy $4 "$\n$4$\r"
@@ -21,8 +21,8 @@
   ${EndIf}
 !macroend
 
-; .dll e .pak, que mudam de nome entre versões do Electron: com a lista, só os que estão nela; sem a lista (build antigo, sobra de uma
-; instalação), vale a extensão.
+; .dll and .pak names vary with the Electron version. Use the list when present, or accept the extensions alone for older builds
+; and remnants of previous installations without a list.
 !macro TRUEDIV_BY_EXTENSION
   ${If} $R4 = 0
     StrCpy $3 1
@@ -33,19 +33,19 @@
 
 !macro TRUEDIV_FOLDER UN
 
-; $R0: pasta. $R1: o nível dela (root, locales, resources, engine ou deep). $R4: a lista na memória (0 se não há). $R5: onde começa o
-; caminho relativo. Devolve em $R2 o caminho do primeiro item que não é do programa, ou "".
+; $R0 is the folder. $R1 is its level (root, locales, resources, engine, or deep). $R4 is the loaded list (0 if absent). $R5 is the
+; start of the relative path. Return the path of the first entry that does not belong to the program in $R2, or "".
 Function ${UN}truedivScan
-  Push $0 ; busca
-  Push $1 ; nome
-  Push $2 ; atributos
-  Push $3 ; arquivo: 1 se é do programa; pasta: o nível dela
+  Push $0 ; Search handle
+  Push $1 ; Name
+  Push $2 ; Attributes
+  Push $3 ; For a file, 1 if it belongs to the program. For a folder, its level.
   Push $4
-  Push $5 ; caminho
+  Push $5 ; Path
   StrCpy $R2 ""
   FindFirst $0 $1 "$R0\*.*"
   ${If} $1 == ""
-    StrCpy $R2 $R0 ; existe, mas não dá para ler
+    StrCpy $R2 $R0 ; Exists but cannot be read
   ${EndIf}
   ${DoWhile} $1 != ""
     ${If} $1 != "."
@@ -55,9 +55,9 @@ Function ${UN}truedivScan
       System::Call 'kernel32::GetFileAttributesW(w r5) i .r2'
       IntOp $4 $2 & 0x10
       ${If} $2 = -1
-        Nop ; não dá para ler: não é do programa
+        Nop ; Unreadable entries do not belong to the program
       ${ElseIf} $4 <> 0
-        ; atalho de pasta (0x400): apagar por dentro dele chegaria ao destino
+        ; Directory reparse point (0x400). Deleting its contents would reach the target.
         IntOp $4 $2 & 0x400
         ${If} $4 = 0
           ${If} $R1 == "deep"
@@ -109,11 +109,11 @@ Function ${UN}truedivScan
   Pop $0
 FunctionEnd
 
-; O arquivo $1 (caminho $5), no nível $R1, é do programa? Põe 1 em $3 se for.
+; Set $3 to 1 if file $1 (path $5) at level $R1 belongs to the program.
 Function ${UN}truedivOurs
   Push $4
   StrCpy $4 $1 4 -4
-  ; o que o próprio Windows põe em qualquer pasta
+  ; Entries Windows itself places in folders
   !insertmacro TRUEDIV_KNOWN "desktop.ini"
   !insertmacro TRUEDIV_KNOWN "Thumbs.db"
   ${If} $3 = 1
@@ -132,7 +132,7 @@ Function ${UN}truedivOurs
     !insertmacro TRUEDIV_KNOWN "vk_swiftshader_icd.json"
     !insertmacro TRUEDIV_KNOWN "LICENSE.electron.txt"
     !insertmacro TRUEDIV_KNOWN "LICENSES.chromium.html"
-    !insertmacro TRUEDIV_KNOWN "debug.log" ; o Chromium escreve
+    !insertmacro TRUEDIV_KNOWN "debug.log" ; Written by Chromium
   ${ElseIf} $R1 == "locales"
     ${If} $4 == ".pak"
       !insertmacro TRUEDIV_BY_EXTENSION
@@ -166,7 +166,7 @@ Function ${UN}truedivOurs
   Pop $4
 FunctionEnd
 
-; Devolve em $R2 o caminho do primeiro item da pasta $R0 que o instalador não pôs ("" se não há nenhum, ou se ela não existe).
+; Return the first entry under $R0 that the installer did not place there in $R2, or "" if there is none or the folder does not exist.
 Function ${UN}truedivContent
   Push $0
   Push $1
@@ -189,7 +189,7 @@ Function ${UN}truedivContent
   IntOp $1 $0 & 0x10
   ${If} $0 <> -1
   ${AndIf} $1 <> 0
-    ; a lista do pacote inteira na memória (UTF-16, uma linha por arquivo)
+    ; Load the full package list into memory (UTF-16, one line per file).
     StrCpy $R4 0
     StrCpy $1 "$R0\resources\files.txt"
     System::Call 'kernel32::CreateFileW(w r1, i 0x80000000, i 7, p 0, i 3, i 0, p 0) p .r0'
@@ -201,7 +201,7 @@ Function ${UN}truedivContent
         System::Alloc $2
         Pop $R4
         System::Call 'kernel32::ReadFile(p r0, p R4, i r1, *i .r2, p 0) i'
-        ; a última linha é um *: sem ela, a lista está cortada ou zerada (queda de energia) e é como se não houvesse
+        ; The last line is a *. If it is missing, treat the list as absent because it may have been truncated or emptied by a power failure.
         StrCpy $2 "$\n*$\r"
         System::Call 'msvcrt::wcsstr(p R4, w r2) p .r2 ? c'
         ${If} $2 = 0
@@ -228,11 +228,11 @@ FunctionEnd
 
 !macroend
 
-; Só no instalador: a pasta da versão registrada.
+; Installer only: the registered version's folder.
 !macro TRUEDIV_REGISTERED_FOLDER
 
-; A pasta $R0 pode ser apagada? Devolve em $R2 "" se pode; se não, o porquê: a própria pasta (dos dados, ou caminho que não é completo)
-; ou o primeiro item que não é do programa.
+; Return "" in $R2 if $R0 can be deleted. Otherwise return the folder itself if it is the data folder or is not a full path,
+; or return the first entry that does not belong to the program.
 Function truedivUnsafe
   Call truedivMixed
   ${If} $R2 = 1
@@ -242,7 +242,7 @@ Function truedivUnsafe
   ${EndIf}
 FunctionEnd
 
-; Linha de comando na pilha → o que está entre as primeiras aspas ("" se não há), como o uninstallOldVersion lê.
+; Replace the command line on the stack with the text within the first pair of quotes (or ""), as uninstallOldVersion reads it.
 Function truedivQuoted
   Exch $0
   Push $1
@@ -256,7 +256,7 @@ Function truedivQuoted
       ${ExitDo}
     ${EndIf}
   ${Loop}
-  StrCpy $0 $0 "" $1 ; sem aspas, passou do fim: ""
+  StrCpy $0 $0 "" $1 ; Reached the end without a closing quote. Return "".
   StrCpy $1 0
   ${Do}
     StrCpy $2 $0 1 $1

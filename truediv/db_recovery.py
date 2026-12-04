@@ -1,31 +1,31 @@
-"""Recuperação do banco que não abre (F6 da auditoria de 2026-11-28). Tudo local, sem apagar nada.
+"""Recovery for a database that fails to open (F6 from the 2026-11-28 audit). Everything stays local and nothing is deleted.
 
-O banco que não abre (corrompido, ou de uma versão mais nova do app: `NewerSchemaError`) deixava o motor em
-laço. Agora o motor sai com `DB_PROBLEM_EXIT`, depois de mandar uma mensagem `db_problem` com o que fazer, e o
-Electron para de reiniciar e mostra a mensagem na faixa "Motor parado". A saída vem por estes comandos, com o
-TrueDiv fechado:
+A database that could not be opened (corrupt or from a newer app version: `NewerSchemaError`) used to put the engine in
+a loop. Now the engine exits with `DB_PROBLEM_EXIT` after sending a `db_problem` message with instructions. Electron
+stops restarting it and displays the message in the "Engine stopped" banner. Use these commands with
+TrueDiv closed:
 
-    truediv-engine.exe db-status          (ou python -m truediv.db_recovery status)
-    truediv-engine.exe restore [NOME]     (ou python -m truediv.db_recovery restore [NOME])
-    truediv-engine.exe new-db             (ou python -m truediv.db_recovery new)
+    truediv-engine.exe db-status          (or python -m truediv.db_recovery status)
+    truediv-engine.exe restore [NAME]     (or python -m truediv.db_recovery restore [NAME])
+    truediv-engine.exe new-db             (or python -m truediv.db_recovery new)
 
-- `restore` restaura a cópia de `data/backups/` pedida pelo nome ou, sem nome, a mais nova que abre e que este
-  app conhece: as diárias, as `pre_migration` e as `pre_restore` que o motor já faz e o banco que o `new-db` (ou
-  outra recuperação) guardou, se ele abre. Sem isso, quem rodasse `new-db` por engano perdia o que houve desde a
-  última diária.
-- `new-db` deixa o motor criar um banco novo na próxima abertura.
-- Nos dois, o banco que não abre é guardado em `data/backups/truediv-<data>-set_aside-<motivo>.db` (com os
-  `-wal`/`-shm`/`-journal` ao lado), nunca apagado. A rotação das cópias não mexe nesses arquivos.
-- Com o banco são, `restore` usa a restauração de sempre (`db_backup.restore`, que guarda o atual como
+- `restore` restores the named backup from `data/backups/` or, if no name is supplied, the newest backup that opens
+  and this app recognizes. Candidates include the engine's daily, `pre_migration`, and `pre_restore` backups and
+  the database preserved by `new-db` (or another recovery) if it opens. Without this, anyone running `new-db`
+  by mistake would lose everything since the last daily backup.
+- `new-db` lets the engine create a new database on the next launch.
+- In both cases, the database that cannot open is preserved at `data/backups/truediv-<data>-set_aside-<motivo>.db` (with its
+  `-wal`/`-shm`/`-journal` alongside it) and never deleted. Backup rotation leaves those files alone.
+- For a healthy database, `restore` uses the usual path (`db_backup.restore`, which saves the current database as
   `pre_restore`).
 
-Banco que ficou no meio de uma gravação (processo morto, queda de energia: há um `-journal` ou `-wal` ao lado) não é
-"ocupado" nem "corrompido": o SQLite completa a recuperação ao abrir para gravar. Aqui ele é conferido numa cópia
-temporária já recuperada (`_settled`), e o original não é tocado. Só na hora de guardar o banco a recuperação é
-completada nele mesmo (`_finish_write`): guardar é mover **um** arquivo, e uma queda não separa o banco do que falta nele.
+A database left mid-write (process died or power went out, leaving a `-journal` or `-wal` alongside it) is neither
+"busy" nor "corrupt". SQLite completes recovery when opened for writing. Here the database is checked in an already recovered
+temporary copy (`_settled`), leaving the original untouched. Recovery on the database itself runs only when saving it aside
+(`_finish_write`). Saving it means moving **one** file, so a crash cannot separate the database from data it still needs.
 
-`restore` e `new-db` seguram a trava do motor até o fim: o app não abre no meio da troca. Cada comando imprime uma
-linha JSON e sai com 0 (feito), 1 (não feito) ou 2 (TrueDiv aberto).
+`restore` and `new-db` hold the engine lock until finished, so the app cannot open during replacement. Each command prints one
+JSON line and exits with 0 (done), 1 (not done), or 2 (TrueDiv open).
 """
 
 import argparse
@@ -47,7 +47,7 @@ from truediv.db_schema import SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
 
-DB_PROBLEM_EXIT = 76  # o processo principal reconhece: banco que não abre, não reinicia o motor
+DB_PROBLEM_EXIT = 76  # The main process recognizes this code. The database cannot open, so do not restart the engine.
 SIDE_FILES = ("-wal", "-shm", "-journal")
 _ASIDE = re.compile(r"^truediv-(\d{8}-\d{6})-set_aside-([a-z]+)(?:-(\d+))?\.db$")
 _LOCKED = message_text("engine.recovery.busy")
@@ -55,18 +55,18 @@ _INACCESSIBLE = message_text("engine.recovery.inaccessible")
 
 
 class _RecoveryRefusal(db_backup.BackupError):
-    """Mensagem de recuperação pronta para o usuário, com a causa técnica separada."""
+    """Recovery message ready for the user, with the technical cause separate."""
 
 
 def _half_written(path: Path) -> list[Path]:
-    """O que uma gravação interrompida deixou ao lado do banco."""
+    """Sidecar files left by an interrupted write."""
     sides = [path.with_name(path.name + suffix) for suffix in ("-journal", "-wal")]
     return [side for side in sides if side.exists() and side.stat().st_size]
 
 
 def _finish_write(path: Path) -> None:
-    """Completa no próprio banco a gravação que ficou pela metade, como o SQLite faz ao abrir. Se não der: BackupError,
-    e nada foi movido."""
+    """Completes the interrupted write on the database itself, as SQLite does on opening. On failure, raises BackupError
+    without moving anything."""
     if not _half_written(path):
         return
     message = message_text("engine.recovery.write_incomplete")
@@ -74,7 +74,7 @@ def _finish_write(path: Path) -> None:
         db = sqlite3.connect(path, timeout=1.0)
         try:
             db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
-            db.execute("PRAGMA journal_mode = DELETE")  # o que estava no -wal entra no arquivo
+            db.execute("PRAGMA journal_mode = DELETE")  # Data in the -wal is incorporated into the database file.
         finally:
             db.close()
     except sqlite3.Error as error:
@@ -85,8 +85,8 @@ def _finish_write(path: Path) -> None:
 
 @contextmanager
 def _settled(path: Path) -> Iterator[Path]:
-    """Um arquivo que se lê sem gravar nada no original: ele mesmo ou, se uma gravação ficou pela metade ao lado dele,
-    uma cópia temporária já recuperada pelo SQLite."""
+    """A file that can be read without writing to the original: either the original itself or, if an unfinished write left
+    sidecar files, a temporary copy already recovered by SQLite."""
     sides = _half_written(path)
     if not sides:
         yield path
@@ -97,15 +97,15 @@ def _settled(path: Path) -> Iterator[Path]:
             shutil.copy2(side, Path(folder) / side.name)
         db = sqlite3.connect(copy)
         try:
-            db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()  # abrir e ler completa a recuperação
-            db.execute("PRAGMA journal_mode = DELETE")  # o que estava no -wal entra no arquivo
+            db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()  # Opening and reading completes recovery.
+            db.execute("PRAGMA journal_mode = DELETE")  # Data in the -wal is incorporated into the database file.
         finally:
             db.close()
         yield copy
 
 
 def _read_payloads(db: sqlite3.Connection) -> None:
-    """O quick_check pode deixar de ler o conteúdo da última página de overflow."""
+    """quick_check may skip the contents of the last overflow page."""
     tables = db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND rootpage > 0").fetchall()
     db.text_factory = bytes
     for (name,) in tables:
@@ -129,7 +129,7 @@ def _probe(path: Path) -> dict | None:
 
 
 def _diagnose_once(db_path: Path, verify_read: bool) -> tuple[dict, bool]:
-    """Diagnóstico e indicação de erro de leitura com as duas sondas livres."""
+    """Diagnosis and read error indicator with both probes clear."""
     if verify_read and (blocked := _probe(db_path)) is not None:
         return blocked, False
     read_error = False
@@ -159,7 +159,7 @@ def _diagnose_once(db_path: Path, verify_read: bool) -> tuple[dict, bool]:
 
 
 def diagnose(db_path: Path, *, verify_read: bool = False) -> dict:
-    """Diagnóstico do banco. Com `verify_read`, repete uma falha de leitura com sondas antes e depois."""
+    """Database diagnosis. With `verify_read`, retries a read failure with probes before and after."""
     if not db_path.exists():
         return {"state": "missing", "schema": None}
     found, read_error = _diagnose_once(db_path, verify_read)
@@ -168,14 +168,14 @@ def diagnose(db_path: Path, *, verify_read: bool = False) -> dict:
     repeated, read_error = _diagnose_once(db_path, verify_read)
     if read_error:
         return {"state": "corrupt", "schema": None}
-    # Uma leitura bem-sucedida na repetição confirma que a falha foi transitória. Recusa trocar o banco nesta chamada.
+    # A successful retry confirms that the failure was transient. Refuse database replacement in this call.
     return found if repeated["state"] in ("ok", "newer") else repeated
 
 
 @contextmanager
 def _unlocked(db_path: Path) -> Iterator[Path]:
-    """O banco de verdade, para conferir. Só o que ficou no meio de uma gravação é lido numa cópia: com outro programa
-    usando o banco, o `-journal` ao lado é dele, e a leitura diz que está ocupado."""
+    """The actual database to check. A copy is read only after an interrupted write. If another program is using the
+    database, the accompanying `-journal` belongs to that program and the read reports that it is busy."""
     try:
         db = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=1.0)
         try:
@@ -192,19 +192,19 @@ def _unlocked(db_path: Path) -> Iterator[Path]:
 
 
 def copies(db_path: Path) -> list[db_backup.Backup]:
-    """As cópias do motor e os bancos guardados (`set_aside`), da mais nova para a mais velha."""
+    """Engine backups and preserved databases (`set_aside`), newest first."""
     folder = db_backup.folder_for(db_path)
     found, serials = db_backup.list_backups(folder), {}
     for path in folder.glob("truediv-*-set_aside-*.db") if folder.exists() else []:
         match = _ASIDE.match(path.name)
         if match:
             found.append(db_backup.Backup(path, "set_aside", datetime.strptime(match.group(1), "%Y%m%d-%H%M%S")))
-            serials[path] = int(match.group(3) or 0)  # dois bancos guardados no mesmo segundo
+            serials[path] = int(match.group(3) or 0)  # Two databases were saved in the same second.
     return sorted(found, key=lambda item: (item.at, serials.get(item.path, 0), item.path.name), reverse=True)
 
 
 def _verify(path: Path) -> None:
-    """A cópia abre, está inteira e é de um esquema conhecido. Senão: BackupError."""
+    """The backup opens, is intact, and uses a known schema. Otherwise, raises BackupError."""
     try:
         with _settled(path) as readable:
             db_backup._check(readable)
@@ -213,7 +213,7 @@ def _verify(path: Path) -> None:
 
 
 def restorable(db_path: Path) -> list[db_backup.Backup]:
-    """Cópias que abrem e que este app conhece, da mais nova para a mais velha."""
+    """Backups that open and that this app recognizes, newest first."""
     found = []
     for item in copies(db_path):
         try:
@@ -231,8 +231,8 @@ def _command(frozen: bool, name: str) -> str:
 
 
 def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = False) -> dict | None:
-    """Mensagem `db_problem` para o banco que não abre; None se ele abre ou se o estado é desconhecido (travado,
-    sem permissão, erro de disco): aí o erro segue o caminho normal, com traceback e reinício."""
+    """`db_problem` message for a database that cannot open. None if it opens or its status is unknown (locked,
+    permission denied, disk error). In those cases, the error follows the normal path, with traceback and restart."""
     frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
     state = (diagnose(db_path, verify_read=True) if verify_read else diagnose(db_path))["state"]
     if state not in ("corrupt", "newer"):
@@ -252,7 +252,7 @@ def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = Fa
 
 
 def _move_group(source: Path, target: Path) -> None:
-    """Move os arquivos de lado do SQLite e depois o banco. Se algo falhar, desfaz o que já foi movido."""
+    """Moves SQLite's sidecar files first, then the database. On failure, moves back anything already moved."""
     moves = [(source.with_name(source.name + suffix), target.with_name(target.name + suffix)) for suffix in SIDE_FILES]
     moves.append((source, target))
     done = []
@@ -268,8 +268,8 @@ def _move_group(source: Path, target: Path) -> None:
 
 
 def set_aside(db_path: Path, reason: str, now: datetime | None = None) -> Path | None:
-    """Move o banco (e os arquivos do SQLite ao lado) para `backups/` com outro nome. Nada é apagado; se a
-    troca falhar no meio, tudo volta para onde estava."""
+    """Moves the database and its SQLite sidecar files to `backups/` under a new name. Nothing is deleted.
+    If the swap fails partway through, everything returns to its original location."""
     if not db_path.exists():
         return None
     now = now or datetime.now()
@@ -285,8 +285,8 @@ def set_aside(db_path: Path, reason: str, now: datetime | None = None) -> Path |
 
 
 def _discard(path: Path, tries: int = 5) -> None:
-    """Apaga o temporário da troca. No Windows, um leitor (antivírus, indexador) pode segurá-lo um instante: tenta de
-    novo, com teto. Se ainda ficar, a próxima restauração o apaga antes de começar."""
+    """Deletes the swap temporary file. On Windows, a reader (antivirus or indexer) can hold it briefly, so retry
+    up to a limit. If it remains, the next restore deletes it before starting."""
     for attempt in range(tries):
         try:
             path.unlink(missing_ok=True)
@@ -297,7 +297,7 @@ def _discard(path: Path, tries: int = 5) -> None:
 
 
 def _copy_into(chosen: Path, db_path: Path) -> None:
-    """Põe a cópia no lugar do banco: grava ao lado, confere e só então troca de nome."""
+    """Puts the backup in place of the database: write it alongside, check it, and then rename it."""
     partial = db_path.with_name(db_path.name + ".restoring")
     partial.unlink(missing_ok=True)
     try:
@@ -307,7 +307,7 @@ def _copy_into(chosen: Path, db_path: Path) -> None:
                 target = sqlite3.connect(partial)
                 try:
                     db_backup.copy_database(source, target)
-                    retention.keep_after_restore(target, None)  # o banco atual não se lê: as capturas ficam protegidas
+                    retention.keep_after_restore(target, None)  # The current database is unreadable, so captures stay protected.
                     target.commit()
                 finally:
                     target.close()
@@ -317,7 +317,7 @@ def _copy_into(chosen: Path, db_path: Path) -> None:
             os.fsync(stream.fileno())
         db_backup._check(partial)
         os.replace(partial, db_path)
-    except BaseException as error:  # qualquer falha: o temporário não fica
+    except BaseException as error:  # On any failure, do not keep the temporary file.
         _discard(partial)
         if isinstance(error, (sqlite3.Error, OSError, db_backup.BackupError)):
             raise _RecoveryRefusal(message_text("engine.recovery.restore_failed")) from error
@@ -325,7 +325,7 @@ def _copy_into(chosen: Path, db_path: Path) -> None:
 
 
 def restore(db_path: Path, name: str | None = None, now: datetime | None = None) -> dict:
-    """Restaura a cópia `name` (ou a mais nova restaurável). Falha: BackupError, nada trocado."""
+    """Restores backup `name` (or the newest restorable one). On failure, raises BackupError and replaces nothing."""
     if name:
         chosen = next((item for item in copies(db_path) if item.path.name == name), None)
         if chosen is None:
@@ -348,15 +348,15 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None)
     aside = set_aside(db_path, state, now) if state != "missing" else None
     try:
         _copy_into(chosen.path, db_path)
-    except BaseException:  # qualquer falha, prevista ou não: o app nunca fica sem banco
+    except BaseException:  # On any failure, expected or unexpected, the app is never left without a database.
         if aside is not None and not db_path.exists():
-            _move_group(aside, db_path)  # devolve o banco e os arquivos de lado: nada trocado
+            _move_group(aside, db_path)  # Moves the database and sidecar files back. Nothing was replaced.
         raise
     return {"restored": chosen.path.name, "saved": aside.name if aside else None, "previous_state": state}
 
 
 def _known_state(db_path: Path) -> str:
-    """Estado do banco para restaurar ou recomeçar; travado ou inacessível não mexe em nada."""
+    """Database status for restoring or starting over. If locked or inaccessible, leave everything alone."""
     found = diagnose(db_path, verify_read=True)
     if found["state"] == "unknown":
         raise _RecoveryRefusal(message_text(found["code"], **found["params"]))
@@ -364,7 +364,7 @@ def _known_state(db_path: Path) -> str:
 
 
 def start_fresh(db_path: Path, now: datetime | None = None) -> dict:
-    """Guarda o banco atual e deixa o motor criar um novo na próxima abertura."""
+    """Preserves the current database and lets the engine create a new one on the next launch."""
     state = _known_state(db_path)
     if state in ("ok", "newer"):
         _finish_write(db_path)

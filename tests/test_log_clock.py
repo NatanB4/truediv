@@ -1,4 +1,4 @@
-"""M2 do QA do motor: hora absurda no Client.txt ou salto do relógio não estraga o tempo do mapa nem o Div/h."""
+"""Engine QA M2: an absurd Client.txt timestamp or a clock jump must not corrupt map time or Div/h."""
 
 from datetime import datetime, timedelta
 import logging
@@ -18,7 +18,7 @@ HOME = ("HideoutRemidusMonastery_", 1, "Saints End Monastery Hideout")
 
 
 class World:
-    """Relógio do Windows e relógio monotônico, e um Client.txt em que o jogo grava a hora do Windows."""
+    """Windows clock, monotonic clock, and a Client.txt in which the game writes Windows time."""
 
     def __init__(self, tmp_path, *history):
         self.wall, self.mono = START, 1000.0
@@ -27,7 +27,7 @@ class World:
         self.tail = ClientTail(self.path, clock=lambda: self.wall, mono=lambda: self.mono)
 
     def wait(self, *, seconds=0.0, minutes=0.0, poll=True):
-        """O tempo passa; com `poll`, o motor segue lendo o log a cada 10 s."""
+        """Time passes. With `poll`, the engine continues reading the log every 10 s."""
         left = seconds + 60 * minutes
         while left > 0:
             step = min(left, 10.0) if poll else left
@@ -38,7 +38,7 @@ class World:
                 self.tail.poll()
 
     def jump(self, **delta):
-        """Só o relógio do Windows muda (acerto pela internet, horário de verão, bateria da placa)."""
+        """Only the Windows clock changes (internet sync, daylight saving, motherboard battery)."""
         self.wall += timedelta(**delta)
 
     def line(self, text, at=None):
@@ -64,7 +64,7 @@ def _engine(tmp_path):
 
 @pytest.fixture
 def game(tmp_path):
-    """O motor de verdade num banco temporário, lendo o Client.txt simulado, já com histórico e em dia."""
+    """The real engine on a temporary database reading simulated Client.txt, already caught up with history."""
     world = World(tmp_path, f"{START - timedelta(hours=2):%Y/%m/%d %H:%M:%S} 123 2caa22f9 [DEBUG Client 34116] Olá\n")
     engine = _engine(tmp_path)
     world.engine = engine
@@ -97,7 +97,7 @@ def minutes(seconds):
 
 
 def test_absurd_hours_of_the_report_do_not_become_years_of_map(game):
-    """Cenário a02: entrada em 2020, volta certa e um mapa em 2099."""
+    """Scenario a02: entry in 2020, correct return, and a map in 2099."""
     game.go(HOME)
     read_loot(game, 10)
     game.wait(minutes=5)
@@ -113,12 +113,12 @@ def test_absurd_hours_of_the_report_do_not_become_years_of_map(game):
     game.engine.tracker.close_session(game.wall)
     game.engine._persist()
     (_, pit_in, pit_out, pit_seconds, _), (_, crypt_in, crypt_out, crypt_seconds, _) = rows(game)
-    assert pit_seconds == minutes(10) and crypt_seconds == minutes(4)  # antes: 218.017.427 s (6,9 anos)
+    assert pit_seconds == minutes(10) and crypt_seconds == minutes(4)  # previously: 218,017,427 s (6.9 years)
     assert datetime.fromisoformat(pit_in) == START + timedelta(minutes=5)
     assert datetime.fromisoformat(pit_out) == datetime.fromisoformat(crypt_in) == START + timedelta(minutes=17)
     assert datetime.fromisoformat(crypt_out) == START + timedelta(minutes=21)
     found = totals(stored_figures(game.engine.store.db)[game.engine.session_id])
-    assert found["rate_map"] == pytest.approx(5 / (14 / 60), rel=0.02)  # antes: 0,00015 div/h para sempre
+    assert found["rate_map"] == pytest.approx(5 / (14 / 60), rel=0.02)  # previously: 0.00015 div/h forever
     assert game.tail.times.fixed > 0 and game.engine.health.payload()["log"]["times_fixed"] == game.tail.times.fixed
 
 
@@ -130,13 +130,13 @@ def test_clock_that_jumps_in_the_middle_of_a_map_does_not_change_its_time(game, 
     game.wait(minutes=6)
     game.jump(**jump)
     game.wait(minutes=4)
-    stats = game.engine.tracker.session_stats(game.wall)  # ao vivo, com o relógio já diferente
+    stats = game.engine.tracker.session_stats(game.wall)  # live, with the clock already different
     assert stats["map_seconds"] == minutes(10) and stats["session_seconds"] == minutes(10)
     game.go(HOME)
     read_loot(game, 20)
     game.wait(minutes=2)
     assert game.engine.tracker.hideout_stretch(game.wall) == minutes(2)
-    game.go(CRYPT)  # o mapa novo já começa na hora nova; o anterior fecha na hora em que começou
+    game.go(CRYPT)  # the new map starts at the new time; the previous one closes on the timeline it started on
     crypt_at = game.wall
     game.wait(minutes=3)
     game.go(HOME)
@@ -168,9 +168,9 @@ def test_jump_with_no_map_open_only_changes_the_hour_from_then_on(game):
     game.go(HOME)
     game.jump(hours=-2)
     game.tail.poll()
-    assert game.tail.times.shift == timedelta(0)  # sem mapa aberto, a hora nova vale na hora
+    assert game.tail.times.shift == timedelta(0)  # with no map open, the new time applies immediately
     game.jump(days=3)
-    game.go(PIT)  # o salto e a entrada na mesma leitura do log
+    game.go(PIT)  # clock jump and entry in the same log read
     assert game.engine.tracker.current.started_at == game.wall.replace(microsecond=0)
     game.wait(minutes=1)
     assert game.engine.tracker.map_seconds_now(game.wall) == minutes(1)
@@ -183,7 +183,7 @@ def test_next_map_and_what_follows_it_in_the_same_read_are_in_the_new_hour(game)
     game.jump(hours=5)
     game.wait(seconds=30)
     game.go(CRYPT, poll=False)
-    game.go(HOME)  # entrada e volta lidas de uma vez
+    game.go(HOME)  # entry and return read together
     pit, crypt = game.engine.tracker.runs
     assert pit.ended_at - pit.started_at == timedelta(minutes=5, seconds=30)
     assert crypt.started_at == game.wall.replace(microsecond=0)
@@ -195,14 +195,14 @@ def test_line_written_before_the_jump_and_read_after_it_has_the_right_time(game)
     game.go(HOME)
     game.go(PIT)
     game.wait(minutes=5)
-    game.go(HOME, poll=False)  # o jogo gravou com a hora antiga...
-    game.jump(hours=2)  # ...e o relógio mudou antes de o motor ler
+    game.go(HOME, poll=False)  # the game wrote using the old time...
+    game.jump(hours=2)  # ...and the clock changed before the engine read it
     game.tail.poll()
     assert game.engine.tracker.runs[0].map_seconds == minutes(5)
 
 
 def test_first_line_ever_with_an_absurd_hour_is_put_right_by_the_next_one(tmp_path):
-    world = World(tmp_path)  # Client.txt recém-criado: nenhum histórico para comparar
+    world = World(tmp_path)  # newly created Client.txt: no history to compare
     engine = _engine(tmp_path)
     engine.tail = world.tail
     world.go(HOME, at=datetime(2020, 1, 1))
@@ -223,10 +223,10 @@ def test_first_line_ever_with_an_absurd_hour_is_put_right_by_the_next_one(tmp_pa
 @pytest.mark.parametrize("history", [True, False])
 @pytest.mark.parametrize("hour", [datetime(2020, 1, 1), datetime(2099, 1, 1)])
 def test_first_live_line_with_an_absurd_hour_is_the_hour_of_the_engine(tmp_path, history, hour):
-    """Antes de qualquer linha em dia, só o histórico e o relógio dizem o que é absurdo."""
+    """Before any current line, only history and the clock identify absurd timestamps."""
     world = World(tmp_path)
     if not history and hour.year == 2020:
-        return  # sem histórico, uma hora velha só se descobre na linha seguinte (o teste de cima)
+        return  # with no history, an old timestamp is only discovered on the following line (the test above)
     world.path.write_text(world.area(HOME, at=START - timedelta(hours=1)) if history else "", encoding="utf-8")
     world.tail = ClientTail(world.path, clock=lambda: world.wall, mono=lambda: world.mono)
     world.wait(minutes=3)
@@ -237,7 +237,7 @@ def test_first_live_line_with_an_absurd_hour_is_the_hour_of_the_engine(tmp_path,
 def test_stale_hour_after_the_last_line_is_not_accepted_in_a_log_that_is_live(game):
     game.go(HOME)
     game.wait(minutes=30)
-    game.go(PIT, at=game.wall - timedelta(minutes=10))  # depois da última linha, e mesmo assim velha
+    game.go(PIT, at=game.wall - timedelta(minutes=10))  # after the last line, and still old
     assert game.engine.tracker.current.started_at == game.wall
 
 
@@ -247,14 +247,14 @@ def test_recreated_log_keeps_the_hours_that_come_after_the_last_line(game):
     game.wait(minutes=10)
     game.path.write_text(game.area(HOME, at=game.wall - timedelta(minutes=5)), encoding="utf-8")
     game.tail.poll()
-    assert game.engine.tracker.runs[0].map_seconds == minutes(5)  # relido do começo: a linha de 5 min atrás vale
+    assert game.engine.tracker.runs[0].map_seconds == minutes(5)  # reread from the start: accept the line from 5 min ago
 
 
 def test_line_a_little_older_than_the_last_one_does_not_take_the_time_back(game):
     game.go(HOME)
     game.wait(minutes=5)
     game.go(PIT)
-    game.go(HOME, at=game.wall - timedelta(seconds=40))  # dentro da tolerância, mas antes da entrada
+    game.go(HOME, at=game.wall - timedelta(seconds=40))  # within tolerance but before entry
     assert game.engine.tracker.since == game.wall and game.tail.times.fixed == 0
 
 
@@ -263,7 +263,7 @@ def test_limits_are_the_ones_agreed():
 
 
 def test_repeated_hour_of_the_end_of_daylight_saving_does_not_lose_the_map(game):
-    """No fim do horário de verão, a hora local se repete: a segunda passada é lida como uma hora atrás."""
+    """At the end of daylight saving, local time repeats. The second pass reads as an hour earlier."""
     game.go(HOME)
     game.go(PIT)
     game.wait(minutes=10)
@@ -277,7 +277,7 @@ def test_line_of_before_the_computer_slept_keeps_its_hour(game):
     game.wait(minutes=3)
     game.go(HOME, poll=False)
     left = game.wall
-    game.wait(minutes=480, poll=False)  # o PC dorme antes de o motor ler a linha
+    game.wait(minutes=480, poll=False)  # the PC goes to sleep before the engine reads the line
     game.tail.poll()
     assert game.engine.tracker.runs[0].map_seconds == minutes(3)
     assert game.engine.tracker.since == left and game.tail.times.fixed == 0
@@ -307,7 +307,7 @@ def test_recreated_log_read_from_the_start_never_takes_the_time_back(game):
     game.go(PIT)
     game.wait(minutes=10)
     old = game.area(CRYPT, at=datetime(2026, 11, 1, 10)) + game.area(HOME, at=datetime(2026, 11, 1, 10, 30))
-    game.path.write_text(old, encoding="utf-8")  # o jogo recriou o arquivo, menor, com linhas velhas
+    game.path.write_text(old, encoding="utf-8")  # the game recreated the file, smaller, with old lines
     game.tail.poll()
     pit, crypt = game.engine.tracker.runs
     assert pit.ended_at >= pit.started_at and pit.map_seconds == minutes(10)
@@ -333,11 +333,11 @@ def test_tolerance_around_the_clock_of_the_engine(game, error, fixed):
     game.wait(minutes=30)
     before = game.tail.times.fixed
     game.go(PIT, at=game.wall + error)
-    assert game.tail.times.fixed - before == fixed  # geração e carga: duas linhas com evento
+    assert game.tail.times.fixed - before == fixed  # generation and loading: two lines with events
 
 
 def test_dates_of_a_log_that_is_not_live_are_left_alone(tmp_path):
-    """Log de outro dia (os testes, uma cópia): a hora dele vale, sem correção."""
+    """Log from another day (tests, a copy): use its timestamp without correction."""
     world = World(tmp_path)
     world.go(HOME, at=datetime(2025, 3, 1, 10, 0))
     world.go(PIT, at=datetime(2025, 3, 1, 10, 5))
@@ -363,14 +363,14 @@ def test_absurd_loading_time_is_left_unmeasured(game, loading):
     game.go(HOME, loading=loading)
     assert game.engine.tracker.runs[0].loading_seconds == 0.0
     game.engine._persist()
-    assert rows(game)  # antes: `inf` ia para o banco
+    assert rows(game)  # previously, `inf` went into the database
 
 
 def test_seed_that_does_not_fit_the_database_is_a_broken_line(game):
     game.go(HOME)
     game.go(("MapPit", 2**70, "Pit"))
     game.go(PIT)
-    assert [run.seed for run in game.engine.tracker.runs] == [7]  # antes: o mapa travava a gravação dos outros
+    assert [run.seed for run in game.engine.tracker.runs] == [7]  # previously, the map stopped other maps from being saved
     game.engine._persist()
     assert len(rows(game)) == 1
 

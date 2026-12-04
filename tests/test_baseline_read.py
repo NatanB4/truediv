@@ -1,4 +1,4 @@
-"""`state.baseline_read_at`: primeira grade lida na sessão (fala "base do loot" do mascote)."""
+"""`state.baseline_read_at`: the first grid read in the session (the mascot's "base do loot" line)."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -14,7 +14,7 @@ def test_null_until_the_first_read_then_fixed_in_utc():
     tracker = RunTracker()
     assert baseline_read_at(tracker) is None
     tracker.snapshot({"chaos": Stack(10, 0.1)}, T0)
-    tracker.snapshot({"chaos": Stack(12, 0.1)}, T0 + timedelta(minutes=2))  # leituras seguintes não mudam
+    tracker.snapshot({"chaos": Stack(12, 0.1)}, T0 + timedelta(minutes=2))  # later reads do not change it
     assert baseline_read_at(tracker) == "2026-11-25T12:00:00+00:00"
 
 

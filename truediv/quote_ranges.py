@@ -1,10 +1,10 @@
-"""Faixa baixa/média/alta no app, a partir do snapshot do servidor.
+"""Low, average, and high ranges in the app, from the server snapshot.
 
-O servidor manda ``low_divine``/``high_divine``/``range_source`` em cada cotação. O app
-guarda a faixa como proporção da média e aplica a da linha que forneceu o valor.
-Se o servidor não trouxe a faixa da Currency Exchange da GGG, ``ExchangeFeed`` baixa no
-PC do usuário, uma vez por hora, e as moedas são alargadas aqui com a mesma regra
-do servidor (``price_range.widen``).
+The server includes ``low_divine``/``high_divine``/``range_source`` with each quote. The app
+stores the range as a proportion of the mean and applies the range from the row that supplied the value.
+If the server omitted the GGG Currency Exchange range, ``ExchangeFeed`` downloads it once an hour
+on the player's PC and widens currency ranges here using the same rule
+as the server (``price_range.widen``).
 """
 
 import logging
@@ -35,7 +35,7 @@ def no_range(mid: float | None) -> dict:
 
 
 class QuoteRanges:
-    """Faixas das linhas do snapshot em uso e da Currency Exchange local."""
+    """Ranges from active snapshot rows and from the local Currency Exchange."""
 
     def __init__(self) -> None:
         self.league: str | None = None
@@ -60,11 +60,11 @@ class QuoteRanges:
         self._exchange, self._exchange_league = ranges, league
 
     def needed(self) -> bool:
-        """O app só baixa a Currency Exchange se o servidor não trouxe a faixa das moedas."""
+        """The app downloads Currency Exchange only if the server omitted currency ranges."""
         return self.league is not None and not self.server_exchange
 
     def describe(self, key: str, name: str, origin: ItemQuote) -> dict:
-        """Campos do loot para uma cotação já validada pelo livro de preços."""
+        """Loot fields for a quote already validated by the price book."""
         value = _positive(origin.value)
         if value is None:
             return no_range(None)
@@ -84,7 +84,7 @@ class QuoteRanges:
 
 
 class ExchangeFeed:
-    """Thread do app: Currency Exchange da GGG quando o servidor não tem a faixa."""
+    """App thread: GGG Currency Exchange when the server has no range."""
 
     name = "Currency Exchange"
 
@@ -104,7 +104,7 @@ class ExchangeFeed:
         changed = self.exchange.sync()
         if changed or self._sent != league:
             ranges = self.exchange.ranges(league, self.rate())
-            if ranges and self.league() == league:  # trocou no meio da conta: a taxa usada pode ser a da outra
+            if ranges and self.league() == league:  # Switched during calculation. The rate used may belong to the other league.
                 self.updates.put((league, ranges))
                 self._sent = league
 
@@ -113,13 +113,13 @@ class ExchangeFeed:
 
     def _run(self) -> None:
         while not self.stop.is_set():
-            keep_running(self._poll_quietly, self.name)  # erro não previsto: pilha no log e a thread segue (F8)
+            keep_running(self._poll_quietly, self.name)  # Unexpected error: traceback in the log, and the thread continues (F8).
             self.stop.wait(_CHECK_SECONDS)
 
     def _poll_quietly(self) -> None:
         try:
             self.poll()
-        except ERRORS as error:  # nunca derruba a thread: segue sem a faixa da GGG
+        except ERRORS as error:  # Never crashes the thread. Continue without the GGG range.
             _LOG.warning("Currency Exchange indisponível (%s).", type(error).__name__)
 
     def take(self) -> tuple[str, dict[str, ExchangeRange]] | None:

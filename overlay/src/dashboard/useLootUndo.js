@@ -1,32 +1,32 @@
-// "Não foi drop", devolver e o aviso com "Desfazer" (o comando de desfazer vem pronto do motor).
+// "Not a drop", restore, and the notice with "Undo" (the engine supplies the ready-made undo command).
 import { ref, watch } from 'vue';
 import { createClickGuard } from './clickGuard.js';
 import { popUndo, pushUndo } from './undoQueue.js';
 
-// `run`: () => mapa escolhido. `onExclude(item)`: antes de tirar (fecha o painel do item).
-// `newSession`: () => começa a sessão do aviso da abertura ("Começar nova"); false = já há um pedido a caminho.
+// `run`: () => selected map. `onExclude(item)`: before removal (closes the item panel).
+// `newSession`: () => starts the session from the startup notice ("Start new"); false = a request is already on its way.
 export function useLootUndo({ api, run, onExclude, newSession, guard = createClickGuard() }) {
   const notice = ref(null);
-  const backlog = ref([]); // desfazer anteriores ainda válidos (fila do A1)
-  const focus = ref(null); // item que volta com "Desfazer": o card dele recebe o foco
+  const backlog = ref([]); // older undos still valid (the A1 queue)
+  const focus = ref(null); // item restored by "Undo": its card receives focus
 
   function notDrop(item) {
     if (!run()) return;
     onExclude(item);
     api.command('loot_exclude', { started_at: run().started_at, seed: run().seed, item_id: item.id });
   }
-  // Item tirado que o jogador devolve pela lista "Tirados do loot" (depois que o aviso sumiu).
+  // Removed item the player restores from "Removed from loot" (after the notice disappears).
   function restore(item) {
     if (!run()) return;
     focus.value = item.id;
     api.command('loot_restore', { started_at: run().started_at, seed: run().seed, item_id: item.id });
   }
 
-  // Alto 1 da revisão: o aviso anterior volta embaixo do cursor; o 2º clique de um duplo clique em
-  // "Desfazer" desfaria a exclusão de antes também. A trava vale a cada troca de aviso.
+  // Review High 1: the prior notice returns under the cursor; the second click of a double-click on
+  // "Undo" would undo the earlier deletion too. The lock applies every time the notice changes.
   watch(notice, () => guard.hold());
   function undo({ cmd, ...extra }) {
-    if (!notice.value || guard.blocked()) return; // aviso expirado ainda saindo da tela: o botão não vale mais
+    if (!notice.value || guard.blocked()) return; // expired notice still leaving the screen: its button is no longer valid
     const fresh = cmd === 'session_new';
     if (fresh && !newSession()) return;
     ({ current: notice.value, backlog: backlog.value } = popUndo({ backlog: backlog.value }));

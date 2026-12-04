@@ -12,7 +12,7 @@ const props = defineProps({
 const emit = defineEmits(['toggle']);
 const touched = ref(false);
 
-// Anima depois de uma troca real de estado, inclusive quando a preferência vem de outra janela.
+// Animate after an actual state change, including when the preference comes from another window.
 watch(
   () => props.checked,
   () => {

@@ -1,9 +1,9 @@
-"""Marca da peça carregada: a leitura com o tooltip por cima (truediv/covered_read.py) repassa o valor da leitura
-anterior, e o leitor só entrega `float` puro. Quem reconhece a peça é a marca: um valor igual lido agora não a tem."""
+"""Marker for a carried-over piece. The reading with the tooltip covering it (truediv/covered_read.py) carries the value
+from the previous reading forward, and the reader returns only a plain `float`. The marker identifies the piece. An equal value read now has no marker."""
 
 
 class Official(float):
-    """Valor oficial. `own`: saiu de uma cotação do próprio item (e não de outro candidato da mesma arte)."""
+    """Official value. `own` means it came from the item's own quote instead of a candidate with the same art."""
 
     def __new__(cls, value: float, own: bool = False) -> "Official":
         found = super().__new__(cls, value)
@@ -12,7 +12,7 @@ class Official(float):
 
 
 class Used(float):
-    """Valor unitário de uma pilha já avaliada, com o oficial de onde saiu e a liga (`era`) em que valia."""
+    """Unit value for a previously valued stack, with the official value it came from and the league (`era`) in which it applied."""
 
     def __new__(cls, value: float, official: float = 0.0, era: object = None) -> "Used":
         found = super().__new__(cls, value)

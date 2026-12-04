@@ -1,5 +1,5 @@
-"""Parte do `Engine` da confiança do lucro: leituras gravadas, células não reconhecidas,
-rótulos, base escolhida à mão e o selo de confiança de cada mapa e da sessão."""
+"""Profit confidence part of `Engine`: recorded readings, unrecognized cells, labels,
+manually selected baselines, and confidence badges for each map and the session."""
 
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -10,7 +10,6 @@ from truediv import base_choice, label_bridge
 from truediv.command_input import is_int, strict_id
 from truediv.confidence import combine, confidence
 from truediv.consumption_review import read_evidence
-from truediv.contracts import WAYSTONE_LEVEL_PENDING
 from truediv.cost_desk import SUGGESTION, suggested_cost
 from truediv.coverage import RunState, in_seal
 from truediv.engine_guard import message_for, validation_message
@@ -24,10 +23,10 @@ from truediv.runs import REENTRY_WINDOW, Run, Stack
 QUALITY_COMMANDS = {"run_check", "cell_label", "cell_dismiss", "cell_restore", "run_base_set", "run_base_reset",
                     "label_upload_set"}
 CELL_ACTIONS = {"cell_label", "cell_dismiss", "cell_restore"}
-LABEL_UPLOAD = "label_upload"  # consentimento do envio de recortes rotulados: "on" ou ausente
+LABEL_UPLOAD = "label_upload"  # Consent for uploading labeled crops: "on" or absent.
 MAX_LABEL_QUANTITY = 100_000
-# Mapa que ficou aberto com o motor fechado por mais que isto: a instância dele já não existe, então
-# ele é fechado no último instante visto (o mesmo prazo do mapa que fechou com o app e é reentrado).
+# A map left open while the engine was closed longer than this no longer has an instance, so
+# close it at the last observed instant (the same limit as for reentering a map closed with the app).
 OPEN_RUN_KEPT = REENTRY_WINDOW
 
 
@@ -43,30 +42,30 @@ def cell_reply_fields(command: str, message: dict) -> dict:
 
 
 class QualityMixin(LateReadsMixin):
-    """Usa `self.quality` (QualityStore), `self.recent_unknowns` e `self.crops` montados no `Engine`. A gravação
-    das leituras, e o que espera o banco, ficam em engine_late.py."""
+    """Uses `self.quality` (QualityStore), `self.recent_unknowns`, and `self.crops` initialized by `Engine`. Saving
+    readings and writes waiting for the database are handled in engine_late.py."""
 
     def _settle_open_run(self, runs: list[Run], session_id: int, keep: bool = True, *, strict: bool = False) -> None:
-        """Sessão que vira a ativa (ou que a abertura do app encerra) com um mapa ainda aberto: o motor
-        fechou sem encerrá-la.
+        """When a session becomes active (or app startup ends it) and a map is still open, the engine
+        closed without ending the map.
 
-        A entrada que estava em andamento, ou esperando a volta, ficou sem leitura: sem prova ela não
-        vira loot nem some em silêncio, fica marcada como não lida. Só se marca o que falta marcar
-        (entradas − lidas com base − já marcadas), então repetir não marca de novo. E o mapa é fechado
-        no último instante em que o motor o viu: o tempo com o motor fechado não entra na janela dele
-        nem no tempo de sessão. Com `keep` (a sessão segue ativa) ele continua aberto se o jogador
-        está dentro dele agora (a entrada segue, `RunTracker.resume`, e é marcada na volta) ou se o
-        motor ficou fechado menos que `OPEN_RUN_KEPT` e o jogador não está em outro mapa (a reentrada
-        continua o mapa)."""
+        The entry that was in progress or waiting for a return was left unread. Without evidence, it is
+        marked unread instead of producing loot or disappearing silently. Mark only what remains unmarked
+        (entries − reads with a baseline − already marked), so repeating does not mark again. Close the map
+        at the last instant the engine saw it. Time while the engine was closed is excluded from both the map window
+        and session time. With `keep` (the session stays active), it remains open if the player
+        is now inside it (the entry continues via `RunTracker.resume` and is flagged on return), or if the
+        engine was closed for less than `OPEN_RUN_KEPT` and the player is not in another map (reentering
+        continues the map)."""
         opening = getattr(self, "opening", False)
         if opening and runs:
             self._resume_clock(runs[-1])
         run = runs[-1] if runs and runs[-1].ended_at is None else None
         if run is None:
             return
-        shift = self.tail.times.shift if opening else timedelta(0)  # salto do relógio com este mapa aberto
+        shift = self.tail.times.shift if opening else timedelta(0)  # Clock jump with this map open.
         watcher = self.tail.watcher
-        # Numa subárea do mapa, a instância (o mapa) é que diz onde o jogador está (log_watcher.is_subarea).
+        # In a map subarea, the instance (the map) indicates where the player is (log_watcher.is_subarea).
         here = (getattr(watcher, "instance", None) or watcher.area) if watcher.loaded else None
         if keep and here == (run.area, run.seed):
             return
@@ -77,11 +76,11 @@ class QualityMixin(LateReadsMixin):
             if run.entries - based - run.missing_segments > 0 and all(e.entry != run.entries for e in entries):
                 run.missing_segments += 1
             seen = run.started_at + timedelta(seconds=run.map_seconds + run.hideout_seconds + (run.loading_seconds or 0.0))
-            if not shift:  # com um salto, a hora das leituras é a de outra linha do tempo
+            if not shift:  # With a clock jump, the readings carry timestamps from another timeline.
                 seen = max(seen, self.quality.last_read_at(session_id, run.started_at) or seen)
             elsewhere = here is not None and is_map(here[0])
             if not keep or elsewhere or datetime.now().astimezone() - shift - seen > OPEN_RUN_KEPT:
-                run.ended_at = seen.astimezone(run.started_at.tzinfo)  # mesmo fuso do início, como os outros mapas
+                run.ended_at = seen.astimezone(run.started_at.tzinfo)  # Same time zone as the start, as for other maps.
             checked = True
             if (run.missing_segments, run.ended_at) != was:
                 self.store.save(run, session_id)
@@ -90,11 +89,11 @@ class QualityMixin(LateReadsMixin):
                 self.store.after_commit(lambda: self.log(note, show=False))
         except (sqlite3.Error, OverflowError) as error:
             if strict:
-                raise  # na troca, o comando inteiro é desfeito; a sessão anterior continua ativa
+                raise  # On a switch, roll back the entire command and keep the previous session active.
             self._undo()
             if opening and waits(error) is not None:
-                raise  # na abertura o motor espera o banco e monta de novo: a marca é sempre a conferida
-            if not checked and run.entries > run.missing_segments:  # sem ler o que foi lido, vale a marca, nunca o confirmado
+                raise  # On startup the engine waits for the database and rebuilds. The flag is always the verified one.
+            if not checked and run.entries > run.missing_segments:  # Without access to the readings, use the flagged state, never confirmed.
                 run.missing_segments += 1
             if not checked and not keep:
                 try:
@@ -102,21 +101,22 @@ class QualityMixin(LateReadsMixin):
                         seconds=run.map_seconds + run.hideout_seconds + (run.loading_seconds or 0.0))
                 except OverflowError:
                     run.ended_at = run.started_at
-            self.__dict__.setdefault("_unsaved", {})[(run.started_at, run.seed)] = (run, session_id)  # grava depois
+            self.__dict__.setdefault("_unsaved", {})[(run.started_at, run.seed)] = (run, session_id)  # Save later.
             self.log(f"Mapa aberto marcado sem conferir o banco: {type(error).__name__}. Grava quando ele liberar.", show=False)
             trouble = getattr(self, "db_trouble", None)
             if trouble is not None:
                 trouble(error)
 
-    # Confiança
+    # Confidence.
     def _confidence(self, payload: dict, manual: set[RunKey] | None = None, counts: dict | None = None) -> dict:
-        """`manual` e `counts` (células por estado) vêm do banco quando não são dados (a tela sem o banco os dá)."""
+        """`manual` and `counts` (cells by state) come from the database when not supplied (the offline-from-database UI provides them)."""
         key = (payload["started_at"], payload["seed"])
         counts = self.quality.counts().get(key, {}) if counts is None else counts
         manual = self.quality.manual_bases() if manual is None else manual
-        # Mapa parcial (entrada sem leitura, ou que ficou aberto sem ser o mapa em andamento) nunca é firme.
+        # A partial map (unread entry, or left open and no longer current) is never firm.
         unread = payload["incomplete"] or payload.get("state") == RunState.PARTIAL
-        return confidence(payload["loot"], missing=1 if unread else 0, damaged=bool(payload.get("damaged")),
+        return confidence(payload["loot"], missing=payload.get("missing_segments", int(unread)),
+                          tooltip_partial=payload.get("tooltip_partial_segments", 0), damaged=bool(payload.get("damaged")),
                           stale=len(payload["stale_entries"]), pending=counts.get(CellStatus.PENDING, 0),
                           dismissed=counts.get(CellStatus.DISMISSED, 0), manual_base=key in manual,
                           league_unconfirmed=self._league_open(payload),
@@ -124,7 +124,7 @@ class QualityMixin(LateReadsMixin):
                           consumption_pending=bool(payload.get("consumption_pending")))
 
     def _league_open(self, payload: dict) -> bool:
-        """Mapa feito numa liga que o jogador não confirmou, ou sem liga escolhida: nunca é firme."""
+        """A map played in an unconfirmed league, or without a selected league, is never firm."""
         if payload.get("league"):
             return not payload.get("league_confirmed")
         desk = getattr(self, "league", None)
@@ -141,11 +141,12 @@ class QualityMixin(LateReadsMixin):
 
     def _confidence_signature(self, run: Run, version: tuple) -> tuple:
         return (_key(run), id(run.loot), tuple(run.excluded), run.missing_segments, run is self.tracker.current,
+                run.tooltip_partial_segments,
                 tuple(run.stale_baseline_entries), run.league_confirmed, id(run.cost), run.consumption_pending, version)
 
     def _runs_confidence(self, runs: list[Run]) -> dict | None:
-        """Confiança da sessão (mapas do tracker). Cada mapa é refeito só quando algo dele muda. O mapa que espera a
-        volta só fica de fora dos firmes (`coverage.in_seal`)."""
+        """Session confidence (tracker maps). Recompute a map only when something about it changes. A map waiting for its
+        return is excluded only from the firm count (`coverage.in_seal`)."""
         current = self.tracker.current
         waiting = current if self.tracker.waiting else None
         cache = self.__dict__.setdefault("_confidence_cache", {})
@@ -162,22 +163,22 @@ class QualityMixin(LateReadsMixin):
                 parts.append(found[1])
         for number in [n for n in cache if n > len(runs)]:
             del cache[number]
-        # mapas da sessão que nem vieram para o tracker, e células dela cujo mapa não se lê
+        # Session maps that never reached the tracker, and session cells whose maps cannot be read.
         lost, cells = self.tracker.unreadable, self.quality.lost_cells(self.session_id)
         return combine(parts, lost, cells) if parts or lost or cells else None
 
-    # Comandos
+    # Commands.
     def _quality_command(self, command: str, message: dict) -> None:
         reply = cell_reply_fields(command, message)
         try:
             notice = getattr(self, f"_q_{command}")(message)
-        except ValueError as error:  # entrada inválida: a mensagem é esperada e vai para o usuário
+        except ValueError as error:  # Invalid input. The error message is expected and goes to the player.
             self._undo()
             text = validation_message(error, message_text("engine.quality.invalid_data"), self.log)
             self.emit({"type": "error", **text.fields, **reply})
             return
         except (sqlite3.Error, OSError) as error:
-            self._undo()  # o que ficou por confirmar não entra na próxima gravação (o envio de recortes, por exemplo)
+            self._undo()  # Unconfirmed changes do not go into the next save (crop upload, for example).
             trouble = getattr(self, "db_trouble", None)
             if trouble is not None and isinstance(error, sqlite3.Error):
                 trouble(error)
@@ -207,10 +208,10 @@ class QualityMixin(LateReadsMixin):
         return cell
 
     def _change_run(self, key: RunKey, change, evidence, *, consumption_cell: dict | None = None) -> None:
-        """Aplica `change(loot, missing, stale) -> (loot, missing, stale)` na run, no tracker ou no banco.
+        """Applies `change(loot, missing, stale) -> (loot, missing, stale)` to the run in the tracker or database.
 
-        `evidence(write_run)` grava a evidência da correção e chama `write_run` na mesma transação
-        (`QualityStore._correct`): a run e a evidência entram juntas ou nenhuma entra."""
+        `evidence(write_run)` saves the correction evidence and calls `write_run` in the same transaction
+        (`QualityStore._correct`). The run and evidence are saved together or neither is saved."""
         run = next((r for r in self.tracker.runs if _key(r) == key), None)
         def write():
             consumption = None
@@ -243,21 +244,21 @@ class QualityMixin(LateReadsMixin):
                   if run is not None else None)
         try:
             evidence(write)
-        except BaseException:  # nada foi gravado: a run na memória também volta ao que era
+        except BaseException:  # Nothing was saved, so restore the run in memory as well.
             if before is not None:
                 (run.loot, run.missing_segments, run.stale_baseline_entries, run.consumed, run.consumption_pending,
                  run.cost) = before
             raise
 
     def _review_base_quantities(self, read_id: int) -> dict[str, int]:
-        """Quantidades inteiras da base que podem orientar o rótulo do delta."""
+        """Integer baseline quantities that can guide the delta label."""
         try:
             read = self.quality.read_inventory(read_id)
             if read is None:
                 return {}
             pending = self.quality.pending_quantities(read_id)
         except sqlite3.DataError:
-            return {}  # base ilegível: a dica é opcional, a conferência continua disponível
+            return {}  # Unreadable baseline. The hint is optional, and review remains available.
         return {item_id: stack.quantity for item_id, stack in read[1].items()
                 if item_id not in pending and is_int(stack.quantity) and stack.quantity >= 0}
 
@@ -283,7 +284,7 @@ class QualityMixin(LateReadsMixin):
             if cell["waystone"]:
                 row["waystone"] = True
                 if cell["status"] == CellStatus.PENDING:
-                    row.update(name=WAYSTONE_LEVEL_PENDING, unit=None)
+                    row["unit"] = None
             if cell["id"] in reviews:
                 side, peer, read = reviews[cell["id"]]
                 row["consumption_side"] = side
@@ -335,7 +336,7 @@ class QualityMixin(LateReadsMixin):
         item_id, name, unit, stackable = found
         if cell["waystone"] and (stackable or not WAYSTONE.fullmatch(name)):
             raise ValueError(message_text("engine.quality.choose_waystone_level"))
-        if not stackable and quantity != 1:  # único, tábua e waystone: a pilha do recorte não multiplica o valor
+        if not stackable and quantity != 1:  # Unique, tablet, and waystone: the crop's stack count does not multiply the value.
             raise ValueError(message_text("engine.quality.item_not_stackable", name=name))
         if cell["status"] != CellStatus.PENDING:
             raise ValueError(message_text("engine.quality.cell_already_checked"))
@@ -352,7 +353,7 @@ class QualityMixin(LateReadsMixin):
             lambda write: self.quality.label_cell(cell["id"], at, item_id, quantity, label_unit, write,
                                                   stack=stack if cell["waystone"] or consumption else None),
             consumption_cell=cell if consumption else None)
-        if not cell["suggested_id"]:  # o rótulo do loot é um delta, não a quantidade no recorte
+        if not cell["suggested_id"]:  # The loot label is a delta, not the quantity shown in the crop.
             self._offer_upload(cell, item_id, quantity)
         text = message_text("engine.quality.cell_added", name=name, quantity=quantity)
         if unpriced:
@@ -363,8 +364,8 @@ class QualityMixin(LateReadsMixin):
                 "undo": {"cmd": "cell_restore", "id": cell["id"]}}
 
     def _label_target(self, item_id: str) -> tuple[str, str, float, bool] | None:
-        """(chave, nome, valor, empilha?) de um rótulo: catálogo de moedas ou, fora dele, o que o leitor
-        integrado reconhece (únicos e monetários extras, `UniqueReader.label_item`). Fora dos dois: None."""
+        """(key, name, value, stackable?) for a label, from the currency catalog or, outside it, from what the
+        integrated reader recognizes (uniques and extra valuables, `UniqueReader.label_item`). None if neither recognizes it."""
         item = self.catalog.get(item_id)
         if item is not None:
             return (item.id, item.name, item.value_divine, True) if item.id.strip() and item.name.strip() else None
@@ -410,14 +411,14 @@ class QualityMixin(LateReadsMixin):
 
     def _entry(self, message: dict):
         key = self._run_key(message)
-        number = strict_id(message.get("entry"))  # M3: `true` não é a entrada 1
+        number = strict_id(message.get("entry"))  # M3: `true` is not entry 1.
         entry = next((e for e in self.quality.entries(key) if e.entry == number), None) if number else None
         if entry is None:
             raise ValueError(message_text("engine.quality.entry_read_missing"))
         return key, entry
 
     def _set_entry_base(self, key: RunKey, entry, read_id: int | None) -> None:
-        """Base da entrada: uma leitura escolhida (`read_id`) ou de volta à automática (None)."""
+        """Entry baseline: choose a reading (`read_id`) or return to the automatic baseline (None)."""
         review = {}
         if read_id is None:
             new = entry.automatic_loot
@@ -431,7 +432,7 @@ class QualityMixin(LateReadsMixin):
         was, now = entry.manual_read_id is not None, read_id is not None
 
         def change(loot, missing, stale):
-            if getattr(self, "picks", None) is not None:  # nomes de únicos já escolhidos valem nas duas bases
+            if getattr(self, "picks", None) is not None:  # Previously chosen unique names apply to both baselines.
                 old, fresh = (self._through_names(key, entry.entry, part) for part in (entry.current_loot, new))
             else:
                 old, fresh = entry.current_loot, new
@@ -446,7 +447,7 @@ class QualityMixin(LateReadsMixin):
 
     def _q_run_base_set(self, message: dict) -> dict:
         key, entry = self._entry(message)
-        read_id = strict_id(message.get("read_id"))  # M3 e B1: `true` não é a leitura 1; lista não quebra
+        read_id = strict_id(message.get("read_id"))  # M3 and B1: `true` is not reading 1, and a list does not cause an error.
         allowed = {c["read_id"] for c in self.quality.candidates(entry, key)}
         if read_id is None or read_id not in allowed:
             raise ValueError(message_text("engine.quality.choose_previous_read"))
@@ -468,13 +469,13 @@ class QualityMixin(LateReadsMixin):
         if not isinstance(on, bool):
             raise ValueError(message_text("engine.quality.upload_invalid"))
         self.store.set_setting(LABEL_UPLOAD, "on" if on else None)
-        self.label_upload_on = on  # lido pela thread do cliente: sem tocar no SQLite fora da thread principal
+        self.label_upload_on = on  # Read by the client thread without touching SQLite outside the main thread.
         self.store.set_setting(f"{LABEL_UPLOAD}_at", datetime.now().astimezone().isoformat() if on else None)
         text = say("engine.quality.upload_enabled") if on else say("engine.quality.upload_disabled")
         return {"type": "notice", **text}
 
     def _offer_upload(self, cell: dict, item_id: str, quantity: int) -> None:
-        """Com o consentimento dado, o recorte rotulado vai para o servidor (fila do cliente, sem esperar)."""
+        """With consent, enqueue the labeled crop for upload to the server without waiting."""
         uploader = getattr(self, "label_uploader", None)
         if uploader is None or not self.label_upload_on:
             return

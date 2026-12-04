@@ -1,5 +1,5 @@
-// Chaves do catálogo para as falas do Breu usadas pela interface.
-// A lógica em mascot.js só sorteia uma variação sem repetir a última do gatilho.
+// Catalog keys for Breu's lines used by the UI.
+// The logic in mascot.js just draws a variant without repeating the last one for the trigger.
 export const MASCOT_NAME = 'Breu';
 
 export const TIP_LINE_KEYS = {
@@ -13,7 +13,7 @@ export const TIP_LINE_KEYS = {
   loss: ['mascot.speech.loss.1', 'mascot.speech.loss.2', 'mascot.speech.loss.3'],
 };
 
-// Pose de cada gatilho (tabela de falas). No prejuízo é `idle` de propósito.
+// Pose for each trigger (speech table). A loss uses `idle` on purpose.
 export const TIP_POSES = {
   'loot-base': 'tip',
   'stale-baseline': 'alert',
@@ -25,7 +25,7 @@ export const TIP_POSES = {
   loss: 'idle',
 };
 
-// Nome curto de cada tipo, usado no "Não mostrar de novo" e nas configurações.
+// Short name for each type, used in "Don't show again" and in settings.
 export const TIP_LABEL_KEYS = {
   'loot-base': 'overlay.mascot.tip.baseline',
   'stale-baseline': 'overlay.mascot.tip.staleBaseline',
@@ -37,9 +37,9 @@ export const TIP_LABEL_KEYS = {
   loss: 'overlay.mascot.tip.loss',
 };
 
-// Guia da primeira sessão na dashboard (docs/mascote-guia.md). Cada passo: até dois balões,
-// a pose e o gesto do Breu, e o elemento apontado em cada balão (`data-guide`; null = sem
-// destaque, o Breu no centro). Sem mapas ainda, `fallback` troca o alvo.
+// Dashboard first-session guide (docs/mascote-guia.md). Each step: up to two bubbles,
+// Breu's pose and gesture, and the targeted element in each bubble (`data-guide`; null = no
+// highlight, Breu in the center). If there are no maps yet, `fallback` changes the target.
 export const GUIDE_STEPS = [
   {
     id: 'hello',

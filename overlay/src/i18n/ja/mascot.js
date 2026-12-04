@@ -1,4 +1,4 @@
-// Breu usa ぼく e fala de modo casual. O guia sem o Breu usa です／ます.
+// Breu uses ぼく and speaks casually. The guide without Breu uses です／ます.
 export default {
   'mascot.mode.guide': 'ガイドのみ',
   'mascot.mode.on': '常に表示',
@@ -35,7 +35,7 @@ export default {
   'mascot.speech.loss.3': '渋いマップもあるさ。大事なのは平均だよ。',
   'mascot.guide.hello.1': 'やあ、ぼくは Breu。戦利品は見張っておくよ。',
   'mascot.guide.hello.2': 'さっと 5 か所。いつでもスキップしていいよ。',
-  'mascot.guide.loot.1': 'Hideout でインベントリを読むよ。それが基準だよ。',
+  'mascot.guide.loot.1': '隠れ家でインベントリを読むよ。それが基準だよ。',
   'mascot.guide.loot.2': '戦利品は、基準の後にマップで拾った分だけだよ。',
   'mascot.guide.session.1': 'セッションは、ゼロから始めるひと区切りだよ。',
   'mascot.guide.session.2': '戦略は、マップに入るのにかかるコストのことだよ。',
@@ -47,7 +47,7 @@ export default {
   'mascot.guide.hide.2': '設定 › マスコット（Breu）で選べるよ。',
   'mascot.guide.text.hello.1': 'このガイドでは、戦利品の記録方法を紹介します。',
   'mascot.guide.text.hello.2': 'いつでもスキップできます。',
-  'mascot.guide.text.loot.1': 'TrueDiv は Hideout でインベントリを読み取り、基準にします。',
+  'mascot.guide.text.loot.1': 'TrueDiv は隠れ家でインベントリを読み取り、基準にします。',
   'mascot.guide.text.trust.1': '利益は戦利品からコストを引いた額です。バッジは戦略のアイテムを見ています。',
   'mascot.guide.text.hide.1': '今後のセッションで Breu を表示するか選べます。',
   'mascot.guide.text.hide.2': '設定 › マスコット（Breu）で変更できます。',

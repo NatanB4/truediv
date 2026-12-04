@@ -1,8 +1,8 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Bloco "Mascote" das configurações visuais do overlay: mostrar, sons e volume (preferência de
-// experiência). O limiar do inventário e o guia ficam na dashboard.
+// "Mascot" section of the overlay appearance settings: visibility, sounds, and volume (experience
+// preferences). The inventory threshold and guide are in the dashboard.
 import { computed } from 'vue';
 import { pill } from '../dashboard/ui.js';
 import { mascotStatus } from '../mascot-visibility.js';

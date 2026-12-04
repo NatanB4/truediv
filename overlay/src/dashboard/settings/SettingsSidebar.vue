@@ -94,7 +94,7 @@ function onOutsidePointer(event) {
   }
 }
 
-// O foco saiu da busca (Tab): a lista não fica aberta por cima do conteúdo.
+// Focus left search (Tab): the list does not remain open over the content.
 function onFocusOut(event) {
   if (!searchRoot.value?.contains(event.relatedTarget)) searchOpen.value = false;
 }

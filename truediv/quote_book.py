@@ -1,14 +1,14 @@
-"""De qual cotação saiu o valor de cada pilha, na hora da leitura (L7).
+"""Which quote supplied each stack's value at the time of reading (L7).
 
-Os leitores devolvem só o valor por unidade. Aqui ele ganha a origem, que fica gravada
-com o loot (truediv/quotes.py): a cotação do snapshot do feed de onde saiu (fonte e data
-dela), o catálogo em cache ou o preço comunitário, mais a taxa Exalted/Divine e a faixa
-daquele momento. Valor 0 sem cotação nenhuma vira "sem cotação", que não é cotado a 0.
+Readers return only unit value. Here it gains provenance, which is saved with the
+loot (truediv/quotes.py): the feed snapshot quote that supplied it (source and date),
+the cached catalog, or community pricing, along with the Exalted/Divine rate
+and the range at that time. A 0 value without any quote becomes "unquoted", distinct from a quote of 0.
 
-O livro é refeito a cada troca de snapshot, no mesmo passo do laço principal em que os
-leitores recebem os preços novos: os dois olham sempre para as mesmas cotações. A idade é
-conferida na hora do carimbo (`quote_age`), e é o livro que decide: o valor que o leitor trouxe
-só entra se a cotação dele ainda vale.
+The book is rebuilt on every snapshot swap, in the same main loop step when readers
+get new prices. Both always use the same quotes. Age is checked when stamping
+(`quote_age`), and the book makes the decision. The value from the reader is
+used only if its quote is still valid.
 """
 
 from datetime import datetime
@@ -21,9 +21,9 @@ from truediv.feed_catalog import NO_QUOTE, REJECTED_QUOTE_IDS, UNIT_QUOTE, FeedC
 from truediv.money_reader import exchange_id
 from truediv.quotes import SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE, Stack, stamped
 
-_SAME = 1 + 1e-9  # folga de ponto flutuante ao comparar dois preços
+_SAME = 1 + 1e-9  # Floating-point tolerance when comparing two prices.
 
-Row = tuple[float, datetime, str, str, str]  # (valor, data lida, data como veio, fonte, chave no snapshot)
+Row = tuple[float, datetime, str, str, str]  # (value, parsed date, raw date, source, snapshot key)
 
 
 def _same(first: float, second: float) -> bool:
@@ -31,8 +31,8 @@ def _same(first: float, second: float) -> bool:
 
 
 class QuoteBook:
-    """`names`: id do feed → nome (únicos e extras); `name`: chave do app → nome do item;
-    `ranges`: faixa baixa/alta de agora (`QuoteRanges.describe`); `community_at`: data do preço comunitário."""
+    """`names`: feed ID → name (uniques and extras). `name`: app key → item name.
+    `ranges`: current low/high range (`QuoteRanges.describe`). `community_at`: community price timestamp."""
 
     def __init__(self, catalog: FeedCatalog, names: Callable[[], dict[str, str]] = dict,
                  name: Callable[[str], str] = str,
@@ -43,20 +43,20 @@ class QuoteBook:
         self.name = name
         self.ranges = ranges
         self.community_at = community_at
-        self._rows: dict[str, list[Row]] = {}  # id do feed → cotações, vencidas ou não
+        self._rows: dict[str, list[Row]] = {}  # Feed ID → quotes, whether expired or not.
         self._rejected: set[str] = set()
-        # Chave do app → cotações: a lista e o histórico perguntam milhares de vezes, e achar o id pelo nome varre
-        # o catálogo. Vale enquanto o snapshot e o dicionário de nomes forem os mesmos.
+        # App key → quotes. The list and history look them up thousands of times, and finding IDs by name scans
+        # the catalog. Cache stays valid as long as the snapshot and name map are unchanged.
         self._by_key: dict[str, list[Row]] = {}
         self._by_key_names: dict[str, str] | None = None
 
     def attach(self, pricing: Pricing) -> None:
-        """Liga o livro ao modo de preço: o valor oficial, o carimbo, a cotação e o relógio de agora saem daqui."""
+        """Connects the book to the pricing mode. Official value, stamp, quote, and current time come from here."""
         pricing.official, pricing.stamp, pricing.current = self.official, self.stamp, self.current
         pricing.moment = self._moment
 
     def set_feed(self, payload: dict) -> None:
-        """Cotações do snapshot em uso, as mesmas que os leitores usam (sem corrompidos nem ilegíveis)."""
+        """Quotes from the active snapshot, matching those used by readers (excluding corrupted items and unreadable quotes)."""
         rows: dict[str, list[Row]] = {}
         for feed_key, row in payload.get("quotes", {}).items():
             item_id, value, at = row.get("item_id"), quote_age.price(row.get("value_divine")), row.get("fetched_at")
@@ -71,20 +71,20 @@ class QuoteBook:
     def _names(self) -> dict[str, str]:
         try:
             return self.names()
-        except (RuntimeError, AttributeError):  # catálogo ainda carregando numa thread
+        except (RuntimeError, AttributeError):  # Catalog still loading in a thread.
             return {}
 
     def _ids(self, key: str, names: dict[str, str]) -> list[str]:
-        if key in names:  # a chave já é o id do feed (tábua e waystone do catálogo extra): o leitor usa o menor
-            # preço entre as raridades, que são ids diferentes com o mesmo nome
+        if key in names:  # The key is already the feed ID (tablets and waystones from the extra catalog). The reader uses the lowest
+            # price among rarities, which have different IDs with the same name.
             return [item_id for item_id, name in names.items() if name == names[key]]
         ids = server_ids(key, names)
-        if ":" in key and not key.startswith("exchange:"):  # monetário cotado pelo nome na rota de troca
+        if ":" in key and not key.startswith("exchange:"):  # Currency item quoted by name on the exchange route.
             ids.append(exchange_id(key.split(":", 1)[1]))
         return ids
 
     def _known(self, key: str) -> list[Row]:
-        """As cotações do snapshot de um item, vencidas ou não."""
+        """Snapshot quotes for an item, whether expired or not."""
         names = self._names()
         if names is not self._by_key_names:
             self._by_key, self._by_key_names = {}, names
@@ -93,7 +93,7 @@ class QuoteBook:
         return self._by_key[key]
 
     def _moment(self) -> datetime | None:
-        """O momento de medir a idade (None: o relógio do PC não serve); catálogo sem relógio próprio: agora."""
+        """Reference time for measuring age (None if the PC clock is unusable). Catalog without its own clock: now."""
         return getattr(self.catalog, "moment", quote_age.now)()
 
     def _valid(self, rows: list[Row]) -> list[Row]:
@@ -101,17 +101,17 @@ class QuoteBook:
         return [row for row in rows if quote_age.counts(row[1], moment)]
 
     def origin(self, key: str, unit: float) -> ItemQuote:
-        """A cotação de onde saiu o valor `unit` que o leitor deu ao item `key` (0 = não achou preço).
+        """Quote that supplied the `unit` value the reader returned for item `key` (0 = no price found).
 
-        `unit` pode vir de uma leitura anterior (a peça sob o tooltip, truediv/covered_read.py), com o preço
-        de outra hora. O preço de uma moeda vem sempre do catálogo; o de um único ou monetário nunca passa da
-        menor cotação dele que vale agora (a que o leitor usaria), nem é o da cotação dele de que saiu, se
-        ela já venceu (`Official.own`, que só a peça carregada traz). O leitor só dá preço de cotação que vale, do
-        item ou de outro candidato da mesma arte: coincidir com uma vencida do item não quer dizer nada."""
+        `unit` may come from an earlier reading (the piece under a tooltip, truediv/covered_read.py) and hold a price
+        from another time. Currency price always comes from the catalog. The price of a unique or extra valuable never exceeds its
+        lowest current quote (the one the reader would use) and cannot come from an expired quote even if it was the original one
+        (`Official.own`, which only a carried piece has). The reader only prices from a valid quote for the item or
+        another candidate with the same art. Matching one of the item's expired quotes proves nothing."""
         known = self.catalog.quote(key)
-        if known is not None:  # moeda do catálogo do app: ele sabe de onde veio o valor em uso
+        if known is not None:  # App catalog currency: the catalog knows where the current value came from.
             return known
-        if key in quote_age.UNIT_IDS:  # a Divine lida pelo catálogo oficial (a do app sem ela): 1 div do mesmo jeito
+        if key in quote_age.UNIT_IDS:  # Divine read from the official catalog (absent from the app catalog) is still worth 1 div.
             return UNIT_QUOTE
         rows = self._known(key)
         if not rows:
@@ -120,27 +120,27 @@ class QuoteBook:
             return ItemQuote(float(unit), SOURCE_NINJA) if unit > 0 and self._moment() is not None else NO_QUOTE
         valid = self._valid(rows)
         if not valid:
-            return NO_QUOTE  # só há cotação vencida: o valor do leitor é de antes disso
+            return NO_QUOTE  # Only an expired quote exists. The reader's value predates it.
         value, _, at, source, feed_key = min(valid, key=lambda row: abs(row[0] - unit))
         if unit <= 0 < value:
-            return NO_QUOTE  # há cotação no snapshot, mas o leitor não a usou para este item
+            return NO_QUOTE  # The snapshot has a quote, but the reader did not use it for this item.
         floor, _, floor_at, floor_source, floor_key = min(valid, key=lambda row: row[0])
         matches = any(_same(unit, row[0]) for row in valid)
         if not matches and self._rejected and self._rejected.intersection(self._ids(key, self._names())):
-            return NO_QUOTE  # o valor anterior pode ser da variante descartada
+            return NO_QUOTE  # The previous value may be from the discarded variant.
         gone = not matches and any(_same(unit, row[0]) for row in rows)
         if (gone and getattr(unit, "own", False)) or unit > floor * _SAME:
             return ItemQuote(floor, floor_source, floor_at, floor_key)
         return ItemQuote(float(unit), source, at, feed_key if _same(unit, value) else None)
 
     def official(self, key: str, unit: float) -> Official:
-        """O valor oficial que ainda vale para somar, a partir do que o leitor deu; 0 = sem cotação."""
+        """Official value still valid for sums, based on what the reader returned. 0 = unquoted."""
         value = self.origin(key, unit).value or 0.0
         own = getattr(unit, "own", False) or any(_same(value, row[0]) for row in self._valid(self._known(key)))
         return Official(value, own)
 
     def current(self, key: str) -> float | None:
-        """A cotação de agora de um item (a menor, como nos leitores); None se ele está sem cotação."""
+        """Current quote for an item (the lowest, as in readers). None if it has no quote."""
         known = self.catalog.quote(key)
         if known is not None:
             return known.value
@@ -155,8 +155,8 @@ class QuoteBook:
         return {"low": found["low"], "high": found["high"], "range_source": found.get("range_source")}
 
     def stamp(self, key: str, quantity: int, ninja: float, value: float, source: str) -> Stack:
-        """Pilha com a procedência do valor usado. `ninja`: o que o leitor deu; `value` e `source`: o que
-        o modo de preço escolheu (`community.Pricing.choose`)."""
+        """Stack with provenance for the value used. `ninja`: what the reader returned. `value` and `source`: what
+        the pricing mode selected (`community.Pricing.choose`)."""
         origin = self.origin(key, ninja)
         rate = self.catalog.snapshot().exalted_per_divine or None
         if source in (SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY):

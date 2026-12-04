@@ -1,19 +1,19 @@
-"""NCC do leitor monetário quando há pixels encobertos em posições da captura."""
+"""Currency reader NCC when pixels at some capture positions are covered."""
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-FLAT_SPREAD = 1.0  # desvio (soma sobre a máscara) abaixo disso = janela lisa, sem NCC
+FLAT_SPREAD = 1.0  # Deviation (sum over the mask) below this means a flat window, with no NCC.
 
 
 def visible_scores(region: np.ndarray, blocked: np.ndarray, size: int,
                    templates: np.ndarray, masks: np.ndarray) -> np.ndarray:
-    """Compara cada arte só nos pixels livres para cada deslocamento do ícone."""
+    """Compares each artwork only on uncovered pixels at each icon offset."""
     shape = (size, size, 3)
     windows = sliding_window_view(region.astype(np.float32), shape).reshape(-1, 1, size * size * 3)
     visible = ~sliding_window_view(blocked, (size, size)).reshape(-1, 1, size * size).repeat(3, axis=2)
     scores = []
-    for start in range(0, len(templates), 32):  # limita o tamanho dos tensores de janela × arte × pixel
+    for start in range(0, len(templates), 32):  # Limits the size of the window × art × pixel tensors.
         art = templates[None, start:start + 32]
         alpha = masks[None, start:start + 32]
         weights = alpha & visible

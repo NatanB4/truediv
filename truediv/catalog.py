@@ -1,4 +1,4 @@
-"""Atualiza o cache do Currency Exchange do PoE 2 e expõe leitura offline."""
+"""Updates the PoE 2 Currency Exchange cache and provides offline reads."""
 
 from __future__ import annotations
 
@@ -38,8 +38,8 @@ _RETRY_BACKOFF_SECONDS = (0.5, 1.0)
 _UPDATE_ERRORS = (OSError, IncompleteRead, ValueError, KeyError, TypeError, OverflowError)
 _LOGGER = logging.getLogger(__name__)
 
-# O Exchange também vende itens sem pilha e não informa o tamanho da pilha.
-# IDs revisados nas fichas de itens do PoE2DB para Runes of Aldur.
+# The Exchange also sells non-stackable items and does not report stack sizes.
+# IDs checked against the PoE2DB item pages for Runes of Aldur.
 _NON_STACKABLE_IDS = frozenset({
     "against-the-darkness", "amanamus-gaze", "an-audience-with-the-king",
     "azmeri-reliquary-key",
@@ -113,7 +113,7 @@ def _is_single_cell_png(header: bytes) -> bool:
     if len(header) < 24 or not header.startswith(_PNG_HEADER):
         raise ValueError("O ícone recebido não é PNG")
     width, height = struct.unpack_from(">II", header, 16)
-    # O CDN usa 64 px por célula nos ícones atuais e 48 px nos legados.
+    # The CDN uses 64 px per cell in current icons and 48 px in legacy icons.
     return 0 < width <= 64 and 0 < height <= 64
 
 
@@ -193,20 +193,20 @@ def update_catalog(
     cache_dir: str | Path,
     types: Iterable[str] = DEFAULT_TYPES,
 ) -> tuple[PriceSnapshot, dict[str, int]]:
-    """Mescla os itens no cache e devolve a cotação e a contagem por tipo consultado.
+    """Merges items into the cache and returns the exchange rate and the count by queried type.
 
-    Itens ausentes ou com falha na atualização mantêm a última cotação.
-    A contagem por tipo inclui os itens novos e os que receberam cotação.
-    A taxa Exalted/Divine vem do primeiro tipo com cotação (Currency por padrão).
-    Se todos os tipos consultados estiverem vazios, Currency fornece só a taxa.
+    Missing items or items whose update failed keep their last quote.
+    The count by type includes new items and items that received quotes.
+    The Exalted/Divine rate comes from the first type with quotes (Currency by default).
+    If all queried types are empty, Currency provides the rate only.
     """
     result = _update_catalog(league, cache_dir, types)
     return result.snapshot, result.counts
 
 
 def _read_previous_items(directory: Path, league: str) -> dict[str, dict]:
-    """Itens já em cache. O preço deles só vale na liga em que foi lido: cache de outra liga entra sem data de
-    cotação (o item e o último valor ficam, para o reconhecimento), senão viraria cotação da liga nova."""
+    """Items already cached. Prices apply only in the league in which they were read. Cache entries from another league have no quote
+    date (the item and last value are kept for recognition), so they cannot be treated as new-league quotes."""
     try:
         cache = json.loads((directory / _CATALOG_FILE).read_bytes())
     except FileNotFoundError:

@@ -1,5 +1,5 @@
-"""O "Conferir o lucro" do mapa que espera a volta, com o motor de verdade: o jogador corrige a entrada lida (base à mão ou
-célula rotulada) e entra de novo no mesmo mapa. O nível dele fica firme e o estado, "aguardando": a tela não pode dizer
+"""The "Conferir o lucro" of the map awaiting its return, with the real engine. The player corrects the read entry (manual
+baseline or labeled cell) and re-enters the same map. Its level remains firm and status "waiting": the UI must not say
 "Lucro firme" (overlay/src/dashboard/runCheck.js, tools/run_check_cases.mjs)."""
 
 from datetime import timedelta
@@ -32,7 +32,7 @@ def go(world, area, seed, minutes_ago):
 
 
 def read(world, inventory, minutes_ago, cells=()):
-    """Uma leitura pelo caminho do motor: a grade gravada, o tracker e a conferência da volta."""
+    """A read through the engine path: saved grid, tracker, and return review."""
     engine, at = world.engine, NOW - timedelta(minutes=minutes_ago)
     frame = _frame({cell: 1 + index for index, cell in enumerate(cells)})
     read_id = engine._record_read(frame, _result(list(cells)), inventory, "volta", at)
@@ -48,7 +48,7 @@ def key(world):
 
 
 def seen(world):
-    """(estado, nível, base à mão) do mapa por todo caminho que chega à tela: `history` (a lista e o aberto) e `state`."""
+    """The map's (status, level, manual baseline) through every path to the screen: `history` (list and open map) and `state`."""
     started, seed = key(world)["started_at"], key(world)["seed"]
     history = world.history("all")
     world.engine.publish(force=True)
@@ -62,17 +62,17 @@ def seen(world):
 
 def test_map_with_the_base_chosen_by_hand_is_firm_while_it_waits_for_the_next_return(world):
     world.engine.quality.add_read(NOW - timedelta(minutes=50), "passiva", world.engine.session_id, BAG)
-    go(world, "MapCrypt", 77, 40)  # o tracker entrou sem base; a leitura da sessão está gravada
+    go(world, "MapCrypt", 77, 40)  # the tracker entered without a baseline; the session's read is saved
     go(world, HIDEOUT, 1, 30)
     read(world, {"divine": Stack(5, 1.0)}, 29)
     assert seen(world) == ("partial", "unknown", False)
     entry = world.send(cmd="run_check", **key(world))["entries"][0]
     world.send(cmd="run_base_set", entry=1, read_id=entry["candidates"][0]["read_id"], **key(world))
     assert seen(world) == ("confirmed", "firm", True)
-    go(world, "MapCrypt", 77, 20)  # o mesmo mapa de novo
+    go(world, "MapCrypt", 77, 20)  # the same map again
     assert seen(world) == ("waiting", "firm", True)
     assert [e["manual"] for e in world.send(cmd="run_check", **key(world))["entries"]] == [True]
-    go(world, HIDEOUT, 1, 10)  # voltou, e a volta ainda não foi lida
+    go(world, HIDEOUT, 1, 10)  # returned, and the return has not been read yet
     assert seen(world) == ("waiting", "firm", True)
     read(world, {"divine": Stack(6, 1.0)}, 9)
     assert seen(world)[0] == "confirmed"

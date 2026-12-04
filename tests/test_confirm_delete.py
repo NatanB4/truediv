@@ -1,5 +1,5 @@
-"""Nada é apagado sem `confirm: true` no próprio pedido: sessão (com ou sem imagem a apagar), estratégia e capturas.
-Cada recusa confere o banco inteiro e todos os arquivos, não só a resposta."""
+"""Nothing is deleted without `confirm: true` in the request itself: sessions (with or without images to delete),
+strategies, and captures. Every rejection checks the entire database and all files as well as the response."""
 
 from datetime import UTC, timedelta
 import json
@@ -32,12 +32,12 @@ def with_confirm(message, confirm):
 
 
 def mark(engine, session):
-    """A marca que a confirmação da sessão mostraria agora."""
+    """The marker that session confirmation would display now."""
     return engine._forget_preview(session)["mark"]
 
 
 def _add_session(engine, seed, hours, images):
-    """Uma sessão com um mapa; com `images`, também uma leitura com recorte e uma captura da volta."""
+    """A session with one map. With `images`, also include a read with a crop and a return capture."""
     engine.send(cmd="session_new")
     session, start = engine.session_id, NOW - timedelta(hours=hours)
     run = Run(seed, "MapPit", seed, start, start + timedelta(minutes=6), loot={"divine": Stack(1, 1.0)})
@@ -59,7 +59,7 @@ def _world(tmp_path, images=True, protect=False):
     engine.crops.mkdir()
     engine.store.set_setting(retention.PROTECT_SETTING, "1" if protect else "0")
     first, second = _add_session(engine, 22, 400, images), _add_session(engine, 33, 300, images)
-    engine.send(cmd="session_new")  # a ativa é uma terceira, vazia
+    engine.send(cmd="session_new")  # the active session is a third, empty one
     engine.emitted.clear()
     return engine, first, second
 
@@ -93,7 +93,7 @@ def test_session_stays_without_an_explicit_confirm(tmp_path, confirm, images, pr
 @pytest.mark.parametrize("protect", [False, True])
 @pytest.mark.parametrize("shown", ["trocada", "número", "texto", None])
 def test_session_with_images_stays_when_the_protection_shown_is_not_the_current_one(tmp_path, shown, protect):
-    """A confirmação só vale com a mesma proteção, no booleano exato. Com ela ligada, o que sai é só o recorte."""
+    """Confirmation only applies with the same protection setting, as the exact boolean. With it on, only the crop is removed."""
     engine, (first, _), _ = _world(tmp_path, images=True, protect=protect)
     before = _snapshot(engine)
     sent = {"trocada": not protect, "número": int(protect), "texto": str(protect).lower(), None: None}[shown]
@@ -126,7 +126,7 @@ def test_confirmed_delete_takes_one_session_and_leaves_the_other(tmp_path, image
     assert (removed["inventory_reads"], removed["unknown_cells"]) == (int(images), int(images))
     for table, rows in after.items():
         assert all(row in tables[table] for row in rows), f"{table}: nenhuma linha que fica muda"
-    lost = set(gone[:1] if protect else gone)  # com a proteção ligada, a captura fica e o recorte sai
+    lost = set(gone[:1] if protect else gone)  # with protection on, the capture stays and the crop is removed
     assert set(files) - set(left) == lost and set(kept) <= set(left)
     assert [m["message"] for m in engine.emitted if m["type"] == "notice"] == ["Sessão excluída com os mapas dela."]
 

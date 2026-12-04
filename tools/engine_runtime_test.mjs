@@ -1,13 +1,13 @@
-// Testes de onde o overlay sobe o motor e grava os dados: overlay/electron/engine-runtime.cjs, e de como ele grava:
-// atomic-file.cjs (escrita atômica), settings-store.cjs (window.json) e o engine.log com rotação.
-// Rodar: node --test tools/engine_runtime_test.mjs
+// Tests for where the overlay starts the engine and writes data: overlay/electron/engine-runtime.cjs, and how it writes:
+// atomic-file.cjs (atomic writes), settings-store.cjs (window.json), and engine.log with rotation.
+// Run: node --test tools/engine_runtime_test.mjs
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import "./installer_checks.mjs"; // estes três rodam junto: o instalador, o pacote, e o bloqueio das páginas, a CSP e os fuses
+import "./installer_checks.mjs"; // these three run together: installer, package, and page restrictions, CSP, and fuses
 import "./package_checks.mjs";
 import "./page_lockdown_checks.mjs";
 
@@ -71,7 +71,7 @@ test("linha do motor que não faz parse vai para o log sem o conteúdo, no máxi
   assert.deepEqual(parse('{"type":"state","n":1}'), { type: "state", n: 1 });
   const secret = '{"type":"state","name":"Sessão do jogador","total":Infinity}';
   assert.equal(parse(secret), null);
-  assert.equal(parse(secret), null); // mesmo minuto: só conta
+  assert.equal(parse(secret), null); // same minute: just count it
   assert.equal(lines.length, 1);
   assert.match(lines[0], /descartada \(\d+ caracteres, com Infinity ou NaN; 1 desde o último aviso\)/);
   assert.ok(!lines[0].includes("Sessão do jogador"), "o conteúdo da linha não vai para o log");
@@ -81,7 +81,7 @@ test("linha do motor que não faz parse vai para o log sem o conteúdo, no máxi
   assert.match(lines[1], /\(4 caracteres; 2 desde o último aviso\)/);
 });
 
-// ---------- Escrita atômica (F19) ----------
+// ---------- Atomic write (F19) ----------
 
 const ENOSPC = () => Object.assign(new Error("disco cheio"), { code: "ENOSPC" });
 
@@ -91,7 +91,7 @@ function temporary(t) {
   return { folder, file: path.join(folder, "window.json") };
 }
 
-// O fs de verdade com um passo trocado; `calls` guarda a ordem.
+// The real fs with one step replaced; `calls` keeps the order.
 function fsWith(changes = {}) {
   const calls = [];
   const wrapped = Object.create(fs);
@@ -265,7 +265,7 @@ test("window.json bloqueado na abertura: o que o app achou sozinho cede ao que o
   assert.deepEqual(h.settings.load(), { clientLog: "D:\\escolhido", mode: "minimal" }, "nem a origem do achado vaza para o escolhido");
   h.settings.save({ dashboardZoom: 2 });
   assert.deepEqual(h.s.onDisk(), { clientLog: "D:\\escolhido", mode: "minimal", dashboardZoom: 2 });
-  // O que o jogador fez nesse meio tempo vence o disco; e sem nada no disco, o achado fica.
+  // What the player did in the meantime takes precedence over the disk; if nothing is on disk, the detected value stays.
   const chosen = opened({ clientLog: "D:\\antigo", mode: "minimal" });
   chosen.settings.save(found, { weak: true });
   chosen.settings.save({ clientLog: "E:\\novo", clientLogFrom: "player" });
@@ -355,7 +355,7 @@ test("engine.log: com o .1 preso por outro programa, o atual recomeça em vez de
   const h = logger(t);
   const log = h.open();
   log("começo");
-  fs.mkdirSync(`${h.file}.1`); // uma pasta no lugar do .1: o rename falha
+  fs.mkdirSync(`${h.file}.1`); // a folder in place of .1: rename fails
   for (let i = 0; i < Math.ceil((2 * LOG_MAX_BYTES) / LOG_LINE_MAX) + 1; i += 1) log("w".repeat(LOG_LINE_MAX));
   assert.ok(h.size() <= LOG_MAX_BYTES, `engine.log com ${h.size()} bytes`);
 });

@@ -1,10 +1,10 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Nome de um único que o leitor viu sem nome confiável ("Único a confirmar"): os parecidos com o que o
-// leitor viu primeiro (podem estar todos errados) e depois a busca no catálogo de únicos. O motor só
-// aceita nome do catálogo; o valor do único escolhido entra no lucro do mapa e da sessão. O diálogo
-// só fecha depois da resposta do motor: num erro a escolha continua aqui, com o motivo.
+// Name for a unique the reader could not reliably name ("Unique pending confirmation"): items similar to what the
+// reader saw first (they could all be wrong), then a search of the unique catalog. The engine only
+// accepts a catalog name. The chosen unique's value goes into map and session profit. The dialog
+// only closes after the engine responds. On error the selection stays here, with the reason.
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
 import { ENGINE_WAIT } from '../engineTexts.js';
@@ -13,13 +13,13 @@ import ItemPicker from './ItemPicker.vue';
 import { useDialog, useBackdrop } from './dialog.js';
 
 const props = defineProps({
-  // Mapa escolhido, com `unidentified` (uma entrada por peça sem nome, vinda do motor).
+  // Selected map, with `unidentified` (one entry per unnamed piece, from the engine).
   run: { type: Object, required: true },
-  // Catálogo da conferência (`catalog` com scope "label"); daqui saem só os únicos.
+  // Review catalog (`catalog` with scope "label"). Only uniques are drawn from it here.
   catalog: { type: Array, default: () => [] },
-  // Último erro do motor ({ text, kind }); um novo durante o envio devolve a escolha ao jogador.
+  // Last engine error ({ text, kind }). A new one during submission returns control of the choice to the player.
   lastError: { type: Object, default: null },
-  // Aviso com "Desfazer" do motor ({ text, undo }): o toast fica atrás do diálogo, então o desfazer vem para cá.
+  // Engine "Undo" notice ({ text, undo }): the toast is behind the dialog, so undo goes here.
   undoNotice: { type: Object, default: null },
 });
 const emit = defineEmits(['close', 'choose', 'named', 'undo']);
@@ -41,7 +41,7 @@ const suggestions = computed(() => {
   const byName = new Map(uniques.value.map((item) => [item.name, item]));
   return (piece.value?.candidates || []).map((name) => byName.get(name)).filter(Boolean);
 });
-// Sugestão marcada e busca são escolhas separadas: marcar uma sugestão não preenche a busca.
+// A checked suggestion and search are separate choices: checking a suggestion does not fill in the search field.
 const picked = ref('');
 const searched = ref('');
 const chosen = computed(() => searched.value || picked.value);
@@ -54,18 +54,18 @@ function reset() {
 }
 watch(index, reset);
 
-// Catálogo ainda chegando: aviso de carregamento e, depois de 10 s, que não carregou.
+// Catalog still on its way: show a loading notice, then a failure notice after 10 s.
 const LOAD_LIMIT_MS = 10_000;
 const timedOut = ref(false);
 let loadTimer = null;
 onMounted(() => (loadTimer = setTimeout(() => (timedOut.value = true), LOAD_LIMIT_MS)));
 onBeforeUnmount(() => clearTimeout(loadTimer));
-// Foco onde se escolhe: a primeira sugestão ou, sem sugestões, a busca.
+// Focus where a choice can be made: the first suggestion or, with no suggestions, search.
 async function focusPick() {
   await nextTick();
   panel.value?.querySelector('input[name="unique"], [role="combobox"]')?.focus({ preventScroll: true });
 }
-// As sugestões (ou a busca) chegaram com o foco ainda no X.
+// Suggestions (or search) arrived while focus was still on the X.
 watch(
   () => uniques.value.length,
   (count, before) => {
@@ -73,7 +73,7 @@ watch(
   },
 );
 
-// Envio: espera o motor. A peça sai da lista (sucesso), chega um erro ou passa o tempo limite (a escolha fica).
+// Submission: wait for the engine. The piece leaves the list (success), an error arrives, or the time limit passes (the selection stays).
 const SAVE_LIMIT_MS = 10_000;
 let saveTimer = null;
 onBeforeUnmount(() => clearTimeout(saveTimer));
@@ -82,13 +82,13 @@ function settle(message = '') {
   saving.value = null;
   error.value = message;
 }
-// Enter numa sugestão ainda não marcada marca; na marcada, envia (o padrão do formulário).
+// Enter on an unchecked suggestion checks it. On a checked suggestion, it submits (the form default).
 function onSuggestionEnter(event, item) {
   if (picked.value === item.id) return;
   event.preventDefault();
   picked.value = item.id;
 }
-const saving = ref(null); // { count, item_id } enquanto espera
+const saving = ref(null); // { count, item_id } while waiting
 const error = ref('');
 const savedText = ref('');
 function submit() {
@@ -114,14 +114,14 @@ watch(
           })
         : '';
       emit('named', { item_id, left: count });
-      if (count) focusPick(); // a próxima peça
+      if (count) focusPick(); // The next piece.
     } else if (!saving.value && savedText.value && count > before) {
-      savedText.value = ''; // desfeito: a peça voltou para a lista
+      savedText.value = ''; // Undone: the piece is back in the list.
       focusPick();
     }
   },
 );
-// O desfazer da última troca deste diálogo (o mesmo do toast).
+// Undo the last change from this dialog (same as the toast).
 const undo = computed(() => (savedText.value && props.undoNotice?.undo?.cmd === 'unique_unidentify' ? props.undoNotice.undo : null));
 watch(
   () => props.lastError,

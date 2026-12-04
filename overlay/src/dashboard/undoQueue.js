@@ -1,10 +1,10 @@
-// Fila do "Desfazer" (A1 do QA de abuso da interface): duas exclusões seguidas não perdem o desfazer da primeira.
-// O aviso mostra a mais recente; desfeita ela, a anterior volta para o aviso. Quando o aviso some sozinho,
-// a fila esvazia (os itens tirados continuam na lista "Tirados do loot", com "Devolver").
+// "Undo" queue (A1 of UI abuse QA): two deletions in a row preserve undo for the first.
+// The notice shows the latest; undo it to bring the previous one back. When the notice expires on its own,
+// the queue clears (removed items remain in "Removed from loot", with "Restore").
 export const UNDO_KEEP = 5;
 
-// Só o "não foi drop" entra na fila: o aviso da abertura ("Começar nova") e desfazer absolutos (tablet)
-// voltariam embaixo do cursor e fariam outra coisa.
+// Only "Not a drop" goes into this queue: the startup notice ("Start new") and absolute undos (tablet)
+// would otherwise reappear under the cursor and do something else.
 const queueable = (notice) => notice?.undo?.cmd === 'loot_restore' && !notice.opening;
 
 export function pushUndo({ current, backlog }, next) {

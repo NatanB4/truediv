@@ -1,4 +1,4 @@
-"""Leituras do reread adiantadas num trabalhador (truediv/reread_prefetch.py): só enchem caches."""
+"""Rereads prefetched by a worker (truediv/reread_prefetch.py): only fill caches."""
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -7,7 +7,7 @@ from truediv.contracts import DetectedItem, SnapshotResult
 from truediv.footprint import SKIP_MARGIN, Piece
 from truediv.segmenter import Footprint
 
-COLUMN = Footprint(3, 1, 1, 2)  # coluna 3, linhas 1 e 2
+COLUMN = Footprint(3, 1, 1, 2)  # column 3, rows 1 and 2
 
 
 def _coin(row, col, conf):
@@ -16,8 +16,8 @@ def _coin(row, col, conf):
 
 def test_candidate_cells_are_only_those_the_reread_would_read():
     assert reread_prefetch.candidate_cells(Piece(COLUMN, (), -1.0)) == [(1, 3), (2, 3)]
-    assert reread_prefetch.candidate_cells(Piece(COLUMN, ("Some Flask",), 0.99)) == []  # único: não relê
-    assert reread_prefetch.candidate_cells(Piece(Footprint(0, 0, 2, 2), (), -1.0)) == []  # 2x2: fora
+    assert reread_prefetch.candidate_cells(Piece(COLUMN, ("Some Flask",), 0.99)) == []  # unique: do not reread
+    assert reread_prefetch.candidate_cells(Piece(Footprint(0, 0, 2, 2), (), -1.0)) == []  # 2x2: excluded
     for piece in (Piece(COLUMN, (), -1.0), Piece(Footprint(0, 0, 3, 1), (), -1.0)):
         assert reread_prefetch.candidate_cells(piece) == split_pieces.merged_cells([piece])
 
@@ -33,7 +33,7 @@ def test_common_cells_predict_pieces_the_cnn_already_dismissed():
         return [ranked[f] for f in fs]
 
     assert reread_prefetch.common_cells([dismissed, open_, block], shortlists, margins.get) == [(0, 0), (1, 0), (2, 0)]
-    assert asked == [[dismissed, open_]]  # só as peças em linha pedem a lista curta
+    assert asked == [[dismissed, open_]]  # only pieces in a line ask for the shortlist
     assert reread_prefetch.common_cells([block], shortlists, margins.get) == [] and len(asked) == 1
     assert reread_prefetch.common_cells([Footprint(0, 0, 1, 2)], lambda fs: [[]], margins.get) == [(0, 0), (1, 0)]
 
@@ -54,7 +54,7 @@ def test_warm_does_the_reread_reads_in_the_same_order():
         return [None] * len(fs)
 
     reread_prefetch.warm([(1, 3), (2, 3)], read_coins, read_money, twins)
-    # a célula aceita pelo catálogo não vai ao MoneyReader; a de confiança baixa vai
+    # catalog-accepted cell skips MoneyReader; low-confidence cell goes to it
     assert calls == [("moedas", [(1, 3), (2, 3)]), ("gêmeos", [(1, 3), (2, 3)]), ("monetário", [(2, 3)])]
     calls.clear()
     reread_prefetch.warm([], read_coins, read_money, twins)
@@ -78,6 +78,6 @@ def test_settle_drops_queued_work_and_waits_for_running_work():
     queued = pool.submit(done.append, "queued")
     threading.Timer(0.05, release.set).start()
     reread_prefetch.settle([first, queued])
-    assert done == ["running"] and queued.cancelled()  # a da fila saiu; a que rodava terminou antes
-    reread_prefetch.settle([pool.submit(failing)])  # erro do adiantamento não sobe: o reread lê de novo
+    assert done == ["running"] and queued.cancelled()  # queued task was removed; the running one finished first
+    reread_prefetch.settle([pool.submit(failing)])  # prefetch error does not propagate: reread reads again
     pool.shutdown()

@@ -15,22 +15,22 @@ import { ENGINE_WAIT } from '../engineTexts.js';
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   items: { type: Array, default: () => [] },
-  // Itens tirados ("não foi drop") do mapa escolhido, para devolver depois que o aviso some.
+  // Items removed ("not a drop") from the selected map, so they can be restored after the notice disappears.
   excluded: { type: Array, default: () => [] },
   title: { type: String, default: '' },
   selected: Boolean,
   icon: { type: String, default: null },
   openId: { type: String, default: null },
-  // Dados a caminho: o corpo diz "Carregando…" em vez de "nenhum loot", e o total some.
+  // Data on its way: the body says "Loading…" instead of "no loot", and the total is hidden.
   loading: Boolean,
-  // Loot de um mapa só: cada item ganha "Não foi drop" (troca, compra, algo do baú).
+  // Loot from one map: each item gets "Not a drop" (trade, purchase, or something from the stash).
   canExclude: Boolean,
-  // Item que voltou com "Desfazer": o foco vai para o card dele quando ele reaparecer.
+  // Item brought back with "Undo": focus goes to its card when it reappears.
   focusId: { type: String, default: null },
 });
 const emit = defineEmits(['clear', 'select', 'not-drop', 'focused', 'identify', 'restore']);
-// Único que o leitor viu sem nome confiável (truediv/contracts.py): sem valor até o jogador escolher o nome.
-// Com um mapa escolhido o card abre a escolha; no período inteiro o selo diz para abrir o mapa.
+// Unique the reader could not reliably name (truediv/contracts.py): no value until the player chooses the name.
+// With a map selected the card opens the chooser. For the whole period the badge says to open the map.
 const unnamed = (item) => item.id === UNIDENTIFIED_UNIQUE;
 const canName = (item) => unnamed(item) && props.canExclude;
 function open(item) {
@@ -42,7 +42,7 @@ const cardTitle = (item) => {
   if (unnamed(item)) return t('dashboard.lootPanel.openMapMapsTabChooseUnique');
   return t('dashboard.lootPanel.seePriceSourceSuggestPrice');
 };
-// Confirmação leve no próprio card: o primeiro clique pergunta, o segundo tira do loot.
+// Simple confirmation on the card itself: the first click asks, the second removes the item from loot.
 const confirming = ref(null);
 const confirmButton = ref(null);
 async function askNotDrop(item) {
@@ -54,8 +54,8 @@ function cancelNotDrop(item) {
   confirming.value = null;
   nextTick(() => document.querySelector(`[data-not-drop="${CSS.escape(item.id)}"]`)?.focus());
 }
-// Depois de "Tirar", o foco vai para o card seguinte (ou o anterior); sem cards, para
-// "Ver o período inteiro". Assim o teclado não recomeça do topo da página.
+// After "Remove", focus moves to the next card (or the previous one). With no cards, it moves to
+// "View full period". That way keyboard navigation does not restart at the top of the page.
 let focusAfterRemoval = null;
 const clearButton = ref(null);
 function confirmNotDrop(item) {
@@ -65,7 +65,7 @@ function confirmNotDrop(item) {
   confirming.value = null;
   emit('not-drop', item);
 }
-// Também quando só o foco pedido muda (único escolhido: o card dele chega antes do pedido de foco).
+// Also when only the focus request changes (unique chosen: its card arrives before the focus request).
 watch([() => props.items, () => props.focusId], async ([items]) => {
   if (confirming.value && !items.some((item) => item.id === confirming.value)) confirming.value = null;
   await nextTick();
@@ -85,7 +85,7 @@ const groups = computed(() => distribution(props.items));
 const hover = ref(null);
 const pct = (share) => (writable(share) ? percent(share, 1) : '—');
 const anyCommunity = computed(() => props.items.some(isCommunity));
-// Itens sem cotação ficam fora do total (não entram como 0): a lista diz quantos.
+// Unpriced items are excluded from the total (they do not count as 0). The list says how many.
 const unpricedNote = computed(() => {
   const unnamedCount = props.items.filter(unnamed).reduce((sum, item) => sum + item.quantity, 0);
   const priced = unpricedText(unpricedItems(props.items.filter((item) => !unnamed(item))));
@@ -95,7 +95,7 @@ const unpricedNote = computed(() => {
   return [priced, pieces].filter(Boolean).join(' · ');
 });
 
-// O card aberto continua à vista ao lado do painel do item.
+// The open card stays visible beside the item panel.
 const cards = new Map();
 const setCard = (id) => (el) => (el ? cards.set(id, el) : cards.delete(id));
 watch(
@@ -174,7 +174,7 @@ watch(
             data-not-drop-confirm
             @keydown.esc.stop.prevent="cancelNotDrop(item)"
           >
-            <!-- Base de 126 px: em card estreito (abaixo de ~260 px) o texto ocupa a linha e os botões descem. -->
+            <!-- 126 px basis: on a narrow card (below ~260 px), text takes the row and buttons move down. -->
             <span class="min-w-0 flex-[1_1_126px] flex flex-col">
               <span class="text-[12px] text-slate-100">{{ t('dashboard.lootPanel.drop') }}</span>
               <span class="text-[11px] leading-tight text-slate-300">{{ t('dashboard.lootPanel.removesItemMapSLoot') }}</span>

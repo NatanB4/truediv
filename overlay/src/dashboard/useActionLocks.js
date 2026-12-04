@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.js';
 import { engineMessageText } from '../engineTexts.js';
-// Ações que não podem repetir (excluir estratégia, começar sessão, cópia e restauração do banco): um pedido por vez até a
-// resposta do motor; sem resposta, o prazo destrava e avisa. Testado em tools/dashboard_interactions_test.mjs.
+// Actions that must not repeat (delete strategy, start session, back up or restore the database): one request at a time until the
+// engine responds; on no response, the timeout unlocks and warns. Tested in tools/dashboard_interactions_test.mjs.
 import { reactive, ref } from 'vue';
 import { undoText } from './captureDialog.js';
 import { createClickGuard, createPending } from './clickGuard.js';
@@ -11,15 +11,15 @@ const copyNoAnswer = () => t('dashboard.useActionLocks.truedivDidnTConfirmBackup
 export const restoreNoAnswer = () => t('dashboard.useActionLocks.truedivDidnTRespondRestoreRequest');
 const BACKUP_TIMEOUT = { backup_now: copyNoAnswer(), backup_restore: restoreNoAnswer() };
 const KIND_OF = { profile_delete: 'profile', session_new: 'session', backup_restore: 'backup' };
-const LIMIT_MS = { profile: 8000, session: 8000, backup: 60_000 }; // a cópia e a restauração leem o banco inteiro
+const LIMIT_MS = { profile: 8000, session: 8000, backup: 60_000 }; // backup and restore read the entire database
 
-// `flash(texto, tipo)`: aviso do rodapé. `ask(texto)`: confirmação do sistema. `current`: () => id da sessão ativa.
+// `flash(text, type)`: footer notice. `ask(text)`: system confirmation. `current`: () => active session id.
 export function useActionLocks({ api, flash, ask, current, timers = globalThis, guard = createClickGuard() }) {
-  // O que está esperando resposta: id da estratégia, sessão de antes, comando da cópia. `false` = nada.
+  // What is waiting for a response: strategy id, previous session, backup command. `false` = nothing.
   const busy = reactive({ profile: false, session: false, backup: false });
-  const restoring = ref(null); // cópia que está sendo restaurada (nome): sobrevive a fechar e reabrir as Configurações
+  const restoring = ref(null); // backup being restored (name): survives closing and reopening Settings
   const copyFeedback = ref(null);
-  let copyId = null; // o pedido mais recente pode responder depois que o prazo liberar o botão
+  let copyId = null; // the latest request can respond after the timeout releases the button
   const locks = Object.fromEntries(
     Object.entries(LIMIT_MS).map(([kind, timeoutMs]) => [
       kind,
@@ -45,15 +45,15 @@ export function useActionLocks({ api, flash, ask, current, timers = globalThis, 
     busy[kind] = false;
   }
 
-  // B10 (QA de abuso da interface): o 2º clique de um duplo clique na lixeira abria outra confirmação depois da primeira.
+  // B10 (UI abuse QA): the second click of a double-click on the trash icon opened another confirmation after the first.
   function deleteProfile(id) {
     if (guard.blocked() || busy.profile !== false) return;
     const ok = ask(t('dashboard.useActionLocks.removeStrategyCompletedMapsKeepTheir', { value1: undoText(t('dashboard.useActionLocks.strategy')) }));
-    guard.hold(); // conta a partir do fim do diálogo: o clique enfileirado durante ele é ignorado
+    guard.hold(); // count from the end of the dialog: ignore any click queued while it was open
     if (ok && start('profile', id)) api.command('profile_delete', { id, confirm: true });
   }
 
-  // true quando o pedido saiu. `confirmed`: o aviso da abertura ("Começar nova") já é a escolha do jogador.
+  // true when the request was sent. `confirmed`: the startup notice ("Start new") is already the player's choice.
   function newSession({ confirmed = false } = {}) {
     if (guard.blocked() || busy.session !== false) return false;
     const ok = confirmed || ask(t('dashboard.useActionLocks.startNewSessionScratchCurrentOne'));
@@ -90,9 +90,9 @@ export function useActionLocks({ api, flash, ask, current, timers = globalThis, 
     if (busy.backup === 'backup_now') done('backup');
   }
 
-  // Erro do próprio comando destrava só o pedido dele: `undelivered` (o comando não chegou ao motor) ou `cmd` (o motor diz a
-  // qual comando responde). Sem nome: num motor que já disse um nome, não é resposta de ninguém (o prazo destrava); num
-  // motor que não diz, devolve os botões antigos. A cópia tem a confirmação identificada pelo pedido.
+  // A command error unlocks only its own request: `undelivered` (command did not reach the engine) or `cmd` (engine says which
+  // command it is answering). No name: if the engine has already named one, the response belongs to no request (the timeout unlocks); if
+  // the engine never names commands, restore the old buttons. Backup confirmation is identified by the request.
   let named = false;
   function onError(message) {
     const { undelivered, cmd } = message;
@@ -112,7 +112,7 @@ export function useActionLocks({ api, flash, ask, current, timers = globalThis, 
       if (busy.session !== false && message.session_info && message.session_info.id !== busy.session) done('session');
     }
   }
-  // O motor que respondia caiu ou reiniciou: nada está a caminho.
+  // The engine that was responding crashed or restarted: nothing is on its way.
   function reset(keepCopy = false) {
     if (!keepCopy) copyId = null;
     for (const kind of Object.keys(busy)) if (!keepCopy || busy[kind] !== 'backup_now') done(kind);

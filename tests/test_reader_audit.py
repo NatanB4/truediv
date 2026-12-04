@@ -1,4 +1,4 @@
-"""Provas de decisão do leitor com ícones versionados e grades sintéticas."""
+"""Reader decision checks with versioned icons and synthetic grids."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -51,7 +51,7 @@ def test_tier_numeral_does_not_turn_adjacent_equipment_into_waystone(monkeypatch
     ring = _base_art("Gold Ring", "Ring")
     money = MoneyReader([anchor, tier, ring])
     frame = _frame({(1, 3): anchor.path, (2, 3): ring.path})
-    # Um traço branco na posição do algarismo. O OCR real o lê como tier I.
+    # One white stroke in the numeral's position. Real OCR reads it as tier I.
     cv2.line(_cell(frame, 2, 3), (49, 36), (49, 49), (255, 255, 255), 1)
     equipment = cell_region(frame, 2, 3)
     hit = money.read(equipment)
@@ -68,7 +68,7 @@ def test_tier_numeral_does_not_turn_adjacent_equipment_into_waystone(monkeypatch
 
 
 def _synthetic_waystone_scene(folder, case):
-    # Molde de 51 px como o leitor usa na grade de referência. As transparências deixam o fundo visível.
+    # 51 px template as used by the reader in the reference grid. Transparency shows the background.
     rng = np.random.default_rng(8481)
     pixels = rng.integers(64, 192, (6, 51, 51, 3), dtype=np.uint8)
     if case == "similar-monetary":
@@ -92,13 +92,13 @@ def _synthetic_waystone_scene(folder, case):
     mask = np.zeros(alpha.shape, dtype=bool)
     mask[20:25, 15:36] = True
     if case == "raw-below-floor":
-        mask[20:28, 15:36] = True  # o texto inverte mais arte, ainda deixando mais da metade do molde
+        mask[20:28, 15:36] = True  # the text inverts more artwork, while still leaving over half the template
     if case == "excessive-coverage":
         mask = alpha == 0
-        mask[33:, 40:] = False  # deixa a arte e o numeral visíveis, apesar da cobertura da célula
+        mask[33:, 40:] = False  # leaves artwork and numeral visible despite cell coverage
         region[mask] //= 2
     elif case == "too-little-art":
-        mask[12:34, 15:28] = True  # pouca cobertura da célula, muita cobertura do molde opaco
+        mask[12:34, 15:28] = True  # little cell coverage, lots of opaque template coverage
         region[mask] = np.rint((region[mask].astype(float) + 128) / 2).astype(np.uint8)
     else:
         region[mask] = 255 - region[mask]
@@ -150,7 +150,7 @@ def test_near_tie_with_equipment_does_not_add_a_monetary_item(monkeypatch):
 def test_weak_art_and_weak_stack_do_not_confirm_a_catalog_coin(monkeypatch):
     coin = replace(_coins().get("chaos"), value_divine=1.5)
     frame = _frame({(1, 3): coin.icon_path})
-    _draw_shipped_stack(_cell(frame, 1, 3), "2")  # glifo da arte, sem pilha real
+    _draw_shipped_stack(_cell(frame, 1, 3), "2")  # glyph in the artwork, no real stack
     reader = InventoryReader(FakeCatalog([coin]))
     monkeypatch.setattr(reader, "_match_ranked", lambda cell: (coin, 0.78, [0]))
     monkeypatch.setattr(reader, "_match_digits", lambda *args, **kwargs: (2, 0.610))
@@ -195,7 +195,7 @@ def test_weak_stack_glyph_goes_to_review_without_value_from_money_reader(monkeyp
     art = Art(coin.name, True, coin.category, coin.icon_path, coin.id)
     money = MoneyReader([art])
     frame = _frame({(1, 3): coin.icon_path})
-    _draw_shipped_stack(_cell(frame, 1, 3), "2")  # glifo da arte, sem pilha real
+    _draw_shipped_stack(_cell(frame, 1, 3), "2")  # glyph in the artwork, no real stack
     reader = InventoryReader(FakeCatalog([]))
     monkeypatch.setattr(reader, "_match_digits", lambda *args, **kwargs: (2, 0.610))
     monkeypatch.setattr(money, "_read_regions", lambda regions, coarse=None: [MoneyHit(art, 0.92, 0.4)] * len(regions))

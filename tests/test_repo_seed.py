@@ -1,4 +1,4 @@
-"""Semente versionada (seed/): manifesto, o que pode estar no git e o que o instalador e o servidor levam."""
+"""Versioned seed (seed/): manifest, what may be in git, and what the installer and server ship."""
 
 import ast
 import json
@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT / "tools" / "packaging"))
 import repo_seed  # noqa: E402
 import seed_sync  # noqa: E402
 
-TRAINING_ONLY = {"torch", "torchvision", "onnx"}  # preparo e treino: fora do motor (EXCLUDES do .spec)
-DISTRIBUTION = {"cv2": "opencv-python", "PIL": "Pillow"}  # módulo -> nome no pip
+TRAINING_ONLY = {"torch", "torchvision", "onnx"}  # preparation and training: outside the engine (.spec EXCLUDES)
+DISTRIBUTION = {"cv2": "opencv-python", "PIL": "Pillow"}  # module -> pip name
 
 
 def _git(*args: str) -> list[str]:
@@ -52,13 +52,13 @@ def test_data_in_use_is_never_tracked_and_the_whole_seed_is():
     assert _git("ls-files", "data/models", "data/cache/.cache") == []
     manifest = seed_sync.load_manifest(ROOT / "seed" / seed_sync.MANIFEST_NAME)
     expected = {f"seed/data/{rel}" for rel in manifest["files"]} | {f"seed/{seed_sync.MANIFEST_NAME}"}
-    assert set(_git("-c", "core.quotepath=off", "ls-files", "seed")) == expected  # o .gitignore não pode engolir nada
+    assert set(_git("-c", "core.quotepath=off", "ls-files", "seed")) == expected  # .gitignore must not swallow anything
 
 
 @pytest.mark.parametrize("rel", ["seed/manifest.json", "seed/data/cache/.cache/bases/bases.json",
                                  "seed/data/models/unique_ensemble_classes.json"])
 def test_git_keeps_the_seed_bytes(rel):
-    assert _git("check-attr", "text", "--", rel) == [f"{rel}: text: unset"]  # senão o core.autocrlf muda o hash
+    assert _git("check-attr", "text", "--", rel) == [f"{rel}: text: unset"]  # otherwise core.autocrlf changes the hash
 
 
 def test_refresh_takes_only_the_allowed_files_and_check_finds_each_damage(tmp_path):
@@ -108,8 +108,7 @@ def test_price_server_image_does_not_take_the_seed():
 
 
 def _engine_imports() -> set[str]:
-    """Módulos de terceiros alcançáveis a partir do motor, do demo e da entrada do pacote (imports dentro de
-    função também)."""
+    """Third-party modules reachable from the engine, demo, and package entry point (including imports inside functions)."""
     todo = [ROOT / "tools/packaging/engine_entry.py", ROOT / "truediv/engine.py", ROOT / "truediv/demo.py"]
     seen, third_party = set(), set()
     while todo:
@@ -134,20 +133,20 @@ def _engine_imports() -> set[str]:
                     todo.append(ROOT / "tools/packaging" / f"{top}.py")
                 elif top not in sys.stdlib_module_names:
                     third_party.add(top)
-    assert ROOT / "truediv/unique_ml.py" in seen  # chegou ao leitor de únicos
+    assert ROOT / "truediv/unique_ml.py" in seen  # reached the unique reader
     return third_party
 
 
 def _pinned(requirements: str) -> dict[str, str]:
-    """Nome -> linha inteira (nome e versão) de cada dependência do arquivo."""
+    """Name -> full line (name and version) for each dependency in the file."""
     lines = [line.strip() for line in (ROOT / requirements).read_text(encoding="utf-8").splitlines()]
     return {re.split(r"[=<>~!\[ ]", line)[0].lower(): line for line in lines if line and not line.startswith("#")}
 
 
 def test_clone_and_installer_use_exactly_the_same_library_versions():
-    """Quem roda do repositório e quem instala leem com as mesmas bibliotecas."""
+    """Repository runs and installations use the same libraries for recognition."""
     clone, engine = _pinned("requirements.txt"), _pinned("tools/packaging/requirements-engine.txt")
-    tools = {"pytest"}, {"pyinstaller"}  # só de teste e só de build: não entram em tempo de uso
+    tools = {"pytest"}, {"pyinstaller"}  # test-only and build-only: excluded at runtime
     assert {k: v for k, v in clone.items() if k not in tools[0]} == {k: v for k, v in engine.items() if k not in tools[1]}
     assert all(re.fullmatch(r"[\w-]+==[\d.]+", line) for name, line in clone.items() if name not in tools[0])
 

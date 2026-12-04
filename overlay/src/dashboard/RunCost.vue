@@ -6,7 +6,7 @@ import { div } from '../format.js';
 import CostBadge from './CostBadge.vue';
 import { sourceText, useText } from '../costs.js';
 
-// Custo de um mapa: perfil congelado, o que sumiu do inventário (sugestão) ou nada.
+// Map cost: locked profile, what disappeared from inventory (suggestion), or nothing.
 const props = defineProps({
   run: { type: Object, required: true },
   profiles: { type: Array, default: () => [] },

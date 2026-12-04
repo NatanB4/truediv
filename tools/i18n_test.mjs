@@ -50,13 +50,22 @@ test('price checks translate known category IDs and fall back to the engine labe
   }
 });
 
-test('charms from the feed use the reviewed Portuguese label by category ID', async () => {
+test('game categories from the feed use the localized label by category ID', async (context) => {
   const { setLanguage } = await load();
   const { startupChecks } = await import('../overlay/src/engineHealth.js');
-  setLanguage('pt-BR');
-  for (const category of [{ category: 'UniqueCharms' }, { category: 'UniqueCharms', label: 'Únicos: amuletos' }]) {
-    const rows = startupChecks({ health: {}, prices: { categories: [category] } }, null);
-    assert.match(rows.find(({ id }) => id === 'price:UniqueCharms').label, /^Únicos: patuás/);
+  context.after(() => setLanguage('pt-BR'));
+  for (const [language, labels] of [
+    ['pt-BR', { UniqueCharms: 'Patuás únicos', Breach: 'Fenda', Waystones: 'Pedras-guia' }],
+    ['ja', { UniqueCharms: 'ユニークチャーム', Breach: 'ブリーチ', Waystones: 'ウェイストーン' }],
+    ['en', { UniqueCharms: 'Unique charms', Breach: 'Breach', Waystones: 'Waystones' }],
+  ]) {
+    setLanguage(language);
+    for (const [category, label] of Object.entries(labels)) {
+      for (const feedLabel of [undefined, 'Label do feed']) {
+        const rows = startupChecks({ health: {}, prices: { categories: [{ category, label: feedLabel }] } }, null);
+        assert.ok(rows.find(({ id }) => id === `price:${category}`).label.startsWith(label), category);
+      }
+    }
   }
 });
 

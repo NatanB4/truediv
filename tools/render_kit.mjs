@@ -1,4 +1,4 @@
-// Desenha componentes .vue de verdade, sem navegador, para testar o que cada um liga (tools/rate_components.mjs).
+// Renders real .vue components without a browser to test what each one wires up (tools/rate_components.mjs).
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,14 +10,14 @@ const ENTRY = '\0render-entry';
 
 const exportsFor = (components) => Object.entries(components).map(([name, file]) => `export { default as ${name} } from '@src/${file}';`);
 
-async function bundle(entry, ssr) {
+async function bundle(entry, ssr, plugins = []) {
   const { build } = await load('vite');
   const { default: vue } = await load('@vitejs/plugin-vue');
   const { output } = await build({
     configFile: false,
     root: overlay,
     logLevel: 'error',
-    plugins: [vue(), { name: 'render-entry', resolveId: (id) => (id === ENTRY ? id : null), load: (id) => (id === ENTRY ? entry.join('\n') : null) }],
+    plugins: [...plugins, vue(), { name: 'render-entry', resolveId: (id) => (id === ENTRY ? id : null), load: (id) => (id === ENTRY ? entry.join('\n') : null) }],
     resolve: { alias: [{ find: '@src', replacement: path.join(overlay, 'src') }] },
     ssr: { noExternal: true },
     build: { ssr, write: false, minify: false, rollupOptions: { input: ENTRY, preserveEntrySignatures: 'strict' } },
@@ -30,8 +30,8 @@ export function clientRenderer(components, exports = []) {
   return bundle(["export { createRenderer, h, nextTick, ref } from 'vue';", ...exportsFor(components), ...exports], false);
 }
 
-// `components`: { Nome: 'pasta/Nome.vue' } a partir de overlay/src. Devolve `draw(nome, props)` => { html, text }.
-export async function renderer(components) {
+// `components`: { Name: 'folder/Name.vue' } relative to overlay/src. Returns `draw(name, props)` => { html, text }.
+export async function renderer(components, plugins) {
   const media = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const storage = { getItem: () => null, setItem() {} };
   Object.assign(globalThis, { localStorage: storage, sessionStorage: storage, matchMedia: media });
@@ -47,6 +47,7 @@ export async function renderer(components) {
   const page = await bundle(
     ["export { createSSRApp, h } from 'vue';", "export { renderToString } from 'vue/server-renderer';", "export { setLanguage } from '@src/i18n/index.js';", ...exportsFor(components)],
     true,
+    plugins,
   );
   return async (name, props, language = 'pt-BR') => {
     window.truediv = { ...window.truediv, systemLocale: language };

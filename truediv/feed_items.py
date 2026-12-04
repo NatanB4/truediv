@@ -1,4 +1,4 @@
-"""Identidade dos itens cotados pelo servidor, independente dos ícones locais."""
+"""Identity of items quoted by the server, independent of local icons."""
 
 import logging
 
@@ -18,7 +18,7 @@ def item_id_is_valid(item_id: object) -> bool:
 
 
 class PriceItemIndex:
-    """Confere IDs novos no catálogo cumulativo, que o servidor publica antes dos preços."""
+    """Checks new IDs against the cumulative catalog that the server publishes before prices."""
 
     def __init__(self, base: str) -> None:
         self.url = base + "/catalog.json"
@@ -42,7 +42,7 @@ class PriceItemIndex:
                     raise ValueError("Catálogo do feed sem IDs válidos")
                 self._ids, self._etag = ids, etag
         except ERRORS as error:
-            # Sem catálogo atualizado, IDs inéditos podem ser lançamentos. Os leitores só os usam se os reconhecem.
+            # Without an up-to-date catalog, unknown IDs may be new releases. Readers use them only if recognized.
             _LOG.debug("Catálogo de IDs indisponível (%s)", type(error).__name__)
             return set()
         return candidates - self._ids if self._ids else set()

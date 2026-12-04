@@ -13,8 +13,8 @@ import { costOnly, mapRate } from '../coverage.js';
 import { BASE_FONT_PX } from '../settings.js';
 import { MODE_LABEL, NEXT_MODE } from './modes.js';
 
-// Modo mínimo: a barra é a do Storybook em qualquer estado. Os avisos (leitura e motor) e o ×N do mapa ficam embaixo dela,
-// centralizados e sem mudar a largura; os botões aparecem à direita no hover, e o do clique atravessando fica à vista quando está ligado.
+// Minimal mode: the bar matches Storybook in every state. Warnings (capture and engine) and the map's ×N go below,
+// centered without changing the width. Buttons appear on the right on hover, and the click-through button stays visible when enabled.
 const props = defineProps({
   run: { type: Object, default: null },
   location: { type: String, default: 'unknown' },
@@ -28,7 +28,7 @@ const props = defineProps({
   celebrated: Boolean,
   background: { type: Object, default: () => ({}) },
   capture: { type: Object, default: null },
-  // Problema do motor (useEngineHealth): os números da barra estão parados.
+  // Engine problem (useEngineHealth): the numbers in the bar are frozen.
   problem: { type: Object, default: null },
 });
 defineEmits(['next-mode', 'dashboard', 'toggle-passthrough']);
@@ -37,7 +37,7 @@ const reducedMotion = injectReducedMotion();
 const stale = computed(() => Boolean(props.run?.stale_entries?.length));
 const alert = computed(() => captureAlert(props.capture, { stale: stale.value }));
 const bar = ref(null);
-// Até onde a janela recebe o mouse (App.vue): do fim da barra para baixo o clique vai para o jogo.
+// Where the window still receives the mouse (App.vue): from the bottom of the bar down, clicks go to the game.
 defineExpose({ barBottom: () => bar.value?.getBoundingClientRect().bottom ?? 0 });
 const pending = computed(() => costOnly(props.run));
 const rateRun = computed(() => (props.rateSnapshot ? props.rateSnapshot.run : props.run));
@@ -94,7 +94,7 @@ const button = 'relative w-6 h-6 rounded-md flex items-center justify-center tex
         >{{ strategy?.name || '–' }}</span
       >
     </div>
-    <!-- Sempre no DOM (só some pela opacidade): a área no-drag entrega o mouse no hover. -->
+    <!-- Always in the DOM (only hidden via opacity): the no-drag area passes mouse input through on hover. -->
     <div data-bar class="no-drag relative shrink-0 flex items-center gap-0.5 rounded-xl px-1.5 py-1">
       <div :class="['absolute inset-0 rounded-xl ring-1 ring-white/15 shadow-xl', fade, shown(hovered)]" :style="background" aria-hidden="true"></div>
       <button
@@ -129,7 +129,7 @@ const button = 'relative w-6 h-6 rounded-md flex items-center justify-center tex
         {{ problem.title }} · {{ problem.kind === 'db_wait' ? problem.detail : t('overlay.minimal.figuresPaused') }}
       </p>
       <CaptureStatus v-if="alert" class="text-[0.75em] [&_.truncate]:whitespace-normal" :capture="capture" :stale="stale" variant="compact" />
-      <!-- O ×N fica por último: os avisos não saem do lugar por causa dele. -->
+      <!-- The ×N goes last so it does not move the warnings. -->
       <p
         v-if="run?.entries > 1"
         class="max-w-full px-[0.55em] py-[0.2em] rounded-md ring-1 ring-white/[0.08] bg-[#18181c]/85 text-[#d4d4d8] text-[0.75em] leading-snug"

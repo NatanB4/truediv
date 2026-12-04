@@ -1,7 +1,7 @@
-// Instalador (overlay/installer/*.nsh e o bloco `nsis` do package.json): o que nunca pode mudar sem alguém perceber. A prova
-// do comportamento é compilar e rodar, sem instalar nada: overlay/installer/check/close_app_check.py (processos de mentira) e
-// folder_check.py (os dois lados, o que pode ser apagado).
-// Importado por engine_runtime_test.mjs (não roda sozinho).
+// Installer (overlay/installer/*.nsh and the `nsis` block in package.json): what must never change unnoticed. To prove the
+// behavior, compile and run without installing anything: overlay/installer/check/close_app_check.py (fake processes) and
+// folder_check.py (both sides of what can be deleted).
+// Imported by engine_runtime_test.mjs (does not run on its own).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
@@ -72,7 +72,7 @@ test("instalador: confere a pasta, fecha o app e o motor e só então os arquivo
   inOrder(macro(CLOSE, "truedivPrepare"), /truedivCheckFolder/, /truedivSweepAll/, /\(appRunning\)/, /truedivClose/, /\(appCannotBeClosed\)/);
   const close = CLOSE.slice(CLOSE.indexOf("Function ${UN}truedivClose"));
   inOrder(close, /StrCpy \$R1 1\b/, /TD_CLOSE_MS/, /Call \$\{UN\}truedivWait/, /StrCpy \$R1 2\s+Call \$\{UN\}truedivSweepAll/, /TD_KILL_MS/);
-  // O app espera o motor gravar: o instalador espera mais que isso antes de encerrar à força.
+  // The app waits for the engine to save: the installer waits longer than that before forcing termination.
   const [, engine] = overlay("electron/main.cjs").match(/ENGINE_QUIT_MS = (\d+)/);
   const [, wait] = CLOSE.match(/!define TD_CLOSE_MS (\d+)/);
   assert.ok(Number(wait) >= Number(engine) + 5000, `${wait} para ${engine}`);
@@ -111,7 +111,7 @@ test("instalador: a pasta dos dados é reconhecida pela identidade, não pelo te
   inOrder(body("truedivMixed"), /truedivComplete/, /StrCpy \$R2 1/, /ReadEnvStr \$0 APPDATA/, /truedivInside/, /truedivInside/);
   assert.equal(body("truedivMixed").match(/Call \$\{UN\}truedivInside/g).length, 2, "o programa dentro dos dados, e os dados dentro do programa");
   inOrder(body("truedivDataFolder"), /StrCpy \$R0 \$INSTDIR/, /truedivMixed/);
-  // Caminho que não é completo, e "C:" (a raiz), nunca passam pela pasta atual do processo.
+  // A path that is not absolute, and "C:" (the root), never go through the current process directory.
   inOrder(body("truedivFull"), /truedivComplete/, /\$1 > 2/, /GetFullPathNameW/);
   inOrder(body("truedivKey"), /truedivComplete/, /[{]DoWhile[}] \$2 = 1/, /CreateFileW/);
   const sweep = CLOSE.slice(CLOSE.indexOf("Function ${UN}truedivSweep"), CLOSE.indexOf("FunctionEnd"));
@@ -138,7 +138,7 @@ test("instalador: o que não é do programa impede, até no fundo da pasta e por
   inOrder(scan, /FindFirst/, /\$1 == ""\s+StrCpy \$R2 \$R0/, /GetFileAttributesW/, /& 0x400/, /Call \$\{UN\}truedivScan/, /Call \$\{UN\}truedivOurs/, /\$3 == ""\s+StrCpy \$R2 \$5/);
   assert.match(FOLDER, /resources\\files\.txt/);
   assert.match(FOLDER, /wcsstr/);
-  // .dll e .pak: com a lista, só os que estão nela, na raiz e em locales.
+  // .dll and .pak: with the list, only files listed in it, in the root and in locales.
   assert.equal(FOLDER.match(/!insertmacro TRUEDIV_BY_EXTENSION/g).length, 2);
   inOrder(macro(FOLDER, "TRUEDIV_BY_EXTENSION"), /\$R4 = 0\s+StrCpy \$3 1/, /\$\{Else\}\s+!insertmacro TRUEDIV_IN_LIST/);
   assert.doesNotMatch(FOLDER, /\$4 == "\.(dll|pak)"\s+StrCpy \$3 1/);

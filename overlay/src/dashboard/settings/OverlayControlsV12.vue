@@ -17,7 +17,7 @@ const props = defineProps({
   previewCorner: { type: String, default: 'top-right' },
   overlayNatural: { type: Object, default: () => ({ w: 325, h: 190 }) },
   animKey: { type: Number, default: 0 },
-  // Movimento que vale agora ('full' | 'reduced'): a chave do app ou a opção do Windows.
+  // Effective motion setting ('full' | 'reduced'): app toggle or Windows setting.
   motion: { type: String, default: 'full' },
   focusedSettingId: { type: String, default: null },
 });
@@ -34,7 +34,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
 
 <template>
   <div class="lg:col-span-1 space-y-4">
-    <!-- Fundo do overlay -->
+    <!-- Overlay background -->
     <section
       data-setting-id="visual-theme"
       tabindex="-1"
@@ -80,7 +80,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
       </div>
     </section>
 
-    <!-- Movimento -->
+    <!-- Motion -->
     <section
       data-setting-id="visual-motion"
       tabindex="-1"
@@ -126,7 +126,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
       </div>
     </section>
 
-    <!-- Opacidade e Tamanho da fonte -->
+    <!-- Opacity and font size -->
     <section
       data-setting-id="visual-opacity"
       tabindex="-1"
@@ -152,7 +152,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
       </label>
     </section>
 
-    <!-- Posição no monitor -->
+    <!-- Position on the monitor -->
     <section
       data-setting-id="visual-position"
       tabindex="-1"
@@ -173,7 +173,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
       <p class="text-[11px] leading-snug text-[#a1a1aa]">{{ LABELS.positionHelp }}</p>
     </section>
 
-    <!-- Dica do loot e Janela (controles reais preservados do app) -->
+    <!-- Loot tip and Window (real controls retained from the app) -->
     <section class="surface-l1 rounded-2xl p-4 space-y-4">
       <div data-setting-id="visual-loot-tip" tabindex="-1" :class="['rounded-lg flex flex-col gap-2 focus:outline-none', focusRing('visual-loot-tip')]">
         <div class="label">{{ t('settings.overlayControlsV12.lootTip') }}</div>

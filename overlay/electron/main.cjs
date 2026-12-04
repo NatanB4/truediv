@@ -1,5 +1,5 @@
-const { LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t } = require('./i18n.cjs');
-// Processo principal do overlay: janela sempre no topo + motor Python por pipe.
+const { DEFAULT_LANGUAGE, LEGACY_LANGUAGE, LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t } = require('./i18n.cjs');
+// Overlay main process: always-on-top window + Python engine over a pipe.
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session } = require('electron');
 const { createLineParser, dataFolders, engineLaunch, engineLogger, ignoreRemoteDebugging, useDataFolder } = require('./engine-runtime.cjs');
 const { createClientLogSetup } = require('./client-log-setup.cjs');
@@ -23,7 +23,7 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const PAGE = path.join(__dirname, '..', 'dist', 'index.html');
 const APP_ICON = path.join(app.isPackaged ? __dirname : path.join(__dirname, '..', 'installer'), 'icon.png');
-// App empacotado: dados em %APPDATA%\TrueDiv (antes do lock de instância única e de qualquer leitura do userData).
+// Packaged app: data in %APPDATA%\TrueDiv (before the single-instance lock and any userData read).
 useDataFolder(app);
 ignoreRemoteDebugging(app);
 
@@ -45,7 +45,7 @@ const overlayVisibility = createOverlayVisibility({
   boundsOf: () => placement.resting(),
   broadcast: (visible) => send('overlay-visibility', visible),
 });
-// A pergunta da sessão anterior aparece na dashboard: abre ela uma vez por partida do motor.
+// The prompt about the previous session appears on the dashboard: open it once per engine launch.
 let promptShown = false;
 
 function send(channel, payload) {
@@ -66,13 +66,13 @@ const refused = createRefusalLog(logEngine);
 const mailbox = createEngineMailbox({ engine: () => supervisor.accepting(), log: logEngine });
 const watchdog = createEngineWatchdog({ send: (message) => send('engine', message), log: logEngine });
 
-// Uma linha do stdout do motor: JSON do protocolo para as janelas.
+// A line of engine stdout: protocol JSON for the windows.
 function engineLine(line) {
   const message = parseEngineLine(line);
   watchdog.heard(message?.type, message);
-  if (message === null) return; // linha fora do protocolo: já foi para o log (sem o conteúdo)
+  if (message === null) return; // line outside the protocol: already logged (without the contents)
   mailbox.onMessage(message);
-  // A pergunta da sessão e a liga em uso sem confirmação (W7) pedem a dashboard: abre uma vez por partida do motor.
+  // The session prompt and the unconfirmed current league (W7) require the dashboard: open it once per engine launch.
   if (message.type === 'state' && (message.session_prompt || message.league?.confirmed === false) && !promptShown && !quitting) {
     promptShown = true;
     if (!dashboard || dashboard.isMinimized()) openDashboard();
@@ -80,11 +80,11 @@ function engineLine(line) {
   send('engine', message);
 }
 
-// Reinício com espera crescente e limite de falhas (electron/engine-supervisor.cjs). L16: os renderizadores
-// trocam os dados velhos pela faixa "Motor parado", com a mensagem do engine_status, até o motor voltar.
-// O código 75 (motor que restaurou o banco) reinicia logo, como antes.
+// Restart with increasing delays and a failure cap (electron/engine-supervisor.cjs). L16: renderers
+// replace old data with the "Engine stopped" banner using the engine_status message until the engine returns.
+// Code 75 (engine that restored the database) restarts immediately, as before.
 const supervisor = createEngineSupervisor({
-  // TRUEDIV_DEMO=1 troca o motor por dados simulados (ver o visual sem jogar).
+  // TRUEDIV_DEMO=1 replaces the engine with simulated data (preview the UI without playing).
   launch: () => ({
     ...engineLaunch(app, { root: ROOT, demo: Boolean(process.env.TRUEDIV_DEMO), clientLog: clientLogSetup.forLaunch() }),
     env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
@@ -112,12 +112,12 @@ function webPreferences() {
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: true,
-    spellcheck: false, // o corretor do Chromium baixaria dicionários da internet
+    spellcheck: false, // Chromium's spell checker would download dictionaries from the internet
   };
 }
 
 function createWindow() {
-  // Posição salva de uma tela que não existe mais (ou fora da área útil) volta para dentro.
+  // A saved location on a display that no longer exists (or outside the work area) moves back inside.
   win = new BrowserWindow({
     ...placement.start(),
     icon: APP_ICON,
@@ -128,15 +128,15 @@ function createWindow() {
     resizable: true,
     maximizable: false,
     skipTaskbar: true,
-    // Não rouba o foco do jogo: a captura exige o PoE 2 em primeiro plano.
+    // Keeps the game focused: capture requires PoE 2 in the foreground.
     focusable: false,
     show: false,
     backgroundColor: '#00000000',
     webPreferences: { ...webPreferences(), backgroundThrottling: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
-  // Fica fora de capturas de tela: nunca aparece no PNG do inventário.
-  // TRUEDIV_ALLOW_CAPTURE=1 só para tirar screenshot do próprio overlay.
+  // Excluded from screenshots: never appears in the inventory PNG.
+  // TRUEDIV_ALLOW_CAPTURE=1 is only for taking screenshots of the overlay itself.
   if (!process.env.TRUEDIV_ALLOW_CAPTURE) win.setContentProtection(true);
   win.loadURL(pageUrl(PAGE));
   win.once('ready-to-show', () => showOverlay());
@@ -145,25 +145,25 @@ function createWindow() {
   win.on('minimize', () => overlayVisibility.hiddenBySystem());
   win.on('hide', () => overlayVisibility.hiddenBySystem());
   win.on('will-move', () => placement.willMove());
-  win.on('moved', () => placement.moved()); // arrastado para fora: volta inteiro para a tela antes de salvar
+  win.on('moved', () => placement.moved()); // dragged outside: move it fully onto the screen before saving
   win.on('resized', () => placement.resized());
   watchClose(win);
   win.on('closed', () => {
     win = null;
     overlayVisibility.hiddenBySystem();
   });
-  // Alto contraste do Windows: o overlay passa a fundo preto opaco e texto claro (item 25).
+  // Windows high contrast: the overlay switches to an opaque black background and light text (item 25).
   win.webContents.on('did-finish-load', sendHighContrast);
 }
 
-// Quem fechou a janela: o jogador (o X da página, ou o "Fechar" do Windows: menu da barra, Alt+F4, barra de tarefas), ou o instalador e
-// o próprio Windows, que mandam o WM_CLOSE direto, sem o SC_CLOSE? Vale a última janela fechada.
+// Who closed the window: the player (the page's X or Windows "Close": title bar menu, Alt+F4, taskbar), or the installer and
+// Windows itself, which send WM_CLOSE directly without SC_CLOSE? The last window closed is what counts.
 const WM_SYSCOMMAND = 0x0112;
-const SC_CLOSE = 0xf060; // os 4 bits de baixo são do Windows
-const askedToClose = new WeakSet(); // janelas que o jogador mandou fechar
+const SC_CLOSE = 0xf060; // the low 4 bits are reserved by Windows
+const askedToClose = new WeakSet(); // windows the player asked to close
 
 function watchClose(target) {
-  // Sem o gancho, só o X da página conta como o jogador.
+  // Without the hook, only the page's X counts as the player.
   target.hookWindowMessage?.(WM_SYSCOMMAND, (wParam) => {
     if ((wParam.readUInt32LE(0) & 0xfff0) === SC_CLOSE) askedToClose.add(target);
   });
@@ -213,7 +213,7 @@ function requestDashboardClose() {
 function quitFromDashboard(unresponsiveWindow) {
   closedByPlayer = true;
   if (unresponsiveWindow) {
-    // O motor recebe quit no before-quit. A janela travada pode ser destruída sem esperar o renderer.
+    // The engine receives quit in before-quit. A stuck window can be destroyed without waiting for the renderer.
     app.once('before-quit', () => {
       if (!unresponsiveWindow.isDestroyed()) unresponsiveWindow.destroy();
     });
@@ -224,7 +224,7 @@ function quitFromDashboard(unresponsiveWindow) {
 const ipc = createIpcGuard({ ipcMain, getOverlay: () => win, getDashboard: () => dashboard, page: PAGE, refused });
 const { fromDashboard } = ipc;
 
-// Quem pode mandar o quê está em ipc-guard.cjs (canais) e engine-commands.cjs (comandos do motor).
+// Who can send what is defined in ipc-guard.cjs (channels) and engine-commands.cjs (engine commands).
 ipc.on('engine-command', (event, cmd, extra) => {
   if (quitting) return;
   const command = checkCommand(ipc.from(event), cmd, extra);
@@ -234,15 +234,15 @@ ipc.on('engine-command', (event, cmd, extra) => {
     return;
   }
   if (cmd === 'state') {
-    // Janela nova: o estado do supervisor e os avisos de espera ou silêncio que ela perdeu.
+    // New window: the supervisor state and any wait or silence warnings it missed.
     engineRelay.replay(event.sender);
     watchdog.replay(event.sender);
   }
   mailbox.send(command, event.sender);
 });
 ipc.on('open-dashboard', () => openDashboard());
-// "Tentar de novo" da dashboard: depois que o supervisor desistiu, uma rodada nova de tentativas; com o motor vivo e mudo,
-// troca por outro. Com o motor vivo e respondendo, não faz nada.
+// Dashboard "Try again": after the supervisor gives up, start a fresh round of attempts; if the engine is alive but silent,
+// replace it. If the engine is alive and responding, do nothing.
 ipc.on('set-language', (_event, language) => {
   if (!LANGUAGES.includes(language)) return;
   setLanguage(language);
@@ -254,30 +254,30 @@ ipc.on('engine-restart', (event) => {
   if (supervisor.restart()) return;
   event.sender.send('engine', { type: 'error', message: t('electron.main.windowsDidnTAllowEngineStop') });
 });
-// Mostra o overlay sem roubar o foco do jogo: desfaz o minimizar (sem ícone na barra de tarefas,
-// ele não teria como voltar), traz para dentro da tela e põe na frente.
+// Shows the overlay without stealing focus from the game: unminimize it (without a taskbar icon
+// it could not be restored), bring it onto the screen, and put it in front.
 function showOverlay() {
   if (quitting) return;
-  if (!win) return createWindow(); // ready-to-show mostra a nova janela
+  if (!win) return createWindow(); // ready-to-show displays the new window
   if (win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   placement.bringBack();
   overlayVisibility.show();
   win.moveTop();
 }
-// Configurações › Overlay da dashboard: "Mostrar o overlay" e o modo (os ajustes visuais vão pelo localStorage).
+// Settings › Overlay on the dashboard: "Show overlay" and mode (visual settings go through localStorage).
 ipc.on('show-overlay', () => showOverlay());
-// Só o overlay configura o próprio mouse; o estado de ignorar fica em overlay-pointer.cjs.
+// Only the overlay configures its own mouse handling; the ignore state lives in overlay-pointer.cjs.
 ipc.on('overlay-pointer', (_event, config) => overlayPointer.configure(config));
 ipc.on('overlay-interactive', (_event, value) => overlayPointer.setInteractive(value));
-// Botões de canto (Configurações do overlay › Posição), pelo overlay ou pela dashboard.
+// Corner buttons (Overlay settings › Position), from the overlay or the dashboard.
 ipc.on('overlay-corner', (_event, corner) => placement.setCorner(corner));
 ipc.on('set-mode', (event, mode) => {
   const moved = placement.setMode(mode) && fromDashboard(event);
-  if (moved && win && !win.isDestroyed()) win.webContents.send('overlay-mode', mode); // o overlay acompanha a troca
+  if (moved && win && !win.isDestroyed()) win.webContents.send('overlay-mode', mode); // the overlay follows the change
 });
 ipc.on('fit-size', (_event, width, height) => placement.fit(width, height));
-// Os botões de minimizar, maximizar e fechar são da dashboard.
+// Minimize, maximize, and close buttons belong to the dashboard.
 ipc.on('minimize', () => dashboard.minimize());
 ipc.on('toggle-maximize', () => (dashboard.isMaximized() ? dashboard.unmaximize() : dashboard.maximize()));
 ipc.on('close', requestDashboardClose);
@@ -305,8 +305,8 @@ async function saveWithDialog(channel, fileName, options, save) {
   }
 }
 
-// Relatório de problema (W4): só a dashboard pede; o usuário escolhe onde salvar e o motor grava
-// o .zip ali (o caminho nunca vem da página). Nada é enviado.
+// Problem report (W4): only the dashboard requests it; the user chooses where to save it and the engine writes
+// the .zip there (the path never comes from the page). Nothing is sent.
 ipc.handle('save-support-bundle', () => {
   const day = new Date().toISOString().slice(0, 10);
   return saveWithDialog(
@@ -321,9 +321,9 @@ ipc.handle('save-support-bundle', () => {
     },
   );
 });
-// W6: escala da tela e se o overlay está visível e inteiro numa tela (verificação ao abrir).
+// W6: display scaling and whether the overlay is visible and fully on one display (checked on launch).
 ipc.handle('display-check', () => placement.check(overlayVisibility.isVisible()));
-// Client.txt: detecção na abertura, "Procurar de novo" e o seletor do arquivo (electron/client-log-setup.cjs).
+// Client.txt: startup detection, "Search again", and the file picker (electron/client-log-setup.cjs).
 const clientLogSetup = createClientLogSetup({
   ipcMain: ipc,
   dialog,
@@ -331,11 +331,11 @@ const clientLogSetup = createClientLogSetup({
   fromDashboard,
   loadSettings,
   saveSettings,
-  restartEngine: () => supervisor.restart(), // sobe outro motor logo, lendo o caminho novo
+  restartEngine: () => supervisor.restart(), // starts another engine immediately, reading the new path
   send,
   demo: Boolean(process.env.TRUEDIV_DEMO),
 });
-// CSV do recibo da sessão: só a dashboard pede, o usuário escolhe onde salvar e só texto é gravado.
+// Session receipt CSV: only the dashboard requests it, the user chooses where to save it, and only text is written.
 const CSV_MAX_CHARS = 5_000_000;
 ipc.handle('save-csv', async (_event, name, text) => {
   if (typeof text !== 'string' || text.length > CSV_MAX_CHARS) return { ok: false, message: t('electron.main.fileTooLargeExport') };
@@ -349,7 +349,7 @@ ipc.handle('save-csv', async (_event, name, text) => {
     return { ok: true, message: t('electron.main.saved', { value1: path.basename(filePath) }) };
   });
 });
-// Controle no cabeçalho da dashboard e olho no próprio overlay.
+// Control in the dashboard header and eye icon on the overlay itself.
 ipc.on('overlay-visible', (event, visible) => {
   if (quitting) return;
   if (visible === true && fromDashboard(event)) showOverlay();
@@ -357,8 +357,8 @@ ipc.on('overlay-visible', (event, visible) => {
 });
 ipc.handle('get-overlay-visible', () => overlayVisibility.isVisible());
 
-// Uma instância só: dois motores apertariam o I juntos na mesma volta ao Hideout.
-// O lock é por pasta de dados, então o demo com --user-data-dir próprio continua abrindo.
+// Single instance: two engines would press I together on the same return to the Hideout.
+// The lock is per data folder, so the demo still launches with its own --user-data-dir.
 const primary = app.requestSingleInstanceLock();
 if (!primary) {
   app.quit();
@@ -369,8 +369,8 @@ if (!primary) {
       showOverlay();
       return;
     }
-    // O jogador abriu de novo enquanto este app esperava o motor gravar: outro abre quando este sair. Um só, e só se foi ele que
-    // fechou: reabrir no meio de uma atualização ou desinstalação seguraria os arquivos.
+    // The player reopened while this app was waiting for the engine to save: another instance opens once this one exits. Just one, and
+    // only if the player closed it: reopening during an update or uninstall would hold the files open.
     if (reopening || !closedByPlayer) return;
     reopening = true;
     app.relaunch();
@@ -378,29 +378,29 @@ if (!primary) {
 }
 
 app.whenReady().then(async () => {
-  if (!primary) return; // segunda abertura: só encerra, sem janela nem motor
-  systemLocale = app.getPreferredSystemLanguages()[0] ?? 'en';
+  if (!primary) return; // second launch: just exit, with no window or engine
+  systemLocale = app.getPreferredSystemLanguages()[0] ?? DEFAULT_LANGUAGE;
   const saved = loadSettings();
-  const initialLanguage = LANGUAGES.includes(saved.language) ? saved.language : Object.keys(saved).length ? 'pt-BR' : resolveLanguage(systemLocale);
+  const initialLanguage = LANGUAGES.includes(saved.language) ? saved.language : Object.keys(saved).length ? LEGACY_LANGUAGE : resolveLanguage(systemLocale);
   setLanguage(initialLanguage);
   if (!app.isPackaged) setMissingTranslationLogger((locale, key) => logEngine('[i18n] Missing translation ' + locale + ' ' + key));
   lockDown({ app, session, page: PAGE, folders: dataFolders(app, ROOT), refused });
   createWindow();
-  // Monitor desligado ou resolução trocada: o overlay volta para dentro da tela que sobrou.
+  // Monitor turned off or resolution changed: the overlay moves back onto the remaining display.
   for (const change of ['display-removed', 'display-metrics-changed']) screen.on(change, () => placement.screenChanged());
   nativeTheme.on('updated', sendHighContrast);
   overlayPointer.start();
-  // Primeira abertura ou Client.txt salvo que sumiu: procura (prazo curto) antes de subir o motor.
+  // On first launch or when the saved Client.txt disappears: search (short deadline) before starting the engine.
   await clientLogSetup.startup();
   if (quitting) return;
   openDashboard();
   supervisor.start();
 });
 
-// O motor recebe `quit` para gravar e fechar o banco. Na saída pedida pelo jogador, espera até durante a abertura do banco.
-// No Windows o motor morre junto com o app. O prazo permite sair se ele ficar preso.
+// The engine receives `quit` to save and close the database. On player-requested exit it waits even while the database is opening.
+// On Windows the engine dies with the app. The deadline lets the app exit if the engine gets stuck.
 const ENGINE_QUIT_MS = 8000;
-let farewell = null; // null: nem pediu; 'waiting': o motor está gravando; 'over': saiu, ou o prazo acabou
+let farewell = null; // null: no request yet; 'waiting': engine is saving; 'over': it exited or the deadline expired
 
 app.on('before-quit', () => {
   if (quitting) return;
@@ -424,7 +424,7 @@ app.on('will-quit', (event) => {
   };
   const timer = setTimeout(() => {
     engine.kill();
-    leave(); // o Windows pode ter negado
+    leave(); // Windows may have denied it
   }, ENGINE_QUIT_MS);
   for (const end of ['exit', 'close']) engine.once(end, leave);
 });

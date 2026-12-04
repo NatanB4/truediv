@@ -7,24 +7,24 @@ import { div } from '../format.js';
 import { ENGINE_WAIT } from '../engineTexts.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
-// Busca de item do catálogo: filtra enquanto digita, setas + Enter para
-// escolher, Esc fecha. O estado é local, então a atualização da dashboard
-// a cada segundo não fecha a lista.
+// Catalog item search: filter while typing, arrows + Enter to
+// choose, Esc to close. State is local, so dashboard updates
+// every second do not close the list.
 const props = defineProps({
   modelValue: { type: String, default: '' },
   catalog: { type: Array, default: () => [] },
-  // id do campo, para um <label for> de fora.
+  // Field ID for an external <label for>.
   inputId: { type: String, default: undefined },
   placeholder: { type: String, default: '' },
-  // Lista no fluxo da página (dentro de diálogo com rolagem), em vez de flutuar sobre o que vem abaixo.
+  // List in the page flow (inside a scrollable dialog) instead of floating above what follows.
   inline: Boolean,
-  // Há outra forma de escolher (ex.: sugestões ao lado): campo vazio não acende o anel âmbar.
+  // There is another way to choose (e.g. suggestions next to it): an empty field does not show the amber ring.
   optional: Boolean,
-  // Foco inicial do diálogo em volta (`useDialog` procura o [data-autofocus]).
+  // Initial focus for the surrounding dialog (`useDialog` looks for [data-autofocus]).
   autofocus: Boolean,
-  // Enter com a lista fechada envia o formulário em volta (em vez de não fazer nada).
+  // Enter with the list closed submits the surrounding form instead of doing nothing.
   submitOnEnter: Boolean,
-  // Texto da busca sem resultado (o padrão fala de "item").
+  // Text for search with no results (the default refers to an "item").
   emptyText: String,
 });
 const emit = defineEmits(['update:modelValue', 'typing']);
@@ -43,7 +43,7 @@ watch(
   },
   { immediate: true },
 );
-// Escolha limpa por fora (ex.: outra opção marcada ao lado) com a lista fechada: o campo esvazia junto.
+// Selection cleared externally (e.g. another option selected alongside it) with the list closed: clear the field too.
 watch(
   () => props.modelValue,
   (value) => {
@@ -59,7 +59,7 @@ const results = computed(() => {
   for (const item of props.catalog) {
     const name = normalize(itemLabel(item));
     if (!terms.every((term) => name.includes(term))) continue;
-    // Começa com o texto > palavra que começa com o texto > contém.
+    // Starts with the search text > word that starts with the search text > contains the search text.
     const first = terms[0];
     const score = name.startsWith(first) ? 0 : name.split(/\s+/).some((word) => word.startsWith(first)) ? 1 : 2;
     scored.push([score, item]);
@@ -70,13 +70,13 @@ const results = computed(() => {
     .map(([, item]) => item);
 });
 watch(results, () => (active.value = 0));
-// No fluxo (diálogo com rolagem), a lista que abre embaixo do campo entra na área visível.
+// In the page flow (scrollable dialog), scroll the list that opens below the field into view.
 watch(open, async (value) => {
   if (!value || !props.inline) return;
   await nextTick();
   list.value?.scrollIntoView({ block: 'nearest' });
 });
-// Um estado por vez: carregando, campo vazio ou busca sem resultado.
+// One state at a time: loading, empty field, or search with no results.
 const emptyMessage = computed(() => {
   if (!props.catalog.length) return waitText(t('dashboard.itemPicker.loadingCatalog'));
   if (!query.value.trim()) return t('dashboard.itemPicker.enterItemName');
@@ -106,7 +106,7 @@ function onEnter(event) {
     choose(results.value[active.value]);
   } else if (open.value || !props.submitOnEnter) event.preventDefault();
 }
-// Esc com a lista aberta fecha só a lista (o diálogo em volta continua aberto).
+// Esc with the list open closes only the list (the surrounding dialog stays open).
 function onEsc(event) {
   if (!open.value) return;
   event.preventDefault();
@@ -163,7 +163,7 @@ function onBlur() {
         @mousedown.prevent="choose(item)"
         @mousemove="active = index"
       >
-        <!-- Caixa do ícone sempre reservada (alinha a lista); sem ícone em cache, a inicial da categoria. -->
+        <!-- Always reserve the icon box (aligns the list). If there is no cached icon, use the category initial. -->
         <img v-if="item.icon" :src="item.icon" alt="" class="w-6 h-6 object-contain shrink-0" />
         <span v-else class="w-6 h-6 shrink-0 rounded bg-white/5 flex items-center justify-center text-[11px] font-semibold text-slate-400" aria-hidden="true">{{
           (categoryLabel(item.category) || '?').charAt(0)

@@ -1,12 +1,12 @@
-"""Preço comunitário no app: cotações agregadas pelo servidor e sugestões dos usuários.
+"""Community pricing in the app: quotes aggregated by the server and user suggestions.
 
-A cotação oficial (poe.ninja/poe2scout, a que o leitor deu) continua sendo a âncora. No modo
-"community", o valor usado é o `community_divine` do servidor, mas nunca fora da faixa de `BAND`
-em volta da cotação oficial desta máquina (a trava vale mesmo se o servidor não aplicar a dele).
-Item sem cotação oficial usa o comunitário só quando o servidor marca `only_source` e informa
-o quórum de redes distintas (`networks`); payload antigo, sem esse campo, não decide preço.
-A Divine é a unidade e não recebe voto. Toda a rede fica aqui (renderer não fala com o
-servidor). A identidade é um UUID v4 aleatório por instalação, sem dado pessoal.
+The official quote (from poe.ninja/poe2scout, as returned by the reader) remains the anchor. In
+"community" mode, use the server's `community_divine`, always within `BAND` of
+this machine's official quote (this guard applies even if the server does not enforce its own).
+An item with no official quote uses the community quote only when the server sets `only_source` and reports
+the quorum of distinct networks (`networks`). An old payload without the field cannot determine prices.
+The Divine is the unit of account and receives no votes. All network access stays here (the renderer does not talk to
+the server). Identity is a randomly generated UUID v4 per installation, without personal data.
 """
 
 from dataclasses import dataclass, field, replace
@@ -36,10 +36,10 @@ MODE_NINJA = "ninja"
 MODE_COMMUNITY = "community"
 MODES = (MODE_NINJA, MODE_COMMUNITY)
 VOTE_KINDS = ("sold", "estimate")
-MAX_PRICE_DIVINE = quote_age.MAX_UNIT_DIVINE  # mesmo teto do servidor
-BAND = 1.5  # mesma faixa do servidor (community_prices.BAND) em volta da cotação oficial
-ONLY_SOURCE_MIN_VOICES = 8  # mesmo quórum do servidor para item sem cotação oficial
-NON_VOTABLE = frozenset({"exchange:divine"})  # a unidade de preço: 1 Div vale 1 Div
+MAX_PRICE_DIVINE = quote_age.MAX_UNIT_DIVINE  # Same upper limit as the server.
+BAND = 1.5  # Same band as the server (community_prices.BAND) around the official quote.
+ONLY_SOURCE_MIN_VOICES = 8  # Same quorum as the server for items without an official quote.
+NON_VOTABLE = frozenset({"exchange:divine"})  # Unit of account: 1 Div is worth 1 Div.
 MAX_ITEM_ID = 200
 SETTING_MODE = "price_source"
 SETTING_INSTALL_ID = "install_id"
@@ -48,7 +48,7 @@ _LOG = logging.getLogger(__name__)
 
 
 class VoteError(ValueError):
-    """Sugestão inválida: a mensagem vai para o usuário."""
+    """Invalid suggestion. The message goes to the user."""
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ class CommunityQuote:
     ninja_divine: float | None
     clamped: bool
     only_source: bool
-    networks: int | None = None  # redes distintas que contaram; None = servidor de antes da F7
+    networks: int | None = None  # Distinct networks counted. None means a pre-F7 server.
 
 
 def _positive(value: object) -> float | None:
@@ -74,7 +74,7 @@ def _count(value: object) -> bool:
 
 
 def parse_quotes(payload: dict) -> dict[str, CommunityQuote]:
-    """Itens válidos do prices.json comunitário; entradas malformadas ficam de fora."""
+    """Valid entries from the community prices.json. Malformed entries are skipped."""
     quotes = {}
     for item_id, row in payload["items"].items():
         if not item_id_is_valid(item_id) or not isinstance(row, dict):
@@ -90,10 +90,10 @@ def parse_quotes(payload: dict) -> dict[str, CommunityQuote]:
 
 
 def server_ids(key: str, names: dict[str, str]) -> list[str]:
-    """Ids do catálogo do servidor para uma chave do app, o mais provável primeiro.
+    """Server catalog IDs for an app key, most likely first.
 
-    Moeda do app: "chaos" → "exchange:chaos". Único e monetário extra ("unique:Nome",
-    "tablet:Nome") → ids do feed com esse nome, os de mesmo prefixo primeiro."""
+    App currency: "chaos" → "exchange:chaos". Unique item or extra currency ("unique:Name",
+    "tablet:Name") → feed IDs with that name, matching prefixes first."""
     if key.startswith("exchange:"):
         return [key]
     if ":" not in key:
@@ -103,40 +103,40 @@ def server_ids(key: str, names: dict[str, str]) -> list[str]:
 
 
 class Pricing:
-    """Escolhe o valor de cada item conforme o modo e descreve as duas cotações.
+    """Chooses each item's value for the current mode and describes both quotes.
 
-    `names`: id do feed → nome (únicos e extras), para achar o voto de uma chave do app."""
+    `names`: feed ID → name (uniques and extras), used to find the vote for an app key."""
 
     def __init__(self, mode: str = MODE_NINJA, names: Callable[[], dict[str, str]] = dict) -> None:
         self.mode = mode
         self.names = names
         self.quotes: dict[str, CommunityQuote] = {}
-        self._by_key: dict[str, CommunityQuote] = {}  # chave do app → cotação
-        self._ninja: dict[str, float] = {}  # valor do poe.ninja visto na última leitura, por item
-        self._at: datetime | None = None  # data das cotações comunitárias; None = sem data para conferir
-        # Os três vêm do livro de procedência (quote_book.QuoteBook.attach); sem ele (testes, demo), vale o que o
-        # leitor deu e a pilha sai só com o valor. `official`: o valor oficial que ainda vale, a partir do que o
-        # leitor deu. `stamp`: a pilha com a procedência (chave, quantidade, valor oficial, valor usado e fonte).
-        # `current`: a cotação oficial de agora de um item.
+        self._by_key: dict[str, CommunityQuote] = {}  # App key → quote.
+        self._ninja: dict[str, float] = {}  # poe.ninja value seen on the previous reading, per item.
+        self._at: datetime | None = None  # Date of the community quotes. None means there is no date to check.
+        # All three come from the provenance book (quote_book.QuoteBook.attach). Without it (tests, demo), use the reader's
+        # value, and the stack carries only its value. `official` is the official value still in effect, based on
+        # what the reader returned. `stamp` is the stack with its provenance (key, quantity, official value, value used, and source).
+        # `current`: the current official quote for an item.
         self.official: Callable[[str, float], float] = lambda key, unit: unit
         self.stamp: Callable[[str, int, float, float, str], Stack] = (
             lambda key, quantity, ninja, value, source: Stack(quantity, value))
         self.current: Callable[[str], float | None] | None = None
-        self.moment: Callable[[], datetime | None] = lambda: quote_age.now()  # relógio das cotações; None: não serve
-        self._era = object()  # a liga em uso: a marca de outra não vale
+        self.moment: Callable[[], datetime | None] = lambda: quote_age.now()  # Quote clock. None means it cannot be used.
+        self._era = object()  # Current league. A stamp from another league is invalid.
 
     def set_quotes(self, quotes: dict[str, CommunityQuote], at: datetime | None = None) -> None:
-        """`at`: data das cotações. Passada a validade delas (`quote_age.MAX_COMMUNITY_AGE`), deixam de valer."""
+        """`at`: date of the quotes. They expire after `quote_age.MAX_COMMUNITY_AGE`."""
         self.quotes, self._at, self._by_key = quotes, at, {}
 
     def forget(self) -> None:
-        """Esquece o que foi usado nas leituras (troca de liga)."""
+        """Forgets values used in readings when switching leagues."""
         self._ninja.clear()
         self._era = object()
 
     @property
     def expired(self) -> bool:
-        """As cotações comunitárias em uso venceram, ou estão à frente do relógio."""
+        """The active community quotes have expired or are ahead of the clock."""
         return self._at is not None and not quote_age.counts(self._at, self.moment(), quote_age.MAX_COMMUNITY_AGE)
 
     def quote(self, key: str) -> CommunityQuote | None:
@@ -151,27 +151,27 @@ class Pricing:
     def _names(self) -> dict[str, str]:
         try:
             return self.names()
-        except (RuntimeError, AttributeError):  # catálogo ainda carregando numa thread
+        except (RuntimeError, AttributeError):  # The catalog is still loading in a thread.
             return {}
 
     def choose(self, key: str, ninja: float) -> tuple[float, str]:
         quote = self.quote(key)
         if self.mode != MODE_COMMUNITY or quote is None:
             return ninja, SOURCE_NINJA
-        if ninja > 0:  # nunca sai da faixa em volta da cotação oficial desta máquina
+        if ninja > 0:  # Always stays within the band around this machine's official quote.
             return min(max(quote.community_divine, ninja / BAND), ninja * BAND), SOURCE_COMMUNITY
         if quote.only_source and quote.networks is not None and quote.networks >= ONLY_SOURCE_MIN_VOICES:
             return quote.community_divine, SOURCE_COMMUNITY_ONLY
         return ninja, SOURCE_NINJA
 
     def reprice(self, inventory: Inventory) -> Inventory:
-        """Inventário com o valor usado e a procedência dele (fonte, data da cotação, taxa Ex/Div).
-        Guarda o do poe.ninja para mostrar as duas cotações."""
+        """Inventory with the value used and its provenance (source, quote date, Ex/Div rate).
+        Keeps the poe.ninja quote so both can be displayed."""
         repriced = {}
-        self._by_key = {}  # os nomes podem ter chegado desde a última leitura
+        self._by_key = {}  # Names may have arrived since the last reading.
         for key, stack in inventory.items():
             unit = stack.value_divine_unit
-            if isinstance(unit, Used):  # peça carregada da leitura anterior: traz o valor usado, não o oficial
+            if isinstance(unit, Used):  # Piece carried over from the previous reading. It holds the value used instead of the official value.
                 unit = unit.official if unit.era is self._era else float(unit)
             self._ninja[key] = ninja = self.official(key, unit)
             value, source = self.choose(key, ninja)
@@ -180,14 +180,14 @@ class Pricing:
         return repriced
 
     def describe(self, key: str, unit: float) -> dict:
-        """Campos de preço de uma linha de loot: fonte, poe.ninja e comunitário com votos."""
+        """Pricing fields for a loot row: source, poe.ninja, and community quote with votes."""
         quote = self.quote(key)
-        if self.current is not None:  # a de agora: o valor gravado (`unit`) e o da última leitura podem ter vencido
+        if self.current is not None:  # Use the current quote because the stored value (`unit`) and the last reading's value may have expired.
             ninja = self.current(key) or 0.0
         else:
             ninja = self._ninja.get(key, quote.ninja_divine if quote and quote.ninja_divine else unit)
         value, source = self.choose(key, ninja)
-        if not math.isclose(unit, value):  # lido em outro modo (histórico): o valor gravado é o do poe.ninja
+        if not math.isclose(unit, value):  # Read in another mode (history): the stored value is from poe.ninja.
             source = SOURCE_NINJA
         return {
             "source": source,
@@ -198,11 +198,11 @@ class Pricing:
 
 
 class CommunityPriceClient(PolledFeed):
-    """prices.json comunitário da liga atual, com ETag, cache em disco e falha silenciosa."""
+    """Community prices.json for the current league, with an ETag, disk cache, and silent failures."""
 
     name = "Preço comunitário"
     max_bytes = 4 * 1024 * 1024
-    quiet_statuses = frozenset({404, 503})  # liga sem dados ou recurso desligado: segue com o poe.ninja
+    quiet_statuses = frozenset({404, 503})  # League has no data or the feature is off. Keep using poe.ninja.
 
     def __init__(self, base_url: str, directory: Path, league: Callable[[], str] = lambda: "") -> None:
         super().__init__()
@@ -228,15 +228,15 @@ class CommunityPriceClient(PolledFeed):
         return self._path(self.league())
 
     def sync(self) -> dict | None:
-        league = self.league()  # a liga pode trocar no meio do download: URL, cache e conferência são os da pedida
+        league = self.league()  # The league can change mid-download. The URL, cache, and validation all use the requested league.
         if league in ("", "auto"):
-            return None  # liga ainda desconhecida: espera o feed
+            return None  # League is still unknown. Wait for the feed.
         url, path = self._url(league), self._path(league)
-        if self._etag_url != url:  # liga trocou: o ETag da outra não vale
+        if self._etag_url != url:  # The league changed. The other league's ETag does not apply.
             self.etag, self._etag_url = None, url
         payload, etag = get_json(url, self.max_bytes, etag=self.etag)
         if payload is None:
-            return None  # 304: o cache continua valendo
+            return None  # 304: the cache remains valid.
         payload = self._validate(payload, league, download=True)
         save_feed(path, payload, etag)
         if self._etag_url == url:
@@ -267,7 +267,7 @@ class CommunityPriceClient(PolledFeed):
 
 
 def install_id(store: RunStore) -> str:
-    """UUID v4 aleatório desta instalação, criado uma vez e guardado no SQLite."""
+    """Random UUID v4 for this installation, created once and saved in SQLite."""
     saved = store.setting(SETTING_INSTALL_ID)
     try:
         if saved and uuid.UUID(saved).version == 4:
@@ -280,8 +280,8 @@ def install_id(store: RunStore) -> str:
 
 
 def build_vote(install: str, league: str, item_id: object, price: object, kind: object) -> dict:
-    """Corpo do POST (exatamente os 5 campos do contrato), validado antes de qualquer rede.
-    `item_id` já é o id do catálogo do servidor (veja `server_ids`)."""
+    """POST body (exactly the 5 contract fields), validated before any network access.
+    `item_id` is already the server catalog ID (see `server_ids`)."""
     if not isinstance(item_id, str) or not item_id.strip() or len(item_id) > MAX_ITEM_ID:
         raise VoteError(message_text("engine.community.item_not_votable"))
     if item_id in NON_VOTABLE:
@@ -315,12 +315,12 @@ def vote_message(status: int, headers: dict[str, str]) -> tuple[bool, MessageTex
 
 @dataclass
 class CommunityDesk:
-    """Configuração, cotações e envio de sugestões; o motor só repassa comandos."""
+    """Configuration, quotes, and suggestion submission. The engine only forwards commands."""
 
     store: RunStore
     client: CommunityPriceClient | None
     league: Callable[[], str]
-    names: Callable[[], dict[str, str]] = dict  # id do feed → nome (únicos e extras)
+    names: Callable[[], dict[str, str]] = dict  # Feed ID → name (uniques and extras).
     post: Callable[[str, dict], tuple[int, dict[str, str]]] = post_json
     results: SimpleQueue = field(default_factory=SimpleQueue)
 
@@ -330,9 +330,9 @@ class CommunityDesk:
         self.reload()
 
     def reload(self) -> None:
-        """Preço comunitário em cache da liga em uso (na partida e quando o jogador troca de liga):
-        o da liga anterior nunca fica valendo."""
-        self.updated_at: str | None = None  # data da cotação comunitária em uso (ISO, com fuso)
+        """Cached community pricing for the current league (at startup and when the player switches leagues).
+        Prices from the previous league never carry over."""
+        self.updated_at: str | None = None  # Date of the active community quote (ISO, with time zone).
         self.pricing.set_quotes({})
         self.pricing.forget()
         cached = self.client.cached() if self.client else None
@@ -348,10 +348,10 @@ class CommunityDesk:
         return self.pricing.mode
 
     def refresh(self) -> bool:
-        """Troca as cotações se chegou um download novo. O motor chama só fora do mapa."""
+        """Replaces quotes if a new download arrived. The engine calls this only outside a map."""
         payload = self.client.take() if self.client else None
         if payload is None or payload["league"] != self.league():
-            return False  # nada novo, ou download pedido antes de o jogador trocar de liga: nunca entra
+            return False  # Discard when there is nothing new or the download was requested before the player switched leagues.
         try:
             self._use(payload)
         except ERRORS as error:
@@ -360,7 +360,7 @@ class CommunityDesk:
         return True
 
     def handle(self, command: str, message: dict) -> dict:
-        """Mensagem para o overlay. Sugestão válida volta depois por `drain`."""
+        """Message for the overlay. A valid suggestion returns later through `drain`."""
         if command == "price_source":
             value = message.get("value")
             if value not in MODES:
@@ -382,13 +382,13 @@ class CommunityDesk:
         return {"type": "notice", **say("engine.community.vote_sending")}
 
     def _send(self, vote: dict, item_id: str) -> None:
-        ok, text = False, message_text("engine.community.vote_unexpected")  # a tela nunca fica esperando
+        ok, text = False, message_text("engine.community.vote_unexpected")  # The UI never waits.
         try:
             ok, text = vote_message(*self.post(f"{self.client.base}/votes", vote))
         except ERRORS as error:
             _LOG.warning("Envio da sugestão falhou (%s).", type(error).__name__)
             ok, text = False, message_text("engine.community.vote_offline")
-        except Exception:  # noqa: BLE001 - não previsto: a pilha vai para o log (F8) e a tela recebe a falha
+        except Exception:  # noqa: BLE001 - Log the unexpected error with its stack trace (F8) and report the failure to the UI.
             _LOG.exception("Envio da sugestão falhou por erro inesperado.")
         finally:
             self.results.put(_vote_result(item_id, ok, text))

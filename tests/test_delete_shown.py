@@ -1,5 +1,5 @@
-"""O que sai é o que a confirmação mostrou: se algo aparece ou some entre a prévia e o `confirm`, nada é apagado e a
-prévia nova volta. Cada recusa confere o banco inteiro e todos os arquivos."""
+"""Delete only what confirmation showed. If anything appears or disappears between preview and `confirm`, delete
+nothing and return a new preview. Each rejection checks the entire database and all files."""
 
 from datetime import UTC, datetime, timedelta
 import sqlite3
@@ -23,7 +23,7 @@ def shown(engine, session):
 
 
 def confirm(engine, session, preview):
-    """Confirma o que a prévia mostrou; devolve as prévias novas (nenhuma = a sessão saiu)."""
+    """Confirm what the preview showed and return new previews (none means the session was removed)."""
     engine.emitted.clear()
     engine.send(cmd="session_delete", id=session, confirm=True, protected=preview["protected"], mark=preview.get("mark"))
     return [m for m in engine.emitted if m["type"] == "session_forget_preview"]
@@ -48,7 +48,7 @@ def _shot(engine, session, ext="png"):
 
 
 def _pair(engine, session):
-    """O JSON que faltava de uma captura que a prévia já contou: a contagem não muda, mas sai um arquivo a mais."""
+    """The missing JSON for a capture already counted in the preview. The count is unchanged, but one more file is deleted."""
     shot = next(f.path for f in retention.capture_files(engine.out) if f.seed == 22)
     shot.with_suffix(".json").write_bytes(b"{}")
 
@@ -135,7 +135,7 @@ def test_mark_of_one_session_is_not_the_mark_of_the_other(tmp_path):
 
 
 def test_mark_of_the_open_map_survives_its_clock(tmp_path):
-    """O mapa aberto regrava o tempo a toda hora: isso não é mudança do que sai, e a confirmação continua valendo."""
+    """An open map keeps rewriting its time. This does not change what will be removed, so confirmation still applies."""
     engine, (first, _), _ = _world(tmp_path)
     _sql(engine, "UPDATE runs SET ended_at = NULL WHERE session_id = ?", first)
     preview = shown(engine, first)
@@ -206,7 +206,7 @@ def test_capture_that_arrives_while_deleting_stays(tmp_path, monkeypatch):
 
 
 def test_orphan_cell_is_counted_and_leaves_with_its_crop(tmp_path):
-    """Célula de um mapa que não existe mais, achada só pela leitura da sessão: a prévia dizia 0 e ela saía."""
+    """Cell from a map that no longer exists, found only via the session read: the preview said 0 and the cell was deleted."""
     engine, (first, (crop, _)), (_, (kept, _)) = _world(tmp_path)
     _map_gone(engine, first)
     preview = shown(engine, first)
@@ -237,7 +237,7 @@ def test_engine_without_the_images_part_deletes_nothing(tmp_path):
 
 
 def test_mark_of_an_empty_session_does_not_delete_another_empty_one(tmp_path):
-    """Duas sem mapa nenhum têm o mesmo conteúdo: só o id separa a marca delas."""
+    """Two cells without any map have the same content. Only the ID distinguishes their markers."""
     engine, *_ = _world(tmp_path, images=False)
     one, other = (engine.sessions.create(name, NOW) for name in ("vazia 1", "vazia 2"))
     preview = shown(engine, one)
@@ -246,7 +246,7 @@ def test_mark_of_an_empty_session_does_not_delete_another_empty_one(tmp_path):
     assert {s["id"] for s in engine.sessions.list()} >= {other}
 
 
-# Capturas: limpar, retenção e desligar a proteção.
+# Captures: cleanup, retention, and disabling protection.
 capture_commands = pytest.mark.parametrize("command", CAPTURE_COMMANDS)
 
 
@@ -313,7 +313,7 @@ def test_mark_of_one_capture_action_does_not_confirm_another(tmp_path):
 
 
 def test_mark_of_one_retention_does_not_confirm_another(tmp_path):
-    engine, _ = _captures(tmp_path, "data_retention_set")  # as duas capturas têm mais de 7 dias; mais de 14, só a outra
+    engine, _ = _captures(tmp_path, "data_retention_set")  # both captures are over 7 days old; only the other is over 14
     (seven,) = ask(engine, "data_retention_set", days=7)
     for path in list(engine.out.iterdir()):
         path.unlink()

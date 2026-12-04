@@ -35,7 +35,7 @@ const sessionRateValue = computed(() => perTime(rateSession.value.rate_divine, r
 const runRate = useCountUp(() => runRateValue.value ?? 0);
 const sessionRate = useCountUp(() => sessionRateValue.value ?? 0);
 const runRateText = computed(() => (pending.value ? ENTRY_ONLY : mapRateText(rateRun.value, runRate.value)));
-// A marca da taxa da sessão é a dos mapas da conta (`rate_level`), não a confiança do lucro da sessão.
+// The session rate marker is based on the maps included in the calculation (`rate_level`), not the session profit confidence.
 const sessionRateText = computed(() =>
   markedRate(
     sessionRateValue.value == null ? null : sessionRate.value,

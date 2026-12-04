@@ -1,6 +1,6 @@
-// window.json: posição e modo do overlay, zoom da dashboard e o caminho do Client.txt. Lido uma vez e gravado de forma
-// atômica (atomic-file.cjs). Disco cheio ou pasta bloqueada não derrubam o app: o valor vale na memória até fechar.
-// `file` é uma função: a pasta de dados só é conhecida depois que o Electron a define.
+// window.json: overlay position and mode, dashboard zoom, and the Client.txt path. Read once and written
+// atomically (atomic-file.cjs). A full disk or blocked folder does not crash the app: the in-memory value applies until close.
+// `file` is a function: the data folder is only known once Electron sets it.
 const realFs = require('node:fs');
 const path = require('node:path');
 const { writeFileAtomic } = require('./atomic-file.cjs');
@@ -14,8 +14,8 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 
 function createSettingsStore({ file, log = () => {}, fs = realFs, now = () => new Date(), write = writeSettings }) {
   let cache = null;
-  let unread = null; // o que mudou na memória enquanto o arquivo não podia ser lido
-  let weak = {}; // o mesmo, do que o app achou sozinho: cede ao que está no disco
+  let unread = null; // what changed in memory while the file could not be read
+  let weak = {}; // the same for what the app found automatically: yields to what is on disk
 
   // { status: 'ok' | 'missing' | 'corrupt' | 'blocked', value }
   function read() {
@@ -23,19 +23,19 @@ function createSettingsStore({ file, log = () => {}, fs = realFs, now = () => ne
     try {
       text = fs.readFileSync(file(), 'utf-8');
     } catch (error) {
-      // Bloqueado agora (antivírus, OneDrive) não é ausente: gravar por cima perderia o que está lá.
+      // Currently blocked (antivirus, OneDrive) differs from missing: overwriting would lose what is already there.
       return { status: error.code === 'ENOENT' ? 'missing' : 'blocked', code: error.code };
     }
     try {
       const value = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
       if (isObject(value)) return { status: 'ok', value };
     } catch {
-      // cortado no meio ou estragado
+      // truncated or corrupt
     }
     return { status: 'corrupt' };
   }
 
-  // O arquivo estragado fica de lado, com a data: nunca é apagado nem sobrescrito.
+  // The corrupt file is set aside with a date, never deleted or overwritten.
   function setAside() {
     const stamp = now()
       .toISOString()
@@ -56,7 +56,7 @@ function createSettingsStore({ file, log = () => {}, fs = realFs, now = () => ne
     const found = read();
     if (found.status === 'blocked' && !unread) log(`window.json não pôde ser lido agora: ${found.code}`);
     if (found.status === 'blocked' || (found.status === 'corrupt' && !setAside())) return { ...weak, ...(unread = unread ?? {}) };
-    // O achado pelo app entra inteiro ou não entra: a origem dele não pode ir parar no que o jogador escolheu.
+    // Accept everything the app found or none of it: the source of what it found cannot be assigned to the player's choice.
     const known = found.value ?? {};
     cache = { ...(Object.keys(weak).some((key) => key in known) ? {} : weak), ...known, ...unread };
     [unread, weak] = [null, {}];
@@ -65,12 +65,12 @@ function createSettingsStore({ file, log = () => {}, fs = realFs, now = () => ne
 
   return {
     load: () => ({ ...load() }),
-    // Devolve se ficou gravado no disco. `weak`: achado pelo app; com o arquivo ainda sem ler, não vence o que está nele.
+    // Return whether it was written to disk. `weak`: found by the app; if the file is still unread, its contents take precedence.
     save(patch, { weak: yields = false } = {}) {
       load();
       if (!cache) {
         Object.assign(yields ? weak : unread, patch);
-        return false; // ainda sem ler o arquivo: gravar agora apagaria o resto dele
+        return false; // the file is still unread: writing now would wipe the rest of it
       }
       Object.assign(cache, patch);
       try {

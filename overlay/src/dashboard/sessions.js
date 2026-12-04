@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.js';
 import { date } from '../format.js';
-// Sessões do jogador na dashboard (não confundir com estratégias/perfis de custo).
-// A vista mostra a sessão escolhida: por padrão a ativa, ou outra, ou todas ('all').
+// Player sessions on the dashboard (distinct from cost strategies/profiles).
+// The view shows the selected session: active by default, another session, or all ('all').
 import { computed, ref, watch } from 'vue';
 import { CURRENT, UNKNOWN } from '../league.js';
 
@@ -9,20 +9,20 @@ export const ALL_SESSIONS = 'all';
 
 export function useSessions(api, live) {
   const list = ref([]);
-  // 'active' segue a sessão ativa do motor; número = sessão escolhida; 'all' = todas.
+  // 'active' follows the engine's active session; number = chosen session; 'all' = all sessions.
   const choice = ref('active');
   const activeId = computed(() => live.session_info?.id ?? null);
   const scope = computed(() => (choice.value === 'active' ? activeId.value : choice.value));
   const isActive = computed(() => scope.value !== null && scope.value === activeId.value);
-  // Estatísticas de outra sessão (ou de todas) chegam pelo comando `stats`; as da ativa vêm no estado.
+  // Stats for another session (or all sessions) arrive via the `stats` command; active-session stats come in state.
   const otherStats = ref(null);
-  // Liga das estatísticas (W7): 'current' = a liga em uso; um nome = outra liga com mapas; 'unknown' = mapas
-  // sem liga registrada. É um filtro da tela, não muda a liga em uso. Medianas nunca juntam ligas.
+  // Stats league (W7): 'current' = league in use; a name = another league with maps; 'unknown' = maps
+  // without a recorded league. This is a UI filter and does not change the league in use. Medians never combine leagues.
   const league = ref(CURRENT);
-  // Nome que vai no pedido: a liga em uso é resolvida aqui, para a resposta poder ser conferida.
+  // Name sent with the request: resolve the league in use here so the response can be checked.
   const leagueAsked = computed(() => {
     if (league.value !== CURRENT) return league.value;
-    return live.league ? (live.league.id ?? UNKNOWN) : null; // null: motor anterior à W7
+    return live.league ? (live.league.id ?? UNKNOWN) : null; // null: engine predating W7
   });
   const fromState = computed(() => isActive.value && league.value === CURRENT);
 
@@ -39,19 +39,19 @@ export function useSessions(api, live) {
     return found?.session === scope.value && sameLeague ? found : null;
   });
   const periods = computed(() => shown.value?.periods ?? null);
-  // Ligas com mapas no que está à vista ([{ league, runs }]) e a que as estatísticas mostram.
+  // Leagues with maps in the current view ([{ league, runs }]) and the one shown in stats.
   const leagues = computed(() => shown.value?.leagues ?? []);
   const shownLeague = computed(() => shown.value?.league ?? leagueAsked.value);
-  // Sessão escolhida que foi excluída: volta para a ativa.
+  // If the selected session was deleted, return to the active one.
   watch(list, (sessions) => {
     if (typeof choice.value === 'number' && !sessions.some((s) => s.id === choice.value)) choice.value = 'active';
   });
   watch(scope, () => {
-    league.value = CURRENT; // outra sessão: volta para a liga em uso (as outras ligas dela ficam a um clique)
+    league.value = CURRENT; // another session: return to the league in use (its other leagues are a click away)
     requestStats();
   });
   watch(league, requestStats);
-  // A liga em uso trocou: as estatísticas à vista passam a ser as dela.
+  // The league in use changed: show its stats.
   watch(
     () => live.league?.id,
     () => {
@@ -62,17 +62,17 @@ export function useSessions(api, live) {
   watch(activeId, refresh);
 
   const others = computed(() => list.value.filter((s) => s.id !== activeId.value));
-  // Excluir: o motor conta antes o que sai junto (capturas da volta e recortes dos mapas da sessão),
-  // porque essas imagens também servem de dado real para o leitor. A confirmação é na própria
-  // linha da sessão (SessionsPanel), com as contagens.
+  // Deletion: the engine first counts what is removed with the session (return captures and crops from the session's maps),
+  // because these images also serve as real data for the reader. Confirmation appears in the session
+  // row itself (SessionsPanel), with counts.
   const forgetPreview = ref(null);
   function remove(session) {
     forgetPreview.value = { id: session.id, name: session.name, maps: session.maps, captures: null, crops: null };
     api.command('session_forget_preview', { id: session.id });
   }
-  // F10: o motor só apaga com `confirm: true`, a marca (`mark`) e a proteção que a confirmação mostrou; se algo
-  // mudou no meio (ex.: um mapa novo entrou na sessão), ele devolve a prévia nova e a confirmação reabre.
-  // Erro do motor com uma exclusão pendente: a linha travada em "Excluindo…" volta a responder.
+  // F10: the engine deletes only with `confirm: true`, the marker (`mark`), and the protection shown in the confirmation; if anything
+  // changed in the meantime (e.g. a new map entered the session), it sends a new preview and the confirmation reopens.
+  // Engine error while deletion is pending: the row stuck on "Deleting…" responds again.
   const deleteError = ref(0);
   let deletingId = null;
   function confirmRemove(id) {
@@ -87,7 +87,7 @@ export function useSessions(api, live) {
     if (message.type === 'error' && deletingId !== null) {
       deletingId = null;
       deleteError.value += 1;
-      return false; // o erro segue para o rodapé
+      return false; // the error proceeds to the footer
     }
     if (message.type === 'session_forget_preview') {
       if (forgetPreview.value?.id === message.id) forgetPreview.value = { ...forgetPreview.value, ...message };

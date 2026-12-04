@@ -55,7 +55,7 @@ def test_community_mode_uses_community_value_and_falls_back_to_ninja():
     chosen = pricing("community")
     repriced = chosen.reprice(INVENTORY)
     assert repriced["chaos"] == Stack(10, 0.12)
-    assert repriced["exalted"] == Stack(2, 0.002)  # sem voto: poe.ninja
+    assert repriced["exalted"] == Stack(2, 0.002)  # no vote: poe.ninja
     assert chosen.describe("chaos", 0.12) == {"source": "community", "ninja_divine": 0.1, "community_divine": 0.12,
                                               "votes": 12}
     assert chosen.describe("exalted", 0.002)["source"] == "ninja"
@@ -80,7 +80,7 @@ def quoted(row):
 
 
 def test_community_value_never_leaves_band_around_local_official_quote():
-    """A trava vale na máquina, mesmo com servidor antigo (sem faixa) ou âncora diferente da nossa."""
+    """The guard applies locally, even with an old server (no range) or an anchor different from ours."""
     high = quoted({"community_divine": 5.0, "votes": 40, "ninja_divine": None, "clamped": False,
                    "only_source": False})
     value, source = high.choose("chaos", 0.1)
@@ -93,7 +93,7 @@ def test_community_value_never_leaves_band_around_local_official_quote():
 
 def test_only_source_needs_server_quorum_field():
     row = {"community_divine": 50_000.0, "votes": 40, "ninja_divine": None, "clamped": False, "only_source": True}
-    assert quoted(row).choose("unique:Inscribed Ultimatum", 0.0) == (0.0, "ninja")  # servidor de antes da F7
+    assert quoted(row).choose("unique:Inscribed Ultimatum", 0.0) == (0.0, "ninja")  # server predating F7
     few = {**row, "community_divine": 3.0, "networks": community.ONLY_SOURCE_MIN_VOICES - 1}
     assert quoted(few).choose("unique:Inscribed Ultimatum", 0.0) == (0.0, "ninja")
     enough = {**few, "networks": community.ONLY_SOURCE_MIN_VOICES}
@@ -124,7 +124,7 @@ def test_app_keys_map_to_server_ids():
 
 
 def test_payload_rows_expose_used_value_and_source():
-    """A fonte da linha é a gravada com a pilha (o carimbo do `reprice`); as duas cotações são as de agora."""
+    """The line's source is the one saved with the stack (the `reprice` stamp). Both quotes are current."""
     chosen = pricing("community")
     at = "2026-11-27T12:00:00+00:00"
     chosen.stamp = lambda key, quantity, ninja, value, source: stamped(quantity, value, source, at, 400.0, ninja=ninja)
@@ -135,7 +135,7 @@ def test_payload_rows_expose_used_value_and_source():
     assert (row["source"], row["ninja_divine"], row["community_divine"], row["votes"]) == ("community", 0.1, 0.12, 12)
     assert row["quotes"] == [{"quantity": 10, "unit": 0.12, "source": "community", "quoted_at": at, "rate": 400.0,
                               "ninja": 0.1}]
-    # Pilha de antes da procedência: a fonte não é deduzida do modo de preço de hoje.
+    # Stack predating provenance tracking: its source is not inferred from today's pricing mode.
     old = payloads.items({"chaos": Stack(10, 0.2)})[0]
     assert (old["source"], old["recorded"], old["unit"]) == (None, False, 0.2)
 
@@ -225,7 +225,7 @@ def test_offline_keeps_ninja_values(tmp_path, monkeypatch):
     store.set_setting("price_source", "community")
     client = CommunityPriceClient(URL, tmp_path, lambda: LEAGUE)
     client.stop.set()
-    client._run()  # uma volta do laço: só loga, não levanta
+    client._run()  # one loop iteration: only log, do not raise
     desk = CommunityDesk(store, client, lambda: LEAGUE)
     assert desk.mode == "community" and not desk.refresh()
     assert desk.pricing.reprice({"chaos": Stack(1, 0.1)}) == {"chaos": Stack(1, 0.1)}
@@ -288,7 +288,7 @@ def test_desk_sends_vote_in_background_and_reports(tmp_path, monkeypatch):
         sent.append((url, body))
         return 429, {"Retry-After": "30"}
 
-    class Inline:  # roda a thread na hora, para o teste ser determinístico
+    class Inline:  # run the thread immediately to make the test deterministic
         def __init__(self, target, args, **_):
             self.target, self.args = target, args
 
@@ -333,25 +333,25 @@ def test_disabled_or_unknown_league_is_quiet(tmp_path, monkeypatch, caplog, stat
     assert all(record.levelname == "INFO" for record in caplog.records)
 
 
-# A liga pode trocar no meio do download: nada da anterior entra, nem da memória nem do disco.
+# The league can change during download. Nothing from the previous league is applied, from memory or disk.
 OTHER = "Forbidden Rites"
 
 
 def test_download_of_the_previous_league_never_enters_the_desk(tmp_path, monkeypatch):
-    """O payload da liga anterior ficava na fila e decidia os preços da nova na volta seguinte do laço."""
+    """The previous league's payload stayed queued and determined prices for the new league on the next loop iteration."""
     league = [LEAGUE]
     monkeypatch.setattr(feed_http, "urlopen", lambda request, timeout: Response(
         json.dumps(prices(league=LEAGUE if "Aldur" in request.full_url else OTHER)).encode(), '"e"'))
     store = RunStore(tmp_path / "t.db")
     client = CommunityPriceClient(URL, tmp_path, lambda: league[0])
     desk = CommunityDesk(store, client, lambda: league[0])
-    assert client.fetch() == "updated"  # chegou dentro do mapa: espera na fila
+    assert client.fetch() == "updated"  # arrived in the map: wait in the queue
     league[0] = OTHER
     desk.reload()
     assert not desk.refresh() and desk.pricing.quotes == {} and desk.updated_at is None
     assert client.fetch() == "updated" and desk.refresh() and desk.pricing.quotes and desk.updated_at
     league[0] = LEAGUE
-    desk.reload()  # de volta: o cache em disco da própria liga
+    desk.reload()  # on return: the on-disk cache for the league itself
     assert client.cached()["league"] == LEAGUE and desk.pricing.quotes
     store.close()
 
@@ -360,17 +360,17 @@ def test_league_changed_during_the_download_is_checked_against_the_one_asked(tmp
     league = [LEAGUE]
 
     def slow(request, timeout):
-        league[0] = OTHER  # o jogador troca com a resposta a caminho
+        league[0] = OTHER  # the player switches while the response is in flight
         return Response(json.dumps(prices(league=LEAGUE)).encode(), '"aldur"')
 
     monkeypatch.setattr(feed_http, "urlopen", slow)
     client = CommunityPriceClient(URL, tmp_path, lambda: league[0])
     assert client.sync()["league"] == LEAGUE
-    assert client.cached() is None  # gravado no arquivo da liga pedida, não no da nova
+    assert client.cached() is None  # saved in the requested league's file, not the new league's file
     league[0] = LEAGUE
     assert client.cached()["league"] == LEAGUE
 
-    def crossed(request, timeout):  # resposta da liga nova para o pedido da antiga: recusada
+    def crossed(request, timeout):  # new league's response to the old league's request: rejected
         league[0] = OTHER
         return Response(json.dumps(prices(league=OTHER)).encode(), '"rites"')
 
@@ -392,7 +392,7 @@ def test_desk_dates_the_quotes_and_drops_absurd_values(tmp_path, monkeypatch):
     client.updates.put(old)
     desk = CommunityDesk(store, client, lambda: LEAGUE)
     assert desk.refresh() and set(desk.pricing.quotes) == {"exchange:b"}
-    assert desk.pricing.expired and desk.pricing.choose("b", 0.0) == (0.0, "ninja")  # 15 dias: não decide preço
+    assert desk.pricing.expired and desk.pricing.choose("b", 0.0) == (0.0, "ninja")  # 15 days old: does not determine the price
     client.updates.put({**old, "updated_at": datetime.now(UTC).isoformat()})
     assert desk.refresh() and not desk.pricing.expired and desk.pricing.choose("b", 0.0) == (2.0, "community_only")
     store.close()
@@ -415,7 +415,7 @@ def test_etag_of_one_league_is_never_sent_for_the_other(tmp_path, monkeypatch):
         client.sync()
     assert sent == [(LEAGUE, None), (OTHER, None), (OTHER, f'"{OTHER}"'), (LEAGUE, None), (LEAGUE, f'"{LEAGUE}"')]
 
-    def switched(request, timeout):  # a liga troca (e o cache da outra é aberto) com a resposta a caminho
+    def switched(request, timeout):  # the league changes (and the other cache opens) while the response is in flight
         league[0] = OTHER
         client.cached()
         return answer(request, timeout)
@@ -423,4 +423,4 @@ def test_etag_of_one_league_is_never_sent_for_the_other(tmp_path, monkeypatch):
     monkeypatch.setattr(feed_http, "urlopen", switched)
     league[0] = LEAGUE
     client.sync()
-    assert client.etag == f'"{OTHER}"'  # o da liga em uso, não o da resposta que chegou atrasada
+    assert client.etag == f'"{OTHER}"'  # the current league's cache, not the late response's cache

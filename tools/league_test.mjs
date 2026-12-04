@@ -1,4 +1,4 @@
-// Testes dos textos da liga (overlay/src/league.js). Rodar: node --test tools/league_test.mjs
+// Tests for league text (overlay/src/league.js). Run: node --test tools/league_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -29,14 +29,14 @@ const state = (extra) => ({
 });
 
 test('o chip nunca esconde uma liga sem confirmação', () => {
-  assert.equal(leagueChip(null), null); // motor anterior à W7
+  assert.equal(leagueChip(null), null); // engine predating W7
   assert.deepEqual([leagueChip(state()).text, leagueChip(state()).tone], [ALDUR, 'ok']);
   const unconfirmed = leagueChip(state({ confirmed: false, chosen_by: null }));
   assert.deepEqual([unconfirmed.text, unconfirmed.tone], [`${ALDUR} · confirmar`, 'warn']);
   assert.match(unconfirmed.title, /ainda não confirmou/);
   assert.deepEqual([leagueChip(state({ id: null, name: null, confirmed: false })).text], ['Escolher a liga']);
-  assert.equal(leagueChip(state({ listed: false })).tone, 'warn'); // liga encerrada no servidor
-  assert.equal(leagueChip(state({ listed: null })).tone, 'ok'); // sem lista para conferir
+  assert.equal(leagueChip(state({ listed: false })).tone, 'warn'); // league ended on the server
+  assert.equal(leagueChip(state({ listed: null })).tone, 'ok'); // no list to check against
 });
 
 test('avisos: liga sem confirmação e sessão com mapas de mais de uma liga', () => {
@@ -59,7 +59,7 @@ test('avisos: liga sem confirmação e sessão com mapas de mais de uma liga', (
     ['mixed'],
   );
   assert.match(mixed[0].text, /Runes of Aldur, Forbidden Rites e Liga não registrada/);
-  // Mapas antigos (sem liga registrada) junto com os de uma liga só: pode ser a mesma economia, sem faixa de alerta.
+  // Old maps (no league recorded) alongside maps from a single league: they may share an economy, so no warning banner.
   const legacy = state({
     session: [
       { league: null, maps: 7 },
@@ -72,7 +72,7 @@ test('avisos: liga sem confirmação e sessão com mapas de mais de uma liga', (
     ['legacy', 'mixed', 'none', 'none', 'none'],
   );
   assert.equal(leagueWarnings(state({ id: null, name: null, confirmed: false }))[0].kind, 'missing');
-  // Liga encerrada (saiu da lista do servidor): pede outra, confirmada ou não; sem lista para conferir, nada.
+  // Ended league (removed from the server list): ask for another, regardless of confirmation; without a list to check, do nothing.
   for (const confirmed of [true, false]) {
     const [gone] = leagueWarnings(state({ listed: false, confirmed }));
     assert.deepEqual([gone.kind, gone.action], ['unlisted', 'Escolher a liga']);
@@ -85,7 +85,7 @@ test('avisos: liga sem confirmação e sessão com mapas de mais de uma liga', (
 
 test('marca do mapa: não registrada, não confirmada ou de outra liga', () => {
   const league = state();
-  assert.equal(runLeagueMark({ name: 'Pit' }, league), null); // payload antigo
+  assert.equal(runLeagueMark({ name: 'Pit' }, league), null); // old payload
   assert.equal(runLeagueMark({ league: ALDUR, league_confirmed: true }, league), null);
   assert.deepEqual([runLeagueMark({ league: null }, league).text, runLeagueMark({ league: null }, league).warn], ['liga não registrada', false]);
   const unconfirmed = runLeagueMark({ league: ALDUR, league_confirmed: false }, league);
@@ -104,7 +104,7 @@ test('lista de mapas que junta ligas avisa que o total soma economias', () => {
     short: 'Soma economias diferentes: Runes of Aldur, Liga não registrada e Forbidden Rites',
   });
   assert.equal(mixedNote([{ league: ALDUR }, { league: ALDUR }]), null);
-  // Mapas antigos junto com os de uma liga: informação (pode ser a mesma economia), não alerta.
+  // Old maps alongside maps from one league: informational (they may share an economy), no warning.
   assert.deepEqual(mixedNote([{ league: null }, { league: ALDUR }]), {
     warn: false,
     text: 'Parte destes mapas não tem liga registrada (antigos ou feitos sem liga escolhida): o total pode somar economias diferentes.',
@@ -154,7 +154,7 @@ test('recibo e seletor', () => {
       [ALDUR, true],
     ],
   );
-  // a liga em uso que saiu da lista do servidor continua aparecendo, marcada
+  // the current league removed from the server list is still shown, marked
   assert.deepEqual(
     leagueOptions(state({ id: 'Liga Antiga', name: 'Liga Antiga', available })).map((o) => [o.id, o.listed]),
     [

@@ -1,14 +1,14 @@
-"""Contorno dos itens na grade 12x5: classificador de divisas + solver global.
+"""Item outlines in the 12x5 grid: boundary classifier and global solver.
 
-Para cada uma das 103 divisas entre células vizinhas, ~30 pistas baratas de pixel
-(cor, gradientes, linha central, continuidade da arte) entram numa regressão
-logística que dá a chance de as duas células serem do mesmo item. O solver escolhe
-a divisão da grade inteira em retângulos dos tamanhos válidos que melhor explica
-todas as divisas de uma vez (soma dos logits das divisas internas).
+For each of the 103 boundaries between adjacent cells, ~30 cheap pixel cues
+(color, gradients, center line, continuity of art) go into a logistic regression
+that returns the probability the two cells belong to the same item. The solver
+chooses a partition of the entire grid into valid rectangle sizes that best explains
+all boundaries at once (sum of internal boundary logits).
 
-Medido no gabarito nativo (11 inventários, cada um testado com o modelo treinado
-nos outros): 10/11 inventários 100% certos, 99,2% dos retângulos, ~100 ms.
-Treino: python -m truediv.segmenter train (pistas e regressão em divider.py)
+Measured on native ground truth (11 inventories, each tested with the model trained
+on the others): 100% accuracy on 10 of 11 inventories and 99.2% rectangle accuracy, ~100 ms.
+Training: python -m truediv.segmenter train (cues and regression in divider.py)
 """
 
 import cv2
@@ -19,42 +19,42 @@ from .divider import (BAND, IMAGES, LABELS, MARGIN, MODEL_PATH, ROOT, ArtScores,
                       owner_grid, train)
 from .grid_shapes import COLS, EDGES, ROWS, SIZES, WIDE_SIZES, Edge, Footprint
 
-# Nomes que o resto do projeto importa daqui (o classificador de divisas mora em divider.py).
+# Names imported here by the rest of the project (the boundary classifier lives in divider.py).
 __all__ = ["BAND", "COLS", "EDGES", "IMAGES", "LABELS", "MARGIN", "MODEL_PATH", "ROOT", "ROWS", "SIZES",
            "ArtScores", "DividerModel", "Edge", "Footprint", "Logistic", "features", "main", "merge_candidates",
            "neighbor_candidates", "neighbor_details", "reference_grid", "solve", "_cell_features", "_ColorSums", "_edge_features",
            "edge_label", "load_dataset", "owner_grid", "train"]
 
-PRUNE = -3.0  # divisa com logit abaixo disso nunca fica dentro de um item
-# Contorno guiado pela arte (opcional): a união de peças que o solver partiu volta a
-# ser um item se a arte de um único daquele tamanho confirmar (NCC >= art_min).
-ART_CUT = -2.0  # alguma divisa cortada entre as peças precisa estar acima disso
-ART_HARD = -12.0  # nenhuma divisa interna abaixo disso, nem com a arte confirmando
+PRUNE = -3.0  # A boundary below this logit can never be inside an item.
+# Art-guided segmentation (optional): pieces split by the solver can be rejoined as one
+# item if unique art of that size confirms it (NCC >= art_min).
+ART_CUT = -2.0  # At least one cut boundary between pieces must be above this.
+ART_HARD = -12.0  # No internal boundary below this, even when art confirms it.
 ART_BONUS = 30.0
-# Hipóteses vizinhas (neighbor_candidates): uma peça que não deu único pode estar juntando
-# itens. As divisas que o solver juntou por erro ficam abaixo de 6 (máx. 5.7 nos prints da
-# metade A e nos sintéticos); as internas de verdade têm mediana 6.8.
+# Neighboring hypotheses (neighbor_candidates): a piece not recognized as unique may be merging
+# items. Boundaries the solver joined in error score below 6 (max. 5.7 in half A
+# screenshots and synthetics). Real internal boundaries have a median of 6.8.
 SPLIT_MAX = 6.0
-# A divisa verdadeira é a mais fraca da peça: a hipótese só corta divisas até SPLIT_GAP acima
-# da divisa interna mais fraca de cada peça, e recorta no máximo 2 peças (aceitas nos dados de
-# desenvolvimento: folga até 1.8, sempre 1 ou 2 peças; metade dos candidatos sai sem a CNN).
+# The true boundary is the piece's weakest. A hypothesis cuts boundaries no more than SPLIT_GAP above
+# each piece's weakest internal boundary, and crops at most 2 pieces (development data accepted
+# margins up to 1.8, always with 1 or 2 pieces. Half the candidates are removed without CNN).
 SPLIT_GAP, SPLIT_PIECES = 2.0, 2
-# Forma larga (grid_shapes.WIDE_SIZES): todas as divisas internas precisam dizer "mesmo item" com folga, a
-# mesma fronteira de SPLIT_MAX (as juntadas por erro ficam abaixo de 6), e o retângulo precisa mostrar o fundo
-# liso da mesma cor nos cantos (EdgeLogits.wide: debaixo de um painel de tooltip as divisas também saem
-# fortes, e sem essa conferência 25 fileiras de células cobertas viravam peças largas nos prints de
-# desenvolvimento). Sem a forma, o tapete 3x1 saía 2x1 + 1x1 e a ponta 1x1 era lida como monetário (Idol of
-# Sirrius nas amostras de medição). Nas 10 relíquias dos prints de desenvolvimento as divisas internas medem
-# 6,6–14,6.
+# Wide shape (grid_shapes.WIDE_SIZES): all internal boundaries must strongly indicate "same item" at
+# the same cutoff as SPLIT_MAX (incorrectly joined boundaries stay below 6), and the rectangle must show the same
+# flat background color in its corners (EdgeLogits.wide). Boundaries under a tooltip panel also score
+# high, and without this check 25 rows of covered cells became wide pieces in development
+# screenshots. Without the shape, a 3x1 tapestry became 2x1 + 1x1, and the 1x1 end was read as currency (Idol of
+# Sirrius in measurement samples). Internal boundaries in the 10 relics in development screenshots
+# score 6.6–14.6.
 WIDE_MIN = SPLIT_MAX
-# Orçamento da busca exata por região. Prints de baixa qualidade (JPG da web) deixam
-# dezenas de divisas em dúvida e a busca explodia (até 48 s). Acima do orçamento, a
-# região é refeita com a poda 1 ponto mais exigente, até caber. As capturas nativas
-# do gabarito ficam bem abaixo dele, então o resultado delas não muda.
-MAX_STATES = 20_000  # o gabarito nativo precisa de até 16 mil
-RETRY_STATES = 3_000  # depois da 1ª falha a região já é atípica: refaz rápido, apertando a poda
-BIG_REGION = 32  # região maior que isso já é atípica (a maior do gabarito nativo tem 30 células)
-PRUNE_LIMIT = 12.0  # acima disso cada célula vira um item 1x1 (sempre cabe)
+# Exact search budget per region. Low-quality screenshots (web JPEGs) make
+# dozens of boundaries uncertain, and the search used to blow up (up to 48 s). Above the budget,
+# retry the region with pruning 1 point stricter until it fits. Native ground-truth
+# captures are well below the budget, so their results are unchanged.
+MAX_STATES = 20_000  # Native ground truth needs up to 16 thousand.
+RETRY_STATES = 3_000  # After the first failure, the region is already atypical. Retry quickly with stricter pruning.
+BIG_REGION = 32  # A region bigger than this is already atypical (the largest native ground-truth region has 30 cells).
+PRUNE_LIMIT = 12.0  # Above this, each cell becomes a 1x1 item, which always fits.
 
 
 class _TooManyStates(Exception):
@@ -64,29 +64,29 @@ class _TooManyStates(Exception):
 _WIDE = frozenset(WIDE_SIZES)
 _SOLVER_SIZES = SIZES + WIDE_SIZES
 
-# Grade de referência: o contorno (BAND/MARGIN em px), as escalas do NCC, a cabeça e os
-# limites foram calibrados na grade de 630x262 (inventário em 1080p).
+# Reference grid: segmentation (BAND/MARGIN in px), NCC scales, the head, and the
+# thresholds were calibrated on a 630x262 grid (1080p inventory).
 REFERENCE_SIZE = (630, 262)
 
 
 def reference_grid(grid: np.ndarray) -> np.ndarray:
-    """A grade no tamanho de referência (INTER_AREA ao reduzir; 1440p, 4K, ultrawide...)."""
+    """Grid at reference size (INTER_AREA when downscaling from 1440p, 4K, ultrawide, and so on)."""
     if (grid.shape[1], grid.shape[0]) == REFERENCE_SIZE:
         return grid
     shrink = grid.shape[1] > REFERENCE_SIZE[0]
     return cv2.resize(grid, REFERENCE_SIZE, interpolation=cv2.INTER_AREA if shrink else cv2.INTER_LINEAR)
 
 
-# ---------------------------------------------------------------- solver global
+# ---------------------------------------------------------------- global solver
 
 def _inner(f: Footprint) -> list[Edge]:
     return [("v", rr, cc) for rr in range(f.row, f.row + f.height) for cc in range(f.col, f.col + f.width - 1)] +            [("h", rr, cc) for rr in range(f.row, f.row + f.height - 1) for cc in range(f.col, f.col + f.width)]
 
 
 def merge_candidates(logit: dict[Edge, float], pieces: list[Footprint]) -> list[Footprint]:
-    """Retângulos de tamanho válido que são exatamente a união de 2+ peças, com alguma
-    divisa cortada acima de ART_CUT e nenhuma divisa interna abaixo de ART_HARD. Dos largos, só os de
-    EdgeLogits.wide_art (fundo liso nos cantos)."""
+    """Valid-size rectangles that are an exact union of 2+ pieces, with at least one
+    cut boundary above ART_CUT and no internal boundary below ART_HARD. Of wide shapes, use only
+    EdgeLogits.wide_art (flat background in the corners)."""
     owner = {(r, c): i for i, f in enumerate(pieces)
              for r in range(f.row, f.row + f.height) for c in range(f.col, f.col + f.width)}
     shapes = [Footprint(c, r, w, h) for r in range(ROWS) for c in range(COLS) for w, h in SIZES
@@ -109,7 +109,7 @@ def merge_candidates(logit: dict[Edge, float], pieces: list[Footprint]) -> list[
 
 
 def _boundary(f: Footprint) -> list[tuple[Edge, tuple[int, int], tuple[int, int]]]:
-    """Divisas na borda do retângulo, com a célula de dentro e a de fora."""
+    """Boundaries along the rectangle edge, with the inside and outside cells."""
     out = []
     for rr in range(f.row, f.row + f.height):
         if f.col > 0:
@@ -126,23 +126,23 @@ def _boundary(f: Footprint) -> list[tuple[Edge, tuple[int, int], tuple[int, int]
 
 def neighbor_candidates(logit: dict[Edge, float], pieces: list[Footprint], open_pieces: set[int],
                         gap: float = SPLIT_GAP) -> list[Footprint]:
-    """Hipóteses de contorno vizinhas das peças em `open_pieces` (as que podem ser refeitas:
-    sem veredito de único nem leitura de moeda): retângulos de tamanho válido que partem uma
-    peça (um item 1x1 juntado ao vizinho) ou recortam peças vizinhas (um item grande partido e
-    unido a outro). As uniões exatas ficam com merge_candidates. Cada divisa que a hipótese
-    corta dentro de uma peça precisa ser fraca (< SPLIT_MAX), nenhuma divisa interna abaixo de
-    ART_HARD, no máximo SPLIT_PIECES peças e, se juntar peças, alguma divisa cortada entre elas
-    acima de ART_CUT.
-    `gap`: as hipóteses de arte forte (hypotheses.STRONG_*) não têm limite de folga."""
+    """Neighboring outline hypotheses from pieces in `open_pieces` (pieces that can be rebuilt,
+    with neither a unique verdict nor a currency reading). Valid-size rectangles that split a
+    piece (a 1x1 item joined to a neighbor) or crop across neighboring pieces (a large item split and
+    joined to another). Exact merges use merge_candidates. Each boundary cut by the hypothesis
+    inside a piece must be weak (< SPLIT_MAX), no internal boundary may be below
+    ART_HARD, at most SPLIT_PIECES pieces may be involved, and if merging pieces at least one cut boundary between them
+    must be above ART_CUT.
+    `gap`: strong-art hypotheses (hypotheses.STRONG_*) have no margin limit."""
     return [f for f, (n, top, worst) in neighbor_details(logit, pieces, open_pieces, SPLIT_PIECES).items()
             if top < SPLIT_MAX and worst <= gap]
 
 
 def neighbor_details(logit: dict[Edge, float], pieces: list[Footprint], open_pieces: set[int],
                      max_pieces: int) -> dict[Footprint, tuple[int, float, float]]:
-    """As hipóteses vizinhas sem os limites de divisa cortada: retângulo -> (peças que toca,
-    maior divisa cortada dentro de uma peça, maior folga sobre a divisa interna mais fraca da
-    peça cortada). Uma passada só; neighbor_candidates e as hipóteses de arte forte filtram."""
+    """Neighboring hypotheses without cut-boundary limits: rectangle -> (pieces touched,
+    strongest cut boundary inside a piece, largest margin over the weakest internal boundary of
+    the cut piece). Single pass. neighbor_candidates and strong-art hypotheses do the filtering."""
     owner = {(r, c): i for i, f in enumerate(pieces)
              for r in range(f.row, f.row + f.height) for c in range(f.col, f.col + f.width)}
     known = set(pieces)
@@ -161,7 +161,7 @@ def neighbor_details(logit: dict[Edge, float], pieces: list[Footprint], open_pie
                 if f in known or not inside <= open_pieces or len(inside) > max_pieces:
                     continue
                 if sum(pieces[i].width * pieces[i].height for i in inside) == w * h:
-                    continue  # união exata (ou a própria peça): merge_candidates
+                    continue  # Exact merge (or the piece itself): merge_candidates.
                 edges = _inner(f)
                 if edges and min(logit[e] for e in edges) < ART_HARD:
                     continue
@@ -187,10 +187,10 @@ def _other(edge: Edge) -> tuple[int, int]:
 
 
 def solve(busy: np.ndarray, logit: dict[Edge, float], bonus: dict[Footprint, float] | None = None) -> list[Footprint]:
-    """Divide as células ocupadas em retângulos dos tamanhos válidos, maximizando a
-    soma dos logits das divisas internas (+ bônus por retângulo, que pode atravessar
-    divisas até ART_HARD). Divisas abaixo de PRUNE cortam a grade em regiões
-    independentes, e cada região se resolve sozinha (poucas combinações)."""
+    """Splits occupied cells into rectangles of valid sizes, maximizing the
+    sum of internal boundary logits (plus per-rectangle bonuses, which can cross
+    boundaries down to ART_HARD). Boundaries below PRUNE split the grid into independent
+    regions, each solved on its own (few combinations)."""
     bonus = bonus or {}
     allowed = {e for f in bonus for e in _inner(f)}
     parent = {(r, c): (r, c) for r in range(ROWS) for c in range(COLS) if busy[r, c]}
@@ -222,9 +222,9 @@ def _solve_within_budget(cells: set, logit: dict[Edge, float], bonus: dict[Footp
         pass
     fixed = _fixed_art(cells, bonus)
     if fixed:
-        # Retângulo confirmado pela arte (ART_BONUS) entra fixo e o resto da região se resolve com a mesma
-        # poda: apertar a poda na região inteira cortava itens vizinhos que nada têm com o bônus (cajado
-        # diagonal partido em 2x2 + duas 1x1 lisas ao lado de um único unido pelo bônus).
+        # Fix a rectangle confirmed by art (ART_BONUS) and solve the rest of the region using the same
+        # pruning. Tightening pruning across the whole region cut neighboring items unrelated to the bonus (diagonal
+        # staff broken into 2x2 and two plain 1x1 cells next to a unique merged by the bonus).
         rest = cells - {(r, c) for f in fixed for r, c in _cells(f)}
         return fixed + [f for part in _parts(rest, logit, prune, allowed)
                         for f in _solve_within_budget(part, logit, bonus, allowed, prune, budget)]
@@ -255,7 +255,7 @@ def _cells(f: Footprint) -> list[tuple[int, int]]:
 
 
 def _fixed_art(cells: set, bonus: dict[Footprint, float]) -> list[Footprint]:
-    """Retângulos de bônus da arte (>= ART_BONUS) dentro da região, sem sobreposição (o maior bônus primeiro)."""
+    """Art bonus rectangles (>= ART_BONUS) in the region, without overlaps (highest bonus first)."""
     taken: set = set()
     out = []
     for f, v in sorted(bonus.items(), key=lambda kv: -kv[1]):
@@ -267,7 +267,7 @@ def _fixed_art(cells: set, bonus: dict[Footprint, float]) -> list[Footprint]:
 
 
 def _parts(cells: set, logit: dict[Edge, float], prune: float, allowed: set) -> list[set]:
-    """Componentes de `cells` ligadas por divisas com logit >= prune (ou permitidas pelo bônus)."""
+    """Components of `cells` connected across boundaries with logit >= prune (or allowed by a bonus)."""
     parent = {rc: rc for rc in cells}
 
     def find(x):
@@ -289,8 +289,8 @@ def _parts(cells: set, logit: dict[Edge, float], prune: float, allowed: set) -> 
 def _solve_region(cells: set, logit: dict[Edge, float], bonus: dict[Footprint, float],
                   prune: float = PRUNE, budget: int = MAX_STATES) -> list[Footprint]:
     order = sorted(cells)
-    bit = {rc: 1 << i for i, rc in enumerate(order)}  # o bit i é a i-ésima célula em ordem de leitura
-    wide = getattr(logit, "wide", frozenset())  # EdgeLogits: retângulos largos com o fundo à vista nos cantos
+    bit = {rc: 1 << i for i, rc in enumerate(order)}  # Bit i is the i-th cell in reading order.
+    wide = getattr(logit, "wide", frozenset())  # EdgeLogits: wide rectangles with visible background in the corners.
     options = {}
     for r, c in order:
         opts = []
@@ -304,7 +304,7 @@ def _solve_region(cells: set, logit: dict[Edge, float], bonus: dict[Footprint, f
             if inner and min(inner) < (ART_HARD if extra else prune):
                 continue
             if (w, h) in _WIDE and not extra and (min(inner) < WIDE_MIN or f not in wide):
-                continue  # forma larga: divisas fortes e fundo nos cantos, ou a arte confirmando (bônus)
+                continue  # Wide shape: strong boundaries and visible background in the corners, or confirmation by art (bonus).
             opts.append((sum(bit[rc] for rc in block), sum(inner) + extra, f))
         options[(r, c)] = opts
     full = sum(bit.values())
@@ -317,8 +317,8 @@ def _solve_region(cells: set, logit: dict[Edge, float], bonus: dict[Footprint, f
             return memo[done]
         if len(memo) >= budget:
             raise _TooManyStates
-        # a primeira célula livre em ordem de leitura (bit zero mais baixo de `done`) é o
-        # canto superior esquerdo do seu item
+        # First free cell in reading order (lowest zero bit in `done`) is the
+        # top-left corner of its item.
         free = full & ~done
         rc = order[(free & -free).bit_length() - 1]
         top = (-1e18, ())

@@ -1,7 +1,7 @@
-"""Confiança do lucro no modo demo: as mesmas peças do motor (QualityMixin) com dados simulados.
+"""Profit confidence in demo mode: the same engine components (QualityMixin) with simulated data.
 
-Mostra os três casos na tela: um mapa antigo sem base (com leituras para escolher), um mapa
-com item não lido (recorte de um ícone do catálogo) e a faixa larga do Chaos (preço "~").
+Displays all three cases: an older map with no baseline (and readings to choose from), a map with an
+unread item (a crop of a catalog icon), and a wide Chaos range ("~" price).
 """
 
 from datetime import datetime, timedelta
@@ -25,29 +25,29 @@ from truediv.unique_picks import UniquePicks
 from truediv.unknown_cells import RecentUnknowns
 
 _GRID = grid_rect_for(1920, 1080)
-_UNKNOWN_AT = (2, 7)  # célula do item "não lido" na grade simulada
-# Único não identificado do demo (contorno 2x3 na grade e sugestões do leitor, que podem estar erradas).
+_UNKNOWN_AT = (2, 7)  # Cell of the "unread" item in the simulated grid.
+# Demo's unidentified unique (2x3 outline on the grid and reader suggestions that may be wrong).
 DEMO_UNIDENTIFIED = UnidentifiedUnique(1, 4, 2, 3, ("Astramentis", "Headhunter", "Bramblejack"), 0.77)
-DEMO_SESSION = 0  # as leituras do demo têm sessão (a base de um mapa só vem de leitura da mesma sessão)
+DEMO_SESSION = 0  # Demo readings have a session (a map's baseline only comes from a reading in the same session).
 
 
 class DemoQuality(QualityMixin, UniquesMixin):
     def __init__(self, store, catalog, payloads, tracker: RunTracker, emit) -> None:
         self.store, self.catalog, self.payloads, self.tracker = store, catalog, payloads, tracker
         self.quality = QualityStore(store.db)
-        self.picks = UniquePicks(self.quality)  # únicos não identificados (o nome escolhido na dashboard)
+        self.picks = UniquePicks(self.quality)  # Unidentified uniques (the name is chosen in the dashboard).
         self.recent_unknowns = RecentUnknowns()
-        self.crops = store.path.parent / "cells"  # na pasta desta execução (demo_folder.py)
+        self.crops = store.path.parent / "cells"  # In this execution's folder (demo_folder.py).
         self.crops.mkdir(exist_ok=True)
         self.session_id = DEMO_SESSION
         self.label_upload_on = False
         self.emit = emit
-        self.changed = False  # o laço do demo publica o estado de novo
+        self.changed = False  # The demo loop publishes the state again.
         self.prices = SimpleNamespace(version=0)
         self.community = SimpleNamespace(mode="ninja", pricing=SimpleNamespace(reprice=lambda inventory: inventory))
         self.stats = SimpleNamespace(invalidate=lambda: None)
         self._frame_icon = self._unknown_icon()
-        tracker.levels.cells = self.quality.counts  # como no motor (engine_sessions.py): o nível conta as células a conferir
+        tracker.levels.cells = self.quality.counts  # As in the engine (engine_sessions.py), the level counts cells to review.
 
     def log(self, message: str, *, show: bool = True) -> None:
         pass
@@ -56,12 +56,12 @@ class DemoQuality(QualityMixin, UniquesMixin):
         self.changed = True
 
     def _save_run(self, run: Run) -> None:
-        """O demo não grava o mapa em andamento (as sessões simuladas são fatias do histórico gravado):
-        só fecha a transação da ligação da leitura e das células não reconhecidas."""
+        """Demo does not save the current map (simulated sessions are slices of saved history).
+        It only commits the transaction linking the reading and the unrecognized cells."""
         self.store.db.commit()
 
     def _unknown_icon(self) -> np.ndarray | None:
-        """Ícone de um item que o demo nunca põe no loot: faz o papel de célula não reconhecida."""
+        """Icon for an item demo never puts in the loot. Stands in for an unrecognized cell."""
         for item in self.catalog.items():
             if item.category in {"Runes", "Omens", "Essences"} and item.icon_path.exists():
                 icon = read_image(item.icon_path, cv2.IMREAD_UNCHANGED)
@@ -70,7 +70,7 @@ class DemoQuality(QualityMixin, UniquesMixin):
         return None
 
     def frame(self, unknown: bool) -> tuple[np.ndarray, SnapshotResult]:
-        """Grade 1080p simulada; com `unknown`, um ícone sem leitura numa célula."""
+        """Simulated 1080p grid. With `unknown`, a cell contains an unread icon."""
         frame = np.full((_GRID.height, _GRID.width, 3), 22, np.uint8)
         items = []
         if unknown and self._frame_icon is not None:
@@ -85,19 +85,19 @@ class DemoQuality(QualityMixin, UniquesMixin):
         return frame, SnapshotResult(items=items)
 
     def read(self, inventory: Inventory, at: datetime, source: str = "passiva", unknown: bool = False):
-        """Leitura do inventário como no motor: grava, passa a `ref` ao tracker e confere a volta."""
+        """Inventory reading as in the engine: saves it, passes `ref` to the tracker, and checks the return."""
         frame, result = self.frame(unknown)
-        unknown_uniques = inventory.get(UNIDENTIFIED_UNIQUE_KEY)  # o leitor do demo vê a mesma peça na bolsa
+        unknown_uniques = inventory.get(UNIDENTIFIED_UNIQUE_KEY)  # The demo reader sees the same piece in the inventory.
         self._last_unidentified = (DEMO_UNIDENTIFIED,) * (unknown_uniques.quantity if unknown_uniques else 0)
         read_id = self._record_read(frame, result, inventory, source, at)
         loot = self.tracker.snapshot(inventory, at, ref=read_id)
-        # Inventário quase cheio no Hideout (4 livres) para a fala do Breu; nas voltas, folga.
+        # Inventory almost full in the Hideout (4 empty cells) for Breu's voice line. More space on returns.
         self.tracker.free_cells, self.tracker.free_cells_at = (4 if source == "passiva" else 22), at
         self._after_read(read_id)
         return loot
 
     def receipt_message(self, command: str, session_id: int, sessions, everything: list[dict], closed: bool = False):
-        """Recibo ou CSV de uma sessão do demo (mesmas funções do motor)."""
+        """Receipt or CSV for a demo session (same engine functions)."""
         rows = sessions.listing(everything)
         meta = next((row for row in rows if row["id"] == session_id), None)
         if meta is None or (closed and not meta["maps"]):
@@ -110,7 +110,7 @@ class DemoQuality(QualityMixin, UniquesMixin):
                        (run.get("confidence") or {}).get("level") for run in sessions.runs(row["id"], everything)
                    )} for row in rows
                   if row["id"] != session_id and row["maps"] and row["started_at"] < meta["started_at"]]
-        # A sessão simulada só tem o começo e o fim: a janela dela é rateada pelos mapas (regra do motor).
+        # A simulated session only has a start and end, so its window is divided among maps (engine rule).
         end = datetime.fromisoformat(meta["ended_at"]) if meta["ended_at"] else datetime.now().astimezone()
         span = max(0.0, (end - datetime.fromisoformat(meta["started_at"])).total_seconds())
         in_maps = sum(run["seconds"] for run in runs) or 1.0
@@ -125,8 +125,8 @@ class DemoQuality(QualityMixin, UniquesMixin):
 
     def history_page(self, runs: list[dict], session: object, active: int, tracker: RunTracker, now: datetime,
                      pause_hideout: bool = False) -> dict:
-        """Os campos do `history` como no motor (truediv/period_totals.py). O mapa em andamento do demo não é
-        gravado (as sessões são fatias do histórico): ele entra aqui, à parte dos totais, se a sessão é a ativa."""
+        """The `history` fields as in the engine (truediv/period_totals.py). Demo does not save the current map
+        (sessions are slices of history). If the session is active, it goes here, outside the totals."""
         totals = history_totals(self._figures(runs), [run.get("confidence") for run in runs], pause_hideout)
         current, live = tracker.current if session in (active, "all") else None, None
         if current is not None:
@@ -137,7 +137,7 @@ class DemoQuality(QualityMixin, UniquesMixin):
                 "older": {"maps": 0, "loot": [], "leagues": []}}
 
     def seed_old_map(self, run: Run, before: Inventory, after: Inventory) -> None:
-        """Mapa antigo sem base, com uma leitura de antes dele para escolher."""
+        """Older map with no baseline and a reading from before it to choose."""
         self.quality.add_read(run.started_at - timedelta(minutes=8), "passiva", self.session_id, before)
         back = self.quality.add_read(run.ended_at or run.started_at + timedelta(minutes=5), "volta", self.session_id, after)
         self.quality.link_return(back, ReturnRead(run, 1, None, False, {}, run.started_at))

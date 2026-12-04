@@ -1,11 +1,11 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Vista "Estatísticas": no topo, três vereditos (no lugar dos KPIs da sessão) e para onde vai
-// o tempo; embaixo, o detalhe por mapa (e nível), por estratégia (com "ainda é ruído?") e por
-// nível. Tudo do período escolhido no cabeçalho.
-// A partir de 1280 px os painéis ficam lado a lado; abaixo disso empilham. Os painéis crescem
-// com o conteúdo e só a vista rola (sem rolagem dentro de rolagem).
+// "Statistics" view: at the top, three verdicts (in place of session KPIs) and where
+// time goes. Below, details by map (and level), by strategy (with "still noise?"), and by
+// level. Everything is for the period selected in the header.
+// At 1280 px and up, the panels sit side by side. Below that they stack. Panels grow
+// with their content and only the view scrolls (no nested scrolling).
 import { computed, inject } from 'vue';
 import LevelStats from './LevelStats.vue';
 import MapStats from './MapStats.vue';
@@ -30,7 +30,7 @@ import { ENGINE_WAIT } from '../engineTexts.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
-  // stats.periods[range] ou null enquanto o motor não mandou.
+  // stats.periods[range] or null until the engine sends it.
   period: { type: Object, default: null },
 });
 
@@ -88,7 +88,7 @@ const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] p
               rateLabel(verdict.map.value, verdict.map.rate.text)
             }}</span>
           </div>
-          <!-- Com ruído, o aviso vem primeiro (nunca é cortado); o contexto segue e fica no title. -->
+          <!-- With noise, the notice comes first (it is never clipped). Context follows and stays in the title. -->
           <div
             v-if="verdict.map.uncertain && verdict.map.noise"
             class="mt-auto text-[12px] text-slate-300 truncate"

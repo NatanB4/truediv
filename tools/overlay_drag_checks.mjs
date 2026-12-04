@@ -1,5 +1,5 @@
-// Quem arrastou o overlay: o lugar dele nunca muda sozinho, a não ser que não caiba na tela (overlay-placement.cjs).
-// Importado por overlay_placement_checks.mjs (não roda sozinho).
+// After the player drags the overlay, its location never changes on its own unless it cannot fit on the screen (overlay-placement.cjs).
+// Imported by overlay_placement_checks.mjs (does not run on its own).
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +40,7 @@ test('arrastado: soltar dentro da tela não mexe na janela (nem 1 px de arredond
   const count = main.overlay.placed.length;
   main.drag(...HERE);
   assert.equal(main.overlay.placed.length, count);
-  main.drag(HERE[0] + 1, HERE[1]); // arrasto de 1 px também vale
+  main.drag(HERE[0] + 1, HERE[1]); // a 1 px drag also counts
   assert.equal(main.overlay.placed.length, count);
   main.fit(325, 186);
   assert.deepEqual(position(asked(main.overlay)), [HERE[0] + 1, HERE[1]]);
@@ -51,7 +51,7 @@ test('arrastado: escala do Windows trocada com o app aberto: fica onde o Windows
   main.fit(325, 185);
   main.drag(1500, 800);
   main.screens.list = [display(1, 0, 0, 1536, 864, 1.25)];
-  Object.assign(main.overlay.bounds, { x: 1200, y: 630 }); // o mesmo ponto físico, em outra escala
+  Object.assign(main.overlay.bounds, { x: 1200, y: 630 }); // the same physical point at another scale
   main.electron.screen.emit('display-metrics-changed', {}, main.screens.list[0], ['scaleFactor']);
   assert.deepEqual(position(main.overlay.bounds), [1200, 630]);
   for (const next of [
@@ -68,7 +68,7 @@ test('arrastado: escala do Windows trocada com o app aberto: fica onde o Windows
 test('arrastado: 500 tamanhos, modos, voltas, esticadas e arrastos desfeitos sorteados nunca mudam o lugar de quem cabe ali', async () => {
   const main = await boot({ displays: [MAIN, LEFT], rounding: 2 });
   const random = dice(7);
-  // Arrasto desfeito (Esc), com outra coisa acontecendo no meio dele.
+  // Cancelled drag (Esc), with another event occurring midway.
   const undone = (middle) => {
     const [x, y] = position(main.overlay.bounds);
     for (const step of [40, 80]) {
@@ -156,7 +156,7 @@ test('arrastado perto da borda e crescido: um aviso de tela no meio não troca o
   const main = await boot({ displays: [MAIN] });
   main.fit(325, 185);
   main.drag(1500, 850);
-  main.fit(325, 460); // subiu para caber
+  main.fit(325, 460); // moved up to fit
   main.electron.screen.emit('display-metrics-changed');
   main.app.emit('second-instance');
   main.fit(325, 185);
@@ -187,7 +187,7 @@ test('soltar logo depois de o conteúdo mudar no meio do arrasto também conta: 
   main.fit(325, 185);
   main.overlay.emit('will-move', {});
   Object.assign(main.overlay.bounds, { x: HERE[0], y: HERE[1] });
-  main.fit(325, 300); // loot novo, com o mouse parado
+  main.fit(325, 300); // new loot with the mouse stationary
   main.overlay.emit('will-move', {});
   main.overlay.emit('moved');
   main.fit(325, 190);
@@ -218,7 +218,7 @@ test('canto escolhido numa versão anterior (salvo como posição): na atualiza�
   assert.deepEqual(position(main.overlay.bounds), [1571, 831]);
 });
 
-// ---------- Arrasto desfeito (Esc) com outra coisa no meio ----------
+// ---------- Cancelled drag (Esc) with another event midway ----------
 
 for (const shift of [0, 1]) {
   test(`Esc depois de o clique ser devolvido no meio do arrasto (posição lida com ${shift} px a mais): fica onde estava`, async () => {
@@ -229,8 +229,8 @@ for (const shift of [0, 1]) {
     const near = (want) => position(main.overlay.bounds).forEach((value, i) => assert.ok(Math.abs(value - want[i]) <= shift, `${position(main.overlay.bounds)} e não ${want}`));
     main.overlay.emit('will-move', {});
     Object.assign(main.overlay.bounds, { x: 780, y: 330 });
-    main.overlay.emit('restore'); // a tela bloqueada, ou outra janela no topo: o clique é devolvido
-    near([780, 330]); // não foge da mão do jogador
+    main.overlay.emit('restore'); // the screen is locked or another window is on top: click handling is restored
+    near([780, 330]); // stays where the player is dragging it
     Object.assign(main.overlay.bounds, { x: before[0], y: before[1] });
     main.overlay.emit('moved');
     near(before);

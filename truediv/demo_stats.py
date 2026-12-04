@@ -1,6 +1,6 @@
-"""Exemplo do campo `stats` para o demo (o motor real calcula em truediv/stats.py).
+"""Example `stats` field for demo (the real engine calculates it in truediv/stats.py).
 
-Separado de truediv/demo.py sem mudar nada: mesma função, mesmos números.
+Split out from truediv/demo.py without changes: same function and numbers.
 """
 
 from datetime import datetime, timedelta
@@ -12,8 +12,8 @@ BREACH = "Breach"
 
 
 def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
-    """Exemplo do campo `stats` (o motor real calcula em stats.py): vê a tela sem jogar. A taxa da sessão é a do motor:
-    lucro e tempo dos mapas que entram nela (`coverage.totals`), e não de todos; a pausa do demo é um tempo inventado."""
+    """Example `stats` field (the real engine calculates it in stats.py) for viewing the UI without playing. The session rate
+    uses the same rule as the engine: profit and time from eligible maps (`coverage.totals`). Demo's pause uses an invented duration."""
     seconds = session["map_seconds"] * 1.1 if pause else session["session_seconds"]
     rate_seconds = session["rate_map_seconds"] * 1.1 if pause else session["rate_real_seconds"]
     real = per_hour(session["rate_divine"], rate_seconds) if pause else session["rate_real"]
@@ -69,7 +69,7 @@ def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
         "time": {"runs": 32, "runs_measured": 29, "total": 4 * 3600 + 12 * 60, "deaths": 4, "profit": 38.6,
                  "seconds": {"map": 9780, "hideout": 3240, "loading": 1210, "deaths": 95, "other": 795},
                  "div_per_hour": 9.2, "gain": {"loading": 0.8, "deaths": 0.06, "hideout": 2.9}},
-        # Proposta para o motor (ainda fora do contrato): faixa de todos os mapas do período.
+        # Proposal for the engine (still outside the contract): the range across all maps in the period.
         "overall": {"runs": 32, "p25": 0.42, "p50": 1.2, "p75": 2.8},
     }
     week = {
@@ -107,7 +107,7 @@ def demo_stats(now: datetime, session: dict, pause: bool) -> dict:
                  "div_per_hour": 9.8, "gain": {"loading": 0.8, "deaths": None, "hideout": 2.2}},
         "overall": {"runs": 4, "p25": None, "p50": None, "p75": None},
     }
-    for period in (everything, week, today):  # o que o motor manda em toda linha de taxa (stats._rates)
+    for period in (everything, week, today):  # What the engine sends in every rate row (stats._rates).
         for row_ in (*period["by_map"], *period["strategies"], *period["by_level"]):
             row_ |= {"map_seconds": 540.0 * row_["runs"], "real_seconds": 660.0 * row_["runs"], "left_out": 0,
                      "rate_level": "firm"}

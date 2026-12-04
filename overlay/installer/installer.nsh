@@ -1,25 +1,25 @@
-﻿; Instalador do TrueDiv (electron-builder, NSIS assistido). Incluído sozinho: é o `installer.nsh` da pasta de
-; recursos do build (`directories.buildResources` = `installer`). Ver docs/instalador.md, "Modo de instalação".
+﻿; TrueDiv installer (electron-builder, assisted NSIS). Included on its own as installer.nsh from the build
+; resources folder (directories.buildResources = installer). See the installation mode section in docs/instalador.md.
 ;
-; Instala por usuário (%LOCALAPPDATA%\Programs\TrueDiv), sem pedir administrador: com `oneClick: false` e
-; `perMachine: false`, o electron-builder mostraria a página "para todos os usuários / só para mim"; aqui ela
-; some. O mesmo instalador atualiza uma instalação anterior no mesmo lugar, sem mexer nos dados
-; (%APPDATA%\TrueDiv: banco, capturas, semente já conferida).
+; Installs per user (%LOCALAPPDATA%\Programs\TrueDiv) without administrator privileges. With oneClick: false and
+; perMachine: false, electron-builder would show its all-users versus current-user page.
+; This installer skips that page and updates an existing installation in place, preserving
+; %APPDATA%\TrueDiv (database, screenshots, and verified seed).
 ;
-; Instalação para todos os usuários (de um build antigo, em Program Files):
+; Existing all-users installation from an older build under Program Files:
 ; - com janela e sem administrador: oferece "Atualizar a versão instalada" e só então pede administrador (UAC);
-;   a instância elevada atualiza no mesmo lugar;
-; - modo silencioso sem administrador: o electron-builder pediria elevação sem janela e ficaria parado para
-;   sempre; aqui ele sai logo com o código 3;
-; - como administrador: atualiza no mesmo lugar, sem perguntar.
+;   The elevated instance updates in place.
+; In silent mode without administrator privileges, electron-builder would request elevation without a window and wait indefinitely.
+;   This installer exits immediately with code 3.
+; As administrator, update in place without prompting.
 ;
-; Códigos de saída: 2 a versão anterior não pôde ser removida; 3 precisa de administrador; 4 a pasta do programa é a dos
-; dados; 5 o app não pôde ser encerrado; 6 a pasta escolhida, ou a da versão instalada, tem o que o instalador não pôs.
+; Exit codes: 2 previous version could not be removed, 3 administrator privileges required,
+; 4 program folder is the data folder, 5 app could not be closed, 6 selected or existing folder contains unrelated entries.
 
 !include "close-app.nsh"
 
-; Chamado antes de qualquer arquivo ser tocado: no instalador, no começo da seção; no desinstalador silencioso (o da
-; atualização), antes até de ele decidir se pede administrador.
+; Called before touching any files: at the start of the install section and, in the silent uninstaller used for upgrades,
+; before deciding whether to request elevation.
 !macro customCheckAppRunning
   !ifdef BUILD_UNINSTALLER
     !insertmacro truedivSilentAdmin
@@ -30,8 +30,8 @@
   !endif
 !macroend
 
-; A pasta escolhida já tem coisas de outra pessoa (o clone do repositório, por exemplo)? O programa vai para uma subpasta só dele;
-; se nem ela serve, ou se a versão registrada está numa pasta que não pode ser apagada, sai sem mexer em nada.
+; If the chosen folder contains unrelated entries such as a repository clone, use a dedicated subfolder.
+; Exit without changes if that subfolder is also unsuitable or the registered installation folder cannot be deleted.
 !macro truedivBeforeInstall
   !insertmacro truedivCheckFolder
   Call truedivRegistered
@@ -47,18 +47,18 @@
   !insertmacro truedivPrepare
 !macroend
 
-; Leitura do registro, trocada por outra na prova (check/folder_check.py).
+; Registry lookup, replaced in the test (check/folder_check.py).
 !ifmacrondef truedivReadReg
   !macro truedivReadReg VAR ROOT KEY NAME
     ReadRegStr ${VAR} ${ROOT} "${KEY}" ${NAME}
   !macroend
 !endif
 
-; Incluído depois das definições do electron-builder (chaves do registro, UAC) e antes da seção de instalar.
+; Included after the electron-builder definitions (registry keys and UAC) and before the install section.
 !macro customHeader
   !ifndef BUILD_UNINSTALLER
-    ; Quem apaga a versão anterior é o desinstalador DELA, na pasta que está no registro (e não na que o jogador escolheu agora); o
-    ; de um build antigo não confere nada. Devolve em $R2 o que há numa dessas pastas e não é do programa ("" se nada) e em $R3 a pasta.
+    ; The prior version's own uninstaller removes it from the registered folder, regardless of the folder selected now.
+    ; Older uninstallers skip checks. Return the first unrelated entry from either folder (or "") in $R2 and the folder in $R3.
     Function truedivRegistered
       Push $0
       Push $R0
@@ -70,7 +70,7 @@
       Pop $0
     FunctionEnd
 
-    ; A instância elevada pula a conferência da seção de instalar: esta vem antes, com a pasta já escolhida.
+    ; The elevated instance skips the install section check. Run this check first, with the folder already selected.
     Section "-truediv"
       ${If} ${UAC_IsInnerInstance}
         ${If} ${Silent}
@@ -94,7 +94,7 @@
     !insertmacro truedivReadReg $R0 ${ROOT} "${INSTALL_REGISTRY_KEY}" InstallLocation
     ${If} $0 != ""
     ${AndIf} $R0 == ""
-      ; sem a pasta no registro: o instalador passa a do desinstalador, e o desinstalador apaga a padrão
+      ; Without a registered folder, the installer passes the uninstaller folder and the uninstaller deletes its default folder.
       Push $0
       Call truedivQuoted
       Call truedivParent
@@ -114,14 +114,14 @@
   ${EndIf}
 !macroend
 
-; Última conferência, já com a pasta que vai ser apagada: o desinstalador silencioso troca a dele pela do registro depois da
-; primeira (initMultiUser).
+; Recheck the folder that will actually be deleted. The silent uninstaller switches to the registered path after
+; the first check (initMultiUser).
 !macro customUnInstall
   !insertmacro truedivCheckFolder
 !macroend
 
-; Desinstalador silencioso de uma instalação para todos os usuários, sem administrador: o electron-builder pediria o UAC
-; sem janela e ficaria parado para sempre. Sai com o código 3, sem mexer em nada. A mesma escolha do `initMultiUser`.
+; In a silent all-users uninstall without administrator privileges, electron-builder would request UAC without a window
+; and wait indefinitely. Exit with code 3 before making changes, as in initMultiUser.
 !macro truedivSilentAdmin
   ${If} ${Silent}
   ${AndIfNot} ${UAC_IsAdmin}
@@ -142,8 +142,8 @@
   ${EndIf}
 !macroend
 
-; A versão anterior não pôde ser removida: no modo padrão, o aviso não tem resposta automática e o instalador silencioso
-; ficaria parado numa janela.
+; The previous version could not be removed. The standard warning has no automatic response,
+; so the silent installer would wait indefinitely for the dialog.
 !macro truedivUninstallResult
   IfErrors 0 +3
   DetailPrint "Não foi possível iniciar o desinstalador da versão anterior."
@@ -172,7 +172,7 @@
     SetErrorLevel ${TD_EXIT_ADMIN}
     Quit
     truedivElevate:
-    ; A instância elevada roda este mesmo instalador como administrador e atualiza a instalação existente.
+    ; The elevated instance runs this installer as administrator and updates the existing installation.
     !insertmacro UAC_RunElevated
     ${if} $0 == 0
       SetErrorLevel $1
@@ -189,8 +189,8 @@
 
 !ifndef BUILD_UNINSTALLER
   !macro customInstallMode
-    ; Como administrador (inclusive a instância elevada acima), diante de uma instalação para todos os
-    ; usuários, atualiza ela em vez de criar outra ao lado.
+    ; With administrator privileges (including the elevated instance above), update an existing
+    ; all-users installation in place instead of installing a second copy.
     ${if} $hasPerMachineInstallation == "1"
     ${andIf} ${UAC_IsAdmin}
       StrCpy $isForceMachineInstall "1"

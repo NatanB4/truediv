@@ -1,5 +1,5 @@
-// O contrato inteiro entre as telas e o motor, comando por comando e campo por campo: tirar, renomear ou acrescentar qualquer um em
-// overlay/electron/engine-commands.cjs falha aqui. Importado por command_fields_test.mjs (não roda sozinho).
+// The full contract between screens and engine, by command and field: removing, renaming, or adding any of them in
+// overlay/electron/engine-commands.cjs fails here. Imported by command_fields_test.mjs (does not run on its own).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const { COMMANDS, NEVER_FROM_PAGE, checkCommand } = createRequire(import.meta.url)('../overlay/electron/engine-commands.cjs');
 
-// O que cada comando leva. `consulta` não muda dado: se o motor não receber, ninguém é avisado.
+// What each command carries. A query does not change data: nobody is notified if the engine does not receive it.
 const READS = {
   state: '',
   catalog: 'scope',
@@ -68,12 +68,12 @@ const WRITES = {
   unique_unidentify: 'id',
 };
 const CONTRACT = Object.fromEntries(Object.entries({ ...READS, ...WRITES }).map(([cmd, text]) => [cmd, text.split(' ').filter(Boolean)]));
-// Lidos pelo motor num arquivo que não cita o comando pelo nome.
+// Read by the engine in a file that does not mention the command by name.
 const READ_ELSEWHERE = { map_drops: 'engine_commands.py', unique_identify: 'engine_quality.py' };
-// Campos que a tela já manda e o motor ainda não confere.
+// Fields that the UI already sends and the engine has yet to validate.
 const AHEAD = [];
 
-// Um valor que passa pela conferência de escopo, para os campos que têm uma.
+// A value that passes scope validation, for fields with such a check.
 const SAMPLES = { scope: 'label', range: 'week', session: 7, league: 'Runes of Aldur', include_session: true, backup_id: 'f7b65064-1e42-462e-851c-6cb28a5ab007', cell_request_id: '7a2a8451-8fc2-4698-914b-15760bfc96e0' };
 const sample = (field) => SAMPLES[field] ?? `valor de ${field}`;
 
@@ -118,7 +118,7 @@ test('contrato: cada campo é lido pelo motor no código daquele comando', () =>
 });
 
 test('contrato: todo campo que o motor lê de um comando passa por algum comando das telas', () => {
-  const known = new Set([...Object.values(CONTRACT).flat(), 'cmd', 'path', 'type', 'message']); // path: só do processo principal; type e message: do próprio motor
+  const known = new Set([...Object.values(CONTRACT).flat(), 'cmd', 'path', 'type', 'message']); // path: main process only; type and message: from the engine itself
   const found = engineFiles().flatMap(({ text }) => [...text.matchAll(/\bmessage(?:\.get\(|\[)["'](\w+)["']/g)].map(([, field]) => field));
   assert.ok(found.length > 60, `a busca no motor achou só ${found.length}`);
   assert.deepEqual([...new Set(found)].filter((field) => !known.has(field)), []);

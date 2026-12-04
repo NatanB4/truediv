@@ -14,7 +14,7 @@ def test_history_upserts_runs_and_filters_by_start(tmp_path):
     store.save(old)
     store.save(run)
     run.entries, run.deaths, run.stale_baseline_entries = 2, 1, [2]
-    store.save(run)  # mesma run (início + seed): atualiza, não duplica
+    store.save(run)  # same run (start + seed): update without duplicating
 
     recent = store.history((T0 - timedelta(hours=1)).isoformat())
     assert [r["area"] for r in recent] == ["MapIceCave"]
@@ -52,7 +52,7 @@ def test_loot_reference_uses_finished_maps_from_the_same_profile(tmp_path):
 
 
 def test_history_is_capped_but_the_count_is_not(tmp_path):
-    """L13: a lista traz só os mais recentes; `limit=-1` traz todos, para os totais e o aviso de quantos há."""
+    """L13: the list includes only the newest. `limit=-1` brings all maps for totals and the count notice."""
     from truediv.store import HISTORY_LIMIT
 
     store = RunStore(tmp_path / "runs.db")

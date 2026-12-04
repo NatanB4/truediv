@@ -1,17 +1,17 @@
-"""Mapa gravado com algum campo estragado: uma regra só para a lista, os totais, o recibo, o CSV, as sessões, as
-estatísticas e o tracker. A regra e a leitura aceitam o mesmo conjunto: quem lê `runs` filtra por `READABLE` e passa as
-linhas por `rows`, que devolve os campos já neutros. Nada é regravado nem apagado por causa disso.
+"""Stored map with a damaged field. One rule for the list, totals, receipt, CSV, sessions,
+statistics, and tracker. The rule and reader accept the same set. Callers reading `runs` filter by `READABLE` and use
+`rows` to receive neutral values for fields as needed. This never rewrites or deletes data.
 
-- **Dinheiro, identidade ou tempo do mapa** (loot, cotações, custo, "não foi drop" que mude o loot, início, fim, seed e
-  tempo em mapa) que não se lê: o mapa fica fora de tudo que soma ou lista, porque um número desses numa soma vira
-  `null` na mensagem, e a tela mostraria 0,00 no lugar do lucro de todos os outros. Quantos são vai em `unreadable`, e
-  o lucro do conjunto passa a "?" (`confidence.combine`): falta valor que não dá para estimar.
-- **Campo secundário** (gasto, loading, morte, base velha, Hideout, mortes, entradas, entradas sem leitura, nome, nível e
-  liga do mapa) que não se lê: fica neutro, o mapa continua no lucro e o selo dele é no mínimo "~" (`damaged`).
+- **Map money, identity, or time** (loot, quotes, cost, "not a drop" flags affecting loot, start, end, seed, and
+  time in map) is unreadable: exclude the map from sums and lists, because adding one of these numbers makes
+  `null` in the message, and the UI would display 0.00 for all the other maps' profit. Count excluded maps in `unreadable`,
+  and mark overall profit "?" (`confidence.combine`), since the missing value cannot be estimated.
+- **Secondary field** (spend, loading, death loading, stale baseline, Hideout, deaths, entries, unread entries, name, level, and
+  map league) is unreadable: use a neutral value, keep the map in profit, and give it at least a "~" badge (`damaged`).
 
-Texto que não é UTF-8 não derruba a leitura: o SQLite entrega os textos à regra como bytes, e `BadText` mostra o que dá
-para mostrar. O custo tem mais uma rede: linha de custo com valor inválido vira "sem cotação" (`CostLine.from_dict`).
-O log ganha uma linha por mapa, uma vez por execução, sem o conteúdo.
+Non-UTF-8 text does not crash reading. SQLite passes text to the rule as bytes, and `BadText` shows what it
+can. Costs have another safeguard: a cost row with an invalid value becomes "unquoted" (`CostLine.from_dict`).
+Log one line per map per execution, without its contents.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -22,39 +22,39 @@ import math
 import sqlite3
 
 _LOG = logging.getLogger(__name__)
-CEILING = 1e15  # acima disto é estouro, não valor: um float nem guarda os centavos, e mil mapas continuam somáveis
-TIME_CEILING = 1e9  # segundos: nenhum mapa dura 30 anos, e somar isto a uma data não estoura o calendário
+CEILING = 1e15  # Above this is an overflow instead of a value. A float cannot store the cents, and a thousand maps remain summable.
+TIME_CEILING = 1e9  # Seconds: no map lasts 30 years, and adding this to a date will not overflow the calendar.
 COLUMNS = ("started_at", "seed", "ended_at", "map_seconds", "loot_divine", "loot_json", "quotes_json", "cost_json",
            "excluded_json", "area", "area_level", "entries", "deaths", "hideout_seconds", "loading_seconds",
            "death_seconds", "missing_segments", "consumed_json", "stale_entries_json", "league", "league_confirmed",
-           "consumption_pending")
+           "consumption_pending", "tooltip_partial_segments")
 
 
 def _safe(column: str) -> str:
-    """O valor da coluna como uma função do SQLite consegue receber: texto em bytes (texto que não é UTF-8 nem chega a
-    uma função Python) e BLOB, que nenhuma coluna de `runs` guarda, como infinito (nunca é um valor bom)."""
+    """Column value in a form a SQLite function can receive: text as bytes (non-UTF-8 text cannot even reach
+    a Python function) and BLOBs, which no `runs` column stores, as infinity (never a valid value)."""
     return f"CASE typeof({column}) WHEN 'text' THEN CAST({column} AS BLOB) WHEN 'blob' THEN 9e999 ELSE {column} END"
 
 
-# Condição de SQL da regra, registrada em cada conexão (`register`). Toda consulta que soma ou lista mapas a usa.
+# SQL condition for the rule, registered on each connection (`register`). Every query that sums or lists maps uses it.
 READABLE_ARGS = ", ".join(map(_safe, COLUMNS))
 READABLE = f"run_readable({READABLE_ARGS})"
 PROBLEM = f"run_problem({READABLE_ARGS})"
-LEAGUE = f"run_league({_safe('league')})"  # a liga do mapa nos filtros; ilegível = não registrada
+LEAGUE = f"run_league({_safe('league')})"  # Map league in filters. Unreadable means unrecorded.
 IN_PERIOD = "(? IS NULL OR at_or_after(CAST(started_at AS BLOB), ?))"
 START_INSTANT = "run_instant(CAST(started_at AS BLOB))"
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _MICROSECOND = timedelta(microseconds=1)
-# OSError: data sem fuso de antes de 1970 no Windows; RecursionError: JSON aninhado demais.
+# OSError: naive date before 1970 on Windows. RecursionError: JSON nested too deeply.
 BROKEN = (ValueError, TypeError, KeyError, AttributeError, OverflowError, OSError, RecursionError)
 
 
 class BadText(str):
-    """Texto do banco que não é UTF-8, com os bytes ruins trocados: serve para mostrar, nunca para gravar de volta."""
+    """Non-UTF-8 database text with bad bytes replaced. For display only, never to be written back."""
 
 
 def _text(raw: bytes) -> str:
-    """Como o SQLite entrega os textos: o que é UTF-8 sai igual ao padrão do Python."""
+    """How SQLite returns text. Valid UTF-8 comes through with Python's default behavior."""
     try:
         return raw.decode()
     except UnicodeDecodeError:
@@ -62,36 +62,36 @@ def _text(raw: bytes) -> str:
 
 
 def as_text(value: object) -> str:
-    """O que dá para mostrar de um campo de texto estragado (BLOB, bytes que não são UTF-8, número)."""
+    """Displayable text from a damaged text field (BLOB, non-UTF-8 bytes, or number)."""
     return value.decode(errors="replace") if isinstance(value, bytes) else str(value)
 
 
 def sound(*numbers) -> bool:
-    """Todos são números que dá para somar: finitos, até o teto e de verdade (booleano e texto não são)."""
+    """All are summable numbers: finite, within the limit, and actual numbers (excluding booleans and text)."""
     return all(isinstance(n, (int, float)) and not isinstance(n, bool) and abs(n) <= CEILING for n in numbers)
 
 
 def sound_unit(unit: object) -> bool:
-    """Unidade de preço gravada que dá para somar, inclusive uma cotação de zero."""
+    """Summable stored unit price, including a quote of zero."""
     return sound(unit) and unit >= 0
 
 
 def timed(seconds: object) -> bool:
-    """Um tempo que dá para somar, entre si e a uma data."""
+    """A time that can be added to other times or to a date."""
     return sound(seconds) and abs(seconds) <= TIME_CEILING
 
 
 def aware(iso: str) -> datetime:
-    """A data gravada, com fuso; sem fuso é a hora local. Texto trocado não é data: no lugar do "T" o Python aceita
-    qualquer caractere."""
+    """Stored date with time zone. Without a time zone, assume local time. Text with replacement characters is not a date,
+    because Python accepts any character in place of "T"."""
     at = datetime.fromisoformat(_good(iso))
     return at if at.tzinfo else at.astimezone()
 
 
 def at_or_after(started_at: bytes | str, since: str) -> bool:
-    """O mapa começou no período? Compara os instantes, não os textos: no banco a hora vem com o fuso de quando foi
-    gravada. É a função do SQLite que o `RunStore` registra (`IN_PERIOD`), a mesma regra de `stats.period_stats`. Data
-    ilegível não é de período nenhum: um mapa estragado não derruba a consulta dos outros."""
+    """Did the map start in the period? Compare instants because database timestamps carry the time zone in effect when
+    saved. This is the SQLite function registered by `RunStore` (`IN_PERIOD`), the same rule as `stats.period_stats`.
+    Unreadable dates belong to no period, so a damaged map does not break queries for other maps."""
     try:
         return aware(started_at.decode() if isinstance(started_at, bytes) else started_at) >= aware(since)
     except BROKEN:
@@ -99,7 +99,7 @@ def at_or_after(started_at: bytes | str, since: str) -> bool:
 
 
 def _instant(value: bytes | str) -> int | None:
-    """Chave cronológica em microssegundos, sem converter o ISO gravado que identifica o mapa."""
+    """Chronological key in microseconds without converting the stored ISO value identifying the map."""
     try:
         return (aware(decoded(value)) - _EPOCH) // _MICROSECOND
     except BROKEN:
@@ -107,12 +107,12 @@ def _instant(value: bytes | str) -> int | None:
 
 
 def parsed(raw: object, kind: type) -> dict | list:
-    """O JSON de uma coluna em que ausente e `null` são a mesma coisa (cotações e custo)."""
+    """JSON for a column where missing and `null` mean the same thing (quotes and cost)."""
     return _read(None if raw == "null" else raw, kind)
 
 
 def _read(raw: object, kind: type) -> dict | list:
-    """O JSON de uma coluna, do tipo esperado (ausente ou vazia: o tipo vazio). Qualquer outra coisa lança."""
+    """Column JSON in the expected type (empty value of that type when absent or empty). Anything else raises."""
     value = json.loads(_good(raw)) if raw else kind()
     if not isinstance(value, kind):
         raise TypeError("JSON de outro tipo")
@@ -126,11 +126,11 @@ def _good(value: object) -> str:
 
 
 class InvalidPrice(ValueError):
-    """Uma quantidade, um preço, ou a soma dos itens está fora da faixa."""
+    """A quantity, price, or item sum is out of range."""
 
 
 def stored_loot_total(loot: dict, excluded: list[str] | None = None, *, with_lots: bool = False) -> float:
-    """Soma dos pares gravados que contam como drop, sem inventar preço para dado inválido."""
+    """Sums recorded pairs counting as drops, without inventing prices for invalid data."""
     skipped = set(excluded or ())
     values = {}
     for key, pair in loot.items():
@@ -147,7 +147,7 @@ def stored_loot_total(loot: dict, excluded: list[str] | None = None, *, with_lot
 
 
 def _cost(raw: object) -> None:
-    """O custo se lê? Ausente ou vazio é mapa sem custo; o valor de cada linha é conferido em `CostLine.from_dict`."""
+    """Can the cost be read? Missing or empty means no map cost. Each row's value is checked in `CostLine.from_dict`."""
     lines = parsed(raw, dict).get("lines", [])
     if not isinstance(lines, list) or not all(isinstance(line, dict) for line in lines):
         raise TypeError("custo ilegível")
@@ -165,7 +165,7 @@ class Problem(StrEnum):
 
 
 def problem(row: dict) -> Problem | None:
-    """O que impede de somar o mapa (para o log, sem o conteúdo); None se ele está bom. `row`: as `COLUMNS`."""
+    """What prevents summing the map (for logging, without contents), or None if it is good. `row`: the `COLUMNS`."""
     try:
         aware(row["started_at"]).astimezone()
         if row["ended_at"] is not None:
@@ -196,7 +196,7 @@ def problem(row: dict) -> Problem | None:
 
 
 def _excluded(raw: object) -> list[str] | None:
-    """Os itens "não foi drop"; None se não se lê."""
+    """Items marked "not a drop", or None if unreadable."""
     try:
         found = _read(raw, list) if raw else None
     except BROKEN:
@@ -205,15 +205,18 @@ def _excluded(raw: object) -> list[str] | None:
 
 
 def neutral(row: dict) -> dict:
-    """Os campos secundários que não se leem, com o valor neutro de cada um (como iria para o banco)."""
+    """Unreadable secondary fields with the neutral value for each (in the form that would go into the database)."""
     fixes: dict = {}
     for key, value, good in (("entries", 1, sound), ("deaths", 0, sound), ("hideout_seconds", 0.0, timed),
                              ("missing_segments", 1, sound)):
         if not good(row[key]):
-            fixes[key] = value  # entradas sem leitura ilegível = 1: o lucro fica parcial ("?"), nunca confirmado
+            fixes[key] = value  # Unreadable count of unread entries = 1, so profit remains partial ("?") and never confirmed.
+    tooltip = row["tooltip_partial_segments"]
+    if type(tooltip) is not int or not 0 <= tooltip <= fixes.get("missing_segments", row["missing_segments"]):
+        fixes["tooltip_partial_segments"] = 0  # The incomplete entry flag stays in missing_segments.
     for key, good in (("loading_seconds", timed), ("death_seconds", timed), ("area_level", sound)):
         if row[key] is not None and not good(row[key]):
-            fixes[key] = None  # como nas runs de antes da medida
+            fixes[key] = None  # As with runs from before the measurement.
     if _excluded(row["excluded_json"]) is None:
         fixes["excluded_json"] = "[]"
     for key, kind, check, empty in (("consumed_json", dict, lambda raw: stored_loot_total(raw, with_lots=True), "{}"),
@@ -229,12 +232,12 @@ def neutral(row: dict) -> dict:
     if row["consumption_pending"] not in (0, 1):
         fixes["consumption_pending"] = 1
     if not isinstance(row["area"], str) or isinstance(row["area"], BadText):
-        fixes["area"] = None  # o nome que dá para mostrar sai do próprio valor (`as_text`)
+        fixes["area"] = None  # Get the displayable name from the value itself (`as_text`).
     return fixes
 
 
 def drop_row(area: object, loot: str, excluded: object, level: object, *rest) -> tuple:
-    """Uma linha da tabela de drops (map_drops.py) com os campos secundários ilegíveis neutros, como nas outras."""
+    """A drop table row (map_drops.py) with unreadable secondary fields neutralized, as in the other views."""
     return (area if isinstance(area, str) else as_text(area), loot, excluded if _excluded(excluded) is not None else "[]",
             level if level is None or sound(level) else None, *rest)
 
@@ -244,19 +247,19 @@ def _league(value: object) -> str | None:
 
 
 def mark_of(columns: tuple) -> tuple:
-    """Do que saiu um veredito guardado: os números como são e, de cada texto (bytes), o tamanho e o hash. O hash da
-    linha inteira não serve: o de 0 é o de texto vazio, e o de infinito é o de 314159."""
+    """Inputs to a cached verdict: numbers as is and the length and hash of each text value (bytes). A hash of
+    the whole row is unsuitable because 0 hashes like empty text and infinity hashes like 314159."""
     return tuple((len(value), hash(value)) if isinstance(value, bytes) else value for value in columns)
 
 
 class RunCheck:
-    """A função `run_readable` do SQLite. O veredito de cada mapa fica guardado e só é refeito quando a linha muda:
-    as consultas passam por todos os mapas, e conferir é ler os JSON deles."""
+    """SQLite function `run_readable`. Cache each map's verdict and recompute only when the row changes.
+    Queries visit every map, and checking them requires reading their JSON."""
 
     def __init__(self) -> None:
         self._seen: dict[tuple, tuple[tuple, Problem | None]] = {}
         self._warned: set[tuple] = set()
-        self.damaged: dict[tuple, dict] = {}  # (início, seed) → campos secundários ilegíveis, com o valor neutro
+        self.damaged: dict[tuple, dict] = {}  # (start, seed) → unreadable secondary fields with their neutral values.
 
     def __call__(self, *columns) -> bool:
         return self.reason(*columns) is None
@@ -285,7 +288,7 @@ class RunCheck:
         return reason
 
     def rows(self, names: tuple[str, ...], found: list[tuple]) -> list[tuple]:
-        """As linhas com os campos estragados neutros. `names`: o nome de cada coluna (com `started_at` e `seed`)."""
+        """Rows with damaged fields neutralized. `names`: each column name (including `started_at` and `seed`)."""
         if not self.damaged:
             return found
         start, seed = names.index("started_at"), names.index("seed")
@@ -299,14 +302,14 @@ class RunCheck:
                      for name, value in zip(names, row))
 
     def kept(self, key: tuple, values: dict) -> set[str]:
-        """As colunas que uma gravação do mapa não pode tocar: estão estragadas no banco, e o que iria por cima é só o
-        valor neutro com que elas foram lidas."""
+        """Columns a map write cannot touch because they are damaged in the database, and the value that would overwrite them
+        is only the neutral value used to read them."""
         fixes = self.damaged.get(key)
         return {name for name, value in values.items() if name in fixes and fixes[name] == value} if fixes else set()
 
     def written(self, key: tuple, names: set[str]) -> None:
-        """As colunas que uma gravação do mapa trocou não estão mais ilegíveis: sem isto, a próxima gravação pularia a
-        que voltasse ao valor neutro (até uma consulta conferir a linha de novo)."""
+        """Columns changed by a map write are no longer unreadable. Without this, the next write would skip a column
+        returning to its neutral value until a query checked the row again."""
         fixes = {name: value for name, value in self.damaged.pop(key, {}).items() if name not in names}
         if fixes:
             self.damaged[key] = fixes
@@ -317,17 +320,17 @@ def decoded(value: object) -> object:
 
 
 class Connection(sqlite3.Connection):
-    """A conexão do `RunStore`: leva junto a conferência dos mapas (`check`) e o nível do lucro deles (`level`)."""
+    """`RunStore` connection with map validation (`check`) and profit level (`level`)."""
 
     check: RunCheck
     level: object  # run_level.StoredLevel
 
 
 def register(db: Connection) -> None:
-    """As funções de SQL dos mapas e a leitura dos textos, na conexão que o `RunStore` abriu."""
+    """Map SQL functions and text reading on the connection opened by `RunStore`."""
     db.text_factory = _text
     db.check = RunCheck()
-    db.create_function("at_or_after", 2, at_or_after, deterministic=True)  # o corte dos períodos
+    db.create_function("at_or_after", 2, at_or_after, deterministic=True)  # Period boundaries.
     db.create_function("run_instant", 1, _instant, deterministic=True)
     db.create_function("run_readable", len(COLUMNS), db.check, deterministic=True)
     db.create_function("run_problem", len(COLUMNS), db.check.reason, deterministic=True)
@@ -335,14 +338,14 @@ def register(db: Connection) -> None:
 
 
 def rows(db: sqlite3.Connection, names: tuple[str, ...], found: list[tuple]) -> list[tuple]:
-    """`RunCheck.rows` da conexão (sem ela, banco aberto sem o `RunStore`, as linhas como estão)."""
+    """Connection's `RunCheck.rows`. With no connection (database opened without `RunStore`), return rows as is."""
     check = getattr(db, "check", None)
     return check.rows(names, found) if check is not None else found
 
 
 def unreadable(db: sqlite3.Connection, session_id: int | None = None,
                since: str | None = None) -> list[tuple[str, int, str]]:
-    """(início, seed, área) dos mapas que não dá para somar, de uma sessão (None = todas) e de um período."""
+    """(start, seed, area) for maps that cannot be summed, within a session (None = all) and period."""
     found = db.execute(
         f"""SELECT started_at, seed, area FROM runs
            WHERE NOT {READABLE} AND (? IS NULL OR session_id = ?) AND {IN_PERIOD}

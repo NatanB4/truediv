@@ -1,9 +1,9 @@
-"""Mapa gravado que não dá para somar (truediv/run_check.py): dinheiro, identidade ou tempo do mapa que não se lê. Os
-campos secundários ilegíveis, que não tiram o mapa do lucro, estão em test_run_damage.py.
+"""Saved map that cannot be summed (truediv/run_check.py): unreadable money, identity, or map time. Unreadable
+secondary fields that do not exclude a map from profit are in test_run_damage.py.
 
-Um `Infinity` num mapa fazia `history.totals` sair `null`, a tela mostrar 0,00 e o CSV falhar; uma data de início
-ilegível derrubava o `history` da sessão. Agora o mapa fica fora de tudo que soma, por uma regra só, contado e
-registrado uma vez no log, e o banco fica como estava.
+An `Infinity` in a map made `history.totals` return `null`, the screen show 0.00, and CSV fail. An unreadable start
+date broke the session's `history`. Now one rule excludes the map from every sum, counts it, and logs it once,
+while preserving the database as it was.
 """
 
 from datetime import timedelta
@@ -28,9 +28,9 @@ from truediv.stats import session_stats
 from truediv.store import RunStore
 from test_costs import FakeCatalog
 
-NOT_UTF8 = bytearray(b'{"\xff\xfe\x80')  # gravado como TEXT: o SQLite guarda, e o Python nem consegue ler
+NOT_UTF8 = bytearray(b'{"\xff\xfe\x80')  # saved as TEXT: SQLite stores it, and Python cannot even read it
 BLOB = b"\xff\xfe"
-# (coluna, valor gravado): cada um sozinho tira o mapa das somas. `9e999` é como o SQLite guarda o infinito.
+# (column, saved value): each alone excludes the map from sums. `9e999` is how SQLite stores infinity.
 POISON = [
     ("loot_divine", math.inf), ("loot_divine", -math.inf), ("loot_divine", 1e16), ("loot_divine", "abc"),
     ("loot_json", '{"divine": [1, Infinity]}'), ("loot_json", '{"divine": [1, NaN]}'), ("loot_json", '{"divine": [1e999, 1]}'),
@@ -41,12 +41,12 @@ POISON = [
     ("cost_json", '{"lines": [1'), ("cost_json", "[1, 2]"), ("cost_json", '{"lines": 5}'), ("cost_json", '{"lines": [5]}'),
     ("cost_json", "[" * 100_000), ("quotes_json", "{"), ("quotes_json", "[1]"), ("quotes_json", "[" * 100_000),
     ("started_at", "ontem à noite"), ("started_at", "2026-13-45T00:00:00-03:00"), ("started_at", ""),
-    ("started_at", "9999-12-31T23:59:59-12:00"), ("ended_at", "9999-12-31T23:59:59-12:00"),  # sem hora local que exista
+    ("started_at", "9999-12-31T23:59:59-12:00"), ("ended_at", "9999-12-31T23:59:59-12:00"),  # no valid local time
     ("ended_at", "amanhã"), ("ended_at", BLOB),
     ("loot_json", b'{"divine": [1, 1]}'), ("cost_json", b"{}"), ("quotes_json", b"{}"), ("ended_at", b"2026-11-29T20:00:00-03:00"),
     ("loot_json", NOT_UTF8), ("cost_json", NOT_UTF8), ("quotes_json", NOT_UTF8), ("ended_at", NOT_UTF8), ("started_at", NOT_UTF8),
     ("loot_divine", NOT_UTF8), ("map_seconds", NOT_UTF8),
-    # JSON que se leria com os bytes ruins trocados: o item e o custo não são os gravados
+    # JSON that could be read after replacing bad bytes: the item and cost would differ from the saved ones
     ("loot_json", bytearray(b'{"divin\xff": [1, 1.0]}')), ("quotes_json", bytearray(b'{"divin\xff": []}')),
     ("cost_json", bytearray(b'{"lines": [{"label": "\xff", "quantity": 1, "unit_divine": 0.25}]}')),
 ]
@@ -71,7 +71,7 @@ def poison(world: World, run, column: str, value) -> None:
 
 
 def forget(world: World, run) -> None:
-    """O mapa estragado sai da régua do teste: ninguém pode contá-lo."""
+    """Exclude the corrupted map from the test oracle: nothing can count it."""
     world.maps = [(owner, kept) for owner, kept in world.maps if kept is not run]
 
 
@@ -83,14 +83,14 @@ def two_sessions(world: World) -> tuple[int, int]:
 
 
 def valid(message: dict) -> dict:
-    """A mensagem como sai para a tela: nenhum número não finito, nem trocado por null."""
+    """The message as sent to the screen: no non-finite value, even replaced by null."""
     text = json.dumps(message, allow_nan=False, ensure_ascii=False)
     assert "Infinity" not in text and "NaN" not in text
     return message
 
 
 def rows_in_db(world: World) -> list[tuple]:
-    """Os bytes de cada coluna, como estão no banco."""
+    """Bytes of each column as stored in the database."""
     db = world.engine.store.db
     names = [row[1] for row in db.execute("PRAGMA table_info(runs)")]
     return db.execute(f"SELECT {', '.join(f'typeof({name}), CAST({name} AS BLOB)' for name in names)} FROM runs "
@@ -111,7 +111,7 @@ def test_history_marks_a_map_whose_saved_total_disagrees_with_its_items(world, e
         return run
 
     world.add(session, 1, build)
-    # Com ou sem exclusão, o loot contado é 3 Div. Um registro íntegro conserva a linha e o total firmes.
+    # With or without exclusion, counted loot is 3 Div. An intact row keeps itself and the total firm.
     healthy = world.history(session)
     assert (healthy["runs"][0]["profit_divine"], healthy["runs"][0]["confidence"]["level"]) == (3, "firm")
     assert (healthy["totals"]["loot_divine"], healthy["totals"]["confidence"]["level"]) == (3, "firm")
@@ -126,7 +126,7 @@ def test_history_marks_a_map_whose_saved_total_disagrees_with_its_items(world, e
     assert rows_in_db(world) == before
 
 
-# Todas as telas
+# All screens
 @pytest.mark.parametrize("column,value", POISON, ids=IDS)
 @pytest.mark.parametrize("where", ["ativa", "outra"])
 def test_broken_map_is_out_of_every_surface_and_counted_everywhere(world, caplog, column, value, where):
@@ -135,18 +135,18 @@ def test_broken_map_is_out_of_every_surface_and_counted_everywhere(world, caplog
     caplog.set_level(logging.WARNING)
     poison(world, victim, column, value)
     before = rows_in_db(world)
-    world.activate(second)  # como na abertura do app
+    world.activate(second)  # as on app startup
     forget(world, victim)
     if where == "ativa" or (column, value) in POISON[::8]:
-        assert_same_everywhere(world, [first, second])  # tela, recibo, CSV, sessões, estatísticas e overlay: a soma dos outros
+        assert_same_everywhere(world, [first, second])  # UI, receipt, CSV, sessions, stats, and overlay: sum the other maps
     for scope in (first, second):
         expected = naive_sum(world.chosen(scope))
         assert same(screen(world.history(scope)), expected)
         assert same(card(world.send(cmd="session_receipt", session=scope)), expected)
         assert same(csv_sum(world.send(cmd="session_csv", session=scope)), expected, 1e-5)
     assert len(world.engine.tracker.runs) == (5 if where == "ativa" else 6)
-    dated = column != "started_at"  # sem data legível ele não é de período nenhum
-    future = column == "started_at" and str(value).startswith("9999")  # lê-se como instante, mas não há hora local para ele
+    dated = column != "started_at"  # no readable date means it belongs to no period
+    future = column == "started_at" and str(value).startswith("9999")  # readable as an instant, but it has no local time
     for scope in (first, second, "all"):
         for period in PERIODS:
             message = valid(world.history(scope, period))
@@ -156,7 +156,7 @@ def test_broken_map_is_out_of_every_surface_and_counted_everywhere(world, caplog
     assert [listed[first]["unreadable"], listed[second]["unreadable"]] == [int(where == "outra"), int(where == "ativa")]
     assert sum(row["maps"] for row in listed[owner]["leagues"]) == listed[owner]["maps"] - 1
     assert world.engine.tracker.session_stats(NOW)["unreadable"] == int(where == "ativa")
-    # o total é menor do que o de verdade: "?" em todo conjunto que tem o mapa, com o motivo, e em nenhum outro
+    # total is below the true one: "?" with the reason in every set containing the map and nowhere else
     world.engine.publish(force=True)
     marks = [(world.engine.emitted[-1]["confidence"], where == "ativa")]
     marks += [(world.history(scope)["totals"]["confidence"], scope in (owner, "all")) for scope in (first, second, "all")]
@@ -174,7 +174,7 @@ def test_broken_map_is_out_of_every_surface_and_counted_everywhere(world, caplog
     valid(world.send(cmd="map_drops", range="all", session="all"))
     world.engine.publish(force=True)
     valid(world.engine.emitted[-1])
-    assert median_comparison(world.engine.store, world.maps[-1][1])  # a mediana não lança
+    assert median_comparison(world.engine.store, world.maps[-1][1])  # the median does not raise
     assert rows_in_db(world) == before, "nada foi regravado"
     lines = [record for record in caplog.records if "não dá para somar" in record.getMessage()]
     assert len(lines) == 1, "uma linha no log, por mais consultas que passem por ele"
@@ -184,12 +184,12 @@ def test_broken_map_is_out_of_every_surface_and_counted_everywhere(world, caplog
 @pytest.mark.parametrize("column,value", [("loot_json", '{"divine": [1, Infinity]}'), ("loot_divine", math.inf), ("map_seconds", math.inf),
                                           ("started_at", "ontem")])
 def test_row_broken_behind_the_engine_is_out_of_history_receipt_and_csv_too(world, column, value):
-    """A linha estragou com o mapa já no tracker: lista e totais do mesmo pedido continuam falando dos mesmos mapas."""
+    """The row corrupted with the map already in the tracker. List and totals in the same request still cover the same maps."""
     first, second = two_sessions(world)
     world.activate(second)
     victim = world.maps[7][1]
     poison(world, victim, column, value)
-    if column == "started_at":  # outra chave: para o motor é um mapa a mais, gravado, que não dá para somar
+    if column == "started_at":  # different key: the engine sees an extra saved map that cannot be summed
         world.engine.tracker.runs.remove(victim)
     forget(world, victim)
     expected = naive_sum(world.chosen(second))
@@ -215,7 +215,7 @@ def test_open_map_with_a_broken_row_is_not_resumed_and_the_next_one_counts(world
 
 
 def test_number_that_breaks_in_memory_is_out_of_the_sums(world):
-    """Defesa: o mapa do tracker também passa pela regra, e o estado ao vivo não vira null."""
+    """Defense: the tracker map also follows the rule, and live state does not become null."""
     _, second = two_sessions(world)
     world.activate(second)
     victim = world.engine.tracker.runs[2]
@@ -279,7 +279,7 @@ def test_active_session_list_matches_screen_rounding_after_a_read_return(world):
 
 
 def test_broken_start_date_does_not_take_the_scope_down(world):
-    """Antes: `history`, recibo e CSV da sessão falhavam inteiros por causa de uma data, e o app nem abria nela."""
+    """Previously, `history`, session receipt, and CSV failed completely over one date, and the app did not open in that session."""
     first, second = two_sessions(world)
     poison(world, world.maps[2][1], "started_at", "xx/yy/zzzz")
     poison(world, world.maps[8][1], "started_at", "xx/yy/zzzz")
@@ -289,7 +289,7 @@ def test_broken_start_date_does_not_take_the_scope_down(world):
             assert (message["total"], message["totals"]["runs"]) == (others, others)
     world.activate(second)
     assert world.history(second)["total"] == 5
-    poison(world, world.maps[7][1], "ended_at", "zzzz")  # em ordem de texto, depois de qualquer data de verdade
+    poison(world, world.maps[7][1], "ended_at", "zzzz")  # text order: after any real date
     assert world.engine._last_activity(second) == world.maps[-1][1].ended_at
 
 
@@ -304,7 +304,7 @@ def test_app_opens_on_a_database_with_a_broken_map_and_the_session_can_be_delete
         assert reopened.engine.session_id == second and len(reopened.engine.tracker.runs) == 4
         assert reopened.history(second)["totals"]["unreadable"] == 2
         (tmp_path / "live").mkdir()
-        for suffix in ("5009", "5010"):  # capturas com o seed dos mapas: a data ilegível não pode travar a exclusão
+        for suffix in ("5009", "5010"):  # captures with the map seeds: an unreadable date cannot block deletion
             (tmp_path / "live" / f"20261129T220000_000000Z_{suffix}.png").write_bytes(b"x")
         reopened.engine.commands.put({"cmd": "session_delete", "id": second, "confirm": True, "protected": True,
                                       "mark": reopened.engine._forget_preview(second)["mark"]})
@@ -333,8 +333,8 @@ def test_maps_of_before_the_sessions_open_even_with_a_broken_one(tmp_path):
                                   '{"total": Infinity, "lines": [{"label": "x", "quantity": 1, "unit_divine": Infinity}]}',
                                   '{"total": 7, "lines": [{"label": "x", "quantity": 2, "unit_divine": 0.25}]}'])
 def test_cost_has_one_reading_in_every_surface(world, cost):
-    """A lista de sessões somava o `total` gravado e as outras telas somavam as linhas: o custo é o das linhas que se
-    leem (inválida = sem cotação, C2), e o mapa continua valendo."""
+    """Session list summed the saved `total`, while other screens summed lines. Cost comes from readable lines
+    (invalid = unpriced, C2), and the map still counts."""
     first, second = two_sessions(world)
     poison(world, world.maps[8][1], "cost_json", cost)
     world.activate(second)
@@ -359,7 +359,7 @@ def test_command_about_a_broken_map_is_a_plain_not_found(world):
     assert [m["message"] for m in world.engine.emitted if m["type"] == "error"] == ["Mapa não encontrado."]
 
 
-# A entrada: um preço não finito nem chega a ser gravado
+# Entry: a non-finite price never gets saved
 @pytest.mark.parametrize("unit", [math.inf, -math.inf, math.nan])
 def test_price_that_is_not_finite_is_no_price(unit):
     stack = stamped(3, unit, "ninja", "2026-11-30T00:00:00+00:00", 400.0)
@@ -380,7 +380,7 @@ def test_cache_quote_above_the_ceiling_is_no_quote(price, total):
     assert price_profile(profile, FakeCatalog(), lambda key: ("Waystone", price)).total == total
 
 
-# CSV: um valor ruim nunca derruba o arquivo
+# CSV: one bad value never breaks the file
 @pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan, None, "x", 1e300, True])
 def test_csv_money_never_raises(value):
     assert _money(value) == "" and _minutes(value) == ""
@@ -389,7 +389,7 @@ def test_csv_money_never_raises(value):
     assert csv_text([row]).splitlines()[1].startswith(";;Pit;1;0;;;;;")
 
 
-# A regra
+# The rule
 @pytest.mark.parametrize("value,good", [(0, True), (1.5, True), (-3, True), (1e15, True), (1.0000001e15, False), (math.inf, False),
                                         (math.nan, False), (None, False), (True, False), ("1", False), (10 ** 400, False)])
 def test_sound(value, good):
@@ -417,7 +417,7 @@ def test_verdict_is_redone_when_the_row_changes_and_only_then(monkeypatch, world
     assert sum("não dá para somar" in record.getMessage() for record in caplog.records) == 1, "um aviso por mapa"
 
 
-# Exclusão de sessão: o cache das bases escolhidas à mão não fala de leitura apagada
+# Session deletion: manual-baseline cache does not report deleted reads
 def test_deleting_a_session_drops_the_cached_manual_bases_and_counts(world):
     quality, (first, second) = world.engine.quality, two_sessions(world)
     world.activate(second)
@@ -433,16 +433,16 @@ def test_deleting_a_session_drops_the_cached_manual_bases_and_counts(world):
     assert quality.manual_bases() == set() and key not in quality.counts() and quality.version > version
 
 
-# A linha do período: o instante exato da meia-noite
+# Period boundary: the exact instant at midnight
 def test_map_that_starts_exactly_at_midnight_is_of_today_in_the_active_session(world):
-    """`run.started_at <= floor` deixaria de fora o mapa que começa exatamente na meia-noite (tracker)."""
+    """`run.started_at <= floor` would exclude a map starting exactly at midnight (tracker)."""
     midnight = PERIODS["today"]
     session = world.session("A")
     for number, started in enumerate((midnight - timedelta(microseconds=1), midnight, midnight + timedelta(microseconds=1))):
         run = plain_run(number, started)
         world.engine.store.save(run, session)
         world.maps.append((session, run))
-    for active in (False, True):  # do banco e do tracker
+    for active in (False, True):  # from the database and tracker
         if active:
             world.activate(session)
         message = world.history(session, "today")

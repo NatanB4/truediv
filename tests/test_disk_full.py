@@ -1,7 +1,6 @@
-"""M4 do QA do motor: disco cheio chega ao jogador como disco cheio, e nada do que foi lido se perde calado.
+"""Engine QA M4: report a full disk to the player as a full disk, and never silently lose any reads.
 
-O SQLite sem espaço é de verdade (`max_page_count` no tamanho do arquivo); o arquivo sem espaço é um `OSError 28` no
-meio da escrita.
+SQLite truly runs out of space (`max_page_count` at file size). A file runs out of space with `OSError 28` mid-write.
 """
 
 from datetime import timedelta
@@ -32,7 +31,7 @@ def no_space(*args, **kwargs):
 
 
 def fill_database(engine):
-    """O banco não pode crescer nem uma página."""
+    """The database cannot grow by even one page."""
     db = engine.store.db
     db.execute(f"PRAGMA max_page_count = {db.execute('PRAGMA page_count').fetchone()[0]}")
 
@@ -54,7 +53,7 @@ def messages(engine):
     return [m["message"] for m in engine.sent if m.get("type") == "log"]
 
 
-# A imagem da volta
+# The return image
 @pytest.mark.parametrize(("error", "message"), [(OSError(28, "No space left on device"), IMAGE_FULL),
                                                 (PermissionError(13, "negado"), IMAGE_UNSAVED)])
 def test_image_that_does_not_save_says_that_the_read_and_the_loot_are_in(tmp_path, monkeypatch, error, message):
@@ -66,8 +65,8 @@ def test_image_that_does_not_save_says_that_the_read_and_the_loot_are_in(tmp_pat
 
     monkeypatch.setattr(engine_capture, "save_capture", broken)
     engine._capture_return(ARRIVAL, SimpleNamespace())
-    assert messages(engine)[-1] == message  # antes: "não foi possível capturar ou salvar o inventário: OSError"
-    assert not any(type(error).__name__ in text for text in messages(engine))  # nunca o tipo cru na tela
+    assert messages(engine)[-1] == message  # previously: "não foi possível capturar ou salvar o inventário: OSError"
+    assert not any(type(error).__name__ in text for text in messages(engine))  # never show the raw exception type on screen
     assert engine.capture_status["phase"] == "done"
     assert "Traceback" in (tmp_path / "truediv.log").read_text(encoding="utf-8")
     engine.store.close()
@@ -75,7 +74,7 @@ def test_image_that_does_not_save_says_that_the_read_and_the_loot_are_in(tmp_pat
 
 
 def return_without_image(engine, monkeypatch, error, quality):
-    """A captura da volta que lê a grade com `quality` e não consegue gravar a imagem."""
+    """A return capture that reads the grid with `quality` and cannot save the image."""
     capture_ready(engine, monkeypatch)
     monkeypatch.setattr(engine, "_assess", lambda grid, result: Assessment(quality, blank=int(quality is Quality.PARTIAL)))
 
@@ -104,7 +103,7 @@ def test_partial_return_without_image_does_not_say_that_the_loot_is_in(tmp_path,
 @pytest.mark.parametrize("error", IMAGE_ERRORS, ids=["full", "denied"])
 def test_return_without_base_and_without_image_does_not_say_that_the_loot_is_in(tmp_path, monkeypatch, error):
     engine = watched(open_engine(tmp_path))
-    for area, seed, minute in (("MapPit", 7, 10), (HIDEOUT, 1, 15)):  # nenhuma leitura antes do mapa
+    for area, seed, minute in (("MapPit", 7, 10), (HIDEOUT, 1, 15)):  # no read before the map
         for event in (AreaGenerated, AreaLoaded):
             engine.tracker.feed(event(T0 + timedelta(minutes=minute), area, seed))
     assert engine.tracker.pending
@@ -208,7 +207,7 @@ def test_replace_retries_while_destination_is_open(tmp_path, monkeypatch, releas
     assert set(tmp_path.iterdir()) == {target, other}
 
 
-# O banco cheio
+# The full database
 def test_return_with_the_database_full_is_kept_and_saved_with_its_link_when_there_is_room(tmp_path):
     engine = watched(_engine_at_the_return(tmp_path))
     fill_database(engine)
@@ -216,9 +215,9 @@ def test_return_with_the_database_full_is_kept_and_saved_with_its_link_when_ther
     engine._snapshot(result, "volta", {}, 1.0, frame, Assessment(Quality.COMPLETE),
                      inventory={"chaos": Stack(14, 0.1), **big_inventory()})
     run = engine.tracker.runs[-1]
-    assert run.missing_segments == 0 and run.loot["chaos"].quantity == 4  # antes: gravava o loot sem a leitura
-    assert errors(engine) == [DISK_FULL] and len(engine._late_reads) == 1  # antes: só uma linha no log
-    for _ in range(3):  # continua cheio: segue esperando, sem repetir o aviso
+    assert run.missing_segments == 0 and run.loot["chaos"].quantity == 4  # previously it saved loot without the read
+    assert errors(engine) == [DISK_FULL] and len(engine._late_reads) == 1  # previously only one log line
+    for _ in range(3):  # still full: keep waiting without repeating the warning
         engine.now += DB_RETRY_SECONDS + 1
         engine._retry_writes()
     assert errors(engine) == [DISK_FULL] and engine.store.history()[0]["loot"] == {}
@@ -262,7 +261,7 @@ def test_crop_that_does_not_fit_on_the_disk_waits_with_its_read(tmp_path, monkey
                          inventory={"chaos": Stack(14, 0.1), UNIDENTIFIED_UNIQUE_KEY: Stack(1, 0.0)})
         run = engine.tracker.runs[-1]
         assert run.missing_segments == 0 and errors(engine) == [DISK_FULL] and len(engine._late_reads) == 1
-        assert engine.store.history() == []  # o mapa espera a leitura que o explica
+        assert engine.store.history() == []  # the map awaits the read that explains it
         assert states(engine)[-1]["db_pending"] == 2
         if switch_session:
             assert ask(engine, "session_new") is False and DISK_FULL in errors(engine)
@@ -347,7 +346,7 @@ def test_report_that_does_not_fit_says_disk_full_and_leaves_no_half_zip(tmp_path
 def test_daily_copy_without_room_tells_the_player_and_does_not_fill_the_log(tmp_path, monkeypatch):
     engine = watched(_engine_at_the_return(tmp_path))
     monkeypatch.setattr(db_backup.os, "fsync", no_space)
-    for minute in range(5):  # a tentativa volta a cada minuto, e o motor segue gravando os mapas
+    for minute in range(5):  # retry every minute, and the engine keeps saving maps
         engine._backup_job.next_check = 0.0
         engine._engine_guard._told.clear()
         engine._daily_backup(False)
@@ -363,9 +362,9 @@ def test_daily_copy_without_room_tells_the_player_and_does_not_fill_the_log(tmp_
     engine.store.close()
 
 
-# O temporário do arquivo inteiro
+# The whole-file temporary file
 def test_folder_without_permission_is_told_at_the_first_try(tmp_path, monkeypatch):
-    """O `mkstemp` no Windows trata a recusa como nome repetido e tenta `os.TMP_MAX` nomes (2.147.483.647 no 3.12)."""
+    """`mkstemp` on Windows treats denial as a duplicate name and tries `os.TMP_MAX` names (2,147,483,647 in 3.12)."""
     tries = []
 
     def denied(*args, **kwargs):

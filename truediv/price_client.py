@@ -1,4 +1,4 @@
-"""Cache local de cotações do feed, separado do catálogo de imagens."""
+"""Local cache of feed quotes, separate from the image catalog."""
 
 from datetime import datetime
 from hashlib import sha256
@@ -21,7 +21,7 @@ DEFAULT_URL = "https://truediv-production.up.railway.app"
 MAX_LEAGUE_NAME = 100
 _MAX_BYTES = 8 * 1024 * 1024
 _CHECK_SECONDS = 900
-_LEAGUES_RETRY_SECONDS = 60  # sem a lista de ligas o jogador não escolhe a dele: não espera 15 min para tentar de novo
+_LEAGUES_RETRY_SECONDS = 60  # Without the league list the player cannot choose a league, so retry without waiting 15 min.
 UPDATED, UNCHANGED, FAILED = "updated", "unchanged", "failed"
 _LOG = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ def _date(value: str) -> datetime:
 
 
 def _quote_key_id(key: str) -> str | None:
-    # O servidor usa [item_id, variante, corrompido] como chave. Caches antigos também aceitam chaves opacas.
+    # The server uses [item_id, variant, corrupted] as a key. Old caches also accept opaque keys.
     if key.startswith("["):
         try:
             parts = json.loads(key)
@@ -45,28 +45,28 @@ def _quote_key_id(key: str) -> str | None:
 
 
 def save_feed(path: Path, payload: dict, etag: str | None) -> None:
-    """Cache em disco de um feed: o payload já conferido e o ETag dele."""
+    """On-disk feed cache: validated payload and its ETag."""
     path.parent.mkdir(parents=True, exist_ok=True)
     _atomic_write(path, json.dumps({"etag": etag, "payload": payload}, allow_nan=False).encode())
 
 
 class PolledFeed:
-    """JSON baixado numa thread a cada 15 min, com ETag/304 e cache em disco.
+    """Downloads JSON in a thread every 15 min, with ETag/304 support and disk caching.
 
-    A subclasse define `url`, `path` e `_validate`. Falha de rede só vai para o log:
-    o cache continua valendo e o loop principal troca os preços quando quiser (`take`)."""
+    The subclass defines `url`, `path`, and `_validate`. Network failures only go in the log.
+    The cache stays valid and the main loop switches prices when it chooses (`take`)."""
 
     name = "feed"
     max_bytes = _MAX_BYTES
-    quiet_statuses: frozenset[int] = frozenset()  # respostas esperadas: log discreto, sem aviso
+    quiet_statuses: frozenset[int] = frozenset()  # Expected responses: low-profile logging without a warning.
 
     def __init__(self) -> None:
         self.updates: SimpleQueue[dict] = SimpleQueue()
         self.stop = Event()
         self.etag: str | None = None
-        self.last_status: str | None = None  # resultado do último download (None: ainda não tentou)
-        self.recovery_pending = False  # a fila inclui um download que sucedeu uma tentativa com falha
-        self._lock = Lock()  # download do laço e pedido manual não correm juntos
+        self.last_status: str | None = None  # Result of the last download (None: not attempted).
+        self.recovery_pending = False  # The queue includes a download that followed a failed attempt.
+        self._lock = Lock()  # Loop downloads and manual requests do not run together.
 
     @property
     def url(self) -> str:
@@ -92,10 +92,10 @@ class PolledFeed:
             return None
 
     def sync(self) -> dict | None:
-        path = self.path  # a URL pode mudar (liga automática): cache e ETag seguem a mesma
+        path = self.path  # The URL can change (automatic league). Cache and ETag follow that same URL.
         payload, etag = get_json(self.url, self.max_bytes, etag=self.etag)
         if payload is None:
-            return None  # 304: o cache continua valendo
+            return None  # 304: the cache remains valid.
         payload = self._validate(payload)
         save_feed(path, payload, etag)
         self.etag = etag
@@ -106,18 +106,18 @@ class PolledFeed:
 
     def _run(self) -> None:
         while not self.stop.is_set():
-            keep_running(self.fetch, self.name)  # erro não previsto: pilha no log e a thread segue (F8)
+            keep_running(self.fetch, self.name)  # Unexpected error: log the traceback and keep the thread running (F8).
             self.stop.wait(self.pause())
 
     def pause(self) -> float:
-        """Segundos até o próximo download do laço."""
+        """Seconds until the next loop download."""
         return _CHECK_SECONDS
 
     def fetch(self) -> str:
-        """Baixa agora e põe o payload novo na fila de `take`.
+        """Downloads now and queues the new payload for `take`.
 
-        Devolve UPDATED, UNCHANGED (304 ou resposta esperada sem dados) ou FAILED.
-        Falha de rede só vai para o log: o cache continua valendo."""
+        Returns UPDATED, UNCHANGED (304 or an expected empty response), or FAILED.
+        Network failures only go to the log, and the cache remains valid."""
         with self._lock:
             try:
                 payload = self.sync()
@@ -153,7 +153,7 @@ def check_base_url(base_url: str) -> str:
 
 
 def league_name(league: object) -> str:
-    """Nome de liga válido para pedir ao servidor; "auto" não é liga (ninguém escolhe pelo jogador)."""
+    """Valid league name to request from the server. "auto" is not a league (no one chooses for the player)."""
     name = league.strip() if isinstance(league, str) else ""
     if not name or name == "auto" or len(name) > MAX_LEAGUE_NAME:
         raise ValueError("Informe o nome da liga")
@@ -161,9 +161,9 @@ def league_name(league: object) -> str:
 
 
 def legacy_auto_snapshot(base_url: str, directory: Path) -> dict | None:
-    """Snapshot que o modo automático antigo deixou em cache (`/prices.json` sem liga): o app usava as
-    cotações dele sem dizer de qual liga eram. Serve para mostrar ao jogador a liga que estava em uso
-    (e pedir a confirmação) e para as cotações dela não sumirem até o primeiro download pelo nome."""
+    """Snapshot cached by the old automatic mode (`/prices.json` without a league). The app used
+    its quotes without saying which league they came from. Used to show the player the previously active league
+    (and ask for confirmation) and keep its quotes until the first download by name."""
     try:
         key = sha256((check_base_url(base_url) + "/prices.json").encode()).hexdigest()
         payload = json.loads((directory / ".cache" / f"feed-{key}.json").read_bytes())["payload"]
@@ -174,12 +174,12 @@ def legacy_auto_snapshot(base_url: str, directory: Path) -> dict | None:
 
 
 class PriceFeedClient(PolledFeed):
-    """Snapshot de preços de uma liga, sempre pedida pelo nome (`/prices.json?league=`)."""
+    """Price snapshot for a league, always requested by name (`/prices.json?league=`)."""
 
     name = "Feed de preços"
 
     def __init__(self, base_url: str, league: str | None, directory: Path) -> None:
-        """`league` None: ainda sem liga (o motor a define depois de abrir o banco); nada é baixado até lá."""
+        """`league` None means no league yet (the engine sets it after opening the database). No download before that."""
         super().__init__()
         self.base = check_base_url(base_url)
         self._items = PriceItemIndex(self.base)
@@ -189,11 +189,11 @@ class PriceFeedClient(PolledFeed):
             self.set_league(league)
 
     def set_league(self, league: str) -> None:
-        """Troca a liga pedida. Download da liga anterior que ainda chegar é descartado por quem consome."""
+        """Changes the requested league. If a download for the previous league still arrives, the consumer discards it."""
         league = league_name(league)
         url = self.base + "/prices.json?" + urlencode({"league": league})
         path = self._directory / ".cache" / f"feed-{sha256(url.encode()).hexdigest()}.json"
-        self._target = (league, url, path)  # uma atribuição só: a thread do download lê os três juntos
+        self._target = (league, url, path)  # One assignment so the download thread reads all three together.
         self.etag, self.last_status = None, None
         while self.take() is not None:
             pass
@@ -214,8 +214,8 @@ class PriceFeedClient(PolledFeed):
         return super().cached() if self._target else None
 
     def accept(self, payload: dict | None) -> dict | None:
-        """Um snapshot vindo de outro lugar (o cache do modo automático antigo), se for da liga pedida e
-        passar na mesma validação de um download; senão None."""
+        """Snapshot from somewhere else (the old automatic mode's cache), if it belongs to the requested league and
+        passes the same checks as a download. Otherwise, None."""
         try:
             return self._validate(payload) if payload and self._target else None
         except _ERRORS:
@@ -223,11 +223,11 @@ class PriceFeedClient(PolledFeed):
 
     def sync(self) -> dict | None:
         if self._target is None:
-            return None  # sem liga escolhida: não há o que pedir
-        league, url, path = self._target  # a liga pode trocar no meio do download
+            return None  # No league selected, so there is nothing to request.
+        league, url, path = self._target  # The league can change mid-download.
         payload, etag = get_json(url, self.max_bytes, etag=self.etag)
         if payload is None:
-            return None  # 304: o cache continua valendo
+            return None  # 304: the cache remains valid.
         payload = self._validate(payload, league, download=True)
         save_feed(path, payload, etag)
         if self._target[0] == league:
@@ -280,10 +280,10 @@ class PriceFeedClient(PolledFeed):
 
 
 class LeagueIndexClient(PolledFeed):
-    """`leagues.json` do servidor: as ligas com cotação, para o jogador escolher a dele.
+    """Server `leagues.json`: leagues with quotes, so the player can choose theirs.
 
-    Servidor antigo (404) ou ainda sem coleta (503): o app segue sem a lista (ou com a última, do
-    disco) e diz isso; sem lista nenhuma não dá para escolher nem confirmar a liga."""
+    With an old server (404) or no collection yet (503), the app continues without the list or with the latest one
+    from disk and says so. Without any list, the league cannot be chosen or confirmed."""
 
     name = "Lista de ligas"
     max_bytes = 256 * 1024
@@ -316,4 +316,4 @@ class LeagueIndexClient(PolledFeed):
                 _date(fetched)
             shown = name.strip()[:MAX_LEAGUE_NAME] if isinstance(name, str) and name.strip() else league
             rows.append({"id": league, "name": shown, "fetched_at": fetched})
-        return {"schema_version": 1, "leagues": rows}  # só os campos usados; o cache em disco revalida igual
+        return {"schema_version": 1, "leagues": rows}  # Only the fields used. The disk cache applies the same validation.

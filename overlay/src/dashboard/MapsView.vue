@@ -1,8 +1,8 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Vista Mapas da dashboard: cards do período, estoque, histórico de mapas e, à direita, a conferência,
-// o custo e o loot do mapa escolhido (ou de todos).
+// Dashboard Maps view: period cards, stock, map history, and on the right, review,
+// cost, and loot for the selected map (or all maps).
 import KpiCards from './KpiCards.vue';
 import LootPanel from './LootPanel.vue';
 import MapLog from './MapLog.vue';
@@ -31,16 +31,16 @@ const props = defineProps({
   openId: { type: String, default: null },
   focusId: { type: String, default: null },
   dimmed: { type: Boolean, default: false },
-  // Último erro do motor ({ text, kind }): o diálogo do único fica aberto e mostra o motivo.
+  // Last engine error ({ text, kind }): the unique dialog stays open and shows the reason.
   lastError: { type: Object, default: null },
-  undoNotice: { type: Object, default: null }, // aviso com "Desfazer" (o diálogo do único repete o botão)
+  undoNotice: { type: Object, default: null }, // "Undo" notice (the unique dialog repeats the button).
 });
 const range = defineModel('range', { type: String, required: true });
 const emit = defineEmits(['select', 'open-detail', 'not-drop', 'focused', 'undo', 'restore']);
 const api = window.truediv;
 const needCatalog = () => props.labelCatalog.length || api.command('catalog', { scope: 'label' });
 const setRunCost = (payload) => api.command('run_cost', payload);
-// Único não identificado do mapa escolhido: o diálogo de nome abre pelo card do loot.
+// Unidentified unique in the selected map: open the naming dialog from the loot card.
 const naming = ref(false);
 watch(
   () => props.history.selectedRun.value?.started_at,
@@ -54,14 +54,14 @@ function chooseUnique({ id, item_id }) {
   const run = props.history.selectedRun.value;
   if (run) api.command('unique_identify', { started_at: run.started_at, seed: run.seed, id, item_id });
 }
-// O motor confirmou: com a última peça nomeada o diálogo fecha e o foco vai para o card do único escolhido.
+// The engine confirmed: after the last piece is named, the dialog closes and focus goes to the chosen unique's card.
 const focusChosen = ref(null);
 function namedOne({ item_id, left }) {
-  if (left > 0) return; // o diálogo segue na próxima peça
+  if (left > 0) return; // The dialog moves on to the next piece.
   naming.value = false;
   focusChosen.value = item_id;
 }
-// Desfazer pelo diálogo: sem o item_id, o foco fica no diálogo (não vai para o card atrás dele).
+// Undo from the dialog: without item_id, focus stays in the dialog (it does not move to the card behind it).
 const undoInDialog = ({ cmd, id }) => emit('undo', { cmd, id });
 function focused() {
   focusChosen.value = null;
@@ -86,7 +86,7 @@ function focused() {
     :confidence="history.confidence.value"
   />
   <MapStock v-if="sessionActive" :stock="live.map_stock" />
-  <!-- M7 (QA de abuso da interface): altura mínima útil; quando não cabe, a área principal da dashboard rola. -->
+  <!-- M7 (UI abuse QA): minimum usable height. When it does not fit, the dashboard's main area scrolls. -->
   <div class="flex-1 min-h-[380px] grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-4">
     <MapLog
       :runs="history.runs.value"

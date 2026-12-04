@@ -1,9 +1,9 @@
-"""Classificador de divisas da grade 12x5: pistas baratas de pixel + regressão logística.
+"""Boundary classifier for the 12x5 grid: cheap pixel cues and logistic regression.
 
-Para cada uma das 103 divisas entre células vizinhas, ~30 pistas (cor, gradientes, linha
-central, continuidade da arte) dão a chance de as duas células serem do mesmo item; outra
-regressão dá a ocupação de cada célula. O solver global fica em segmenter.py.
-Treino: python -m truediv.segmenter train
+For each of the 103 boundaries between adjacent cells, ~30 cues (color, gradients, center
+line, continuity of art) give the probability that the cells belong to the same item. A separate regression
+gives each cell's occupancy. The global solver is in segmenter.py.
+Training: python -m truediv.segmenter train
 """
 
 import argparse
@@ -18,20 +18,20 @@ import numpy as np
 from .grid_shapes import COLS, EDGES, ROWS, Edge, Footprint
 from .image_file import read_image
 
-BAND = 5  # px de cada lado da divisa
-MARGIN = 6  # px ignorados nas pontas da divisa (cantos das células)
+BAND = 5  # Pixels on each side of the boundary.
+MARGIN = 6  # Pixels skipped at boundary ends (cell corners).
 MODEL_PATH = Path(__file__).with_name("divider_model.json")
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = ROOT / "tools/unique_experiment/fixtures/native_labels.json"
 IMAGES = ROOT / "data/experiment/native"
-# NCC do melhor único para cada retângulo candidato (recebe também as peças atuais).
+# NCC of the best unique for each candidate rectangle (also receives the current pieces).
 ArtScores = Callable[[list[Footprint], list[Footprint]], list[float]]
 
 
-# ---------------------------------------------------------------- pistas
+# ---------------------------------------------------------------- cues
 
 def _strip(img: np.ndarray, edge: Edge, cw: float, ch: float) -> np.ndarray:
-    """Faixa em volta da divisa, girada para que ela fique na vertical."""
+    """Strip around the boundary, rotated to make it vertical."""
     kind, r, c = edge
     if kind == "v":
         x = round((c + 1) * cw)
@@ -45,12 +45,12 @@ def _cell(img, r, c, cw, ch, inset=0):
 
 
 class _ColorSums:
-    """Somas acumuladas (imagens integrais) dos mapas de cor da grade inteira: as 7
-    estatísticas de qualquer retângulo saem em O(1), sem recalcular pixel a pixel."""
+    """Cumulative sums (integral images) of the entire grid's color maps. The 7
+    statistics for any rectangle take O(1), without recomputing them pixel by pixel."""
 
     def __init__(self, bgr: np.ndarray) -> None:
-        # Tudo em uint8: b > r + 8 ⇔ subtração saturada (b − r) > 8, porque ela
-        # dá 0 quando b < r. Mesmo resultado das comparações em int16, sem converter a grade.
+        # All in uint8: b > r + 8 ⇔ saturated subtraction (b − r) > 8, because subtraction
+        # returns 0 when b < r. Same result as int16 comparisons, without converting the grid.
         b, g, r = cv2.split(bgr)
         v = cv2.max(cv2.max(b, g), r)
         s = (v.astype(np.float32) - cv2.min(cv2.min(b, g), r)) / np.maximum(v, 1)
@@ -58,7 +58,7 @@ class _ColorSums:
         flags = [(cv2.subtract(b, r) > 8) & (cv2.subtract(b, g) > 4),
                  (cv2.subtract(r, b) > 8) & (cv2.subtract(r, g) > 4),
                  (cv2.subtract(g, r) > 8) & (cv2.subtract(g, b) > 4), s < 0.3]
-        self.sums = [v_sum, v_sq, cv2.integral(s, sdepth=cv2.CV_64F)] +             [cv2.integral(f.view(np.uint8)) for f in flags]  # contagens inteiras: exatas e rápidas
+        self.sums = [v_sum, v_sq, cv2.integral(s, sdepth=cv2.CV_64F)] +             [cv2.integral(f.view(np.uint8)) for f in flags]  # Integer counts: exact and fast.
 
     def stats(self, y0: int, y1: int, x0: int, x1: int) -> list[float]:
         n = (y1 - y0) * (x1 - x0)
@@ -67,7 +67,7 @@ class _ColorSums:
         return [mean[0] / 255, std / 255, mean[2], mean[3], mean[4], mean[5], mean[6]]
 
     def strip(self, edge: Edge, cw: float, ch: float, j0: int, j1: int) -> list[float]:
-        """Estatísticas das colunas j0:j1 da faixa de _strip (perpendiculares à divisa)."""
+        """Statistics for columns j0:j1 in the _strip strip (perpendicular to the boundary)."""
         kind, r, c = edge
         if kind == "v":
             x = round((c + 1) * cw) - BAND - 1
@@ -77,7 +77,7 @@ class _ColorSums:
 
 
 def _cell_features(img, gray, cw, ch, sums: _ColorSums) -> dict:
-    """Pistas das 60 células (ocupação e fundo); a mediana dos cantos sai em lote."""
+    """Cues for the 60 cells (occupancy and background). Corner medians are computed in a batch."""
     keys = [(r, c) for r in range(ROWS) for c in range(COLS)]
     a, b = 3, 10
     corners = []
@@ -96,15 +96,15 @@ def _cell_features(img, gray, cw, ch, sums: _ColorSums) -> dict:
 
 
 def _edge_features(gray, cw, ch, cellf, sums: _ColorSums) -> dict:
-    """Pistas das 103 divisas, com as faixas de mesmo formato processadas juntas
-    (versão vetorizada com os mesmos valores da versão divisa a divisa)."""
+    """Cues for the 103 boundaries, with same-shaped strips processed together
+    (vectorized version with the same values as checking one boundary at a time)."""
     strips = [_strip(gray, e, cw, ch) for e in EDGES]
     out = [None] * len(EDGES)
     groups: dict = {}
     for i, strip in enumerate(strips):
         groups.setdefault(strip.shape, []).append(i)
     for shape, idx in groups.items():
-        g = np.stack([strips[i] for i in idx]).astype(np.float32)  # (N, comprimento, largura)
+        g = np.stack([strips[i] for i in idx]).astype(np.float32)  # (N, length, width)
         width = shape[1]
         mid = width // 2
         gx = np.abs(np.diff(g, axis=2))
@@ -114,12 +114,12 @@ def _edge_features(gray, cw, ch, cellf, sums: _ColorSums) -> dict:
         along = np.abs(np.diff(g[:, :, mid - 1:mid + 1], axis=1)).mean(axis=(1, 2)) / 64
         gl, gr = g[:, :, 1:mid - 2], g[:, :, mid + 2:-1]
         w = min(gl.shape[2], gr.shape[2])
-        a = gl[:, :, -w:][:, :, ::-1].reshape(len(idx), -1)  # lado esquerdo espelhado vs. direito
+        a = gl[:, :, -w:][:, :, ::-1].reshape(len(idx), -1)  # Mirrored left side vs. right side.
         b = gr[:, :, :w].reshape(len(idx), -1)
         a = a - a.mean(axis=1, keepdims=True)
         b = b - b.mean(axis=1, keepdims=True)
         aa, bb, ab = (a * a).sum(1), (b * b).sum(1), (a * b).sum(1)
-        ok = (aa > a.shape[1]) & (bb > a.shape[1])  # std > 1 dos dois lados
+        ok = (aa > a.shape[1]) & (bb > a.shape[1])  # std > 1 on both sides.
         mirror = np.where(ok, ab / np.sqrt(np.where(ok, aa * bb, 1.0)), 0.0)
         prof = g.mean(axis=1)
         dip = (prof[:, mid - 1:mid + 1].mean(axis=1) - (prof[:, mid - 3] + prof[:, mid + 2]) / 2) / 64
@@ -140,7 +140,7 @@ def _edge_features(gray, cw, ch, cellf, sums: _ColorSums) -> dict:
 
 
 def features(grid: np.ndarray):
-    """Pistas de cada célula (ocupação) e de cada divisa."""
+    """Cues for each cell (occupancy) and each boundary."""
     gray = cv2.cvtColor(grid, cv2.COLOR_BGR2GRAY)
     cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
     sums = _ColorSums(grid)
@@ -148,7 +148,7 @@ def features(grid: np.ndarray):
     return cellf, _edge_features(gray, cw, ch, cellf, sums)
 
 
-# ---------------------------------------------------------------- regressão logística
+# ---------------------------------------------------------------- logistic regression
 
 @dataclass
 class Logistic:
@@ -162,7 +162,7 @@ class Logistic:
         Z = np.hstack([(X - mu) / sd, np.ones((len(X), 1))])
         beta = np.zeros(Z.shape[1])
         reg = np.eye(Z.shape[1]) * l2
-        reg[-1, -1] = 0  # sem penalizar o intercepto
+        reg[-1, -1] = 0  # Leave the intercept unpenalized.
         for _ in range(50):  # Newton (IRLS)
             p = 1 / (1 + np.exp(-Z @ beta))
             step = np.linalg.solve(Z.T @ (Z * (p * (1 - p) + 1e-9)[:, None]) + reg, Z.T @ (p - y) + reg @ beta)
@@ -204,10 +204,10 @@ class DividerModel:
         return busy, dict(zip(EDGES, self.edges.logit(np.array([ef[e] for e in EDGES]))))
 
     def segment(self, grid: np.ndarray, art: "ArtScores | None" = None, art_min: float = 0.0) -> list[Footprint]:
-        """Contorno da grade. Com `art` (NCC do melhor único de cada retângulo candidato,
-        em lote; recebe também as peças atuais), revê as uniões de peças que podem ser
-        um item partido pelo solver."""
-        from .segmenter import ART_BONUS, merge_candidates, solve  # o solver usa este modelo
+        """Grid segmentation. With `art` (NCC of the best unique in each candidate rectangle,
+        batched, also receiving the current pieces), rechecks merges of pieces that could
+        be one item split by the solver."""
+        from .segmenter import ART_BONUS, merge_candidates, solve  # The solver uses this model.
 
         busy, logits = self.predict(grid)
         found = solve(busy, logits)
@@ -220,7 +220,7 @@ class DividerModel:
         return solve(busy, logits, bonus) if bonus else found
 
 
-# ---------------------------------------------------------------- treino
+# ---------------------------------------------------------------- training
 
 def owner_grid(items) -> np.ndarray:
     g = -np.ones((ROWS, COLS), int)

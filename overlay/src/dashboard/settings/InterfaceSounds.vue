@@ -5,7 +5,7 @@ import { useId } from 'vue';
 import { playUiSound } from '../../uiSounds.js';
 import SettingSwitch from './SettingSwitch.vue';
 
-// Sons sintetizados da dashboard e das Configurações (uiSounds.js): liga, desliga e volume.
+// Synthesized dashboard and Settings sounds (uiSounds.js): on, off, and volume.
 const settings = defineModel({ type: Object, required: true });
 defineProps({ focusedSettingId: { type: String, default: null } });
 

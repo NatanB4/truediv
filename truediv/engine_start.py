@@ -1,16 +1,16 @@
-"""Partida e saída do motor: o que fazer quando algo não abre, e fechar tudo sem esconder o erro que parou o motor.
+"""Engine startup and shutdown: handling resources that cannot open, and closing everything without hiding the error that stopped the engine.
 
-- Banco travado por outro programa, sem acesso ou cópia que não cabe no disco: o motor **espera** e tenta de novo, dizendo o
-  motivo, em vez de sair com erro (o Electron desistia na quinta saída e mandava reinstalar). "Não consegui abrir"
-  não é "corrompido": só o banco corrompido, ou de app mais novo, sai com o código próprio (`db_recovery`).
-  O disco cheio dito pelo próprio banco (SQLITE_FULL) não espera: sobe. Somente leitura passa antes por `refuses`.
-- A espera é antes de montar o motor: `open_store` **prova a escrita** numa conexão própria, que fecha sempre. Montar e
-  desmontar o motor a cada tentativa deixava conexões com transação aberta (que travavam a tentativa seguinte, com o
-  outro programa já fora), threads, modelos na memória e uma cópia do banco por tentativa. Motor que mesmo assim não
-  termina de montar fecha o que abriu (`discard`), e a partida faz no máximo uma cópia `pre_migration`.
-- Qualquer outro erro de partida deixa a pilha no `truediv.log` (QA do motor, M1) e sai como antes.
-- Na saída, cada parte fecha no seu `try`: uma que falha não impede as outras (o banco fecha por último) nem troca a
-  exceção que parou o motor.
+- Database locked by another program, inaccessible, or a backup that will not fit: the engine **waits** and retries,
+  reporting the reason without exiting with an error (Electron used to give up on the fifth exit and ask for reinstall). Failure to open
+  does not imply corruption. Only corrupt databases or those from newer apps exit with the specific code (`db_recovery`).
+  A full disk reported by the database itself (SQLITE_FULL) propagates without waiting. A read-only database goes through `refuses` first.
+- Waiting happens before building the engine. `open_store` **proves it can write** on a dedicated connection that always closes. Building and
+  tearing down the engine on each attempt left connections with open transactions (blocking the next attempt even after the other
+  program exited), threads, models in memory, and one backup per attempt. An engine that still does not finish
+  setting up closes what it opened (`discard`), and startup makes at most one `pre_migration` backup.
+- Any other startup error writes its traceback to `truediv.log` (engine QA, M1) and exits as before.
+- On exit, each component closes in its own `try`. One failure does not stop the others (the database closes last) or replace
+  the exception that stopped the engine.
 """
 
 from collections.abc import Callable, Iterable
@@ -31,9 +31,9 @@ from truediv.store import RunStore
 
 _LOG = logging.getLogger(__name__)
 
-PROVE_SECONDS = 0.25  # espera pela trava em cada prova de escrita
-WAIT_SECONDS = 2.0  # entre uma tentativa de abrir e a outra
-CHECK_SECONDS = 0.1  # o pedido de sair é atendido logo, mesmo esperando
+PROVE_SECONDS = 0.25  # Lock wait for each write probe.
+WAIT_SECONDS = 2.0  # Time between attempts to open.
+CHECK_SECONDS = 0.1  # The quit request is handled promptly, even while waiting.
 WAITING = {
     Trouble.BUSY: message_text("engine.startup.wait_busy"),
     Trouble.FULL: message_text("engine.startup.wait_full"),
@@ -44,7 +44,7 @@ Built = TypeVar("Built")
 
 
 def waits(error: BaseException) -> Trouble | None:
-    """O tipo do problema, se vale esperar por ele na partida (a cópia de antes de migrar vale pelo motivo dela)."""
+    """Problem type, if it warrants waiting at startup (for a pre-migration backup, use its underlying reason)."""
     while isinstance(error, BackupError) and error.__cause__ is not None and classify(error) not in WAITING:
         error = error.__cause__
     kind = Trouble.BUSY if isinstance(error, BackupBusy) else classify(error)
@@ -52,9 +52,9 @@ def waits(error: BaseException) -> Trouble | None:
 
 
 def prove_writable(path: Path) -> None:
-    """Grava de verdade no banco (o número do esquema, o mesmo que já está lá), numa conexão própria: trava de escrita,
-    de leitura, disco cheio e falta de permissão aparecem aqui, antes de o motor existir. Banco de app mais novo não é
-    tocado: quem o recusa é o `RunStore`."""
+    """Actually writes to the database (its existing schema version) on a separate connection. Write locks, read locks,
+    a full disk, and lack of permission surface here before the engine exists. A database from a newer app remains
+    untouched for `RunStore` to reject."""
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=PROVE_SECONDS, isolation_level=None)
     try:
@@ -64,12 +64,12 @@ def prove_writable(path: Path) -> None:
         db.execute(f"PRAGMA user_version = {db_schema.version(db)}")
         db.execute("COMMIT")
     finally:
-        db.close()  # desfaz o que não foi confirmado
+        db.close()  # Roll back anything that was not committed.
 
 
 class OneCopyStore(RunStore):
-    """`RunStore` que faz no máximo uma cópia `pre_migration` por partida, por mais vezes que o banco precise ser aberto:
-    a rotação guarda poucas, e uma por tentativa apagaria as de antes."""
+    """`RunStore` that makes at most one `pre_migration` backup per launch, no matter how often the database must be opened.
+    Rotation keeps few backups, and one per attempt would remove the earlier ones."""
 
     def __init__(self, path: Path, copies: list[Path]) -> None:
         self._copies = copies
@@ -84,13 +84,13 @@ class OneCopyStore(RunStore):
 
 
 def open_store(path: Path, copies: list[Path] | None = None) -> RunStore:
-    """O banco, com a escrita provada antes. `copies`: as cópias já feitas nesta partida."""
+    """Database for which writing has already been verified. `copies`: backups already made on this startup."""
     prove_writable(path)
     return OneCopyStore(path, [] if copies is None else copies)
 
 
 def discard(engine, store: RunStore | None) -> None:
-    """Motor que não terminou de montar: solta as threads e o banco. Nada levanta daqui."""
+    """Engine that did not finish setting up. Releases threads and the database. Nothing raises here."""
     steps = []
     if engine is not None:
         steps.append(("o leitor de únicos", engine._close_reader))
@@ -102,18 +102,18 @@ def discard(engine, store: RunStore | None) -> None:
 def open_when_possible(build: Callable[[], Built], emit: Callable[[dict], None], commands: queue.Queue,
                        sleep: Callable[[float], None] = time.sleep,
                        refuses: Callable[[BaseException], bool] = lambda error: False) -> Built | None:
-    """`build()`, tentado de novo enquanto o problema é dos que passam. Os comandos que chegam ficam na fila, na ordem;
-    `None` se o overlay pediu para sair enquanto isso. Outro erro sobe, e também o que `refuses` não deixa esperar."""
+    """Retries `build()` while the problem is transient. Incoming commands stay queued in order.
+    Returns `None` if the overlay requested exit in the meantime. Other errors propagate, as do those `refuses` will not wait for."""
     told = None
     while True:
         try:
             return build()
-        except Exception as error:  # noqa: BLE001 - só os que passam ficam aqui; o resto sobe
+        except Exception as error:  # noqa: BLE001 - Handle only transient failures here. Re-raise the rest.
             kind = waits(error)
             full = kind is Trouble.FULL and isinstance(error, sqlite3.Error)
             if kind is None or full or refuses(error):
                 raise
-        gc.collect()  # um motor que chegou a ser montado tem referências em círculo: sai da memória já
+        gc.collect()  # An engine that was built contains circular references. Free it from memory now.
         if kind is not told:
             told = kind
             emit({"type": "db_wait", "kind": kind.value, **WAITING[kind].fields})
@@ -127,30 +127,30 @@ def open_when_possible(build: Callable[[], Built], emit: Callable[[dict], None],
 
 
 def _asked_to_quit(commands: queue.Queue) -> bool:
-    with commands.mutex:  # só olha: tirar da fila e devolver no fim punha os pedidos atrás dos que chegassem depois
+    with commands.mutex:  # Peek only. Removing commands and requeueing at the end put them behind later arrivals.
         return any(isinstance(message, dict) and message.get("cmd") == "quit" for message in commands.queue)
 
 
 def failed(db_path: Path, error: BaseException, emit: Callable[[dict], None]) -> None:
-    """Erro que impediu a partida: a pilha no log e, na tela, o motivo certo quando é disco cheio."""
+    """Error that prevented startup. Traceback in the log, with the correct reason on screen if the disk is full."""
     note(db_path, f"O motor não subiu: {type(error).__name__}\n{stack(error)}")
     emit({"type": "log", **(WAITING[Trouble.FULL] if disk_full(error) else NOT_STARTED).fields})
 
 
 def close_all(steps: Iterable[tuple[str, Callable[[], object]]], log: Callable[[str], None]) -> None:
-    """Fecha cada parte no seu `try`. Nada levanta daqui: num `finally`, trocaria a exceção que parou o motor."""
+    """Closes each component in its own `try`. Nothing raises here because an error in `finally` would replace the exception that stopped the engine."""
     for name, step in steps:
         try:
             step()
-        except Exception as error:  # noqa: BLE001 - registrado com a pilha; as outras partes fecham
+        except Exception as error:  # noqa: BLE001 - Log the stack trace and continue shutting down the other components.
             try:
                 log(f"Ao fechar, {name} falhou: {type(error).__name__}\n{stack(error)}")
-            except Exception:  # noqa: BLE001 - o log também está fechando
+            except Exception:  # noqa: BLE001 - The log is also closing.
                 pass
 
 
 def close_store(store) -> None:
-    """Fecha o banco sem deixar transação aberta: o que não foi confirmado é desfeito, como numa queda."""
+    """Closes the database without leaving an open transaction. Uncommitted work rolls back, as on a crash."""
     try:
         store.db.rollback()
     except sqlite3.Error:

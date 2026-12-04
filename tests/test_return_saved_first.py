@@ -1,8 +1,8 @@
-"""A volta é gravada antes da captura dela: a captura pode levar segundos, e o motor pode morrer no meio.
+"""Save the return before capturing it. Capture can take seconds, and the engine can die partway through.
 
-O motor de verdade, com o laço de verdade (`Engine.run`) e o banco em arquivo. A morte é de mentira (uma exceção que
-ninguém segura e a conexão fechada sem commit), em cada ponto: antes e depois de cada comando que grava e de cada
-commit, na captura e no fim da volta do laço. O que ficou é lido por outra conexão e pelo motor reaberto.
+Use the real engine, real loop (`Engine.run`), and file-backed database. Simulate death (an uncaught exception and
+closing the connection without committing) at each point: before and after each write command and commit, during capture,
+and at the end of the loop iteration. Read what remains through another connection and the reopened engine.
 """
 
 import sqlite3
@@ -23,10 +23,10 @@ from truediv.log_clock import JUMP
 from truediv.read_quality import Assessment, Quality
 from truediv.runs import ReturnRead, Stack
 
-HALF, WHOLE = "map_known", "map_in_one_batch"  # o mapa já gravado na entrada, ou inteiro no lote da volta
-NOTHING = {HALF: [(7, 0, None, 0, 0, 1, 0.5)], WHOLE: []}  # o que havia no banco antes da volta
-PROVED = [(7, 5, None, 0, 0, 1, 0.5)]  # o que o log provou: 5 min de mapa, uma entrada, sem a volta lida
-READ = [(7, 5, None, 4, 0, 1, 0.5)]  # e a volta lida
+HALF, WHOLE = "map_known", "map_in_one_batch"  # map already saved on entry, or saved in full in the return batch
+NOTHING = {HALF: [(7, 0, None, 0, 0, 1, 0.5)], WHOLE: []}  # what the database held before the return
+PROVED = [(7, 5, None, 0, 0, 1, 0.5)]  # what the log proved: 5 min in map, one entry, no return read
+READ = [(7, 5, None, 4, 0, 1, 0.5)]  # and the read return
 
 
 class Died(BaseException):
@@ -38,7 +38,7 @@ def dies(*args):
 
 
 class Back(Game):
-    """No mapa há 5 minutos, com a base lida (10 chaos). `steps` guarda o que o motor fez, em ordem."""
+    """In the map for 5 minutes, with baseline read (10 chaos). `steps` records what the engine did, in order."""
 
     def __init__(self, tmp_path, monkeypatch, scene=HALF):
         super().__init__(tmp_path, monkeypatch)
@@ -68,7 +68,7 @@ class Back(Game):
         engine._assess = lambda frame, result: Assessment(Quality.COMPLETE)
         engine._prune_captures = engine._apply_inventory_key = lambda: None
         engine.health.check_screen = lambda: None
-        engine._handle_commands = lambda: self.on_poll()  # começo da volta do laço, depois do primeiro estado da tela
+        engine._handle_commands = lambda: self.on_poll()  # start of the loop iteration, after the first UI state
         engine._backup_job.next_check = float("inf")
 
     def step(self, name):
@@ -77,7 +77,7 @@ class Back(Game):
             raise Died
 
     def watch(self):
-        """Antes de cada comando que grava, e antes e depois de cada commit: em todos o motor pode morrer."""
+        """Before every write command, and before and after every commit: the engine can die at any of them."""
         game, db = self, self.engine.store.db
 
         class Watched:
@@ -92,7 +92,7 @@ class Back(Game):
                     what = "commit" if name == "commit" else " ".join(args[0].split()[:3])
                     game.step(f"{what}:before")
                     found = value(*args)
-                    if name == "commit":  # depois de um comando é o mesmo que antes do commit dele
+                    if name == "commit":  # after a command is equivalent to before its commit
                         game.step("commit:after")
                     return found
                 return call
@@ -107,7 +107,7 @@ class Back(Game):
             owner.db = Watched()
 
     def back(self):
-        """O jogador volta ao Hideout e o laço dá uma volta. Devolve True se o motor morreu nela."""
+        """The player returns to Hideout and the loop runs once. Return True if the engine died in that iteration."""
         self.go(HOME, poll=False)
 
         def end(seconds):
@@ -153,7 +153,7 @@ def make(tmp_path, monkeypatch):
 
 
 def reopened(game):
-    """O motor sobe de novo, com o jogador no Hideout. Devolve (seed, loot, entradas marcadas) de cada mapa."""
+    """The engine restarts while the player is in the Hideout. Return (seed, loot, flagged entries) for each map."""
     game.crash()
     game.steps, game.dies_at = [], None
     game.wait(minutes=1)
@@ -170,13 +170,13 @@ def test_engine_that_dies_in_the_capture_keeps_what_the_log_proved(make, scene):
     game.on_capture = dies
     game.back()
     assert game.steps == ["capture"] and game.maps() == PROVED
-    assert reopened(game) == [(7, 0, 1)]  # a volta que ninguém leu fica marcada
+    assert reopened(game) == [(7, 0, 1)]  # the return nobody read is flagged
     assert game.maps()[0][1] == 5
 
 
 @pytest.mark.parametrize("scene", [HALF, WHOLE])
 def test_death_before_and_after_each_write_never_leaves_half_of_the_return(make, scene):
-    """Com o banco livre. Antes do primeiro commit fica o que havia; depois dele o tempo, a entrada e a volta ficam."""
+    """With the database unlocked. Before the first commit, old data stays. Afterward, time, entry, and return are saved."""
     point, seen, died = 0, set(), True
     while died:
         game = make(scene)
@@ -186,9 +186,9 @@ def test_death_before_and_after_each_write_never_leaves_half_of_the_return(make,
         steps, rows, linked = list(game.steps), game.maps(), game.links()
         first = steps.index("INSERT INTO runs:before") if "INSERT INTO runs:before" in steps else len(steps)
         saved = "commit:after" in steps[first:]
-        assert ("capture" in steps) <= saved, steps  # nunca chega à captura sem ter gravado
+        assert ("capture" in steps) <= saved, steps  # never reaches capture without saving first
         assert rows == (READ if linked else PROVED if saved else NOTHING[scene]), steps
-        if died and (saved, linked) not in seen:  # o que o motor reaberto acha disto
+        if died and (saved, linked) not in seen:  # what the reopened engine finds
             assert reopened(game) == [(7, 4 * linked, 1 - linked)] * len(rows), steps
         seen.add((saved, linked))
         point += 1
@@ -198,7 +198,7 @@ def test_death_before_and_after_each_write_never_leaves_half_of_the_return(make,
 @pytest.mark.parametrize("scene", [HALF, WHOLE])
 @pytest.mark.parametrize("kind", ["EXCLUSIVE", "IMMEDIATE", "READER"])
 def test_death_with_the_database_locked_leaves_what_there_was(make, scene, kind):
-    """Com o banco ocupado a captura segue, sem nada na tela antes dela, e o que não gravou não fica pela metade."""
+    """With the database busy, capture continues, with nothing shown first and no partial data from failed writes."""
     point, died = 0, True
     while died:
         game = make(scene)
@@ -208,7 +208,7 @@ def test_death_with_the_database_locked_leaves_what_there_was(make, scene, kind)
         game.on_poll = lambda: locks.append(Lock(game.folder, kind))
         game.on_capture = lambda: seen.append((game.told(), game.engine.db_quiet()))
         died = game.back()
-        assert seen in ([], [([], False)])  # nem aviso, nem intervalo: a captura é a de sempre
+        assert seen in ([], [([], False)])  # no warning or delay: normal capture
         assert died or "capture" in game.steps
         locks[0].release()
         assert game.maps() == NOTHING[scene] and game.links() == 0
@@ -268,7 +268,7 @@ def test_attempt_before_the_capture_never_waits_and_gives_the_wait_back(make, mo
 
 
 def test_map_whose_return_waits_for_the_database_is_not_saved_without_it(make):
-    """O loot nunca entra no banco sem a leitura que o explica."""
+    """Loot never enters the database without the read that supports it."""
     game = make()
     lock = Lock(game.folder)
     game.engine.store.db.execute("PRAGMA busy_timeout = 0")
@@ -300,7 +300,7 @@ def test_only_the_map_whose_return_waits_is_left_for_later(make):
 
 
 def test_map_waits_for_the_count_of_the_tablets(make):
-    """Mapa gravado sem a contagem dos tablets dele daria um uso a mais."""
+    """Saving a map without its tablet counts would allow one extra use."""
     game = make(WHOLE)
     game.engine.publish(force=True)
     game.engine._strategy.changed = {"tablet_uses": "{}"}
@@ -311,13 +311,13 @@ def test_map_waits_for_the_count_of_the_tablets(make):
 
 @pytest.mark.parametrize("dies_in", ["save", "capture"])
 def test_clock_jump_is_saved_with_the_map_before_the_capture(make, monkeypatch, dies_in):
-    """O relógio salta no mapa e o motor morre na captura, ou entre as duas gravações: o mesmo mapa é reconhecido."""
+    """The clock jumps in the map and the engine dies in capture or between writes. The same map is recognized."""
     game = make()
     game.jump(seconds=600 + JUMP.seconds)
     game.tail.poll()
     with monkeypatch.context() as patch:
         if dies_in == "save":
-            patch.setattr(game.engine.store, "save", dies)  # entre a gravação do salto e a do mapa
+            patch.setattr(game.engine.store, "save", dies)  # between saving the clock jump and saving the map
         else:
             game.on_capture = dies
         game.back()
@@ -332,7 +332,7 @@ def test_clock_jump_is_saved_with_the_map_before_the_capture(make, monkeypatch, 
 
 
 def test_new_map_in_the_batch_saves_the_one_before_it_too(make):
-    """O lote fecha um mapa e traz outro inteiro: os dois ficam."""
+    """The batch closes one map and includes another in full. Both are retained."""
     game = make()
     game.go(CRYPT, poll=False)
     game.wait(minutes=3, poll=False)
@@ -342,7 +342,7 @@ def test_new_map_in_the_batch_saves_the_one_before_it_too(make):
 
 
 def test_only_the_map_the_log_changed_is_written_before_the_capture(make, monkeypatch):
-    """O anterior já está gravado: um commit a menos entre a volta e a captura."""
+    """The previous one is already saved: one fewer commit between return and capture."""
     game = make()
     game.play(CRYPT, 2)
     saved, real = [], game.engine.store.save
@@ -353,7 +353,7 @@ def test_only_the_map_the_log_changed_is_written_before_the_capture(make, monkey
 
 
 def test_slow_disk_before_the_capture_counts_against_the_proof_of_the_return(make, monkeypatch):
-    """O jogador pode ter tirado itens do baú enquanto o disco demorava: a volta nunca é firme sem prova."""
+    """The player may have taken items from the stash while the disk was slow. The return is never firm without evidence."""
     game = make()
     real = game.engine.store.save
 

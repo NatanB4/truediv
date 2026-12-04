@@ -185,8 +185,8 @@ test('save timeouts retranslate in a mounted dashboard without changing Python r
 });
 
 test('PT-BR terminology and examples follow the review decisions', () => {
-  assert.equal(ptBR['dashboard.maps.cells.waystoneTier'], 'Tier da Waystone');
-  assert.equal(ptBR['dashboard.maps.cells.chooseTier'], 'Escolher tier');
+  assert.equal(ptBR['dashboard.maps.cells.waystoneTier'], 'Nível da Pedra-guia');
+  assert.equal(ptBR['dashboard.maps.cells.chooseTier'], 'Escolher nível');
   assert.match(ptBR['electron.dashboardWindow.zoomCtrlResets'], /Ctrl\+0/);
   assert.equal(ptBR['settings.overlayPreview.sessionDivH'], 'Sessão: 19,2 div/h');
   assert.equal(ptBR['dashboard.itemDetail.eG'], 'ex.: 0,15');

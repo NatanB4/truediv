@@ -1,4 +1,4 @@
-// Casos importados por tools/capture_view_test.mjs: mouse do overlay (useOverlayPointer.js e electron/overlay-pointer.cjs).
+// Cases imported by tools/capture_view_test.mjs: overlay mouse behavior (useOverlayPointer.js and electron/overlay-pointer.cjs).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ test('mouse do overlay: no mínimo só a barra recebe o clique; decide o que exi
   const on = { on: true, barHeight: 37.7, wholeBar: false };
   assert.deepEqual(pointerConfig(base), { ...on, on: false }, 'só a borda e o arredondamento: sem ignorar o mouse de longe');
   for (const windowBottom of [41, 60, 134]) {
-    // sobra da altura mínima, aviso, fala do Breu ou revelação
+    // excess from the minimum height, warning, Breu speech, or reveal
     assert.deepEqual(pointerConfig({ ...base, windowBottom }), on, String(windowBottom));
   }
   for (const windowBottom of [38, 40, 60, 134]) assert.deepEqual(pointerConfig({ ...base, passthrough: true, windowBottom }), on);
@@ -64,7 +64,7 @@ test('mouse do overlay: manda ao processo principal, sem repetir, e entrar em ma
   assert.deepEqual(sent.slice(4), [['pointer', false]], 'ajustes abertos: a página não mexe no mouse');
 });
 
-// O electron/overlay-pointer.cjs de verdade, com o relógio, o cursor e a janela de mentira.
+// The real electron/overlay-pointer.cjs with a fake clock, cursor, and window.
 function realPointer(height = 40, grain = 1) {
   const world = { now: 0, cursor: { x: 9000, y: 9000 }, jobs: new Set(), ticks: 0 };
   const load = Module._load;
@@ -87,9 +87,9 @@ function realPointer(height = 40, grain = 1) {
     }
   };
   tick(() => inner.start());
-  // configurar e esconder leem o cursor na hora e remarcam a ronda
+  // configuring and hiding read the cursor immediately and reschedule polling
   const pointer = Object.fromEntries(['configure', 'setHidden', 'setInteractive'].map((name) => [name, (value) => tick(() => inner[name](value))]));
-  // move o cursor (relativo à janela) sem deixar ninguém ler; `pass` anda o relógio de 1 em 1 ms.
+  // moves the cursor (relative to the window) without letting anything read it; `pass` advances the clock in 1 ms steps.
   const put = (x, y) => (world.cursor = { x: 400 + x, y: 400 + y });
   const pass = (ms, each = () => {}) => {
     for (let i = 0; i < ms; i += 1) {
@@ -117,7 +117,7 @@ function realPointer(height = 40, grain = 1) {
     pass(1000);
     return world.ticks - before;
   };
-  // Anda de `from` a `to` em velocidade constante (px/s) e devolve quem recebe o clique no instante em que chega.
+  // Moves from `from` to `to` at constant speed (px/s) and returns who receives the click on arrival.
   const travel = (from, to, speed) => {
     put(...from);
     pass(400);
@@ -138,7 +138,7 @@ test('processo principal: "atravessa" desligado e nada embaixo, clique na barra 
     assert.equal(at(160, 39), 'jogo', 'a sobra embaixo da barra vai para o jogo');
     at(...FAR);
     assert.equal(win.ignoring, false, 'fora da janela não fica ignorando');
-    put(160, 15); // salto, antes de qualquer leitura do cursor
+    put(160, 15); // jump before any cursor reading
     assert.equal(who(), 'app');
     pass(40);
   }
@@ -153,7 +153,7 @@ test('processo principal: com conteúdo embaixo, longe a janela ignora sem ganch
     for (let i = 0; i < 4; i += 1) {
       at(...FAR);
       assert.equal(win.forward, false, 'longe, sem gancho');
-      put(160, 60 + i); // salto para baixo da barra, antes de qualquer leitura
+      put(160, 60 + i); // jump below the bar before any reading
       assert.equal(who(), 'jogo');
       pass(40);
       assert.equal(who(), 'jogo');
@@ -165,7 +165,7 @@ test('processo principal: com conteúdo embaixo, longe a janela ignora sem ganch
     for (const speed of [500, 2000]) for (const from of [[160, -900], [-900, 15], [1400, -600]]) assert.equal(travel(from, [160, 20], speed), 'app', `barra ${speed} ${from}`);
     for (const speed of [500, 2000]) for (const from of [[160, -900], [-900, 100], [160, 900], [1400, 700]]) assert.equal(travel(from, [160, 100], speed), 'jogo', `embaixo ${speed} ${from}`);
     for (const from of [[-900, 100], [160, 900], [1400, 700]]) assert.equal(travel(from, [160, 100], 6000), 'jogo', `embaixo 6000 ${from}`);
-    // Alvo na beirada: a última leitura ainda é fora da janela, e quem decide é o rumo do cursor (qualquer fase do relógio).
+    // Target at the edge: the last reading is still outside the window, and the cursor's heading decides (at any clock phase).
     for (let phase = 0; phase < 34; phase += 1) {
       for (const speed of [500, 2000, 6000]) {
         pass(phase);
@@ -209,9 +209,9 @@ test('processo principal: estendido sem atravessar recebe tudo; escondido ignora
 });
 
 test('processo principal: chegada a 6000 px/s decidida em até 9 ms no relógio ideal e 23 no do Windows', () => {
-  // 15,625 ms é o passo do relógio do Windows: os prazos de 8, 33 e 120 ms viram até 16, 47 e 125.
+  // 15.625 ms is the Windows clock step: deadlines of 8, 33, and 120 ms become up to 16, 47, and 125.
   for (const [grain, near, far, idle] of [[1, 8, 33, 120], [15.625, 16, 47, 125]]) {
-    // a faixa de perto (150 px) dá 25 ms a 6000 px/s; o que sobra da ronda folgada é o atraso: 9 ms no ideal, 23 no Windows
+    // the near range (150 px) gives 25 ms at 6000 px/s; the remainder of the slower poll interval is the delay: 9 ms ideally, 23 on Windows
     const limit = Math.max(near, far - 25) + 1;
     const { pointer, put, pass, who, travel } = realPointer(134, grain);
     pointer.configure(minimalConfig(134));
@@ -222,7 +222,7 @@ test('processo principal: chegada a 6000 px/s decidida em até 9 ms no relógio 
       assert.equal(who(), 'app', `barra em até ${limit} ms, ${phase}`);
       put(5000, 5000);
       pass(400 + phase);
-      put(160, 15); // salto de longe
+      put(160, 15); // jump from far away
       pass(far + 1);
       assert.equal(who(), 'app', `salto para a barra em até ${far + 1} ms, ${phase}`);
       put(5000, 5000);
@@ -242,7 +242,7 @@ test('processo principal: chegada a 6000 px/s decidida em até 9 ms no relógio 
 
 test('processo principal: configurar e mostrar/esconder decidem na hora, com o cursor de agora', () => {
   const { pointer, win, put, pass, who, perSecond } = realPointer(134);
-  pointer.configure(minimalConfig(40)); // nada embaixo: ronda de 120 ms de longe
+  pointer.configure(minimalConfig(40)); // nothing below: poll every 120 ms from far away
   put(5000, 5000);
   pass(400);
   put(160, 100);
@@ -273,20 +273,20 @@ test('processo principal e página: o botão de antes não prende o clique depoi
   const page = useOverlayPointer({ setPointer: pointer.configure, setInteractive: pointer.setInteractive }, () => state);
   win.webContents.send = (name, value) => name === 'overlay-hover' && !value && page.leave();
   page.send();
-  const button = { closest: () => ({}) }; // botão ao lado da barra
+  const button = { closest: () => ({}) }; // button next to the bar
   for (let i = 0; i < 3; i += 1) {
     put(280, 20);
     pass(9);
     control = button;
     page.onMouseMove({ clientX: 280, clientY: 20 });
-    put(280, -60); // sai por cima
+    put(280, -60); // leaves through the top
     pass(40);
     control = null;
-    put(160, 50); // volta por baixo da barra e para: em mapa, sem mais nenhum movimento do mouse
+    put(160, 50); // returns below the bar and stops: on a map, with no further mouse movement
     pass(40);
     assert.deepEqual([who(), win.forward], ['jogo', true], `volta ${i}`);
     control = { closest: () => null };
-    state.inMap = false; // no Hideout o balão segura, e a página precisa mandar de novo depois da saída
+    state.inMap = false; // in the Hideout the bubble captures clicks, and the page must send the state again after the cursor leaves
     page.send();
     put(160, 50);
     pass(9);
@@ -330,7 +330,7 @@ test('processo principal: escondido conta como fora, e o botão de antes não pr
     assert.equal(who(), 'app');
     hide();
     pass(130);
-    put(160, 100); // andou sem sair da janela
+    put(160, 100); // moved without leaving the window
     pass(10);
     show();
     pass(130);
@@ -349,7 +349,7 @@ test('processo principal: vindo da ronda folgada, o rumo é calculado no prazo d
   pass(400);
   put(160, -228);
   pass(33);
-  put(160, -30); // 198 px em 33 ms: a próxima leitura é em 8 ms, 48 px à frente, dentro da barra
+  put(160, -30); // 198 px in 33 ms: the next reading is in 8 ms, 48 px ahead, inside the bar
   for (let i = 0; i < 33 && who() === 'jogo'; i += 1) pass(1);
   assert.equal(who(), 'app');
 });
@@ -374,7 +374,7 @@ test('processo principal: a janela que se afasta do cursor não faz o rumo passa
   pass(50);
   const b = win.getBounds();
   win.getBounds = () => ({ ...b, y: b.y + 110 });
-  put(160, -55); // 45 px em 8 ms, e agora a 165 px da barra: dali só se sabe a próxima leitura
+  put(160, -55); // 45 px in 8 ms, now 165 px from the bar: only the next reading is known from there
   pass(9);
   assert.equal(who(), 'jogo');
 });

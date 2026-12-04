@@ -1,7 +1,7 @@
-"""F8 da auditoria de 28/11: erro não previsto não derruba o motor nem mata uma thread em silêncio.
+"""F8 of the 28/11 audit: an unexpected error neither crashes the engine nor silently kills a thread.
 
-Cada caminho recebe uma exceção de propósito e o teste confere que o motor segue, que o tipo e a pilha
-foram para o truediv.log e que a tela recebeu o aviso pelo canal de sempre (`{"type": "error"}`).
+Deliberately inject an exception into each path and check that the engine continues, the exception type and stack
+go to truediv.log, and the UI gets a warning through the usual channel (`{"type": "error"}`).
 """
 
 from datetime import timedelta
@@ -31,7 +31,7 @@ from test_engine_capture import HIDEOUT, T0
 
 
 def _engine(tmp_path, *lines):
-    """O `Engine` de verdade num banco temporário, guardando tudo o que vai para a tela."""
+    """The real `Engine` on a temporary database, retaining everything sent to the UI."""
     log = tmp_path / "Client.txt"
     log.write_text("".join(f"{PREFIX}{line}\n" for line in lines), encoding="utf-8")
     emitted = []
@@ -49,7 +49,7 @@ def _log(tmp_path):
     return (tmp_path / "truediv.log").read_text(encoding="utf-8")
 
 
-# Comandos
+# Commands
 def test_command_that_breaks_answers_every_time_and_the_next_command_runs(tmp_path, monkeypatch):
     engine = _engine(tmp_path)
 
@@ -62,8 +62,8 @@ def test_command_that_breaks_answers_every_time_and_the_next_command_runs(tmp_pa
     for message in ({"cmd": "history"}, {"cmd": "history"}, {"cmd": "state"}):
         engine.commands.put(message)
     assert engine._handle_commands() is False
-    assert _errors(engine) == [COMMAND_FAILED, COMMAND_FAILED]  # o mesmo comando quebrado, duas respostas
-    assert published == [True]  # o comando seguinte foi atendido
+    assert _errors(engine) == [COMMAND_FAILED, COMMAND_FAILED]  # same broken command, two responses
+    assert published == [True]  # the next command was handled
     text = _log(tmp_path)
     assert text.count("Erro inesperado em comando history: RuntimeError") == 2 and "Traceback" in text
     engine.commands.put({"cmd": "quit"})
@@ -98,7 +98,7 @@ def test_stdin_line_that_does_not_decode_or_is_not_an_object_is_skipped():
 
 
 def test_stdin_that_breaks_still_sends_quit():
-    """A leitura do pipe quebrou de vez: o motor recebe `quit` em vez de ficar vivo sem ouvir o overlay."""
+    """Reading the pipe failed permanently. The engine receives `quit` instead of staying alive without hearing the overlay."""
     def lines():
         yield b'{"cmd": "state"}\n'
         raise OSError("pipe quebrado")
@@ -109,7 +109,7 @@ def test_stdin_that_breaks_still_sends_quit():
     assert [commands.get_nowait()["cmd"] for _ in range(commands.qsize())] == ["state", "quit"]
 
 
-# Laço principal
+# Main loop
 def test_loop_phases_that_break_are_logged_once_and_the_loop_goes_on(tmp_path, monkeypatch):
     engine = _engine(tmp_path)
     calls = {"prices": 0, "backup": 0, "community": 0, "league": 0}
@@ -132,9 +132,9 @@ def test_loop_phases_that_break_are_logged_once_and_the_loop_goes_on(tmp_path, m
             engine.commands.put({"cmd": "quit"})
 
     monkeypatch.setattr(engine_module.time, "sleep", sleep)
-    engine.run(SimpleNamespace())  # volta com o quit: o motor não caiu
+    engine.run(SimpleNamespace())  # returns with quit: the engine did not crash
     assert len(ticks) == 3 and calls == {"prices": 3, "backup": 3, "community": 3, "league": 3}
-    assert _errors(engine) == [GENERIC] * 3  # um aviso por fase quebrada, não um a cada volta de 50 ms
+    assert _errors(engine) == [GENERIC] * 3  # one warning per broken phase, not every 50 ms iteration
     text = _log(tmp_path)
     for where, kind in (("cotações", "RuntimeError"), ("cópia diária do banco", "PermissionError"),
                         ("preço comunitário", "KeyError")):
@@ -178,9 +178,9 @@ def _go(engine, at, area, seed):
 
 
 def test_event_that_breaks_the_tracker_halfway_leaves_no_loot_from_an_old_base(tmp_path, monkeypatch):
-    """Revisão do leitor, decisão (a): o tracker trocou o local (saiu do Hideout) e levantou antes de congelar a
-    base do mapa novo. Sem o lado seguro, a entrada nova usaria a base de antes do mapa anterior e somaria o
-    loot dele (20 − 10 = 10 chaos, 4 deles do MapPit)."""
+    """Reader review, decision (a): the tracker changed location (left the Hideout) and raised before freezing the new map's
+    baseline. Without the safe fallback, the new entry would use the baseline from before the previous map and add
+    its loot (20 − 10 = 10 chaos, 4 from MapPit)."""
     engine = _engine(tmp_path)
     tracker, minute = engine.tracker, timedelta(minutes=1)
     tracker.snapshot({"chaos": Stack(10, 0.1)}, T0)
@@ -189,7 +189,7 @@ def test_event_that_breaks_the_tracker_halfway_leaves_no_loot_from_an_old_base(t
     assert tracker.snapshot({"chaos": Stack(14, 0.1)}, T0 + 5 * minute) == {"chaos": Stack(4, 0.1)}
     real = tracker._abandon_pending
 
-    def broken():  # roda depois de `_leave` (local já trocado) e antes de a base do mapa novo ser congelada
+    def broken():  # runs after `_leave` (location already changed) and before the new map's baseline is frozen
         raise RuntimeError("defeito no meio do evento")
 
     monkeypatch.setattr(tracker, "_abandon_pending", broken)
@@ -200,12 +200,12 @@ def test_event_that_breaks_the_tracker_halfway_leaves_no_loot_from_an_old_base(t
     engine.tail.events = [AreaLoaded(T0 + 6 * minute, "MapIceCave", 9)]
     engine._feed_log()
     _go(engine, T0 + 12 * minute, HIDEOUT, 1)
-    assert tracker.snapshot({"chaos": Stack(20, 0.1)}, T0 + 12 * minute) is None  # a volta seguinte não soma loot
+    assert tracker.snapshot({"chaos": Stack(20, 0.1)}, T0 + 12 * minute) is None  # the next return adds no loot
     pit, ice = tracker.runs
     assert (ice.area, ice.loot, ice.missing_segments) == ("MapIceCave", {}, 1)
-    assert (pit.loot, pit.missing_segments) == ({"chaos": Stack(4, 0.1)}, 0)  # a entrada lida não ganha marca
+    assert (pit.loot, pit.missing_segments) == ({"chaos": Stack(4, 0.1)}, 0)  # the read entry gets no mark
     assert "evento do Client.txt (AreaGenerated): RuntimeError" in _log(tmp_path) and GENERIC in _errors(engine)
-    _go(engine, T0 + 20 * minute, "MapSteppe", 11)  # o mapa seguinte mede normal, com a base nova
+    _go(engine, T0 + 20 * minute, "MapSteppe", 11)  # the next map is measured normally with the new baseline
     _go(engine, T0 + 25 * minute, HIDEOUT, 1)
     assert tracker.snapshot({"chaos": Stack(25, 0.1)}, T0 + 25 * minute) == {"chaos": Stack(5, 0.1)}
     engine.store.close()
@@ -228,7 +228,7 @@ def test_event_that_breaks_inside_the_map_marks_the_entry_once(tmp_path, monkeyp
     engine._feed_log()
     assert tracker.snapshot({"chaos": Stack(30, 0.1)}, T0 + 5 * minute) is None
     run = tracker.runs[0]
-    assert (run.entries, run.missing_segments, run.loot) == (1, 1, {})  # marcada no erro; a volta não marca de novo
+    assert (run.entries, run.missing_segments, run.loot) == (1, 1, {})  # marked on error; the return does not mark it again
     engine.store.close()
 
 
@@ -241,16 +241,16 @@ def test_reading_on_leaving_the_hideout_that_breaks_leaves_the_base_dirty(tmp_pa
         raise RuntimeError("defeito na leitura passiva")
 
     monkeypatch.setattr(engine, "_leave_hideout", broken)
-    _go(engine, T0, "MapIceCave", 9)  # o evento segue para o tracker mesmo com a leitura quebrada
+    _go(engine, T0, "MapIceCave", 9)  # the event reaches the tracker even when reading fails
     assert tracker.current.area == "MapIceCave" and not tracker.baseline_fresh
     _go(engine, T0 + 5 * minute, HIDEOUT, 1)
-    assert tracker.snapshot({"chaos": Stack(30, 0.1)}, T0 + 5 * minute) is None  # base de antes da falha não vale
+    assert tracker.snapshot({"chaos": Stack(30, 0.1)}, T0 + 5 * minute) is None  # a baseline from before the failure does not qualify
     engine.store.close()
 
 
-# Gravação no banco
+# Database write
 def test_saves_that_fail_are_kept_and_written_when_the_disk_recovers(tmp_path, monkeypatch):
-    """Disco cheio recusa a troca de sessão e preserva os mapas para gravar quando o espaço volta."""
+    """A full disk rejects session switching and preserves maps to save when space is available again."""
     from truediv.sessions import ACTIVE_SETTING
 
     engine = _engine(tmp_path)
@@ -311,7 +311,7 @@ def test_daily_backup_that_cannot_clean_old_copies_is_a_message(tmp_path, monkey
     assert note is not None and "PermissionError" in note
 
 
-# Captura da volta
+# Return capture
 def test_return_capture_that_breaks_before_the_read_leaves_the_entry_pending(tmp_path, monkeypatch):
     engine = _engine(tmp_path)
     tracker = engine.tracker
@@ -326,7 +326,7 @@ def test_return_capture_that_breaks_before_the_read_leaves_the_entry_pending(tmp
     monkeypatch.setattr(engine, "_on_arrival", broken)
     engine._engine_guard.run("captura da volta", engine._arrival_guarded, object(), SimpleNamespace())
     assert tracker.pending and tracker.last_failure is not None
-    assert engine.capture_status["phase"] == "failed"  # não fica "lendo" para sempre
+    assert engine.capture_status["phase"] == "failed"  # does not stay "reading" forever
     assert "captura da volta: RuntimeError" in _log(tmp_path)
     engine.store.close()
 
@@ -340,13 +340,13 @@ def test_unexpected_error_while_writing_the_evidence_marks_the_entry_like_a_disk
     monkeypatch.setattr(engine, "_add_unidentified", broken)
     _read_the_return(engine)
     run = engine.tracker.runs[-1]
-    assert run.missing_segments == 1  # sem a evidência, a entrada não fica como lida
+    assert run.missing_segments == 1  # without the evidence, the entry cannot remain marked as read
     assert "Conferência da volta não gravada: RuntimeError" in _log(tmp_path) and "Traceback" in _log(tmp_path)
     engine.store.db.close()
     assert _saved(tmp_path) == ({"chaos": 4}, 1, 0)
 
 
-# Leitura do Client.txt
+# Reading Client.txt
 def test_line_with_an_impossible_time_is_skipped():
     watcher = AreaWatcher()
     assert watcher.feed("2026/13/45 99:99:99 1 abc [INFO Client 7] : Exile_One has been slain.") is None
@@ -391,7 +391,7 @@ def test_feed_thread_survives_an_unexpected_error(monkeypatch, caplog):
     monkeypatch.setattr(price_client, "_CHECK_SECONDS", 0)
     feed = Feed()
     with caplog.at_level(logging.ERROR, logger="truediv.engine_guard"):
-        feed._run()  # o laço da thread: a volta com erro não o encerra
+        feed._run()  # the failed iteration does not stop the thread loop
     assert feed.calls == 2
     assert any(r.exc_info and "feed de teste" in r.getMessage() for r in caplog.records)
 
@@ -403,7 +403,7 @@ def test_manual_price_refresh_that_breaks_finishes_as_failed():
 
     refresh = ManualRefresh({"ninja": Broken()}, spawn=lambda target: target())
     refresh.request()
-    assert refresh.drain() == [{"ninja": FAILED}]  # o motor não fica "baixando" para sempre
+    assert refresh.drain() == [{"ninja": FAILED}]  # the engine does not stay "downloading" forever
 
 
 def test_daily_sync_error_goes_to_the_log_with_the_stack_and_the_thread_keeps_waiting():
@@ -428,7 +428,7 @@ def test_community_vote_that_breaks_still_answers_the_screen():
 
     desk = SimpleNamespace(post=post, client=SimpleNamespace(base="https://example.com"), results=queue.SimpleQueue())
     CommunityDesk._send(desk, {"vote": 1}, "exchange:chaos")
-    result = desk.results.get_nowait()  # a tela não fica em "Enviando a sugestão..." para sempre
+    result = desk.results.get_nowait()  # the UI does not stay on "Enviando a sugestão..." forever
     assert (result["type"], result["ok"], result["item_id"]) == ("vote_result", False, "exchange:chaos")
 
 
@@ -451,7 +451,7 @@ def test_label_upload_that_breaks_marks_the_sample_and_goes_on():
 
 def test_thread_that_dies_leaves_its_stack_in_the_engine_log(monkeypatch):
     lines = []
-    monkeypatch.setattr(threading, "excepthook", threading.excepthook)  # restaurado no fim do teste
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)  # restored at test end
     monkeypatch.setattr(engine_guard._HANDLER, "sink", None)
     engine_guard.route_logging(lines.append)
     engine_guard.install_thread_hook()
@@ -466,7 +466,7 @@ def test_thread_that_dies_leaves_its_stack_in_the_engine_log(monkeypatch):
 
 
 def test_keep_running_logs_and_returns():
-    keep_running(lambda: 1 / 0, "laço de teste")  # não levanta
+    keep_running(lambda: 1 / 0, "laço de teste")  # does not raise
 
 
 def test_engine_reopened_after_fixes_still_reads_the_log(tmp_path):

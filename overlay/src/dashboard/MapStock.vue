@@ -3,8 +3,8 @@ import { number, fixed } from '../format.js';
 
 import { isSingular, t } from '../i18n/index.js';
 
-// Estoque da estratégia ativa (state.map_stock): quantos mapas o inventário lido ainda paga,
-// item por item. Sem leitura completa e fresca, nenhum número (só o pedido de leitura).
+// Active strategy stock (state.map_stock): how many more maps the scanned inventory can pay for,
+// item by item. Without a complete, fresh reading, show no number (only a prompt to scan).
 import { computed } from 'vue';
 import { stockRows, stockView } from '../stock.js';
 

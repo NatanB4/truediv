@@ -1,5 +1,5 @@
-"""Recuperação do banco, M1 e M2 da recuperação: o banco guardado conta como cópia, gravação pela metade não é "ocupado" e
-nada roda com o app aberto."""
+"""Database recovery, recovery M1 and M2: the database set aside counts as a backup, a partial write is not "busy",
+and nothing runs while the app is open."""
 
 from datetime import datetime, timedelta
 import json
@@ -36,7 +36,7 @@ def got(db: Path, key: str) -> str | None:
 
 @pytest.fixture
 def db(tmp_path):
-    """Banco com uma cópia diária de antes e algo que só ele tem."""
+    """Database with an earlier daily backup and something the database alone has."""
     path = tmp_path / "data" / "truediv.db"
     put(path, "marca", "da diária")
     store = RunStore(path)
@@ -51,7 +51,7 @@ def db(tmp_path):
 
 
 def whole(db: Path) -> bool:
-    """Nenhuma linha ficou com o que a gravação interrompida escreveu."""
+    """No row retains anything from the interrupted write."""
     con = sqlite3.connect(db)
     try:
         cut = con.execute("SELECT COUNT(*) FROM settings WHERE value LIKE '%metade!%' OR key LIKE 'meia-%'").fetchone()[0]
@@ -62,7 +62,7 @@ def whole(db: Path) -> bool:
 
 
 def killed_while_writing(db: Path) -> None:
-    """O processo morre no meio de uma transação grande: o journal fica ao lado do banco."""
+    """The process dies during a large transaction, leaving the journal next to the database."""
     code = f"""
 import os, sqlite3
 db = sqlite3.connect({str(db)!r})
@@ -81,15 +81,15 @@ def files(folder: Path) -> dict[str, bytes]:
     return {str(path.relative_to(folder)): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
 
 
-# M1 da recuperação
+# Recovery M1
 def test_restore_without_a_name_brings_back_the_database_set_aside_by_mistake(db):
     aside = start_fresh(db, NOW)["saved"]
     put(db, "marca", "do banco novo")
     result = restore(db, now=NOW + timedelta(minutes=1))
-    assert result["restored"] == aside  # antes: voltava a diária, e o que houve desde ela se perdia de vista
+    assert result["restored"] == aside  # before: restored the daily backup, and everything since it disappeared from view
     assert got(db, "marca") == "de agora"
     folder = db_backup.folder_for(db)
-    assert (folder / aside).exists() and (folder / result["saved"]).exists()  # o guardado e o novo continuam lá
+    assert (folder / aside).exists() and (folder / result["saved"]).exists()  # both the original set aside and the new one are still there
 
 
 @pytest.mark.parametrize("asked", ["restore", "by_name"])
@@ -131,9 +131,9 @@ def test_database_set_aside_because_it_does_not_open_is_never_the_chosen_one(db,
     aside = db_backup.folder_for(db) / result["saved"]
     assert aside.name in [item.path.name for item in copies(db)] and aside.name not in [i.path.name for i in restorable(db)]
     assert result["restored"].endswith("-daily.db") and aside.read_bytes() == before
-    again = restore(db, now=NOW + timedelta(minutes=1))  # de novo: continua escolhendo o que abre
+    again = restore(db, now=NOW + timedelta(minutes=1))  # again: still chooses what opens
     assert again["restored"] != aside.name and diagnose(db)["state"] == "ok"
-    db.unlink()  # sem banco nenhum: a cópia pedida que não abre é recusada antes de mexer em qualquer coisa
+    db.unlink()  # no database: the requested backup that cannot open is rejected before touching anything
     kept = files(db.parent)
     with pytest.raises(db_backup.BackupError):
         restore(db, aside.name)
@@ -157,7 +157,7 @@ def test_rotation_never_touches_what_was_set_aside(db):
     assert aside.exists() and got(aside, "marca") == "de agora"
 
 
-# Queda no meio da escrita
+# Crash in the middle of a write
 def test_named_copy_that_does_not_open_is_refused_before_anything_moves(db, monkeypatch):
     bad = db_backup.folder_for(db) / "truediv-20261128-110000-daily.db"
     bad.write_bytes(b"lixo" * 100)
@@ -174,20 +174,20 @@ def test_named_copy_that_does_not_open_is_refused_before_anything_moves(db, monk
 def test_database_cut_in_the_middle_of_a_write_is_not_busy_and_is_not_touched_by_the_check(db):
     killed_while_writing(db)
     before = files(db.parent)
-    assert diagnose(db) == {"state": "ok", "schema": diagnose(db)["schema"]}  # antes: "ocupado ou inacessível"
+    assert diagnose(db) == {"state": "ok", "schema": diagnose(db)["schema"]}  # previously: "busy or inaccessible"
     assert db_recovery.problem(db) is None
-    assert files(db.parent) == before  # conferir não grava nada, nem deixa cópia para trás
+    assert files(db.parent) == before  # checking writes nothing and leaves no backup behind
 
 
 def test_set_aside_and_restore_of_a_database_cut_in_the_middle_lose_nothing(db):
     killed_while_writing(db)
     aside = start_fresh(db, NOW)["saved"]
     folder = db_backup.folder_for(db)
-    assert [p.name for p in folder.glob(f"{aside}*")] == [aside] and not db.exists()  # completado antes: um arquivo só
+    assert [p.name for p in folder.glob(f"{aside}*")] == [aside] and not db.exists()  # completed beforehand: a single file
     before = files(folder)
     result = restore(db, now=NOW + timedelta(minutes=1))
     assert result["restored"] == aside and got(db, "marca") == "de agora"
-    assert whole(db)  # a gravação que não terminou foi desfeita, como o SQLite faz
+    assert whole(db)  # the unfinished write was rolled back, as SQLite does
     assert {name: files(folder).get(name) for name in before} == before
 
 
@@ -251,7 +251,7 @@ def test_restore_that_fails_in_the_middle_puts_everything_back(db, monkeypatch, 
     assert files(db.parent) == before
 
 
-# O app aberto
+# App open
 @pytest.mark.parametrize("command", [["restore"], ["new"]])
 def test_recovery_refuses_with_the_engine_open_and_holds_its_lock_until_the_end(db, monkeypatch, capsys, command):
     before = files(db.parent)

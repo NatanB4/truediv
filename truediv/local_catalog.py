@@ -1,4 +1,4 @@
-"""Leitura do catálogo em cache no disco (`catalog.json`), sem rede. Quem o atualiza é `catalog.py`."""
+"""Reads the catalog cached on disk (`catalog.json`), with no network access. `catalog.py` updates it."""
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -10,33 +10,33 @@ from . import quote_age
 from .contracts import Catalog, CatalogItem, PriceSnapshot
 
 CATALOG_FILE = "catalog.json"
-# Data de quem não tem cotação nenhuma nesta liga. É uma data de verdade (e não nula) para o motor de antes desta
-# regra também abrir o arquivo; lá e aqui, a cotação com ela não vale.
+# Date for entries without any quote in this league. This is a real, non-null date so an engine from before this
+# rule can still open the file. Both engines treat a quote with this date as invalid.
 NO_QUOTE_DATE = "1970-01-01T00:00:00+00:00"
 _LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class _CachedQuote:
-    """A última cotação de um item no cache, vencida ou não. `at` None = sem data que se possa conferir."""
+    """Most recent cached quote for an item, expired or not. `at` None = no date to check."""
 
-    value: float | None  # None: o registro não tem preço utilizável
+    value: float | None  # None: entry has no usable price.
     exalted: float
     at: datetime | None
-    updated_at: str | None  # a data como está no arquivo
+    updated_at: str | None  # Date as it appears in the file.
 
 
 class LocalCatalog(Catalog):
-    """Catálogo em cache no disco, sem rede.
+    """On-disk catalog cache, without network access.
 
-    `get` e `items` dão o valor **congelado na abertura**, que é o que a leitura da imagem usa para desempatar:
-    cotação que já tinha mais de `stale_after_days` dias (a regra do app, 7) ou sem data legível vale zero em
-    Divine e Exalted para as somas antigas. `tie_price` preserva a ausência para o desempate.
-    O item e o ícone continuam disponíveis para reconhecimento. Se a cotação ainda vale **agora**
-    é outra pergunta: `price_at`, `last_quote` e, no motor, `FeedCatalog.quote`. A Divine vale 1 sempre. Registros
-    antigos usam a data do snapshot.
+    `get` and `items` return the value **frozen at opening**, which image recognition uses for tie-breaking.
+    A quote older than `stale_after_days` days at that point (7 by the app's rule) or without a readable date counts as zero in
+    Divine and Exalted for legacy sums. `tie_price` preserves the absence for tie-breaking.
+    The item and its icon remain available for recognition. To check if the quote remains valid **now**,
+    use `price_at`, `last_quote`, and, in the engine, `FeedCatalog.quote`. Divine is always worth 1. Older records
+    use the snapshot date.
 
-    Registro sem os campos de identidade fica de fora; o que só tem o preço ruim fica sem cotação."""
+    An entry missing identity fields is skipped. An entry with only a bad price remains without a quote."""
 
     def __init__(self, cache_dir: str | Path, stale_after_days: float | None = None) -> None:
         directory = Path(cache_dir)
@@ -71,26 +71,26 @@ class LocalCatalog(Catalog):
         return self._tie_prices.get(item_id)
 
     def snapshot(self) -> PriceSnapshot:
-        """Dados da cotação em cache; `exalted_per_divine` 0.0 = a taxa venceu ou é ilegível."""
+        """Cached quote data. `exalted_per_divine` 0.0 means the rate is expired or unreadable."""
         valid = quote_age.counts(self._at, self._moment(), self._max_age)
         return self._stored if valid else replace(self._stored, exalted_per_divine=0.0)
 
     def stored_snapshot(self) -> PriceSnapshot:
-        """Os mesmos dados como estão no disco, sem olhar a idade."""
+        """Same data as on disk, without checking its age."""
         return self._stored
 
     def price_at(self, item_id: str) -> str | None:
-        """Data da cotação em cache do item; None se ele não tem cotação que ainda vale (sem cotação)."""
+        """Cached date for the item's quote. None if it has no valid quote (unquoted)."""
         quote = self._quotes.get(item_id)
         return quote.updated_at if quote is not None and self._counts(quote) else None
 
     def last_quote(self, item_id: str) -> tuple[float | None, str | None]:
-        """(último valor, data) do item, vencido ou não. Data None: sem data que se possa conferir."""
+        """Item's (latest value, date), expired or not. Date None means no date to check."""
         quote = self._quotes.get(item_id)
         return (quote.value, quote.updated_at) if quote is not None else (None, None)
 
     def _moment(self) -> datetime | None:
-        """Agora; None se a data do próprio cache está à frente do relógio (aí nenhuma idade se confere)."""
+        """Current time. None if the cache date itself is ahead of the clock, so no age can be checked."""
         current = quote_age.now()
         return None if quote_age.ahead(self._at, current) else current
 
@@ -105,7 +105,7 @@ class LocalCatalog(Catalog):
 
 
 def _stored_snapshot(data: object) -> PriceSnapshot:
-    """`snapshot` do cache; campo ausente ou ilegível fica vazio (sem liga, sem data, sem taxa)."""
+    """Cache `snapshot`. A missing or unreadable field stays empty (no league, date, or rate)."""
     found = data if isinstance(data, dict) else {}
     league, fetched, source = (value if isinstance(value, str) else ""
                                for value in (found.get("league"), found.get("fetched_at"), found.get("source")))
@@ -113,7 +113,7 @@ def _stored_snapshot(data: object) -> PriceSnapshot:
 
 
 def _cached_identity(directory: Path, row: object) -> CatalogItem | None:
-    """O item de um registro, ainda sem preço; None se falta o que o identifica."""
+    """Item from an entry, still without its price. None if identifying information is missing."""
     if not isinstance(row, dict):
         return None
     item_id, name, category, icon = (row.get(key) for key in ("id", "name", "category", "icon_path"))

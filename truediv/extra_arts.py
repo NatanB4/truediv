@@ -1,10 +1,10 @@
-"""Artes extras do feed para o leitor monetário: tábuas, waystones, gemas e monetários.
+"""Extra feed art for the currency reader: tablets, waystones, gems, and currency items.
 
-O `/catalog.json` do feed traz, além dos únicos, entradas com outros prefixos
-(veja `extra_catalog.py` e a categoria PrecursorTablets do `price_feed.py`). O
-`UniqueCatalog` só guarda os únicos; esta subclasse reaproveita o cache, o
-download de ícones e a atualização em segundo plano dele, guardando os outros
-tipos numa pasta própria.
+The feed's `/catalog.json` contains uniques and entries with other prefixes
+(see `extra_catalog.py` and the PrecursorTablets category in `price_feed.py`).
+`UniqueCatalog` stores only uniques. This subclass reuses its cache, icon
+downloads, and background updates, keeping other types in a dedicated
+folder.
 """
 
 from dataclasses import replace
@@ -15,12 +15,12 @@ from .money_reader import Art
 from .unique_catalog import UniqueCatalog, UniqueItem, _extra_size, _from_poecdn, grid_size
 
 PREFIXES = {"tablet:": "Tablet", "waystone:": "Waystone", "monetary:": "Money", "gem:": "SupportGem"}
-NOT_MONEY = {"SupportGem"}  # gemas: nem moeda nem único; só evitam confundir o leitor
+NOT_MONEY = {"SupportGem"}  # Gems are neither currency nor uniques. They just prevent reader confusion.
 _CATALOG_MAX_BYTES = 16 * 1024 * 1024
 
 
 def parse_extras(payload: dict) -> dict[str, UniqueItem]:
-    """Entradas do catálogo com os prefixos de PREFIXES; quebradas são puladas."""
+    """Catalog entries with prefixes from PREFIXES. Skips malformed entries."""
     if payload.get("schema_version") != 1 or not isinstance(payload.get("items"), dict):
         raise ValueError("Catálogo do feed em formato desconhecido")
     out = {}
@@ -57,13 +57,13 @@ class ExtraArtCatalog(UniqueCatalog):
             known = self.items.get(key)
             if known and known.icon_url == item.icon_url:
                 item = replace(item, width=known.width, height=known.height)
-            self.items[key] = item  # cumulativo, como o catálogo de únicos
+            self.items[key] = item  # Cumulative, like the unique catalog.
         self.etag = etag
         self._save()
         return added
 
     def arts(self) -> list[Art]:
-        """Artes 1x1 com ícone já baixado, no formato do leitor monetário."""
+        """1x1 art with downloaded icons, in the currency reader's format."""
         out = []
         for item in list(self.items.values()):
             kind = next(k for p, k in PREFIXES.items() if item.id.startswith(p))

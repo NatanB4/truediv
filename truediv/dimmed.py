@@ -1,58 +1,58 @@
-"""Célula esmaecida pelo filtro de busca do inventário.
+"""Inventory cell dimmed by the search filter.
 
-Com texto na busca do inventário, o jogo escurece os itens que não batem: a célula inteira (arte, pilha e
-algarismo romano) fica com ~1/4 do brilho, sobre um fundo azul-marinho. O item continua no inventário e
-conta como loot. A correlação aguenta ganho e deslocamento, mas os cortes absolutos não: o romano exige
-branco >= 190, a pilha corta o cinza do canto, e a arte com 1/4 do contraste perde para artes escuras
-parecidas. `brighten` desfaz o ganho (tira o fundo e estica o canal mais claro até 255);
-quem lê a célula tenta de novo com ela quando a leitura normal falha ou não enxerga o romano.
+When the inventory search contains text, the game dims nonmatching items. The entire cell (art, stack
+count, and Roman numeral) drops to ~1/4 brightness on a navy-blue background. The item stays in the inventory
+and counts as loot. Correlation tolerates gain and offset, but absolute thresholds do not. Roman numerals require
+white >= 190, stack reading cuts out corner gray, and art at 1/4 contrast loses to similar dark art.
+`brighten` reverses the gain (subtracts the background and stretches the brightest channel to 255).
+The cell reader retries with this image when the normal reading fails or cannot see the Roman numeral.
 
-Origem dos limiares: 68 células monetárias rotuladas como esmaecidas.
-- p99 do canal mais claro no miolo da célula: esmaecidos 60–128 (dois níveis de esmaecimento entre
-  prints); monetários normais do mesmo lote 137–255 (5% abaixo de 186). DIM_MAX = 140 cobre os 68 com
-  folga de ~10% e fica abaixo de quase todo monetário normal. Célula escura normal (pedaço de item grande,
-  equipamento escuro) também passa no teste: por isso o caminho esmaecido é só uma segunda tentativa.
-- Desvio padrão do canal mais variado no miolo: esmaecidos >= 9,3 (MIN_STD = 8); células lisas escuras
-  dos prints nativos ficam em ~1,5. Média azul - vermelho: esmaecidos >= -6,6 (Vaal Orb, arte vermelha;
-  MIN_BLUE_MINUS_RED = -12); célula de fundo vermelho (requisito não cumprido) fica em -20 a -41. Os dois
-  cortes tiram dos prints nativos (sem esmaecimento) a maior parte das segundas leituras inúteis.
-- DIM_RECHECK_BELOW = 0,87: nas células esmaecidas rotuladas (amostras de medição), as leituras normais
-  erradas fora de família tinham nota 0,834 (Greater Essence of Enhancement lida como Abrasion) e 0,861
-  (Whetstone lida como Vaal Infuser); das 97 certas, 44 ficam abaixo de 0,87 e em todas a célula clara
-  concorda (a leitura fica). Acima disso, nenhuma segunda leitura: a do r2 em toda célula esmaecida trocava
-  a pilha boa da primeira leitura (Vaal Orb 20 lido como 2) e custava ~25 ms nos prints esmaecidos.
-- Triagem do leitor monetário (NCC 24x24) na célula com o brilho de volta, melhor monetário: esmaecidos
-  0,85 no p5 (0,77 e 0,59 os menores, dois Omens que o catálogo de moedas já lê sem esmaecimento); nas
-  células escuras que passam no teste dos 12 prints nativos, mediana 0,70. DIM_COARSE_MIN = 0,75
-  corta metade dos NCC finos nos nativos sem perder esmaecido lido. Baixado para 0,70 no r4: uma Exalted Orb
-  esmaecida na amostra de medição lote 03 (pilha 7) ficava em 0,721 na triagem e 0,806 no NCC fino.
-- Ajuste da célula esmaecida contra a mesma moeda sem esmaecimento (mesma resolução): ganho por canal
-  0,14–0,36 e fundo somado de ~20 no azul e ~3 no verde e no vermelho, quase sem mistura entre canais.
-- Segunda leitura do catálogo de moedas só com correlação >= unstacked_min_confidence (0,83): nos 68, as
-  leituras certas da célula clara ficaram em 0,80–0,95 (as duas abaixo de 0,83 o monetário lê), e um
-  ícone de fora do catálogo esmaecido (teste sintético) passava a 0,77 apoiado num "1" da arte esticada.
-  No r4 a segunda leitura também vale de 0,76 a 0,83 quando a célula clara lê pilha de 2 dígitos ou mais
-  (DIM_STACKED_MIN): Scroll of Wisdom de pilha 26 esmaecido na amostra de medição, 0,825.
+Threshold basis: 68 currency cells labeled as dimmed.
+- p99 of the brightest channel in the cell center: 60–128 for dimmed cells (two dimming levels across
+  screenshots), versus 137–255 for ordinary currency from the same batch (5% below 186). DIM_MAX = 140 covers all 68
+  with ~10% headroom and remains below almost all normal currency. A normal dark cell (part of a large item
+  or dark equipment) can also pass, so the dimmed path is only a second attempt.
+- Standard deviation of the most varied center channel: >= 9.3 for dimmed cells (MIN_STD = 8). Dark plain cells
+  from native screenshots are around 1.5. Mean blue minus red: >= -6.6 for dimmed cells (Vaal Orb, red art,
+  MIN_BLUE_MINUS_RED = -12). Red background (unmet requirements) ranges from -20 to -41. Both
+  cutoffs remove most unhelpful second reads on native screenshots (which are not dimmed).
+- DIM_RECHECK_BELOW = 0.87. In labeled dimmed cells (measurement samples), wrong out-of-family normal
+  readings scored 0.834 (Greater Essence of Enhancement read as Abrasion) and 0.861
+  (Whetstone read as Vaal Infuser). Of the 97 correct readings, 44 score below 0.87 and all agree with the brightened cell
+  (the reading stays). Above that there is no second read. R2's second read on every dimmed cell replaced
+  good stack counts from the first read (20 Vaal Orbs read as 2) and cost ~25 ms on dimmed screenshots.
+- Currency reader's screening step (NCC 24x24) on the brightened cell, best currency match: dimmed
+  cells scored 0.85 at p5 (the lowest, 0.77 and 0.59, were two Omens already read by the currency catalog without brightening).
+  For dark cells that passed in the 12 native screenshots, the median was 0.70. DIM_COARSE_MIN = 0.75
+  eliminates half of the fine NCC work in native captures without losing a dimmed reading. Lowered to 0.70 in r4 after a dimmed
+  Exalted Orb in measurement sample batch 03 (stack of 7) scored 0.721 in screening and 0.806 in fine NCC.
+- Fitting the dimmed cell against the same currency without dimming (same resolution): per-channel gain
+  0.14–0.36 and an added background of ~20 in blue and ~3 in green and red, with almost no channel mixing.
+- Second currency catalog reading requires correlation >= unstacked_min_confidence (0.83). In the 68 samples,
+  correct readings on the brightened cell scored 0.80–0.95 (the currency reader reads the two below 0.83), and
+  a dimmed icon outside the catalog (synthetic test) reached 0.77 on the strength of a "1" in the stretched art.
+  In r4, the second reading also qualifies from 0.76 to 0.83 when the brightened cell reads a stack with at least 2 digits
+  (DIM_STACKED_MIN): a dimmed stack of 26 Scrolls of Wisdom in the measurement sample scored 0.825.
 """
 import cv2
 import numpy as np
 
-DIM_MAX = 140  # p99 do canal mais claro no miolo: acima disso a célula não está esmaecida
-_BRIGHT_FRACTION = 0.01  # o p99 acima: mais de 1% dos pixels passa de DIM_MAX
-MIN_STD = 8.0  # desvio do canal mais variado no miolo: abaixo, célula lisa (sem arte)
-MIN_BLUE_MINUS_RED = -12.0  # média azul - vermelho: abaixo, fundo vermelho de requisito não cumprido
-DIM_RECHECK_BELOW = 0.87  # leitura do catálogo fora de família com nota abaixo disso ganha a segunda leitura
-DIM_COARSE_MIN = 0.70  # triagem do leitor monetário na célula clara: abaixo, sem NCC fino (custo)
-DIM_STACKED_MIN = 10  # pilha lida na célula clara que sustenta a segunda leitura abaixo da correlação sem pilha
-_MARGIN = 0.08  # borda da célula fora do teste (moldura da grade)
-_FLOOR_PCT = 2.0  # fundo: percentil baixo da própria célula
-_TOP_PCT = 99.5  # o que vira 255 depois de tirar o fundo
-_MAX_GAIN = 6.0  # célula quase vazia não vira ruído esticado
-# Item escuro e sem cor (amostra de medição: The Adorned e Ryslatha's Coil, a arte toda em cinza; saturação mediana 44 e 37 no
-# recorte clareado). Os esmaecidos pelo filtro de busca mantêm a cor (medida em unique_art._grey_scores).
+DIM_MAX = 140  # p99 of the brightest channel in the center. Above this, the cell is not dimmed.
+_BRIGHT_FRACTION = 0.01  # The p99 above: more than 1% of pixels exceed DIM_MAX.
+MIN_STD = 8.0  # Standard deviation of the most varied center channel. Below this, the cell is plain (no art).
+MIN_BLUE_MINUS_RED = -12.0  # Mean blue minus red. Below this, a red background indicates unmet requirements.
+DIM_RECHECK_BELOW = 0.87  # An out-of-family catalog match below this score gets a second reading.
+DIM_COARSE_MIN = 0.70  # Currency reader screening on the brightened cell. Below this, skip the fine NCC to save work.
+DIM_STACKED_MIN = 10  # Stack read from the brightened cell required for a second reading below the unstacked correlation threshold.
+_MARGIN = 0.08  # Cell edge (grid frame) excluded from the test.
+_FLOOR_PCT = 2.0  # Background: low percentile of the cell itself.
+_TOP_PCT = 99.5  # What maps to 255 after subtracting the background.
+_MAX_GAIN = 6.0  # An almost empty cell will not turn into amplified noise.
+# Dark, colorless item (measurement sample: The Adorned and Ryslatha's Coil, art entirely gray, median saturation 44 and 37 in the
+# brightened crop). Items dimmed by the search filter retain their color (measured in unique_art._grey_scores).
 GREY_SAT_MAX = 60.0
-_GREY_LIT, _GREY_MIN_PIXELS = 60, 200  # pixel claro (V do HSV) e o mínimo deles para medir
-_GREY_TOP_PCT = 33.0  # grey_art: fração mais clara da parte visível, tomada como a arte
+_GREY_LIT, _GREY_MIN_PIXELS = 60, 200  # Bright pixel (HSV V) and the minimum number needed to measure.
+_GREY_TOP_PCT = 33.0  # grey_art: brightest fraction of the visible part, used as the art.
 
 
 def _interior(cell: np.ndarray) -> np.ndarray:
@@ -62,20 +62,20 @@ def _interior(cell: np.ndarray) -> np.ndarray:
 
 
 def is_dimmed(cell: np.ndarray) -> bool:
-    """Item esmaecido: miolo escuro (quase nada acima de DIM_MAX), com arte (contraste) e sem o fundo
-    vermelho de requisito não cumprido. Barato (~10 µs): só nas células que a leitura normal não resolveu."""
+    """Dimmed item: dark center (almost nothing above DIM_MAX), art (contrast), and no red background
+    from unmet requirements. Cheap (~10 µs), used only on cells the normal reading did not resolve."""
     return _dark(cell, MIN_BLUE_MINUS_RED)
 
 
 def is_dark(cell: np.ndarray) -> bool:
-    """O mesmo teste sem o corte do fundo vermelho: miolo escuro e com arte. Para a peça com tooltip por cima
-    (unique_art._dimmed_scores), já sem a parte coberta: o fundo vermelho de requisito não cumprido não impede
-    que o jogo desenhe a arte escura e sem cor (amostra de medição: Atziri's Disdain, média azul - vermelho de -26)."""
+    """Same test without the red background cutoff: dark center with art. For a piece under a tooltip
+    (unique_art._dimmed_scores), with its covered part already excluded. A red background from unmet requirements does not
+    stop the game from drawing dark, colorless art (measurement sample: Atziri's Disdain, mean blue minus red of -26)."""
     return _dark(cell, -255.0)
 
 
 def _dark(cell: np.ndarray, min_blue_minus_red: float) -> bool:
-    inner = np.ascontiguousarray(_interior(cell)[::2, ::2])  # um pixel em quatro basta para as três medidas
+    inner = np.ascontiguousarray(_interior(cell)[::2, ::2])  # One pixel out of four is enough for all three measurements.
     if inner.size == 0:
         return False
     b, g, r = cv2.split(inner)
@@ -87,10 +87,10 @@ def _dark(cell: np.ndarray, min_blue_minus_red: float) -> bool:
 
 
 def grey_art(cell: np.ndarray, keep: np.ndarray) -> bool:
-    """A arte é cinza na célula como veio, medida só em `keep` (a parte fora do tooltip): mediana da saturação
-    dos pixels mais claros (o terço de cima do brilho, que é a arte e não o fundo) abaixo de GREY_SAT_MAX. Serve
-    para qualquer cor de fundo: clarear tinge a arte quando o fundo é o vermelho de requisito não cumprido
-    (Atziri's Disdain na amostra de medição: ciano, saturação 63 depois de clareada; 20 na célula como veio)."""
+    """Art is gray in the original cell, measured only in `keep` (outside the tooltip). The median saturation of the
+    brightest pixels (top third by brightness, representing the art rather than the background) is below GREY_SAT_MAX. Works
+    for any background color. Brightening tints the art with a red background from unmet requirements
+    (Atziri's Disdain in the measurement sample: cyan, saturation 63 after brightening versus 20 in the original cell)."""
     hsv = cv2.cvtColor(cell, cv2.COLOR_BGR2HSV)
     value, saturation = hsv[:, :, 2][keep], hsv[:, :, 1][keep]
     if value.size < 3 * _GREY_MIN_PIXELS:
@@ -100,20 +100,20 @@ def grey_art(cell: np.ndarray, keep: np.ndarray) -> bool:
 
 
 def is_grey(bright: np.ndarray) -> bool:
-    """Item que o jogo desenha escuro e sem cor (a arte em cinza sobre o fundo azul-marinho), medido no recorte
-    já clareado (`brighten`): mediana da saturação dos pixels claros abaixo de GREY_SAT_MAX."""
+    """The game draws the item dark and colorless (gray art above a navy-blue background). In the brightened crop
+    (`brighten`), the median saturation of bright pixels is below GREY_SAT_MAX."""
     hsv = cv2.cvtColor(bright, cv2.COLOR_BGR2HSV)
     lit = hsv[:, :, 2] > _GREY_LIT
     return int(lit.sum()) >= _GREY_MIN_PIXELS and float(np.median(hsv[:, :, 1][lit])) < GREY_SAT_MAX
 
 
 def brighten(image: np.ndarray, ref: np.ndarray | None = None, *, neutral: bool = False) -> np.ndarray:
-    """`image` sem o esmaecimento, com o fundo e o ganho medidos em `ref` (a própria célula, por padrão;
-    a região com folga do leitor monetário passa a célula dela como `ref`).
+    """`image` with dimming removed, using the background and gain measured in `ref` (the cell itself by default.
+    The currency reader passes the cell as `ref` for a crop with extra space).
 
-    Padrão (casamento e pilha): fundo por canal, que tira o azul somado pelo esmaecimento e devolve as
-    cores da arte. `neutral=True` (algarismo romano): um fundo só para os três canais; o branco esmaecido
-    continua neutro (com o fundo por canal ele vira amarelo e o corte de branco do romano perde traços)."""
+    Default (matching and stack reading): per-channel background subtraction removes the blue added by dimming and restores
+    art colors. `neutral=True` (Roman numerals): a single background for all three channels. Dimmed white
+    stays neutral (with per-channel subtraction it turns yellow, and the Roman numeral white cutoff loses strokes)."""
     ref = image if ref is None else ref
     pixels = ref.reshape(-1, 3).astype(np.float32)
     if neutral:
@@ -126,13 +126,13 @@ def brighten(image: np.ndarray, ref: np.ndarray | None = None, *, neutral: bool 
 
 
 def prefer_dimmed(first, second, families: dict, member_of):
-    """(item, nota) entre a leitura normal (`first`) e a da célula com o brilho de volta (`second`).
-    Sem leitura normal, vale a segunda. Se as duas leram itens de fora da mesma família, vale a de nota
-    maior: nas 121 células esmaecidas rotuladas nas amostras de medição em que as duas leram, a normal
-    nunca acertou numa discordância dessas, e a clara acertou com nota maior em 2 (Whetstone x Vaal
-    Infuser, Greater Essence of Enhancement x Abrasion). Item de família de artes iguais (Greater/Perfect:
-    {tier: item}; "(Level N)": {nível: item}) sai pelo romano lido na célula clara (`member_of(família)`,
-    que devolve o membro ou None)."""
+    """(item, score) chosen between the normal reading (`first`) and the brightened cell reading (`second`).
+    Without a normal reading, use the second. If the readings disagree across families, use the higher
+    score. Across the 121 labeled dimmed cells in the measurement samples where both returned a result, the normal
+    one was never right in such a disagreement, and the brightened one was right with a higher score in 2 cases (Whetstone vs. Vaal
+    Infuser, Greater Essence of Enhancement vs. Abrasion). Items from a family with identical art (Greater/Perfect:
+    {tier: item}, "(Level N)": {level: item}) are decided by the Roman numeral read in the brightened cell (`member_of(family)`,
+    which returns the member or None)."""
     item, score = first
     other, other_score = second
     if item is None:
@@ -142,17 +142,17 @@ def prefer_dimmed(first, second, families: dict, member_of):
             return first
         item, score = other, other_score
     family = families.get(item.id) if item is not None else None
-    if family:  # tier fora da família do catálogo (ex.: Greater Orb of Transmutation): fica para o monetário
+    if family:  # Tier outside the catalog family (e.g. Greater Orb of Transmutation) stays with the currency reader.
         item = member_of(family)
     return (item, score) if item is not None else (None, 0.0)
 
 
 def numeral(cell: np.ndarray, read, read_dim=None) -> int | None:
-    """Algarismo romano da célula esmaecida: o maior entre a versão de branco neutro e a de cores devolvidas
-    (`read`: leitor de célula clara) e, com `read_dim`, a própria célula escura com limite relativo. Nos
-    monetários esmaecidos de família nas amostras de medição, cada versão perde traços em alguns prints (níveis
-    de esmaecimento diferentes) e nenhuma leu traço a mais; a escura pega o III de traço fino que as duas
-    clareadas perdem (na amostra de medição web: Perfect Orb of Transmutation lido como Greater)."""
+    """Roman numeral in the dimmed cell: the maximum across the neutral-white version and the version with color restored
+    (`read`: bright-cell reader), plus the original dark cell with a relative threshold when `read_dim` is supplied. For
+    dimmed currency families in the measurement samples, each version misses strokes in some screenshots (different dimming
+    levels) and none added strokes. The dark version catches thin-stroked III that both
+    brightened versions miss (web measurement sample: Perfect Orb of Transmutation read as Greater)."""
     levels = [read(brighten(cell, neutral=True)), read(brighten(cell))]
     if read_dim is not None:
         levels.append(read_dim(cell))
@@ -160,16 +160,16 @@ def numeral(cell: np.ndarray, read, read_dim=None) -> int | None:
 
 
 def dimmed_stack(cell: np.ndarray, read) -> int | None:
-    """Pilha do item esmaecido: a leitura de maior nota entre a célula como veio, a versão com as cores
-    devolvidas e a de branco neutro (`read(img, max_digits) -> (quantidade, lida, nota)`).
+    """Dimmed item stack: highest-scoring reading from the original cell, the color-restored version,
+    and the neutral-white version (`read(img, max_digits) -> (quantity, read, score)`).
 
-    Cada versão erra de um jeito: na célula escura, o corte baixo engorda a haste de um "1" com a arte
-    (Armourer's Scrap "1" lido 4) ou junta o 0 com ela ("20" lido 29); na versão com cores, o fundo por canal
-    amarela o número e o 0 some ("20" lido 2); a versão neutra pega traço da arte esticada como dígito a mais
-    ("30" lido 311), e por isso lê no máximo 2 dígitos. A leitura certa tem a maior nota: nas 182 células
-    esmaecidas rotuladas (amostras de medição), a regra acerta 178, uma a mais que a anterior (leitura
-    normal primeiro, as clareadas só para confirmar) e sem errar nenhuma que ela acertava.
-    Retorna None se só encontrou leituras fracas, ou 1 se não encontrou contador."""
+    Each version fails differently. In the dark cell, the low cutoff thickens the stem of a "1" with the art
+    (Armourer's Scrap "1" read as 4) or merges a 0 with it ("20" read as 29). In the color version, per-channel background subtraction
+    yellows the number and removes the 0 ("20" read as 2). The neutral version can read a stroke from stretched art as an extra digit
+    ("30" read as 311), so it reads at most 2 digits. The right reading has the highest score. Of the 182 labeled
+    dimmed cells (measurement samples), this rule gets 178 right, one more than the previous rule (normal reading
+    first, brightened ones only for confirmation), without missing any that the previous rule got right.
+    Returns None if it found only weak readings, or 1 if it found no counter."""
     readings = [read(cell, None), read(brighten(cell), None), read(brighten(cell, neutral=True), 2)]
     found = [(score, quantity) for quantity, ok, score in readings if ok]
     if not found:
@@ -177,8 +177,8 @@ def dimmed_stack(cell: np.ndarray, read) -> int | None:
     quantity = max(found, key=lambda r: r[0])[1]
     original, readable, score = readings[0]
     if quantity == 1 and original > 1 and not readable and score > 0:
-        # Clarear pode preservar só uma haste do contador; peça concordância quando
-        # a célula original encontrou outro número com pouca confiança.
+        # Brightening can preserve just one stroke of the counter. Require agreement when
+        # the original cell returned another number with low confidence.
         if sum(q == 1 for _, q in found) == 1:
             return None
     return quantity

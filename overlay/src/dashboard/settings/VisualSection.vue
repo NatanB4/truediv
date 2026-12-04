@@ -51,7 +51,7 @@ const MODE_CARDS = [
   },
 ];
 
-// As prévias se movem como o overlay: a chave do app ou a opção do Windows.
+// Previews move like the overlay: app toggle or Windows setting.
 const reducedMotion = useReducedMotion(settings);
 const motion = computed(() => (reducedMotion.value ? 'reduced' : 'full'));
 const animKey = ref(0);

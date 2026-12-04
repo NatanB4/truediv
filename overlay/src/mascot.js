@@ -1,42 +1,42 @@
-// Lógica das falas do Breu (mascote), sem acesso à interface ou ao DOM
-// (testes em tools/mascot_test.mjs).
+// Logic for Breu's (the mascot's) speech, without access to the UI or DOM
+// (tests in tools/mascot_test.mjs).
 //
-// Recebe o mesmo estado do motor que o overlay já mostra (mensagem `state`) e, no fim
-// de cada mapa, o resultado da revelação. Decide a fala de agora; a memória é um
-// objeto simples que o chamador guarda e devolve na próxima chamada.
+// Receives the same engine state the overlay already shows (`state` message) and, at the end
+// of each map, the reveal result. Determines the current line; memory is a
+// plain object the caller keeps and passes back on the next call.
 import { t } from './i18n/index.js';
 import { TIP_LINE_KEYS, TIP_POSES } from './mascot-texts.js';
 import { inventoryAlmostFull } from './capture.js';
 
 export const MASCOT_POSES = ['idle', 'tip', 'alert', 'sleep', 'happy'];
-// Prioridade: inventário não lido > base velha > jackpot > prejuízo > demais.
+// Priority: unread inventory > old baseline > jackpot > loss > others.
 export const TIP_KINDS = ['inventory-unread', 'stale-baseline', 'jackpot', 'inventory-full', 'loss', 'new-session', 'multi-entry', 'loot-base'];
 export const ALERT_KINDS = new Set(['inventory-unread', 'stale-baseline', 'inventory-full']);
-// Avisos que o overlay também mostra em texto (indicador da captura, faixa de base velha): quando
-// o intervalo entre falas barra o balão, eles ainda aparecem como pose, e o texto explica.
+// Warnings the overlay also shows as text (capture indicator, old-baseline banner): when
+// the interval between lines suppresses the bubble, they still appear as a pose, and the text explains.
 const TEXT_BACKED = new Set(['inventory-unread', 'stale-baseline']);
-// No mínimo o overlay é para o mapa: só avisos e sessão nova (a revelação já comemora o jackpot).
+// In minimal mode the overlay is for mapping: warnings and new session only (the reveal already celebrates jackpots).
 const MINIMAL_KINDS = new Set([...ALERT_KINDS, 'new-session']);
 
-// Números do anti-spam (configuráveis por `options.config`).
+// Anti-spam numbers (configurable via `options.config`).
 export const DEFAULT_CONFIG = {
-  minGapMs: 600_000, // no máximo 1 fala não pedida a cada 10 min; o jackpot (1 por mapa) é a exceção
-  afterSpeechMs: 60_000, // respiro depois de qualquer balão (o do jackpot também): dica não emenda em fala
-  tipTtlMs: 5_000, // o balão some sozinho; fala comprida ganha tempo de leitura (abaixo)
-  tipCharMs: 50, // + 50 ms por caractere acima de 30 (60 caracteres: 6,5 s)
+  minGapMs: 600_000, // no more than 1 unsolicited line every 10 min; jackpot (1 per map) is the exception
+  afterSpeechMs: 60_000, // breathing room after any bubble (including jackpot): a tip cannot follow a line immediately
+  tipTtlMs: 5_000, // a bubble disappears on its own; long lines get more reading time (below)
+  tipCharMs: 50, // + 50 ms per character over 30 (60 characters: 6.5 s)
   tipMaxMs: 8_000,
-  holdGraceMs: 1_500, // depois que o mouse sai de cima do balão, a fala ainda fica esse tempo
-  holdMaxMs: 20_000, // o mouse segura o balão por no máximo 20 s, e nunca no mapa
-  sleepSeconds: 300, // sem novidade, dorme
-  happyMs: 4_000, // `happy` volta para `idle`
-  ignoreLimit: 2, // aviso ignorado 2 vezes seguidas: calado até o fim da sessão
-  lossEvery: 3, // prejuízo: no máximo 1 fala a cada 3 mapas no prejuízo
-  freeCellsLimit: 6, // inventário quase cheio: até 6 células livres (configurável)
-  // Teto por sessão das falas que se repetem: depois disso o gatilho fica calado até a próxima sessão.
+  holdGraceMs: 1_500, // after the mouse leaves the bubble, the line remains for this long
+  holdMaxMs: 20_000, // hovering holds the bubble for at most 20 s, and never in a map
+  sleepSeconds: 300, // with nothing new, sleep
+  happyMs: 4_000, // `happy` returns to `idle`
+  ignoreLimit: 2, // warning ignored twice in a row: mute until the session ends
+  lossEvery: 3, // loss: at most 1 line per 3 maps ending at a loss
+  freeCellsLimit: 6, // nearly full inventory: at most 6 free cells (configurable)
+  // Per-session cap on recurring lines: after this, the trigger stays silent until the next session.
   sessionCap: { 'multi-entry': 2, 'inventory-full': 3, loss: 3 },
 };
 
-// Tempo do balão: o mínimo e mais um pouco por caractere, para dar tempo de ler a fala comprida.
+// Bubble duration: minimum plus a little per character to allow time to read long lines.
 export function tipDuration(text, config = DEFAULT_CONFIG) {
   return Math.min(config.tipMaxMs, config.tipTtlMs + Math.max(0, String(text || '').length - 30) * config.tipCharMs);
 }
@@ -45,8 +45,8 @@ export function emptyMemory() {
   return {
     seen: {},
     posed: {},
-    lastAt: null, // última fala que conta no intervalo de 10 min
-    lastSpokeAt: null, // último balão de qualquer tipo (respiro)
+    lastAt: null, // most recent line that counts toward the 10 min interval
+    lastSpokeAt: null, // most recent bubble of any type (breathing room)
     lastLine: {},
     ignored: {},
     count: {},
@@ -68,7 +68,7 @@ function copy(memory) {
   };
 }
 
-// Gatilhos presentes agora, cada um com uma chave estável (a mesma chave fala uma vez só).
+// Triggers present now, each with a stable key (the same key speaks only once).
 export function candidates(
   state,
   { lootTipDismissed = false, mapResult = null, lossSeq = 0, lossEvery = DEFAULT_CONFIG.lossEvery, freeCellsLimit = DEFAULT_CONFIG.freeCellsLimit } = {},
@@ -80,19 +80,19 @@ export function candidates(
     const runKey = run.started_at ?? run.number;
     if (run.incomplete) list.push({ kind: 'inventory-unread', key: `inventory-unread:${runKey}` });
     if (run.stale_entries?.length) list.push({ kind: 'stale-baseline', key: `stale-baseline:${runKey}` });
-    // Só na segunda entrada; da terceira em diante, silêncio.
+    // Only on the second entry; silent from the third onward.
     if (run.entries === 2) list.push({ kind: 'multi-entry', key: `multi-entry:${runKey}` });
   }
   if (mapResult?.outcome === 'jackpot') list.push({ kind: 'jackpot', key: `jackpot:${mapResult.key}` });
-  // Inventário quase cheio: no Hideout, antes do mapa, pela última leitura (uma vez por leitura).
+  // Nearly full inventory: in Hideout, before a map, based on the latest read (once per read).
   if (inventoryAlmostFull(state, freeCellsLimit)) {
     list.push({ kind: 'inventory-full', key: `inventory-full:${state.free_cells_at}` });
   }
   if (mapResult?.outcome === 'loss' && (lossSeq - 1) % lossEvery === 0) list.push({ kind: 'loss', key: `loss:${mapResult.key}` });
   const session = state.session_info;
   if (session?.id != null && !state.runs?.length) list.push({ kind: 'new-session', key: `session:${session.id}` });
-  // Base do loot: na primeira leitura do inventário da sessão (`baseline_read_at` do motor).
-  // Motor sem o campo: a regra antiga (antes do primeiro mapa, no Hideout, dica não dispensada).
+  // Loot baseline: at the first inventory read of the session (engine `baseline_read_at`).
+  // Engine without the field: use the old rule (before the first map, in Hideout, tip not dismissed).
   if ('baseline_read_at' in state) {
     const ready = !('capture' in state) || (state.location === 'hideout' && state.capture?.phase === 'base');
     if (ready && state.baseline_read_at && !state.runs?.length) list.push({ kind: 'loot-base', key: `loot-base:${session?.id}` });
@@ -102,7 +102,7 @@ export function candidates(
   return list.sort((a, b) => TIP_KINDS.indexOf(a.kind) - TIP_KINDS.indexOf(b.kind));
 }
 
-// Sorteia uma variação sem repetir a última usada naquele gatilho.
+// Draw a variant without repeating the last one used for that trigger.
 function pickLineKey(kind, last, random) {
   const lines = TIP_LINE_KEYS[kind];
   const pool = lines.length > 1 ? lines.filter((line) => line !== last) : lines;
@@ -110,16 +110,16 @@ function pickLineKey(kind, last, random) {
 }
 
 /**
- * Decide a fala de agora.
- * @param state   mensagem `state` do motor (com `alive`).
- * @param memory  memória devolvida pela chamada anterior (ou emptyMemory()).
- * @param options now (ms), config (parcial de DEFAULT_CONFIG), enabled (mascote ligado),
+ * Determine the current line.
+ * @param state   engine `state` message (with `alive`).
+ * @param memory  memory returned by the previous call (or emptyMemory()).
+ * @param options now (ms), config (partial DEFAULT_CONFIG), enabled (mascot on),
  *                muted ({ kind: true }), mode ('extended' | 'compact' | 'minimal'),
- *                busy (revelação do loot na tela: adia), lootTipDismissed,
- *                mapResult ({ key, outcome: 'jackpot' | 'loss' | 'normal' }, no fim do mapa)
- *                e random (() => [0, 1)).
+ *                busy (loot reveal on screen: defer), lootTipDismissed,
+ *                mapResult ({ key, outcome: 'jackpot' | 'loss' | 'normal' }, at map end),
+ *                and random (() => [0, 1)).
  * @returns { tip, memory }. tip = { kind, key, level, pose, text, silent, shownAt, expiresAt }
- *          ou null. `silent`: aviso calado pelo usuário; só a pose `alert`, sem balão.
+ *          or null. `silent`: warning muted by the user; just the `alert` pose, no bubble.
  */
 export function nextTip(state, memory = emptyMemory(), options = {}) {
   const { now = Date.now(), enabled = true, muted = {}, mode = 'extended', busy = false, lootTipDismissed = false, random = Math.random } = options;
@@ -127,12 +127,12 @@ export function nextTip(state, memory = emptyMemory(), options = {}) {
   const config = { ...DEFAULT_CONFIG, ...options.config };
   const next = copy(memory);
 
-  // Sessão trocada: os avisos calados voltam a falar e a contagem de prejuízo zera.
+  // Session changed: muted warnings can speak again and the loss count resets.
   const sessionId = state?.session_info?.id ?? null;
   if (sessionId !== next.sessionId) {
     if (next.sessionId !== null) {
       Object.assign(next, { ignored: {}, count: {}, lossSeq: 0 });
-      // Resultado do mapa da sessão anterior não fala na sessão nova.
+      // A map result from the previous session does not speak in the new session.
       if (mapResult) next.resultKey = mapResult.key;
       mapResult = null;
     }
@@ -150,18 +150,18 @@ export function nextTip(state, memory = emptyMemory(), options = {}) {
     freeCellsLimit: config.freeCellsLimit,
   }).filter((item) => !next.seen[item.key]);
 
-  // Primeiro estado: a sessão que já estava aberta não é "sessão nova".
+  // First state: the session that was already open is not a "new session".
   if (!next.primed && state?.alive) {
     next.primed = true;
     for (const item of found) if (item.kind === 'new-session') next.seen[item.key] = true;
   }
-  // Com a revelação na tela só o jackpot fala (fora do mínimo, onde os dois disputariam espaço);
-  // o resto espera ela sair.
+  // With the reveal on screen, only the jackpot speaks (except in minimal mode, where the two would compete for space);
+  // the rest wait until it disappears.
   const fresh = found.filter((item) => !next.seen[item.key] && (!busy || (item.kind === 'jackpot' && mode !== 'minimal')));
   if (!fresh.length) return { tip: null, memory: next };
 
-  // No mapa, nenhum balão: a fala fica guardada e sai na volta ao Hideout, se ainda valer.
-  // Um aviso pode aparecer só como pose (sem texto), uma vez por gatilho.
+  // No bubbles in the map: keep the line and show it on return to Hideout if it still applies.
+  // A warning can appear as only a pose (no text), once per trigger.
   if (state.location === 'map') {
     const alert = enabled && fresh.find((item) => ALERT_KINDS.has(item.kind) && !muted[item.kind] && !next.posed[item.key]);
     if (!alert) return { tip: null, memory: next };
@@ -172,28 +172,28 @@ export function nextTip(state, memory = emptyMemory(), options = {}) {
     };
   }
 
-  // Uma fala por vez, sem fila: o que não sai agora é descartado.
+  // One line at a time, no queue: discard anything that cannot play now.
   for (const item of fresh) next.seen[item.key] = true;
   if (!enabled) return { tip: null, memory: next };
   const gapOpen = next.lastAt == null || now - next.lastAt >= config.minGapMs;
-  // Respiro: logo depois de um balão (o do jackpot não conta no intervalo, mas ocupa a tela), só
-  // aviso fala. Dica nessa hora é descartada, como as que o intervalo barra.
+  // Breathing room: immediately after a bubble (jackpot does not count toward the interval, but takes up screen space), only
+  // warnings speak. Discard tips at that time, just as when the interval blocks them.
   const breathing = next.lastSpokeAt != null && now - next.lastSpokeAt < config.afterSpeechMs;
-  // Fala calada (só a pose): aviso ignorado 2 vezes seguidas, base velha fora do mínimo (a faixa
-  // em texto já avisa) ou aviso com texto no overlay barrado pelo intervalo (uma dica recente não
-  // cala um aviso: ele vira pose). Não abre balão, então não respeita nem ocupa o intervalo.
+  // Silent line (pose only): a warning ignored twice in a row, an old baseline outside minimal mode (the text
+  // banner already warns), or a warning with overlay text blocked by the interval (a recent tip does not
+  // silence a warning: it becomes a pose). No bubble opens, so it neither observes nor fills the interval.
   const isSilent = (item) =>
     (ALERT_KINDS.has(item.kind) && (next.ignored[item.kind] || 0) >= config.ignoreLimit) ||
     (item.kind === 'stale-baseline' && mode !== 'minimal') ||
     (TEXT_BACKED.has(item.kind) && !gapOpen);
-  // Teto por sessão: o gatilho que já falou o bastante fica de fora.
+  // Per-session cap: exclude any trigger that has already spoken enough.
   const capped = (item) => (next.count[item.kind] || 0) >= (config.sessionCap?.[item.kind] ?? Infinity);
   const pick = fresh.find(
     (item) =>
       !muted[item.kind] &&
       !capped(item) &&
       (mode !== 'minimal' || MINIMAL_KINDS.has(item.kind)) &&
-      // Só o jackpot fura o intervalo (e é um por mapa, pela chave).
+      // Only the jackpot bypasses the interval (and only once per map, by key).
       (isSilent(item) || item.kind === 'jackpot' || (gapOpen && !(breathing && !ALERT_KINDS.has(item.kind)))),
   );
   if (!pick) return { tip: null, memory: next };
@@ -206,31 +206,31 @@ export function nextTip(state, memory = emptyMemory(), options = {}) {
   next.lastLine[pick.kind] = lineKey;
   next.count[pick.kind] = (next.count[pick.kind] || 0) + 1;
   base.expiresAt = now + tipDuration(text, config);
-  // O jackpot é exceção: não conta no intervalo das falas não pedidas.
+  // Jackpot is the exception: it does not count toward the interval for unsolicited lines.
   if (pick.kind !== 'jackpot') next.lastAt = now;
   next.lastSpokeAt = now;
   return { tip: { ...base, text, silent: false }, memory: next };
 }
 
-// O balão sumiu sozinho (ninguém clicou): conta como aviso ignorado.
+// If the bubble disappeared by itself (no one clicked), count the warning as ignored.
 export function markIgnored(memory, kind) {
   if (!ALERT_KINDS.has(kind)) return memory;
   return { ...memory, ignored: { ...memory.ignored, [kind]: (memory.ignored[kind] || 0) + 1 } };
 }
 
-// O usuário fechou o balão: leu, então a sequência de "ignorado" zera.
+// The user closed the bubble: they read it, so reset the "ignored" streak.
 export function markRead(memory, kind) {
   return { ...memory, ignored: { ...memory.ignored, [kind]: 0 } };
 }
 
-// A fala aberta continua valendo? Some quando expira ou quando o aviso sai do estado.
+// Does the open line still apply? Hide it when it expires or when the warning leaves state.
 export function tipStillValid(tip, state, now = Date.now()) {
   if (!tip || now >= tip.expiresAt) return false;
   if (!['inventory-unread', 'stale-baseline', 'multi-entry', 'loot-base'].includes(tip.kind)) return true;
   return candidates(state).some((item) => item.key === tip.key);
 }
 
-// Pose: a da fala aberta > feliz (jackpot) > dormindo (ocioso ou motor parado) > parado.
+// Pose: open line's pose > happy (jackpot) > sleeping (idle or engine stopped) > still.
 export function mascotPose({ tip = null, alive = true, idleSeconds = 0, happy = false, sleepSeconds = DEFAULT_CONFIG.sleepSeconds } = {}) {
   if (tip) return tip.pose;
   if (happy) return 'happy';

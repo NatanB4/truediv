@@ -1,4 +1,4 @@
-"""O banco trava exatamente na leitura do primeiro estado: sem saber o que ele tem dos mapas, nenhum sai como firme."""
+"""Database locks exactly when the first state is read. With its map data unknown, none come out firm."""
 
 from datetime import timedelta
 
@@ -16,8 +16,8 @@ REAL = [(MISSING, "unknown"), (DISMISSED, "approx"), (UNREAD, "unknown"), (FIRM,
 
 
 def write_maps(folder, *seeds):
-    """Uma sessão gravada, com mapas fechados e lidos: um firme, um com células não lidas, um com aviso dispensado e
-    um com entrada sem leitura."""
+    """A saved session with closed, read maps: one firm, one with unread cells, one with a dismissed warning, and one
+    with an unread entry."""
     engine = open_engine(folder)
     for seed in seeds:
         at = T0 + timedelta(minutes=10 * seed)
@@ -33,7 +33,7 @@ def write_maps(folder, *seeds):
 
 
 def open_locked(folder, monkeypatch, locked=True):
-    """O motor aberto com a trava de outro programa no primeiro estado (`locked`) ou logo depois dele."""
+    """Engine open with another program's lock on the first state (`locked`) or immediately after it."""
     held, real = [], Engine.keep_first_state
 
     def keep(engine):
@@ -66,16 +66,16 @@ def test_no_map_is_firm_while_the_database_never_answered(tmp_path, monkeypatch)
     assert state["current"]["confidence"]["level"] == "unknown" and state["confidence"]["level"] == "unknown"
     assert state["confidence"]["maps"] == {"firm": 0, "approx": 3, "unknown": 1}
     reasons = [run["confidence"]["reasons"] for run in state["runs"]]
-    assert reasons == [[{"code": "no_base", "count": 1}], [], [], []]  # o que a memória sabe fica; nada inventado
+    assert reasons == [[{"code": "no_base", "count": 1}], [], [], []]  # keep what memory knows; invent nothing
     lock.release()
     engine._db_quiet_until = 0.0
     levels, state = shown(engine)
-    assert not state["db_busy"] and levels == REAL  # liberou: vale o que o banco tem
+    assert not state["db_busy"] and levels == REAL  # lock released: use what the database has
     engine.store.close()
 
 
 def test_session_of_firm_maps_is_not_firm_either(tmp_path, monkeypatch):
-    """Sem confiança nenhuma o total da sessão aparecia sem marca, como exato."""
+    """With no confidence at all, the session total appeared unmarked, as if exact."""
     write_maps(tmp_path, FIRM)
     engine, lock = open_locked(tmp_path, monkeypatch)
     levels, state = shown(engine)
@@ -102,7 +102,7 @@ def test_map_in_progress_is_not_in_the_confidence_of_the_session(tmp_path, monke
 
 @pytest.mark.parametrize("lock_at", ["after_first_state", "after_publish"])
 def test_normal_lock_keeps_the_marks_of_the_last_state(tmp_path, monkeypatch, lock_at):
-    """A trava depois do primeiro estado é a de todo dia: as marcas são as do banco, a firme também."""
+    """A lock after the first state is the usual lock. Use the badges from the database, including the firm one."""
     write_maps(tmp_path, FIRM, UNREAD, DISMISSED, MISSING)
     engine, lock = open_locked(tmp_path, monkeypatch, locked=False)
     if lock_at == "after_publish":

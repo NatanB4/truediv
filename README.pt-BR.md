@@ -1,6 +1,6 @@
-# TrueDiv
+[English](README.md) | Português | [日本語](README.ja.md)
 
-[English](README.md) | Português
+# TrueDiv
 
 Tracker gratuito e local de **loot e lucro por mapa** para **Path of Exile 2**, no Windows. Ele lê o inventário pela
 tela antes e depois do mapa e mostra o que entrou, quanto vale e quanto sobrou depois do custo de entrada.
@@ -13,8 +13,8 @@ tela antes e depois do mapa e mostra o que entrou, quanto vale e quanto sobrou d
 
 ## O que ele faz
 
-- **Loot por mapa:** compara a grade do inventário antes de entrar com a da volta ao Hideout.
-- **Lucro:** valor do loot menos o custo de entrada da estratégia que você cadastrou, com tablet dividido pelos usos.
+- **Loot por mapa:** compara a grade do inventário antes de entrar com a da volta ao Refúgio.
+- **Lucro:** valor do loot menos o custo de entrada da estratégia que você cadastrou, com o custo das tábuas dividido pelos usos.
 - **Mapas, tempo e mortes** pelo `Client.txt`. Voltar à mesma instância é reentrada: o custo não é cobrado de novo.
 - **Div/h** no mapa e na sessão, e estatísticas por sessão, mapa e liga.
 - **Overlay** sobre o jogo e **dashboard** com histórico, drops, custos e configurações.
@@ -35,14 +35,14 @@ O que ele lê no seu PC:
 | Fonte | Para quê |
 |---|---|
 | `Client.txt`, só leitura | entrada e saída de mapa, tempo e morte. O arquivo também contém o chat; o TrueDiv só aproveita as linhas de área, carregamento e morte |
-| Tela, só a área da grade do inventário | os itens. No Hideout, com o jogo em foco, essa área é conferida cerca de 10 vezes por segundo, para notar quando você abre o inventário |
+| Tela, só a área da grade do inventário | os itens. No Refúgio, com o jogo em foco, essa área é conferida cerca de 10 vezes por segundo, para notar quando você abre o inventário |
 | Registro do Windows e pastas comuns, só leitura | achar o `Client.txt`. Você também pode escolher o arquivo à mão |
 
 ### A exceção: tecla do inventário
 
 **Vem desligada.** Sem ela, o TrueDiv só lê o inventário quando **você** o abre.
 
-Se você confirmar a tecla nas Configurações, o TrueDiv passa a **enviá-la sozinho** na volta do mapa ao Hideout: uma
+Se você confirmar a tecla nas Configurações, o TrueDiv passa a **enviá-la sozinho** na volta do mapa ao Refúgio: uma
 vez para abrir o inventário e outra para fechar o que ele abriu. Só com o jogo em foco e sem essa tecla nem um
 modificador pressionado. Se o inventário já estiver aberto, nada é enviado. Só aceita letra, número ou F1 a F12.
 
@@ -51,7 +51,7 @@ modificador pressionado. Se o inventário já estiver aberto, nada é enviado. S
 - **Tecla automática:** as regras da GGG não permitem tecla enviada automaticamente, e usar pode levar ao encerramento
   da sua conta. O app mostra esse aviso antes de ligar.
 - **Leitura de tela e de log:** também há regras da GGG sobre isso. O TrueDiv confere a área do inventário
-  repetidamente no Hideout, sem uma tecla sua a cada vez. Não afirmamos que isso seja permitido.
+  repetidamente no Refúgio, sem uma tecla sua a cada vez. Não afirmamos que isso seja permitido.
 - **O risco perante as regras da GGG é de quem usa.**
 
 ## Privacidade e rede
@@ -112,8 +112,8 @@ Baixe o instalador na [última release](https://github.com/NatanB4/truediv/relea
 2. Ele procura o `Client.txt`. Se não achar, a dashboard mostra como escolher o arquivo.
 3. **Confirme a sua liga.** Cada liga é uma economia; sem confirmar, o lucro não sai como firme.
 4. Se quiser descontar o custo de entrada, cadastre a estratégia.
-5. No Hideout, abra o inventário com **o mouse fora dos itens** e **a busca vazia**. Essa leitura é a **base**.
-6. Faça o mapa, volte ao Hideout e abra o inventário de novo. O loot é a volta menos a base.
+5. No Refúgio, abra o inventário com **o mouse fora dos itens** e **a busca vazia**. Essa leitura é a **base**.
+6. Faça o mapa, volte ao Refúgio e abra o inventário de novo. O loot é a volta menos a base.
 
 ## O que significam firme, `~` e `?`
 
@@ -133,7 +133,7 @@ parecido sem perceber.
 - **O leitor erra.** Casos difíceis: ícones quase iguais, cor de essência, nível de gema em algarismo romano, célula
   esmaecida ou coberta por uma caixa de texto, e alguns únicos.
 - **Meta interna do leitor:** 99% de acerto nas células com itens do catálogo. O TrueDiv ainda erra itens e não publica uma taxa garantida.
-- **Equipamento normal, mágico e raro não tem cotação** aqui. Têm: moedas e outros itens de troca, únicos, tablets e
+- **Equipamento normal, mágico e raro não tem cotação** aqui. Têm: moedas e outros itens de troca, únicos, tábuas e
   gemas de valor.
 - **Só o inventário conta.** O que for vendido ou guardado antes da leitura da volta não aparece. Passar pela cidade
   entre as leituras, ou mexer no inventário sem que ele leia, pode deixar o mapa incompleto.

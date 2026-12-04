@@ -1,10 +1,10 @@
-"""Partes do laço do motor e as threads de entrada (F8: nada de erro não previsto derrubando o motor).
+"""Engine loop components and input threads (F8: unexpected errors must not crash the engine).
 
-O laço de 50 ms (`Engine.run`, em engine.py) cerca cada fase com o `Guard` (engine_guard.py): erro não
-previsto vai para o truediv.log com o tipo e a pilha, a tela recebe uma mensagem genérica e a volta seguinte
-roda normalmente. Aqui ficam as fases que ele chama: os eventos do Client.txt (um por vez), a captura da volta
-e a gravação no banco, que desfaz a transação que falhou e tenta de novo os mapas que não gravaram. E as
-threads de entrada: o stdin do overlay e a sincronização diária.
+The 50 ms loop (`Engine.run` in engine.py) wraps each phase in the `Guard` (engine_guard.py). Unexpected
+errors go to truediv.log with their type and traceback, the UI gets a generic message, and the next iteration
+runs normally. The phases it calls live here: Client.txt events (one at a time), return capture, and
+database writing, which rolls back failed transactions and retries maps that did not save. The
+input threads are also here: stdin from the overlay and the daily sync.
 """
 
 from collections.abc import Iterable, Iterator
@@ -26,33 +26,33 @@ from truediv.messages import message_text, say
 from truediv import capture_status as status
 from truediv.db_trouble import disk_full, passes
 from truediv.engine_guard import DB_BUSY, DISK_FULL, stack
-from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, is_map
+from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, GameExited, is_map
 from truediv.runs import Location
 from truediv.windows_capture import WindowsInventory
 
 READ_BYTES = 65536
-MAX_LINE_BYTES = 1 << 20  # o maior comando do overlay tem poucos KB; acima disto a linha é descartada
+MAX_LINE_BYTES = 1 << 20  # The largest overlay command is a few KB. Any longer line is discarded.
 TOO_BIG, NOT_JSON, NOT_OBJECT = "acima do teto de tamanho", "não é JSON", "não é um objeto JSON"
-BACKUP_WAITS = 600.0  # quanto a cópia diária espera a volta pendente
-QUIT_COPY_SECONDS = 3.0  # prazo, desde o pedido de fechar, da cópia que esperava a volta (o app dá 8 s ao motor)
-SHIFT_SETTING = "clock_shift"  # [início, seed, segundos] do mapa que começou antes de um salto do relógio
+BACKUP_WAITS = 600.0  # How long a daily backup waits for a pending return.
+QUIT_COPY_SECONDS = 3.0  # Deadline after the quit request for the backup that was waiting for the return (the app gives the engine 8 s).
+SHIFT_SETTING = "clock_shift"  # [start, seed, seconds] for the map that started before a clock jump.
 _LOG = logging.getLogger(__name__)
 SAVED_LATE = message_text("engine.error.saved_late")
 
 
 class LoopMixin:
-    """Usa `tail`, `tracker`, `store`, `session_id`, `log` e as partes da captura do `Engine`, e o
-    `_engine_guard` dos comandos."""
+    """Uses `tail`, `tracker`, `store`, `session_id`, `log`, and the capture parts of `Engine`, as well as
+    the commands' `_engine_guard`."""
 
     _pending_since: float | None = None
-    _copy_waited = False  # a cópia diária esperou uma volta: se o app fechar antes dela, é feita no fechamento
+    _copy_waited = False  # The daily backup waited for a return. If the app closes first, back up on exit.
     _shift_saved: str | None = None
     _marked_at: tuple | None = None
-    _resumed_run = None  # mapa de antes do app fechar que está numa linha do tempo com salto
+    _resumed_run = None  # Map from before the app closed that is on a timeline with a clock jump.
 
     def _arrival_guarded(self, arrival, desktop: WindowsInventory) -> None:
-        """Captura da volta; erro não previsto antes de a leitura entrar no tracker deixa a entrada pendente,
-        com o estado da captura em falha (o mesmo caminho dos erros previstos), e sobe para o `Guard`."""
+        """Captures the return. An unexpected error before the reading reaches the tracker leaves the entry pending,
+        sets the capture state to failed (as with expected errors), and propagates to `Guard`."""
         try:
             self._on_arrival(arrival, desktop)
         except Exception:
@@ -60,18 +60,25 @@ class LoopMixin:
                 self._return_failed(status.READ_ERROR)
             raise
 
+    def _check_game_exit(self) -> bool:
+        if not self.health.game_exited():
+            return False
+        self._feed_event(GameExited(self.tail.times.now()))
+        self._engine_guard.run("gravação do fim do processo do jogo", self._persist)
+        return True
+
     def _feed_log(self, save: bool = True) -> None:
-        """Os eventos novos do Client.txt. Sem `save`, a captura da volta vem a seguir: antes dela só se grava o que
-        não espera o banco (`_save_proven`), e quem chama grava o resto depois."""
+        """New Client.txt events. Without `save`, return capture is next. Before it, save only what does not
+        wait for the database (`_save_proven`). The caller saves the rest afterward."""
         self._engine_guard.run("contagem dos mapas por gravar", self._mark_saved)
         events, moved = self.tail.drain(), self._follow_clock()
         opened = len(self.tracker.runs)
-        for event in events:  # um evento com erro não previsto não leva os outros junto (F8)
+        for event in events:  # An unexpected error in one event does not affect the others (F8).
             where = f"evento do Client.txt ({type(event).__name__})"
             moved += self._engine_guard.run(where, self._feed_in_time, event, moved, default=timedelta(0))
         if not events:
             return
-        # O lote pode fechar o mapa anterior e abrir vários outros de uma vez.
+        # The batch may close the previous map and open several others at once.
         runs = self.tracker.runs[max(opened - 1, 0):]
         self._queue_maps(runs)
         if save:
@@ -80,10 +87,10 @@ class LoopMixin:
             self._engine_guard.run("gravação antes da captura", self._save_proven, runs)
 
     def _save_proven(self, runs: list) -> None:
-        """Grava o que o log já provou (tempo, entrada e volta) antes da captura: ela leva segundos, e o motor pode
-        morrer no meio. Não espera trava nenhuma; o que não gravar fica calado para o `_persist` de depois da captura,
-        que tenta de novo e diz o motivo. Mapa cuja volta espera o banco espera com ela, e todos esperam a contagem
-        dos tablets."""
+        """Saves what the log already proved (time, entry, and return) before capture, because it takes seconds and the engine can
+        die partway through. Never waits for locks. Unwritten data silently waits for `_persist` after capture,
+        which retries and reports a reason. A map whose return is waiting for the database waits with it, and all maps wait for
+        the tablet counts."""
         if self._strategy is not None and self._strategy.changed:
             return
         waiting = {id(late.back.run) for late in self._late_reads if late.back is not None}
@@ -94,14 +101,14 @@ class LoopMixin:
 
         saves = [partial(save_map, run) for run in runs if not run.historical_open and id(run) not in waiting]
         db = self.store.db
-        with self._db_time():  # a demora do disco conta contra a prova da volta
+        with self._db_time():  # Disk delays count against the evidence for a return.
             timeout = db.execute("PRAGMA busy_timeout").fetchone()[0]
             db.execute("PRAGMA busy_timeout = 0")
             try:
                 for save in [self._save_shift, *saves]:
                     try:
                         save()
-                    except Exception as error:  # noqa: BLE001 - nada aqui impede a captura; o `_persist` tenta de novo
+                    except Exception as error:  # noqa: BLE001 - Keep capturing. `_persist` retries the write.
                         self._undo()
                         detail = "" if passes(error) else "\n" + stack(error)
                         self.log(f"Gravação antes da captura: {type(error).__name__}. Fica para depois.{detail}", show=False)
@@ -111,22 +118,22 @@ class LoopMixin:
                 db.execute(f"PRAGMA busy_timeout = {timeout}")
 
     def _follow_clock(self) -> timedelta:
-        """O relógio do Windows saltou com um mapa aberto: ele segue na linha do tempo dele. Sem mapa, vale a hora
-        nova; devolve o salto que deixou de valer (os eventos já lidos estão na hora antiga)."""
+        """Windows clock jumped with a map open. It stays on its own timeline. Without a map, use the new time.
+        Returns the jump that stopped applying (events already read have the old time)."""
         times = self.tail.times
-        runs = self.tracker.runs  # o mapa que fechou com o app ainda pode ser reentrado: o salto dele espera
+        runs = self.tracker.runs  # The map closed with the app can still be reentered. Its clock jump waits.
         waits = bool(runs) and runs[-1] is self._resumed_run
         released = times.release() if self.tracker.current is None and not waits else timedelta(0)
         self.tracker.clock_shift = times.shift
         return released
 
     def _feed_in_time(self, event, moved: timedelta) -> timedelta:
-        """Um evento, na hora certa. Mapa novo depois de um salto do relógio: o anterior fecha na hora antiga e o novo
-        começa na nova. Devolve o salto que deixou de valer (os eventos seguintes do lote andam com ele)."""
+        """One event, at the correct time. For a new map after a clock jump, close the previous one at the old time and start the new one
+        at the new time. Returns the jump that stopped applying (following events in the batch advance with it)."""
         event = replace(event, at=event.at + moved)
         run, shift = self.tracker.current, self.tracker.clock_shift
         new = isinstance(event, AreaLoaded) and is_map(event.area) and not self.tracker._instance_loading
-        if new and shift:  # o mesmo mapa de novo (aberto, ou fechado com o app) segue na linha do tempo dele
+        if new and shift:  # The same map again (open, or closed with the app) continues on its own timeline.
             same = run or self.tracker._closed_map(event.area, event.seed, event.at)
             new = same is None or (same.area, same.seed) != (event.area, event.seed)
         if not shift or not new:
@@ -140,50 +147,54 @@ class LoopMixin:
         return shift
 
     def _feed_event(self, event) -> None:
-        """Um evento do Client.txt. Se o tracker levanta no meio do evento, o estado dele pode ter ficado pela
-        metade: ele vai para o lado seguro (`RunTracker.lost_track`, decisão do coordenador na F8) em vez de
-        seguir com uma base ou uma volta que já não valem. A leitura ao sair do Hideout que falha deixa a base
-        suja (nunca vira loot) e o evento segue para o tracker."""
-        if not isinstance(event, Death):
+        """One Client.txt event. If the tracker raises midway through the event, its state may be only partially updated.
+        It takes the conservative path (`RunTracker.lost_track`, coordinator's decision in F8) instead of
+        continuing with an invalid baseline or return. Failure to read when leaving the Hideout dirties the baseline
+        (which never becomes loot), and the event goes on to the tracker."""
+        if isinstance(event, GameExited):
+            self.log("Processo do jogo encerrado.", show=False)
+            self._focus_wait = self._return_image = self.capture_status = None
+            self._reset_passive()
+        elif not isinstance(event, Death):
             self.log(f"Log do jogo: {type(event).__name__} {event.area} (seed {event.seed})", show=False)
         if isinstance(event, AreaGenerated) and self.tracker.location is Location.HIDEOUT:
             try:
-                self._leave_hideout()  # inventário ainda aberto com mudança não lida decide a base
-            except Exception as error:  # noqa: BLE001 - registrado com a pilha; a base não vale mais
+                self._leave_hideout()  # An open inventory with an unread change determines the baseline.
+            except Exception as error:  # noqa: BLE001 - Logged with the stack trace. The baseline is no longer valid.
                 self._engine_guard.report("leitura ao sair do Hideout", error)
                 self.tracker.inventory_moved()
         try:
             self.tracker.feed(event)
-        except Exception as error:  # noqa: BLE001 - registrado com a pilha; o tracker vai para o lado seguro
+        except Exception as error:  # noqa: BLE001 - Log the stack trace and put the tracker in a safe state.
             self._engine_guard.report(f"evento do Client.txt ({type(event).__name__})", error)
             self.tracker.lost_track()
         self._track_base("other_area" if self.tracker.location is Location.OTHER else "map_exit")
 
     def _queue_maps(self, runs: list) -> None:
-        pending = self.__dict__.setdefault("_unsaved", {})  # sobrevive à troca de tracker
+        pending = self.__dict__.setdefault("_unsaved", {})  # Survives tracker replacement.
         for run in runs:
             if not run.historical_open:
                 pending[(run.started_at, run.seed)] = (run, self.session_id)
 
     def _persist(self) -> None:
-        """Grava os mapas do tracker e o que esperava o banco. Banco que não grava (disco cheio, travado, erro de
-        E/S) não derruba o motor: a transação é desfeita, o erro vai para o log com a pilha, a tela recebe o motivo
-        e a gravação é tentada de novo (`_retry_writes`), cada mapa com a sua sessão, mesmo depois de o tracker ser
-        trocado (F8). Enquanto a trava dura, nem se tenta (cada tentativa esperaria por ela)."""
+        """Saves tracker maps and pending database writes. A database write failure (full disk, lock, or I/O error)
+        does not crash the engine. The transaction rolls back, the error and traceback go to the log, the UI receives the reason,
+        and the write is retried (`_retry_writes`), each map with its own session even after the tracker is replaced
+        (F8). Skip attempts while the lock remains held, since each one would wait for it."""
         self._queue_maps(self.tracker.runs[-2:])
         quiet = getattr(self, "db_quiet", None)
         if quiet is None or not quiet():
             self._write_pending()
         elif self._unsaved or self._late_reads:
             self._write_failed = True
-            self._engine_guard.tell(DB_BUSY)  # o que foi lido espera: o jogador sabe por quê
+            self._engine_guard.tell(DB_BUSY)  # What was read waits, and the player knows why.
 
     def _write_pending(self) -> None:
         with getattr(self, "_db_time", nullcontext)():
             self._write_waiting()
 
     def _save_shift(self) -> None:
-        """O salto do relógio em que o último mapa está, para o app reaberto reconhecer o mapa (`_resume_clock`)."""
+        """Clock jump associated with the last map, so the reopened app can recognize the map (`_resume_clock`)."""
         times, runs = getattr(self.tail, "times", None), self.tracker.runs
         value = None
         if times is not None and times.shift and runs:
@@ -193,7 +204,7 @@ class LoopMixin:
             self.store.after_commit(lambda: setattr(self, "_shift_saved", value))
 
     def _resume_clock(self, run) -> None:
-        """Motor reaberto com `run` como último mapa: se ele começou antes de um salto, segue na linha do tempo dele."""
+        """Engine reopened with `run` as the last map. If it started before a jump, it stays on its own timeline."""
         self._shift_saved = self.store.setting(SHIFT_SETTING)
         try:
             started, seed, seconds = json.loads(self._shift_saved or "null")
@@ -208,12 +219,12 @@ class LoopMixin:
         try:
             self._save_shift()
         except sqlite3.Error as error:
-            self._db_failed("salto do relógio", error)  # com o banco travado o resto esperaria a mesma coisa
+            self._db_failed("salto do relógio", error)  # While the database is locked, the rest would wait for the same lock.
             if passes(error):
                 self._write_failed = True
                 return
         waited = bool(self._late_reads) or self.__dict__.get("_write_failed", False)
-        stopped = not self._flush_late()  # as leituras primeiro: a da volta entra junto com o mapa dela
+        stopped = not self._flush_late()  # Readings first. A return reading is saved along with its map.
         failed, error = {}, None
         for key, (run, session_id) in self.__dict__.get("_unsaved", {}).items():
             if stopped:
@@ -221,10 +232,10 @@ class LoopMixin:
                 continue
             try:
                 self._save_map(run, session_id)
-            except Exception as problem:  # noqa: BLE001 - um mapa que não grava não leva os outros (F8, com a pilha)
+            except Exception as problem:  # noqa: BLE001 - Keep saving other maps if one fails. Log the stack trace (F8).
                 self._undo()
                 failed[key], error = (run, session_id), problem
-                stopped = passes(problem)  # travado ou cheio: os outros esperariam a mesma coisa
+                stopped = passes(problem)  # Locked or full. The rest would wait for the same thing.
         self._unsaved = failed
         self._write_failed = bool(failed or self._late_reads)
         if error is not None:
@@ -242,8 +253,8 @@ class LoopMixin:
         self.__dict__.setdefault("_saved_maps", {})[(run.started_at, run.seed)] = hash(repr(run))
 
     def _mark_saved(self) -> None:
-        """Antes de os mapas mudarem: o que não espera na fila já está no banco (lido dele, ou gravado pelo laço ou por
-        um comando). Só serve para contar o que falta (`_missing_maps`), nunca para deixar de gravar."""
+        """Before the maps change: everything outside the pending queue is already in the database (read from it or saved by the loop
+        or a command). This only counts what is missing (`_missing_maps`) and never skips a write."""
         now, saved = (self.tracker, self.tracker.version), self.__dict__.setdefault("_saved_maps", {})
         if now != self._marked_at:
             waiting, self._marked_at = self.__dict__.get("_unsaved", {}), now
@@ -251,27 +262,27 @@ class LoopMixin:
                           if (key := (run.started_at, run.seed)) not in waiting})
 
     def _missing_maps(self) -> int:
-        """Mapas com algo por gravar. O `_unsaved` sozinho não diz: os dois últimos entram nele mudados ou não."""
+        """Maps with pending writes. `_unsaved` alone cannot tell, because it includes the last two whether changed or not."""
         saved, waiting = self.__dict__.get("_saved_maps", {}), self.__dict__.get("_unsaved", {})
         missing = {key for key, (run, _) in waiting.items() if saved.get(key) != hash(repr(run))}
-        returns = [late.back.run for late in self._late_reads if late.back is not None]  # a volta espera o banco
+        returns = [late.back.run for late in self._late_reads if late.back is not None]  # The return is waiting for the database.
         return len(missing | {(run.started_at, run.seed) for run in returns})
 
     def _persist_waiting(self) -> None:
-        """Grava agora o que esperava o banco, se houver."""
+        """Saves any pending database writes now."""
         strategy = self._strategy
         if self.__dict__.get("_unsaved") or self._late_reads or (strategy is not None and strategy.changed):
             self._write_pending()
 
     def _retry_writes(self) -> None:
-        """Volta do laço: passado o intervalo depois de uma falha, tenta gravar o que ficou esperando, sem
-        depender de outro evento do jogo."""
+        """Loop iteration: once the post-failure interval has elapsed, retry pending writes without
+        waiting for another game event."""
         if self.mono() >= self._next_write:
             self._persist_waiting()
 
     def _return_first(self) -> bool:
-        """A cópia diária espera a volta ser lida (ela prende o laço), mas não para sempre: quem nunca abre o inventário
-        no Hideout ficaria sem cópia."""
+        """The daily backup waits for the return to be read (it blocks the loop), but with a limit, so someone who never opens
+        the inventory in the Hideout still gets a backup."""
         now = self.mono()
         if not self.tracker.pending:
             self._pending_since = None
@@ -286,8 +297,8 @@ class LoopMixin:
             self._make_daily_backup(busy)
 
     def _make_daily_backup(self, busy: bool) -> None:
-        """Cópia diária do banco, uma linha no log por motivo (a tentativa volta a cada minuto). Sem espaço para ela,
-        o jogador é avisado: a cópia é a saída se o banco estragar."""
+        """Daily database backup, with one log line per reason (retries every minute). If there is no space for it,
+        notify the player, since the backup is the recovery option if the database goes bad."""
         self._copy_note(self._backup_job.tick(time.monotonic(), busy))
 
     def _copy_note(self, note: str | None) -> None:
@@ -299,7 +310,7 @@ class LoopMixin:
             self._engine_guard.tell(DISK_FULL)
 
     def _quit(self) -> None:
-        """Saída: fecha o mapa aberto e grava, mesmo no meio de uma trava. O que não gravou é dito, nunca calado."""
+        """Exit: closes and saves the open map even during a lock. Reports anything that failed to save."""
         asked = time.monotonic()
         self._engine_guard.run("contagem dos mapas por gravar", self._mark_saved)
         self._engine_guard.run("comando quit", self.tracker.close_session, datetime.now().astimezone())
@@ -314,15 +325,15 @@ class LoopMixin:
             self._engine_guard.run("cópia diária do banco", self._copy_on_quit, asked + QUIT_COPY_SECONDS)
 
     def _copy_on_quit(self, until: float) -> None:
-        """A cópia que esperava a volta, sem laço para prender. Com algo por gravar, o banco travado só a demoraria."""
+        """The backup that was waiting for a return, with no loop to block. If a write is pending, a locked database would only delay it."""
         if self._unsaved or self._late_reads or self.store.db.in_transaction or time.monotonic() >= until:
             return self.log("Cópia diária do banco não feita ao fechar: o banco não gravou tudo a tempo.", show=False)
         self._copy_note(self._backup_job.last(until))
 
 
 def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], None]) -> threading.Event:
-    """Roda `sync` agora e a cada 24 h numa thread; devolve o evento que a encerra.
-    Falha de rede só vai para o log: o cache em disco continua valendo."""
+    """Runs `sync` now and every 24 h in a thread. Returns the event that stops it.
+    A network failure goes only to the log, and the disk cache stays valid."""
     stop = threading.Event()
 
     def run() -> None:
@@ -333,7 +344,7 @@ def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], No
                     log(f"{label}: {added} novos.")
             except (OSError, ValueError, KeyError, TypeError) as error:
                 log(f"{label} indisponível ({type(error).__name__}); mantendo o cache.")
-            except Exception as error:  # noqa: BLE001 - não previsto: a pilha vai para o log e a thread segue (F8)
+            except Exception as error:  # noqa: BLE001 - Log the unexpected error with its stack trace and keep the thread running (F8).
                 log(f"{label}: erro inesperado ({type(error).__name__}); tenta de novo amanhã.\n{stack(error)}")
             stop.wait(24 * 3600)
 
@@ -342,8 +353,8 @@ def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], No
 
 
 class Dropped:
-    """Linhas do overlay descartadas, por motivo. O log recebe só a contagem (a primeira e cada centésima), nunca o
-    conteúdo: ele pode ter nome de sessão, preço ou caminho do jogador."""
+    """Discarded overlay lines, by reason. Only log the count (the first and every hundredth), never the contents,
+    which could include the player's session name, price, or path."""
 
     def __init__(self) -> None:
         self.counts: dict[str, int] = {}
@@ -355,8 +366,8 @@ class Dropped:
 
 
 def pipe_lines(read: Callable[[], bytes], dropped: Callable[[str], None] = lambda why: None) -> Iterator[bytes]:
-    """Linhas (sem a quebra) do que `read` devolve aos pedaços, até ele devolver vazio. A última pode vir sem quebra.
-    Linha acima de `MAX_LINE_BYTES` é descartada inteira, sem ser guardada, e a seguinte sai normalmente."""
+    """Lines (without line endings) returned by `read` in chunks until it returns empty. The last line can lack a line ending.
+    A line longer than `MAX_LINE_BYTES` is discarded in full without saving it, and the next line is returned normally."""
     line, dropping = bytearray(), False
     while chunk := read():
         *ends, rest = chunk.split(b"\n")
@@ -379,20 +390,20 @@ def pipe_lines(read: Callable[[], bytes], dropped: Callable[[str], None] = lambd
 
 
 def _stdin_lines(dropped: Callable[[str], None]) -> Iterator[bytes]:
-    """Linhas do stdin lidas direto do descritor (`os.read`). O `sys.stdin.buffer` fica fora: ele segura uma
-    trava durante a leitura bloqueada, e o Python derruba o processo (0xC0000005) se ela ainda estiver presa na
-    saída, que é sempre o caso com o pipe do Electron aberto (G4)."""
+    """Stdin lines read directly from the descriptor (`os.read`). Avoid `sys.stdin.buffer` because it holds a lock during
+    a blocking read, and Python crashes the process (0xC0000005) if that lock is still held at exit,
+    as it always is with Electron's pipe open (G4)."""
     try:
         fd = sys.stdin.fileno()
-    except (AttributeError, OSError, ValueError):  # sem stdin, ou um stdin sem descritor: nada a ouvir
+    except (AttributeError, OSError, ValueError):  # No stdin, or stdin without a descriptor. Nothing to listen to.
         return
     yield from pipe_lines(lambda: os.read(fd, READ_BYTES), dropped)
 
 
 def stdin_reader(commands: queue.Queue, stream: Iterable[bytes | str] | None = None) -> None:
-    """Comandos do overlay, um JSON por linha. Linha que não é um objeto JSON (ou aninhada demais para ler) é
-    ignorada. Quando o pipe fecha, ou a leitura falha de vez, o motor recebe `quit`: nunca fica vivo sem ouvir
-    o overlay (F8)."""
+    """Overlay commands, one JSON per line. Ignore a line that is not a JSON object or is nested too deeply to read.
+    If the pipe closes or reading fails permanently, the engine receives `quit`, so it never stays alive without listening
+    to the overlay (F8)."""
     dropped = Dropped()
     try:
         for raw in stream if stream is not None else _stdin_lines(dropped):
@@ -400,7 +411,7 @@ def stdin_reader(commands: queue.Queue, stream: Iterable[bytes | str] | None = N
                 continue
             try:
                 message = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
-            except (ValueError, RecursionError):  # UTF-8 ou JSON inválido, ou aninhado demais: só esta linha
+            except (ValueError, RecursionError):  # Invalid UTF-8 or JSON, or too deeply nested. Only this line is affected.
                 dropped(NOT_JSON)
                 continue
             if isinstance(message, dict):
@@ -408,4 +419,4 @@ def stdin_reader(commands: queue.Queue, stream: Iterable[bytes | str] | None = N
             else:
                 dropped(NOT_OBJECT)
     finally:
-        commands.put({"cmd": "quit"})  # o overlay fechou o pipe (ou a leitura do pipe quebrou)
+        commands.put({"cmd": "quit"})  # The overlay closed the pipe, or reading from the pipe failed.

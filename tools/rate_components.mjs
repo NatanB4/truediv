@@ -1,6 +1,6 @@
-// O Div/h nos componentes de verdade (cartões, tabela, overlay, barra mínima, recibo e estatísticas): o tempo mínimo e a marca "~"
-// são os dos mapas da conta, e o mapa "?" não tem taxa. As mensagens são do motor real e o esperado é a conta à mão
-// (tests/fixtures/history_totals.json, a amostra de tools/rate_contract.mjs). Importado por tools/dashboard_interactions_test.mjs.
+// Div/h in the real components (cards, table, overlay, minimal bar, receipt, and stats): minimum time and the "~" mark
+// come from the maps included in the calculation, and a "?" map has no rate. Messages are from the real engine and expectations are calculated by hand
+// (tests/fixtures/history_totals.json, the sample from tools/rate_contract.mjs). Imported by tools/dashboard_interactions_test.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
@@ -27,16 +27,16 @@ before(async () => {
 });
 
 const { scenes } = JSON.parse(readFileSync(new URL('../tests/fixtures/history_totals.json', import.meta.url), 'utf8'));
-// Como a taxa tem de aparecer: sem mapa na conta ou com menos de 5 min, "—"; até 10 min ou com algum mapa "~", "~".
+// How the rate should appear: without a map in the calculation or with less than 5 min, "—"; up to 10 min or with any "~" map, "~".
 const expected = (value, seconds, level) =>
   value === null || seconds < 300 ? '—' : `${seconds < 600 || level === 'approx' ? '~' : ''}${signedRate(value)}`;
 const BLOCKED = { waiting: rateWaiting(), partial: ratePartial(), unknown: rateUnknown() };
 const pick = (text, pattern) => text.match(pattern)?.[1] ?? `não achei ${pattern} em: ${text}`;
 
-// Os botões da tabela que são mapas (o primeiro do cabeçalho abre a legenda dos selos).
+// Table buttons that represent maps (the first one in the header opens the badge legend).
 const rowsIn = (html) => html.split('<button').slice(1).filter((piece) => !piece.includes(legendLabel()));
 
-const card = (text) => [pick(text, /Div\/h em mapa (\S+) div\/h/), pick(text, /Div\/h com Hideout (\S+)/)];
+const card = (text) => [pick(text, /Div\/h em mapa (\S+) div\/h/), pick(text, /Div\/h com Refúgio (\S+)/)];
 
 test('cartões: o Div/h do período e o com Hideout, com o tempo e a marca dos mapas da conta', async (t) => {
   for (const { name, choice, range, messages, rate, stale } of scenes) {
@@ -104,7 +104,7 @@ test('overlay e barra mínima: a taxa do mapa é a da tabela (o "?" não tem), e
       const map = maps.find(({ key }) => key === `${run.started_at}|${run.seed}`);
       if (!map) continue;
       const want = expected(map.value, run.seconds, map.level);
-      // a confiança errada de propósito: a taxa da sessão só olha o `rate_level`
+      // deliberately incorrect confidence: the session rate only checks `rate_level`
       const sessionConfidence = { level: session.level === 'approx' ? 'firm' : 'approx', reasons: [] };
       const overlay = await draw('OverlayStats', { run, session: { ...state.session, runs: 3 }, extended: true, sessionConfidence });
       assert.equal(pick(overlay.text, /div (\S+) div\/h Sessão/), want, `${name}: overlay, ${map.key}`);
@@ -150,7 +150,7 @@ test('recibo: as duas taxas saem marcadas pelo `rate_level`, não pela confianç
   });
   const rates = async (over) => {
     const { text } = await draw('SessionReceipt', { receipt: receipt(over) });
-    return [pick(text, /Div\/h em mapa (\S+)/), pick(text, /Div\/h com Hideout (\S+)/)];
+    return [pick(text, /Div\/h em mapa (\S+)/), pick(text, /Div\/h com Refúgio (\S+)/)];
   };
   assert.deepEqual(await rates({}), ['+18,0', '+16,0']);
   assert.deepEqual(await rates({ rate_level: 'approx', confidence: { level: 'firm', reasons: [] } }), ['~+18,0', '~+16,0']);
@@ -166,7 +166,7 @@ test('recibo: as duas taxas saem marcadas pelo `rate_level`, não pela confianç
   assert.deepEqual([await group({}), await group({ rate_sessions: 3 })], ['67% delas', '67% delas'], 'motor antigo e todas com taxa');
   assert.equal(await group({ sessions: 10, rate_sessions: 4 }), '67% das 4 com Div/h', 'as de tempo curto não entram na conta nem na frase');
   assert.equal(await group({ sessions: 5, rate_sessions: 3 }), '67% das 3 com Div/h', '3 é o mínimo');
-  // Com 0, 1 ou 2 anteriores com Div/h o motor manda isto (tests/test_session_receipt.py): o lucro compara, a taxa não tem frase.
+  // With 0, 1, or 2 previous sessions with Div/h, the engine sends this (tests/test_session_receipt.py): profit has a comparison, rate has no message.
   assert.match(await group({ sessions: 5, rate_sessions: 0, rate_better_than: null, rate_p50: null, rate_level: null }), /^não achei .*Lucro acima de 50% delas/);
 });
 
@@ -204,11 +204,11 @@ test('estatísticas: toda taxa de uma linha estimada sai "~"; sem mapa "~" e sem
   assert.ok(!firm.includes('~') && !firm.includes('(?)'), firm);
   const approx = await stats(period({ rate_level: 'approx' }));
   assert.equal(approx.replaceAll('~', ''), firm, 'só a marca muda');
-  // 2 vereditos, o mapa, o nível, a barra da estratégia e as 2 linhas da tabela
+  // 2 verdicts, the map, the level, the strategy bar, and the 2 table rows
   assert.equal(approx.match(/~\+10,0/g).length, 6);
   assert.equal(approx.match(/~\+20,0/g).length, 1);
   const second = await stats(period({}, { rate_level: 'approx', div_per_hour_map: -1, div_per_hour_real: -2 }));
-  assert.match(second, /A outra com amostra e Div\/h não passa de ~−2,0+ div\/h com Hideout/);
+  assert.match(second, /A outra com amostra e Div\/h não passa de ~−2,0+ div\/h com Refúgio/);
 });
 
 test('M3: estatísticas marcam as medianas, os percentis e o custo médio com cotação faltando', async () => {
@@ -334,7 +334,7 @@ test('estatísticas: nas três tabelas, a taxa de poucos minutos é "—" com o 
   assert.match(text, /Provável melhor mapa X \+10,0 div\/h com A/);
   for (const crowned of ['(melhor nível)', 'Diferença real', 'ainda é ruído']) assert.ok(!text.includes(crowned), `${crowned}: ${text}`);
   assert.ok(!/ Melhor A| Melhor B/.test(text), text);
-  // com as duas na tela, o teste do motor vale de novo
+  // with both on screen, the engine test applies again
   const both = await stats({ ...value, strategies: [row(long), row({ ...b, ...long })], by_level: [row({ ...long, level: 79 }), row({ ...b, ...long, level: 80 })], by_map: value.by_map.map((x) => ({ ...x, ...long })) });
   for (const crowned of ['(melhor nível)', 'Diferença real', ' Melhor B', 'Melhor mapa Y']) assert.ok(both.includes(crowned), `${crowned}: ${both}`);
 });
@@ -361,7 +361,7 @@ test('estatísticas: o custo de cada parte do tempo e a aba da liga levam a marc
   const gain = { hideout: 3.21, loading: 1 };
   const leak = (level, over = {}) => biggestLeak({ gain, total: 900, seconds: { hideout: 100 }, rate_level: level, ...over })?.text ?? null;
   assert.deepEqual(['firm', 'approx', undefined].map((level) => leak(level)), ['3,2 div/h', '~3,2 div/h', '3,2 div/h']);
-  // O custo sai de duas taxas, a de agora e a sem a parte (aqui, 100 s a menos): a de menos tempo decide. 5 min, e ~ até 10.
+  // The cost comes from two rates, the current one and the one without the portion (here, 100 s less): the shorter duration decides. 5 min, and ~ up to 10.
   assert.deepEqual([300, 399, 400, 699, 700].map((total) => leak('firm', { total })), [null, null, '~3,2 div/h', '~3,2 div/h', '3,2 div/h']);
   assert.equal(leak('firm', { total: 560, seconds: { hideout: 500 } }), null, 'sem o Hideout sobraria 1 min: taxa de tempo curto');
   const paused = (total) => leak('firm', { gain: { hideout: null, loading: 1 }, total });
@@ -402,8 +402,8 @@ test('estatísticas: a nota fala só das taxas na tela, e "Por nível" diz que f
   const [a, b, c] = [10, -3, -5].map((rate, i) => row({ ...long, profile_id: i + 1, profile_name: 'ABC'[i], [real]: rate }));
   const hidden = row({ ...short, profile_id: 4, profile_name: 'D', [real]: 900 });
   const note = (...strategies) => verdicts({ strategies }).best.note;
-  const one = 'A outra com amostra e Div/h não passa de \u22123,0 div/h com Hideout';
-  const many = 'As outras com amostra e Div/h não passam de \u22123,0 div/h com Hideout';
+  const one = 'A outra com amostra e Div/h não passa de \u22123,0 div/h com Refúgio';
+  const many = 'As outras com amostra e Div/h não passam de \u22123,0 div/h com Refúgio';
   assert.equal(note(a, b), one);
   assert.equal(note(a, b, hidden), one, 'a escondida pode passar: não se fala dela');
   assert.equal(note(a, b, { ...hidden, runs: 2 }), one, 'sem amostra não conta');

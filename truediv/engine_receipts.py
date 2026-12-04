@@ -1,4 +1,4 @@
-"""Parte do `Engine` do recibo da sessão (F2) e da exportação em CSV."""
+"""The part of `Engine` for session receipts (F2) and CSV export."""
 
 from datetime import datetime
 
@@ -11,7 +11,7 @@ RECEIPT_COMMANDS = {"session_receipt", "session_csv"}
 
 
 class ReceiptMixin:
-    """Usa `sessions`, `store`, `tracker`, `stats`, `session_id`, `_history_runs` e `emit` do `Engine`."""
+    """Uses `sessions`, `store`, `tracker`, `stats`, `session_id`, `_history_runs`, and `emit` from `Engine`."""
 
     def _receipt_command(self, command: str, message: dict) -> None:
         session = message.get("session")
@@ -35,7 +35,7 @@ class ReceiptMixin:
         others = [{**s, **{key: totals.get(s["id"], {}).get(key) for key in keys}}
                   for s in self.sessions.list()
                   if s["id"] != meta["id"] and s["maps"] > s["unreadable"] and s["started_at"] < meta["started_at"]]
-        # A sessão ativa vem do tracker, como o acumulado ao vivo: o mapa aberto conta até agora.
+        # The active session comes from the tracker, as in live totals. Count the open map through now.
         closed, live = coverage.scope_figures(self.store.db, self.tracker, self.session_id, meta["id"],
                                               datetime.now().astimezone())
         figures = closed if live is None else [*closed, live]
@@ -44,7 +44,7 @@ class ReceiptMixin:
                        quality.lost_cells(meta["id"]) if quality is not None else 0)
 
     def _receipt_after_close(self, session_id: int) -> None:
-        """Sessão que acabou de fechar (sessão nova): o recibo dela vai para a dashboard."""
+        """When a session has just closed (new session), send its receipt to the dashboard."""
         meta = self.sessions.get(session_id)
         if meta and meta["maps"] > 0:
             self.emit({**self._receipt(meta, self._history_runs(None, session_id)), "closed": True})

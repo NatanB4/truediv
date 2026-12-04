@@ -1,12 +1,12 @@
-// Janela aberta antes, durante e depois da queda (A1 da revisão de janelas). O main.cjs de verdade roda com um Electron e um motor de
-// mentira: nenhuma janela é aberta.
-// Rodar: node --test tools/engine_window_test.mjs
+// Window opened before, during, and after a crash (A1 of the window review). The real main.cjs runs with a fake Electron and
+// engine: no windows open.
+// Run: node --test tools/engine_window_test.mjs
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import './electron_exit_checks.mjs'; // a saída do app e as janelas que sobram rodam junto
-import './electron_wiring_checks.mjs'; // as ligações do main.cjs e as contas do motor mudo rodam junto com estes
+import './electron_exit_checks.mjs'; // app exit and the remaining windows are tested together
+import './electron_wiring_checks.mjs'; // main.cjs wiring and silent engine calculations run alongside these tests
 import './save_action_checks.mjs';
 import './engine_watchdog_checks.mjs';
 import { restartLeft } from '../overlay/src/engineHealth.js';
@@ -14,7 +14,7 @@ import { bootMain } from './electron_main_kit.mjs';
 import { DB_MESSAGE, tick, screen, DB_PROBLEM_EXIT, MESSAGES, createEngineRelay, require, mount, reactive } from './engine_exit_kit.mjs';
 import { useEngineHealth } from '../overlay/src/useEngineHealth.js';
 
-// ---------- Janela aberta depois da queda ----------
+// ---------- Window opened after the crash ----------
 
 const fakeWindow = () => {
   const received = [];
@@ -45,7 +45,7 @@ test('relay: guarda só o último engine_status e devolve o que falta da contage
   relay.replay({ isDestroyed: () => true, send: () => assert.fail('página destruída: o Electron lançaria') });
 });
 
-// main.cjs de verdade (electron_main_kit.mjs). Cada teste carrega um app novo.
+// Real main.cjs (electron_main_kit.mjs). Each test loads a fresh app.
 
 async function databaseFails(engine) {
   engine.emit('spawn');
@@ -62,7 +62,7 @@ test('main: dashboard aberta depois da queda mostra a mensagem do banco, não "C
   assert.equal(screen(dashboard.received).text, DB_MESSAGE);
   assert.equal(dashboard.received.length, 1, 'uma vez só');
   assert.equal(screen(main.overlay.received).text, DB_MESSAGE, 'o overlay, aberto antes, já tinha recebido');
-  // Segunda dashboard, depois de fechar a primeira.
+  // Second dashboard after closing the first.
   dashboard.close();
   assert.equal(screen(main.openDashboard().load().received).text, DB_MESSAGE);
 });
@@ -70,7 +70,7 @@ test('main: dashboard aberta depois da queda mostra a mensagem do banco, não "C
 test('main: janelas abertas antes da queda, e uma que ainda carregava na hora dela, ficam iguais', async () => {
   const main = await bootMain();
   main.overlay.load();
-  const dashboard = main.openDashboard(); // carregando: perde as mensagens
+  const dashboard = main.openDashboard(); // loading: misses the messages
   await databaseFails(main.engine);
   assert.deepEqual(dashboard.received, []);
   dashboard.load();
@@ -105,7 +105,7 @@ test('main: motor que cai e volta: a janela nova recebe "rodando", nunca a queda
   const main = await bootMain();
   main.overlay.load();
   main.engine.emit('spawn');
-  t.after(() => main.app.emit('before-quit')); // sem timer de reinício sobrando
+  t.after(() => main.app.emit('before-quit')); // no leftover restart timer
   main.engine.die(1);
   const during = main.openDashboard().load();
   assert.equal(screen(during.received).text, MESSAGES.restarting);
@@ -123,7 +123,7 @@ test('main: motor que cai e volta: a janela nova recebe "rodando", nunca a queda
   for (const target of [main.overlay, later]) assert.equal(screen(target.received).kind, 'running');
 });
 
-// ---------- Quem manda o quê, e o que o motor não recebe ----------
+// ---------- Who sends what, and what the engine does not receive ----------
 
 const { MESSAGES: MAILBOX } = require('../overlay/electron/engine-mailbox.cjs');
 const { SILENT_MS, STARTING_MS } = require('../overlay/electron/engine-watchdog.cjs');
@@ -233,7 +233,7 @@ test('main: salvar o relatório manda ao motor o caminho escolhido no sistema, n
   assert.deepEqual(main.engine.written.at(-1), { cmd: 'support_bundle', path: 'C:/relatorio.zip' });
 });
 
-// ---------- Motor vivo e mudo (as contas do relógio estão em engine_watchdog_checks.mjs) ----------
+// ---------- Live but silent engine (clock calculations are in engine_watchdog_checks.mjs) ----------
 
 test('main e telas: o banco em uso aparece nas duas janelas e some quando o motor abre', async (t) => {
   const main = await bootMain();
@@ -311,7 +311,7 @@ test('main: motor mudo que o Windows não deixa encerrar: diz para fechar e abri
   assert.deepEqual(main.engine.written, [{ cmd: 'session_new' }], 'o motor antigo continua e recebe');
 });
 
-// ---------- Arquivos que a dashboard salva ----------
+// ---------- Files the dashboard saves ----------
 
 test('main: o CSV vai para onde o jogador escolheu, sem temporário sobrando; pasta que não existe vira mensagem', async () => {
   const main = await bootMain();
@@ -352,7 +352,7 @@ test('main: o CSV é gravado de forma atômica e tem teto; o que não serve nem 
 test('main: disco cheio ao guardar a posição do overlay não derruba o app', async () => {
   const main = await bootMain();
   const overlay = main.overlay.load();
-  mkdirSync(join(main.folder, 'window.json.truediv-tmp')); // o temporário não pode ser criado
+  mkdirSync(join(main.folder, 'window.json.truediv-tmp')); // the temporary file cannot be created
   overlay.ask('overlay-corner', 'bottom-right');
   overlay.ask('set-mode', 'compact');
   assert.equal(overlay.ask('get-mode'), 'compact', 'vale até fechar');
@@ -373,7 +373,7 @@ test('main: as duas janelas isoladas, sem Node, sem corretor que baixa dicionár
 });
 const PREFERENCES = { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, webSecurity: true, webviewTag: false };
 
-// ---------- Zoom da dashboard ----------
+// ---------- Dashboard zoom ----------
 
 test('zoom da dashboard: Ctrl + − e 0, limitado pela largura, salvo, e só com Ctrl', async () => {
   const main = await bootMain();

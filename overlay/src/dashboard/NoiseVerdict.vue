@@ -1,9 +1,9 @@
 <script setup>
 import { isSingular, t } from '../i18n/index.js';
 
-// "Ainda é ruído?" (F9): o lucro mediano de cada estratégia com o intervalo de 95% (bootstrap
-// do motor), numa escala comum com o zero, e o veredito entre as duas primeiras. Intervalos que
-// se cruzam = a diferença ainda pode ser sorte; o "faltam ~N mapas" é estimativa e diz isso.
+// "Still noise?" (F9): median profit for each strategy with the 95% interval (engine
+// bootstrap), on a shared scale including zero, and the verdict between the top two. Overlapping intervals
+// mean the difference could still be luck. "~N more maps needed" is an estimate and says so.
 import { computed } from 'vue';
 import { CheckCircleIcon, ScaleIcon } from '@heroicons/vue/16/solid';
 import { writable } from '../format.js';
@@ -12,7 +12,7 @@ import { axisTicks, decision, enough, profitText, rankStrategies, spanOf, strate
 
 const props = defineProps({
   strategies: { type: Array, default: () => [] },
-  // stats.periods[range].noise: { status, maps_needed, over_limit, first, second, ... } ou null.
+  // stats.periods[range].noise: { status, maps_needed, over_limit, first, second, ... } or null.
   noise: { type: Object, default: null },
 });
 

@@ -1,4 +1,4 @@
-"""Coleta e publica os JSONs consumidos pelo cliente do TrueDiv."""
+"""Collects and publishes the JSON used by the TrueDiv client."""
 
 from datetime import UTC, datetime
 from dataclasses import dataclass
@@ -22,20 +22,20 @@ _UNIQUE_TYPES = (
     "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks",
     "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets",
 )
-# Tábuas de precursor: preço por tipo e raridade (a raridade não aparece no
-# inventário; quem consome usa o menor preço do tipo).
+# Precursor tablets: price by type and rarity (rarity is not shown in the
+# inventory, so consumers use the lowest price for the type).
 _TABLET_TYPES = ("PrecursorTablets",)
-# Gemas de valor (câmbio): Lineage tem uma arte por gema; Uncut tem uma entrada por
-# nível e só 3 artes. O cliente lê o nível no canto (algarismo romano) e, se não
-# conseguir, usa o menor preço do grupo. Fora de DEFAULT_TYPES de propósito: o leitor
-# 1x1 do app não tem as gemas comuns como concorrentes; quem reconhece gemas é o
-# leitor monetário ampliado (money_reader), que tem.
+# Valuable gems (exchange): Lineage has separate artwork for each gem. Uncut has one entry per
+# level and only 3 artworks. The client reads the level in the corner (Roman numeral), and if it
+# cannot, uses the lowest price in the group. Deliberately outside DEFAULT_TYPES because the app's
+# 1x1 reader has no regular gems as competing matches. The extended currency
+# reader (money_reader), which includes them, recognizes gems.
 _GEM_TYPES = ("LineageSupportGems", "UncutGems")
 _UNCUT_LEVEL = re.compile(r"^(?P<group>.+?) \(Level (?P<level>\d+)\)$")
 _ITEM_ROUTE = "stash/current/item/overview"
 _EXCHANGE_ROUTE = "exchange/current/overview"
 _ERRORS = (OSError, IncompleteRead, ValueError, KeyError, TypeError, OverflowError)
-# Ligas por coleta no modo `auto`: cada uma custa ~23 chamadas à fonte, uma vez por ciclo.
+# Leagues per collection in `auto` mode: each costs ~23 calls to the source once per cycle.
 MAX_LEAGUES = 8
 _LOG = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ class PoeNinja:
         raise AssertionError("HTTP retry loop exhausted")
 
     def leagues(self) -> list[dict]:
-        """Ligas que a fonte lista agora, na ordem dela: `[{"id", "name"}]`."""
+        """Leagues currently listed by the source, in its order: `[{"id", "name"}]`."""
         listed, _ = self.fetch("leagues")
         found: dict[str, dict] = {}
         for row in listed if isinstance(listed, list) else []:
@@ -108,7 +108,7 @@ class PoeNinja:
 
 
 def targets(source: PoeNinja, selection: str) -> list[dict]:
-    """Ligas a coletar: `auto` = todas as que a fonte lista; senão os nomes dados, separados por vírgula."""
+    """Leagues to collect: `auto` = all leagues listed by the source, otherwise the supplied comma-separated names."""
     if selection.strip() == "auto":
         listed = source.leagues()
         if len(listed) > MAX_LEAGUES:
@@ -121,7 +121,7 @@ def targets(source: PoeNinja, selection: str) -> list[dict]:
 
 
 def _market_rows(data: dict, category: str, unique: bool, factor: float, fetched: str, prefix: str | None = None):
-    """Linhas de cotação. `unique` = rota de itens (stash), com variante e corrupção."""
+    """Quote rows. `unique` = items route (stash), with variant and corruption."""
     exchange_items = {} if unique else {item["id"]: item for item in data["items"]}
     prefix = prefix or ("unique" if unique else "exchange")
     for line in data["lines"]:
@@ -147,7 +147,7 @@ def _market_rows(data: dict, category: str, unique: bool, factor: float, fetched
             "base_type": meta.get("baseType"), "icon": meta.get("icon") or meta.get("image"),
         }
         level = _UNCUT_LEVEL.match(meta["name"]) if category == "UncutGems" else None
-        if level:  # mesma arte em todos os níveis: o cliente agrupa por "group"
+        if level:  # Same art at every level. The client groups by "group".
             item["group"], item["level"] = level["group"], int(level["level"])
         yield quote_key, {
             "item_id": key, "variant": variant, "corrupted": corrupted,
@@ -159,7 +159,7 @@ def _market_rows(data: dict, category: str, unique: bool, factor: float, fetched
 
 def _widen_currencies(quotes: dict, items: dict, league: str, exalted_per_divine: float,
                       exchange: Callable[[str, float], dict[str, ExchangeRange]] | None) -> None:
-    """Moedas com faixa da confiança passam a usar também a da GGG. Erro: segue sem ela."""
+    """Currencies with a confidence range also use the GGG range. On error, continue without it."""
     if exchange is None:
         return
     try:
@@ -178,19 +178,19 @@ def _widen_currencies(quotes: dict, items: dict, league: str, exalted_per_divine
 
 @dataclass(frozen=True)
 class RefreshResult:
-    league: str  # a primeira da lista: é a do `prices.json` sem liga, que só os clientes antigos pedem
+    league: str  # First in the list, used for leagueless `prices.json`, which only older clients request.
     previous_league: str | None
     quote_count: int
     item_count: int
     fetched_at: str
     changed: bool
-    collected: tuple[str, ...] = ()  # ligas com snapshot novo neste ciclo
+    collected: tuple[str, ...] = ()  # Leagues with new snapshots in this cycle.
     failed: tuple[str, ...] = ()
 
 
 def _category_dates(quotes: dict, items: dict) -> dict:
-    """Por categoria, a cotação mais nova e quantas há: mostra a categoria que ficou velha
-    quando a atualização dela falhou (a data geral do snapshot esconderia isso)."""
+    """Per category, latest quote and quote count. This exposes stale categories
+    whose updates failed (the overall snapshot date would hide them)."""
     found: dict[str, dict] = {}
     for row in quotes.values():
         category = (items.get(row["item_id"]) or {}).get("category") or "Other"
@@ -201,7 +201,7 @@ def _category_dates(quotes: dict, items: dict) -> dict:
 
 
 def _network_down(error: Exception) -> bool:
-    """Falha da rede ou da fonte inteira (não desta liga): as outras ligas cairiam no mesmo erro."""
+    """Network or source-wide failure (rather than a league-specific one). The other leagues would hit the same error."""
     if isinstance(error, HTTPError):
         return error.code == 429 or error.code >= 500
     return isinstance(error, (OSError, IncompleteRead))
@@ -210,21 +210,21 @@ def _network_down(error: Exception) -> bool:
 def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict] = (),
             money_arts: Callable[[str], list[dict]] | None = None,
             exchange: Callable[[str, float], dict[str, ExchangeRange]] | None = None) -> RefreshResult:
-    """Coleta cada liga pedida e publica um snapshot por liga e o índice `leagues.json`.
+    """Collects each requested league and publishes one snapshot per league and the `leagues.json` index.
 
-    O servidor não escolhe a liga de ninguém: o app pede a dele pelo nome
-    (`/prices.json?league=`) e mostra a lista do índice para o jogador escolher. O
-    `prices.json` sem liga (a primeira da lista) fica só para os clientes antigos.
-    Falha numa liga não impede as outras; o erro da primeira é relançado no fim e o que
-    já estava publicado fica como estava.
+    The server does not choose anyone's league. The app requests its own by name
+    (`/prices.json?league=`) and shows the index list for the player to choose from.
+    Leagueless `prices.json` (first in the list) remains only for older clients.
+    Failure in one league does not stop the rest. Reraise the first error at the end while leaving what
+    was already published in place.
 
-    `selection`: `auto` (todas as ligas que a fonte lista) ou nomes separados por vírgula.
-    `extras`: entradas do catálogo extra (ver extra_catalog.py); completam arte e
-    tamanho do que o poe.ninja não tem e nunca substituem uma entrada dele.
-    `money_arts(liga)`: catálogo oficial de monetários (trade_static.TradeStatic),
-    publicado na seção "money_arts"; vazio mantém a seção anterior.
-    `exchange(liga, exalted_por_divine)`: faixa da Currency Exchange da GGG por nome
-    (currency_exchange.CurrencyExchange); alarga a faixa das moedas, sem mudar a média.
+    `selection`: `auto` (all leagues listed by the source) or comma-separated names.
+    `extras`: extra catalog entries (see extra_catalog.py). They supply art and dimensions
+    missing from poe.ninja and never override an entry from it.
+    `money_arts(liga)`: official currency catalog (trade_static.TradeStatic), published
+    under "money_arts". An empty result keeps the previous section.
+    `exchange(liga, exalted_por_divine)`: GGG Currency Exchange range by name
+    (currency_exchange.CurrencyExchange). Widens currency ranges without changing the mean.
     """
     leagues = targets(source, selection)
     snapshots: dict[str, tuple[dict, int]] = {}
@@ -236,7 +236,7 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
             errors[league["id"]] = error
             _LOG.warning("Liga %s sem coleta neste ciclo (%s)", league["id"], type(error).__name__)
             if _network_down(error):
-                break  # as que faltam ficam com o snapshot anterior
+                break  # Missing leagues keep the previous snapshot.
     _write_index(directory, leagues, snapshots)
     primary = leagues[0]["id"]
     if primary in errors:
@@ -254,8 +254,8 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
 
 
 def _write_index(directory: Path, leagues: list[dict], snapshots: dict[str, tuple[dict, int]]) -> None:
-    """`leagues.json`: as ligas pedidas, na ordem da fonte, com a data e o tamanho do snapshot de cada uma
-    (`fetched_at` nulo = listada, mas ainda sem cotação)."""
+    """`leagues.json`: requested leagues in source order, with the date and size of each snapshot
+    (null `fetched_at` means listed but not quoted yet)."""
     rows = []
     for league in leagues:
         found = snapshots.get(league["id"])
@@ -268,7 +268,7 @@ def _write_index(directory: Path, leagues: list[dict], snapshots: dict[str, tupl
 
 def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list[dict],
                     exchange: Callable[[str, float], dict[str, ExchangeRange]] | None) -> tuple[dict, int]:
-    """Coleta uma liga e grava o snapshot dela e o catálogo; devolve o snapshot e quantos itens o catálogo tem."""
+    """Collects a league and saves its snapshot and the catalog. Returns the snapshot and the catalog's item count."""
     leagues = directory / "leagues"
     leagues.mkdir(parents=True, exist_ok=True)
     league_path = leagues / f"{league_key(league)}.json"
@@ -314,9 +314,9 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
         raise ValueError("A liga ainda não tem cotações de únicos válidas")
     ninja_names = {item["name"] for item in items.values() if item.get("source") not in {"repoe", "manual"}}
     for key in [k for k, item in items.items() if item.get("source") == "repoe" and item["name"] in ninja_names]:
-        del items[key]  # o poe.ninja passou a ter o único: sai a cópia do RePoE
+        del items[key]  # poe.ninja now has this unique. Drop the RePoE copy.
     for entry in extras:
-        if entry["id"] not in items and entry["name"] not in ninja_names:  # o poe.ninja vence
+        if entry["id"] not in items and entry["name"] not in ninja_names:  # poe.ninja takes precedence.
             items[entry["id"]] = entry
         manual = entry.get("price_divine")
         quote_key = json.dumps([entry["id"], None, False], ensure_ascii=False)

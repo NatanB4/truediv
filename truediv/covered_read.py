@@ -1,12 +1,12 @@
-"""Leitura com o mouse parado sobre um item: o tooltip cobre parte da grade e o teste de ícones
-nunca passa (teste ao vivo de 2026-11-26 13:01: a base ficou suja até o mapa).
+"""Reading with the mouse still over an item. Its tooltip covers part of the grid, so the icon test
+never passes (live test at 2026-11-26 13:01: the baseline stayed dirty until the map).
 
-O resto da grade é lido normalmente. As células escondidas (`covered_cells`: sob a caixa escura
-do tooltip, ou ocupadas na última leitura e agora sem arte) reaproveitam as peças da última
-leitura completa, desde que nenhuma mexida real vista desde ela tenha passado por essas células
-(mexida de mão fora da caixa do tooltip nos dois quadros do salto) e que as peças, de agora e de
-antes, fiquem inteiras dentro ou inteiras fora da área escondida. Se não der, o overlay pede
-para tirar o mouse de cima dos itens.
+The rest of the grid is read normally. Hidden cells (`covered_cells`: under the dark tooltip box,
+or occupied in the last reading and now without art) reuse pieces from the previous complete reading
+as long as no actual change seen since then crossed those cells (a manual change outside the tooltip box
+in both frames around the jump), and pieces from both now and then are entirely inside or entirely
+outside the hidden area. If that is impossible, the overlay asks the player to move the mouse off
+the items.
 """
 
 import numpy as np
@@ -15,9 +15,9 @@ from truediv.return_view import Piece
 from truediv.runs import Inventory, Stack
 
 ROWS, COLS = 5, 12
-_TINTED = 10  # fundo de célula ocupada é tingido; o vazio e a caixa do tooltip, não
-_EMPTY_STD = 8.0  # célula vazia: fundo cinza liso (desvio ~3); caixa do tooltip com texto passa de 20
-_BOX_MAX_MEAN = 70  # a caixa do tooltip é escura (texto do mapa na 115000: média 20-39 por célula)
+_TINTED = 10  # Occupied cells have tinted backgrounds. Empty cells and the tooltip box do not.
+_EMPTY_STD = 8.0  # Empty cell: flat gray background (deviation ~3). A tooltip box with text exceeds 20.
+_BOX_MAX_MEAN = 70  # The tooltip box is dark (map text at 115000: mean of 20–39 per cell).
 
 
 def _cell(frame: np.ndarray, r: int, c: int) -> np.ndarray:
@@ -26,13 +26,13 @@ def _cell(frame: np.ndarray, r: int, c: int) -> np.ndarray:
 
 
 def is_box(frame: np.ndarray, cell: tuple[int, int]) -> bool:
-    """Célula sob a caixa do tooltip: escura, sem fundo de ocupada e com textura (texto)."""
+    """Cell under the tooltip box: dark, without an occupied-cell background, and with texture (text)."""
     return _state(frame, cell) == "box"
 
 
 def flips(before: np.ndarray, after: np.ndarray, cells) -> frozenset:
-    """Células que trocaram de ocupação entre dois quadros (com fundo de ocupada ↔ vazia lisa, nos
-    dois sentidos), fora da caixa do tooltip: tirar um item ou pôr um onde não havia."""
+    """Cells whose occupancy changed between two frames (occupied background ↔ plain empty, in either
+    direction) outside the tooltip box. An item was removed or put where there had been none."""
     out = set()
     for cell in cells:
         a, b = _state(before, cell), _state(after, cell)
@@ -42,15 +42,15 @@ def flips(before: np.ndarray, after: np.ndarray, cells) -> frozenset:
 
 
 def since_first(first: np.ndarray, read: np.ndarray) -> tuple[str | None, frozenset]:
-    """O primeiro quadro de uma abertura contra a leitura completa que veio depois: entre os dois só
-    ícone pode chegar. Devolve (motivo, células).
+    """The first frame after opening versus the later complete reading. Only icons can appear between
+    the two. Returns (reason, cells).
 
-    Motivo, quando a leitura não prova que a bolsa é a do primeiro quadro: `item_after_open` (célula
-    vazia que agora tem item), `item_gone_after_open` (ocupada que esvaziou) ou `hidden_at_open`
-    (célula coberta por tooltip ou texto no primeiro quadro e que agora mostra um item: não dá para
-    saber se ele já estava lá). Sem motivo, as células são as ocupadas nos dois quadros: a pilha
-    delas ainda precisa ser a mesma (`stack_changes`). Parte sem tingido de um item grande fica
-    igual nos dois quadros e não conta; o tingido da ocupada aparece antes da arte."""
+    Reasons the reading cannot prove that the inventory matches the first frame: `item_after_open` (empty cell
+    now containing an item), `item_gone_after_open` (occupied cell that became empty), or `hidden_at_open`
+    (cell hidden by a tooltip or text in the first frame that now shows an item, making it impossible to tell
+    if it was already there). With no reason, the cells are the ones occupied in both frames, and their stack counts
+    must still match (`stack_changes`). An untinted part of a large item stays identical across both frames
+    and does not count. The tint of an occupied cell appears before the art."""
     both = set()
     for cell in ((r, c) for r in range(ROWS) for c in range(COLS)):
         before, after = _state(first, cell), _state(read, cell)
@@ -66,13 +66,13 @@ def since_first(first: np.ndarray, read: np.ndarray) -> tuple[str | None, frozen
 
 
 def stack_changes(first: np.ndarray, read: np.ndarray, cells, quantity) -> frozenset:
-    """Células cuja pilha no primeiro quadro não é a da leitura. `quantity(recorte)` lê o número do
-    canto (o jogo o desenha antes da arte); sem leitor, a célula que mudou não tem como ser provada."""
+    """Cells whose stack count in the first frame differs from the reading. `quantity(crop)` reads the count from
+    the corner (the game draws it before the art). Without a reader, a changed cell cannot be verified."""
     out = set()
     for cell in cells:
         before, after = _cell(first, *cell), _cell(read, *cell)
         if np.array_equal(before, after):
-            continue  # a mesma imagem: o mesmo número
+            continue  # Same image means the same count.
         before_count, after_count = (None, None) if quantity is None else (quantity(before), quantity(after))
         if before_count is None or after_count is None or before_count != after_count:
             out.add(cell)
@@ -80,7 +80,7 @@ def stack_changes(first: np.ndarray, read: np.ndarray, cells, quantity) -> froze
 
 
 def loading_stack_changes(frame: np.ndarray, cells, pieces: list[Piece], quantity) -> frozenset:
-    """Confere o número das pilhas cujo ícone carrega. Contador ilegível também pede releitura."""
+    """Checks stack counts for icons still loading. An unreadable count also requires rereading."""
     if quantity is None or not cells:
         return frozenset()
     changed = set()
@@ -108,25 +108,25 @@ def _state(frame: np.ndarray, cell: tuple[int, int]) -> str:
 
 
 def covered_cells(frame: np.ndarray, read_busy: frozenset, missing=(), changed=None) -> frozenset:
-    """Células escondidas: sob a caixa do tooltip (ocupadas ou não na última leitura) e as ocupadas
-    na última leitura que estão sem arte, entre as que mudaram desde ela (`changed`; None = todas).
-    Parte escura e sem tingido de um item grande (armadura, soquetes) fica igual à última leitura e
-    não é tooltip: nas capturas reais, 54 de 89 têm células assim. Célula vazia lisa não é escondida."""
+    """Hidden cells: cells under the tooltip box (occupied or not in the last reading), and cells occupied in the last
+    reading but now without art, among those that changed since then (`changed`, None = all).
+    A dark, untinted part of a large item (armor, sockets) stays as it was in the last reading and is
+    not a tooltip. In real captures, 54 of 89 have such cells. A plain empty cell is not hidden."""
     cells = changed if changed is not None else {(r, c) for r in range(ROWS) for c in range(COLS)}
     box = {cell for cell in cells if is_box(frame, cell)}
     return frozenset(box | (set(missing) & read_busy & set(cells)))
 
 
 def compose(now: list[Piece], last: list[Piece], covered: frozenset, unreadable: frozenset) -> list[Piece] | None:
-    """Peças da grade com as cobertas vindas da última leitura; None se não der para montar."""
+    """Grid pieces, with covered pieces from the last reading. None if they cannot be assembled."""
     if not unreadable <= covered:
-        return None  # há célula ilegível fora do tooltip: leitura parcial de verdade
+        return None  # An unreadable cell outside the tooltip makes this a genuinely partial reading.
     pieces = []
     for piece in now:
         if piece.cells & covered:
             if not piece.cells <= covered:
-                return None  # peça cruza a borda do tooltip: não dá para separar
-            continue  # o que está sob o tooltip agora não é lido
+                return None  # The piece crosses the tooltip boundary and cannot be split.
+            continue  # Anything under the tooltip now is skipped.
         pieces.append(piece)
     for piece in last:
         if piece.cells & covered:
@@ -137,7 +137,7 @@ def compose(now: list[Piece], last: list[Piece], covered: frozenset, unreadable:
 
 
 def inventory_of(pieces: list[Piece], *units: Inventory) -> Inventory:
-    """Inventário das peças, com o valor unitário da primeira fonte que conhece cada item."""
+    """Inventory of pieces, with the unit value from the first source that knows each item."""
     counts: dict[str, int] = {}
     for piece in pieces:
         if piece.key is not None:

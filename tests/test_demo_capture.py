@@ -1,4 +1,4 @@
-"""O demo passa por todas as fases do estado da captura (base, lendo, resultado, falha, pendente)."""
+"""The demo goes through every capture status phase (baseline, reading, result, failure, pending)."""
 
 from truediv.demo_capture import capture_at
 

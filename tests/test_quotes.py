@@ -1,5 +1,5 @@
-"""Procedência do valor de cada pilha (L7): lotes por cotação, "sem cotação" diferente de 0 e
-o que vai para o banco e para o overlay."""
+"""Provenance for each stack's value (L7): lots per quote, "unpriced" distinct from 0, and what goes to the
+database and overlay."""
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -29,7 +29,7 @@ def test_stamped_stack_keeps_price_source_date_and_rate():
 
 
 def test_no_quote_is_not_zero():
-    """Sem cotação fica fora da soma e é contado; cotado a 0 é preço (não conta como sem cotação)."""
+    """Count unpriced lines but exclude them from the sum. Quoted 0 is a price and does not count as unpriced."""
     missing = stamped(5, None, SOURCE_NONE, None, 400.0)
     worthless = stamped(5, 0.0, SOURCE_NINJA, AT_1, 400.0)
     assert (missing.value, missing.unpriced, missing.value_divine_unit) == (0.0, 5, 0.0)
@@ -40,7 +40,7 @@ def test_no_quote_is_not_zero():
 
 
 def test_old_stack_without_record_reads_zero_as_no_quote():
-    """Pilha de antes da procedência: vale quantidade × unidade, e 0 nela é "sem cotação" (regra antiga)."""
+    """Stack predating provenance: quantity × unit value applies, and 0 means "unpriced" (old rule)."""
     assert (Stack(3, 0.0).unpriced, Stack(3, 0.5).unpriced, Stack(3, 0.5).value) == (3, 0, 1.5)
     row = describe(Stack(3, 0.5))
     assert (row["recorded"], row["source"], row["quotes"], row["unit"]) == (False, None, [], 0.5)
@@ -55,13 +55,13 @@ def test_gained_and_lost_carry_the_quote_of_the_reading():
 
 
 def test_reentry_at_another_price_never_revalues_what_was_already_there():
-    """runs.py:82 reavaliava a quantidade acumulada pela última cotação: 10 × 0,07 + 5 × 0,08 virava 15 × 0,08."""
+    """runs.py:82 repriced accumulated quantity at the last quote: 10 × 0.07 + 5 × 0.08 became 15 × 0.08."""
     run_loot = merge({"chaos": chaos(10, 0.07, AT_1)}, {"chaos": chaos(5, 0.08, AT_2)})
     stack = run_loot["chaos"]
     assert stack.quantity == 15 and stack.value == pytest.approx(1.1)
-    assert stack.quantity * stack.value_divine_unit == pytest.approx(1.1)  # as contas por [quantidade, unidade] batem
+    assert stack.quantity * stack.value_divine_unit == pytest.approx(1.1)  # calculations by [quantity, unit] match
     assert [(lot.quantity, lot.unit, lot.quoted_at) for lot in stack.lots] == [(10, 0.07, AT_1), (5, 0.08, AT_2)]
-    # mesma cotação nas duas entradas: um lote só, sem conta de ponto flutuante na unidade
+    # same quote in both entries: one lot, with no floating-point arithmetic on unit value
     same = combined(chaos(4, 0.1), chaos(3, 0.1))
     assert same == chaos(7, 0.1)
 
@@ -70,7 +70,7 @@ def test_merge_of_old_stacks_keeps_the_value_too():
     assert combined(Stack(4, 0.1), Stack(3, 0.1)) == Stack(7, 0.1)
     mixed = combined(Stack(10, 0.07), Stack(5, 0.08))
     assert mixed.lots == () and mixed.value == pytest.approx(1.1)
-    part = combined(Stack(10, 0.07), chaos(5, 0.08, AT_2))  # antiga + lida agora: a antiga vira "não registrada"
+    part = combined(Stack(10, 0.07), chaos(5, 0.08, AT_2))  # old plus newly read: the old becomes "not recorded"
     assert [lot.source for lot in part.lots] == ["unrecorded", SOURCE_NINJA] and part.value == pytest.approx(1.1)
 
 
@@ -94,14 +94,14 @@ def test_resized_takes_the_newest_lots_and_removed_takes_the_matching_ones():
     stack = combined(chaos(10, 0.07, AT_1), chaos(5, 0.08, AT_2))
     assert resized(stack, 3) == chaos(3, 0.08, AT_2)
     assert [lot.quantity for lot in resized(stack, 7).lots] == [2, 5]
-    left = removed(stack, chaos(10, 0.07, AT_1))  # a entrada de 0,07 sai inteira; a de 0,08 fica
+    left = removed(stack, chaos(10, 0.07, AT_1))  # remove the entire 0.07 entry and keep the 0.08 one
     assert left == chaos(5, 0.08, AT_2)
     assert removed(stack, chaos(15, 0.07, AT_1)) is None
-    assert removed(stack, Stack(2, 0.5)) == combined(chaos(10, 0.07, AT_1), chaos(3, 0.08, AT_2))  # sem lote igual: dos mais novos
+    assert removed(stack, Stack(2, 0.5)) == combined(chaos(10, 0.07, AT_1), chaos(3, 0.08, AT_2))  # no matching lot: start with the newest
 
 
 def test_swapping_an_entry_loot_keeps_the_other_entries_prices():
-    """Base escolhida à mão: troca só o loot daquela entrada; antes a pilha inteira pegava o preço novo."""
+    """Manually chosen baseline: replace only loot from that entry. Previously the whole stack took the new price."""
     first, second = chaos(10, 0.07, AT_1), chaos(5, 0.08, AT_2)
     loot = {"chaos": combined(first, second), "divine": stamped(1, 1.0, SOURCE_NINJA, AT_1, 400.0)}
     swapped = swap_entry_loot(loot, {"chaos": second}, {"chaos": chaos(2, 0.08, AT_2), "exalted": chaos(3, 0.002, AT_2)})
@@ -127,7 +127,7 @@ def test_quotes_json_round_trip_and_reconcile_with_the_loot():
     raw = dump_quotes(loot)
     assert set(json.loads(raw)) == {"chaos", "gone"} and dump_quotes({"old": Stack(2, 0.5)}) is None
     assert attach(pairs, raw) == loot
-    # quem mexeu no loot sem mexer na procedência: a pilha volta como "não registrada", nunca com dado errado
+    # if loot changed without provenance, stack returns as "not recorded", never with wrong data
     pairs["chaos"] = [16, 0.07]
     assert attach(pairs, raw)["chaos"] == Stack(16, 0.07)
     assert attach(pairs, "isto não é json")["gone"] == Stack(3, 0.0)
@@ -150,7 +150,7 @@ def test_describe_explains_the_value_with_what_was_recorded():
         {"quantity": 10, "unit": 0.07, "source": "ninja", "quoted_at": AT_1, "rate": 400.0, "ninja": None}]
     wide = describe(stamped(1, 1.0, SOURCE_NINJA, AT_1, 400.0, low=0.5, high=1.5, range_source="ninja_confidence"))
     assert wide["reason"] == "wide_range"
-    # comunitário: a faixa é em volta do valor da poe.ninja daquela hora
+    # community: range around the poe.ninja value from that time
     community = describe(stamped(10, 0.012, "community", AT_2, 400.0, ninja=0.01, low=0.009, high=0.011))
     assert (community["unit"], community["mid"], community["source"]) == (0.012, 0.01, "community")
 
@@ -159,5 +159,5 @@ def test_describe_of_a_stack_with_two_quotes_and_a_part_without_quote():
     stack = combined(combined(chaos(10, 0.07, AT_1), chaos(5, 0.08, AT_2)), stamped(5, None, SOURCE_NONE))
     row = describe(stack)
     assert (row["unpriced"], row["source"], row["reason"]) == (5, "mixed", "unpriced")
-    assert row["unit"] == pytest.approx(1.1 / 15) and row["total"] == pytest.approx(1.1)  # preço médio do que tem cotação
+    assert row["unit"] == pytest.approx(1.1 / 15) and row["total"] == pytest.approx(1.1)  # average price of the quoted portion
     assert [quote["unit"] for quote in row["quotes"]] == [0.07, 0.08, None]

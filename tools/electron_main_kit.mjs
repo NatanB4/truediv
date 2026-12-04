@@ -1,5 +1,5 @@
-// O main.cjs de verdade com um Electron e um motor de mentira: nenhuma janela é aberta e nenhum processo sobe.
-// Não é um teste.
+// The real main.cjs with a fake Electron and engine: no windows open and no processes start.
+// This is a test helper.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -26,7 +26,7 @@ function newFolder() {
 
 const DISPLAY = { id: 1, scaleFactor: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
 
-// Tela mais parecida com o retângulo: a de maior área em comum e, sem nenhuma, a mais perto (como o Chromium).
+// Display closest to the rectangle: the one with the largest overlap or, if none, the nearest (like Chromium).
 function matching(displays, r) {
   const overlap = ({ bounds: b }) =>
     Math.max(0, Math.min(r.x + r.width, b.x + b.width) - Math.max(r.x, b.x)) * Math.max(0, Math.min(r.y + r.height, b.y + b.height) - Math.max(r.y, b.y));
@@ -34,16 +34,16 @@ function matching(displays, r) {
   return [...displays].sort((a, b) => overlap(b) - overlap(a) || distance(a) - distance(b))[0];
 }
 
-const realSleep = ((later) => (ms) => new Promise((resolve) => later(resolve, ms)))(setTimeout); // não o relógio de mentira do teste
-process.resourcesPath ??= join(tmpdir(), 'truediv-pacote', 'resources'); // só existe no Electron
+const realSleep = ((later) => (ms) => new Promise((resolve) => later(resolve, ms)))(setTimeout); // uses the real clock instead of the test clock
+process.resourcesPath ??= join(tmpdir(), 'truediv-pacote', 'resources'); // exists only in Electron
 
-// Cada chamada carrega um app novo, com a pasta de dados `folder`.
-// `rounding`: o quanto o `getBounds()` devolve a mais do que foi pedido (1 ou 2 px em 125% e 150%, medido no Electron 45).
-// `shift`: o quanto a posição lida difere da pedida (arredondamento entre monitores de escalas diferentes).
-// `floor`: a menor altura que o Windows dá a uma janela (39 px em 100%, medido).
-// `packaged`, `switches`: app instalado e linha de comando do Electron. `primary`: false é a segunda abertura.
-// `hooks`: false é um Electron sem o `hookWindowMessage` (ele só existe no Windows).
-// `modules`: módulos do Electron trocados por outros, pelo nome do require. `clientLog`: null deixa o app procurar (e não achar). `env`, `argv`: do processo, só durante a abertura.
+// Each call loads a fresh app with the data folder `folder`.
+// `rounding`: the amount by which `getBounds()` exceeds the requested size (1 or 2 px at 125% and 150%, measured in Electron 45).
+// `shift`: the amount by which the observed and requested positions differ (rounding between different display scales).
+// `floor`: the minimum height Windows gives a window (39 px at 100%, measured).
+// `packaged`, `switches`: installed app and Electron command line. `primary`: false means a second launch.
+// `hooks`: false means Electron has no `hookWindowMessage` (it only exists on Windows).
+// `modules`: replacements for Electron modules, by require name. `clientLog`: null lets the app search (and find nothing). `env`, `argv`: process values used only during startup.
 async function bootMain({
   folder = newFolder(),
   displays = [DISPLAY],
@@ -66,7 +66,7 @@ async function bootMain({
   const procs = [];
   const dialogs = { save: { canceled: true }, messages: [] };
   const screens = { list: displays };
-  const calls = []; // [quem, método, ...argumentos], na ordem
+  const calls = []; // [who, method, ...arguments], in order
   const spawned = [];
   const session = new EventEmitter();
   const handlers = {};
@@ -87,7 +87,7 @@ async function bootMain({
       this.sent = [];
       this.loaded = false;
       this.bounds = { x: options.x ?? 0, y: options.y ?? 0, width: options.width ?? 800, height: options.height ?? 600 };
-      this.placed = []; // todo setBounds e setSize, na ordem
+      this.placed = []; // every setBounds and setSize call, in order
       this.hooks = {};
       if (hooks) this.hookWindowMessage = (message, callback) => (this.hooks[message] = callback);
       this.zoom = 1;
@@ -97,7 +97,7 @@ async function bootMain({
         setZoomFactor: (zoom) => (this.zoom = zoom),
         getZoomFactor: () => this.zoom,
         isDestroyed: () => this.destroyed,
-        // Antes de a página carregar, a mensagem se perde, como no Electron.
+        // Messages are lost before the page loads, as in Electron.
         send: (channel, message) => {
           if (this.destroyed) throw new TypeError('Object has been destroyed');
           if (!this.loaded) return;
@@ -166,23 +166,23 @@ async function bootMain({
       this.visible = true;
       if (!before) this.emit('show');
     }
-    // A página montou: registra o ouvinte e pede o estado (Dashboard.vue e App.vue, onMounted).
+    // The page mounted: it registers the listener and requests state (Dashboard.vue and App.vue, onMounted).
     load() {
       this.loaded = true;
       this.ask('engine-command', 'state');
       return this;
     }
-    // Pedido da página, como o preload manda. `frame`: troca a origem (iframe, outra URL).
+    // Page request as sent by preload. `frame` changes the source (iframe, another URL).
     ask(channel, ...args) {
       return ipc[channel]?.({ sender: this.webContents, senderFrame: { url: PAGE_URL, parent: null, ...this.frame } }, ...args);
     }
-    // O "Fechar" do Windows (menu da barra, Alt+F4, barra de tarefas): um WM_SYSCOMMAND com SC_CLOSE, e o Windows fecha a janela.
+    // Windows "Close" (title bar menu, Alt+F4, taskbar): WM_SYSCOMMAND with SC_CLOSE, then Windows closes the window.
     systemCommand(code) {
       const wParam = Buffer.alloc(8);
       wParam.writeUInt32LE(code);
       this.hooks[0x0112]?.(wParam, Buffer.alloc(8));
     }
-    // Um WM_CLOSE direto (o instalador, o desinstalador, o taskkill), ou o fim do "Fechar".
+    // A direct WM_CLOSE (installer, uninstaller, taskkill), or the end of "Close".
     close() {
       let prevented = false;
       this.emit('close', { preventDefault: () => (prevented = true) });
@@ -249,7 +249,7 @@ async function bootMain({
   const childProcess = require('node:child_process');
   const saved = { load: Module._load, spawn: childProcess.spawn, env: { ...process.env }, argv: process.argv };
   for (const key of Object.keys(require.cache)) if (key.startsWith(ELECTRON_DIR)) delete require.cache[key];
-  // O laço do mouse do overlay se reagenda para sempre: fica de fora.
+  // The overlay mouse loop reschedules itself forever: exclude it.
   const recorded = (name) => [name, (...args) => calls.push(['pointer', name, ...args])];
   const pointer = { createOverlayPointer: () => Object.fromEntries(['start', 'setHidden', 'configure', 'setInteractive'].map(recorded)) };
   const fakes = { electron, './overlay-pointer.cjs': pointer, ...modules };
@@ -258,12 +258,12 @@ async function bootMain({
     spawned.push({ command, args, options });
     return procs[procs.push(fakeProcess()) - 1];
   };
-  Object.assign(process.env, clientLog === null ? { TRUEDIV_NO_LOG_SEARCH: '1' } : { TRUEDIV_CLIENT_LOG: clientLog }, env); // sem procurar no disco
+  Object.assign(process.env, clientLog === null ? { TRUEDIV_NO_LOG_SEARCH: '1' } : { TRUEDIV_CLIENT_LOG: clientLog }, env); // without searching the disk
   process.argv = [...saved.argv.slice(0, 2), ...argv];
   try {
     require(MAIN);
     for (let i = 0; i < 50 && !procs.length; i += 1) await tick();
-    for (let i = 0; i < 200 && primary && !procs.length; i += 1) await realSleep(5); // procurando o Client.txt no disco
+    for (let i = 0; i < 200 && primary && !procs.length; i += 1) await realSleep(5); // searching the disk for Client.txt
   } finally {
     Module._load = saved.load;
     childProcess.spawn = saved.spawn;

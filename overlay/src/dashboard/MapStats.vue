@@ -1,8 +1,8 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Faixa de lucro por mapa e por estratégia: a metade do meio dos mapas (p25–p75) com a
-// mediana, numa escala comum com eixo e zero contínuo. Ordenado pela Div/h com Hideout.
+// Profit range by map and by strategy: the middle half of maps (p25–p75) with the
+// median, on a shared scale with an axis and an unbroken zero line. Sorted by Div/h including Hideout.
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import { SparklesIcon } from '@heroicons/vue/16/solid';
 import { writable } from '../format.js';
@@ -29,14 +29,14 @@ import { ENGINE_WAIT } from '../engineTexts.js';
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   rows: { type: Array, default: () => [] },
-  // O motor ainda não mandou `stats`: não dá para dizer que não há mapas.
+  // The engine has not sent `stats` yet, so we cannot say there are no maps.
   waiting: Boolean,
 });
 
 const groups = computed(() => groupByMap(props.rows));
 const hasRange = (row) => enough(row) && [row.p25, row.p50, row.p75].every(writable);
 
-// Escala única para todas as barras, sempre com o zero.
+// One scale for all bars, always including zero.
 const scale = computed(() => {
   const values = props.rows.filter(hasRange).flatMap((row) => [row.p25, row.p75]);
   const lo = Math.min(0, ...values);
@@ -49,7 +49,7 @@ const at = (value) => `${pos(value).toFixed(2)}%`;
 const segment = (from, to) => (to > from ? { left: at(from), width: `${(pos(to) - pos(from)).toFixed(2)}%` } : null);
 const negative = (row) => segment(row.p25, Math.min(row.p75, 0));
 const positive = (row) => segment(Math.max(row.p25, 0), row.p75);
-// Pontas presas à faixa: o valor baixo encosta à esquerda do início, o alto à direita do fim.
+// End labels anchored to the range: the low value sits left of the start and the high value right of the end.
 const lowStyle = (row) => ({ right: `calc(${(100 - pos(row.p25)).toFixed(2)}% + 4px)` });
 const highStyle = (row) => ({ left: `calc(${pos(row.p75).toFixed(2)}% + 4px)` });
 const medianStyle = (row) => {
@@ -57,7 +57,7 @@ const medianStyle = (row) => {
   return { left: `${left.toFixed(2)}%`, transform: `translateX(${left < 6 ? '0' : left > 94 ? '-100%' : '-50%'})` };
 };
 
-// Tooltip próprio (hover e foco da linha), em posição fixa para não ser cortado pela rolagem.
+// Custom tooltip (row hover and focus), fixed in place so scrolling does not clip it.
 const tip = ref(null);
 function showTip(row, event) {
   const box = event.currentTarget.getBoundingClientRect();
@@ -72,7 +72,7 @@ function showTip(row, event) {
   };
 }
 const hideTip = () => (tip.value = null);
-// A vista rola (não o painel): qualquer rolagem fecha o tooltip fixo.
+// The view scrolls (not the panel): any scroll closes the fixed tooltip.
 onMounted(() => window.addEventListener('scroll', hideTip, true));
 onBeforeUnmount(() => window.removeEventListener('scroll', hideTip, true));
 

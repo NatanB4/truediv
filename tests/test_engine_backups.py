@@ -1,4 +1,4 @@
-"""Cópias do banco pela dashboard (W2): listar, fazer agora e restaurar pelo motor, com as funções de db_backup."""
+"""Database backups from the dashboard (W2): list, back up now, and restore through the engine, with db_backup functions."""
 
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -78,9 +78,9 @@ def test_restore_swaps_the_database_keeps_the_current_one_and_asks_for_restart(t
     _run(engine.store, 1)
     engine.send(cmd="backup_now")
     name = engine.emitted[-1]["items"][0]["name"]
-    _run(engine.store, 2)  # depois da cópia: some ao restaurar, mas fica na guarda "antes de restaurar"
+    _run(engine.store, 2)  # after the backup: gone on restore but kept in the "before restoring" backup
 
-    assert engine.send(cmd="backup_restore", name=name, confirm=True) is True  # o motor encerra
+    assert engine.send(cmd="backup_restore", name=name, confirm=True) is True  # the engine exits
     assert engine.exit_code == RESTART_EXIT
     done = engine.emitted[-1]
     assert done["type"] == "backup_restored" and done["name"] == name and "pre_restore" in done["saved"]
@@ -120,17 +120,17 @@ def test_restore_needs_confirmation_and_a_listed_name(tmp_path):
         assert engine.send(cmd="backup_restore", **message) is False
         assert engine.emitted[-1]["type"] == "error"
     assert engine.exit_code == 0
-    _run(engine.store, 2)  # o banco continua aberto e gravando
+    _run(engine.store, 2)  # the database remains open and continues writing
     assert _seeds(path) == [1, 2]
 
 
 def test_listing_does_not_keep_backup_files_open(tmp_path):
-    """No Windows, um arquivo aberto não pode ser apagado: listar (versão do esquema) e depois a rotação da diária."""
+    """On Windows, an open file cannot be deleted: list (schema version), then rotate daily backups."""
     path = tmp_path / "truediv.db"
     engine = FakeEngine(path)
     folder = db_backup.folder_for(path)
     now = datetime.now()
-    for minutes in (2, 3):  # duas diárias do mesmo dia: a rotação deixa só a mais nova dele
+    for minutes in (2, 3):  # two daily backups on the same day: rotation keeps only that day's latest
         db_backup.backup(engine.store.db, folder, "daily", (now - timedelta(days=3)).replace(hour=9, minute=minutes))
     engine.send(cmd="backups")
     engine.send(cmd="backup_now")
@@ -140,7 +140,7 @@ def test_listing_does_not_keep_backup_files_open(tmp_path):
 
 
 def test_restore_rechecks_even_if_the_list_cache_still_matches(tmp_path):
-    """Se os dados mudam mantendo tamanho e mtime, só a nova conferência detecta o dano."""
+    """If the data changes without changing size or mtime, only the new check detects damage."""
     path = tmp_path / "truediv.db"
     engine = FakeEngine(path)
     _run(engine.store, 1)

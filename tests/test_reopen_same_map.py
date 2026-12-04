@@ -1,8 +1,8 @@
-"""F4 da auditoria de 28/11: fechar e reabrir o app entre reentradas continua o mesmo mapa.
+"""F4 of the 28/11 audit: closing and reopening the app between re-entries continues the same map.
 
-O mapa fecha com o app (`quit` grava o fim). Na reabertura, o mesmo mapa (área e seed) visto de novo até
-`REENTRY_WINDOW` depois continua a run: a estratégia é cobrada e o tablet gasta um uso uma vez só. As
-linhas do Client.txt são sintéticas, no formato do jogo, com horas perto de agora (o `quit` usa o relógio).
+The map closes with the app (`quit` saves its end). On reopening, seeing the same map (area and seed) within
+`REENTRY_WINDOW` continues the run. The strategy is charged and the tablet spends a use only once.
+Client.txt lines are synthetic, in game format, with times near now (`quit` uses the clock).
 """
 
 from datetime import datetime, timedelta
@@ -20,7 +20,7 @@ PROFILE = {"name": "Breach", "components": [
 
 
 def _lines(at, area, seed, scene):
-    stamp = lambda moment: moment.astimezone().strftime("%Y/%m/%d %H:%M:%S")  # noqa: E731 - hora local, como o jogo
+    stamp = lambda moment: moment.astimezone().strftime("%Y/%m/%d %H:%M:%S")  # noqa: E731 - local time, as used by the game
     prefix = "1000 abc [DEBUG Client 4242]"
     return [f"{stamp(at)} {prefix} Generating level 80 area \"{area}\" with seed {seed}",
             f"{stamp(at)} {prefix} [SCENE] Set Source [{scene}]",
@@ -28,7 +28,7 @@ def _lines(at, area, seed, scene):
 
 
 def _engine(tmp_path, *steps):
-    """O `Engine` de verdade no mesmo banco, com o Client.txt dizendo o que o jogo fez (`steps`: hora e área)."""
+    """The real `Engine` on the same database, with Client.txt reporting what the game did (`steps`: time and area)."""
     from truediv.engine import Engine
 
     log = tmp_path / "Client.txt"
@@ -47,8 +47,8 @@ def _tablet_uses(engine):
 
 
 def _first_session(tmp_path, *, quit_inside: bool):
-    """Base, entrada no MapPit com a estratégia do tablet e (se não `quit_inside`) a volta lida; o app fecha
-    pelo X. Devolve a hora do fechamento e o que o Client.txt já tinha até ali."""
+    """Baseline, entry into MapPit with the tablet strategy, and (unless `quit_inside`) a read return. Close via X.
+    Return the closing time and what Client.txt contained up to then."""
     engine = _engine(tmp_path)
     engine.costs.handle("profile_save", {"profile": PROFILE}, engine.tracker)
     engine.costs.handle("profile_activate", {"id": engine.store.profiles()[0]["id"]}, engine.tracker)
@@ -71,16 +71,16 @@ def _first_session(tmp_path, *, quit_inside: bool):
 
 def test_reentry_after_closing_and_reopening_the_app_continues_the_map(tmp_path):
     closed, steps = _first_session(tmp_path, quit_inside=False)
-    engine = _engine(tmp_path, *steps)  # reaberto com o jogador no Hideout
+    engine = _engine(tmp_path, *steps)  # reopened with player in the Hideout
     tracker = engine.tracker
     assert tracker.location is Location.HIDEOUT and tracker.current is None and len(tracker.runs) == 1
-    tracker.snapshot({"chaos": Stack(14, 0.1)}, closed + timedelta(minutes=1))  # a base depois de reabrir
+    tracker.snapshot({"chaos": Stack(14, 0.1)}, closed + timedelta(minutes=1))  # baseline after reopening
     _go(tracker, closed + timedelta(minutes=2), *MAP)
     _go(tracker, closed + timedelta(minutes=6), *HIDEOUT)
     assert tracker.snapshot({"chaos": Stack(20, 0.1)}, closed + timedelta(minutes=6)) == {"chaos": Stack(6, 0.1)}
     run = tracker.runs[-1]
     assert len(tracker.runs) == 1 and (run.entries, run.missing_segments) == (2, 0)
-    assert run.loot == {"chaos": Stack(10, 0.1)} and run.cost.total == 2 / 3  # um uso do tablet de 2 div e 3 usos
+    assert run.loot == {"chaos": Stack(10, 0.1)} and run.cost.total == 2 / 3  # one use of the 2 div tablet with 3 uses
     assert _tablet_uses(engine) == 1, "a reentrada não gasta outro uso do tablet"
     engine._persist()
     assert [(row["entries"], row["ended_at"]) for row in engine.store.history()] == [(2, None)]
@@ -96,11 +96,11 @@ def test_reentry_after_the_window_is_a_new_map_and_charges_again(tmp_path):
 
 
 def test_app_reopened_with_the_player_still_inside_continues_the_same_entry(tmp_path):
-    closed, steps = _first_session(tmp_path, quit_inside=True)  # o fechamento marcou a entrada em andamento
-    engine = _engine(tmp_path, *steps)  # o Client.txt mostra o jogador no mapa desde antes do fechamento
+    closed, steps = _first_session(tmp_path, quit_inside=True)  # closing flagged the entry in progress
+    engine = _engine(tmp_path, *steps)  # Client.txt shows the player in the map since before closing
     tracker, run = engine.tracker, engine.tracker.runs[-1]
     assert tracker.current is run and tracker.location is Location.MAP
-    assert (run.entries, run.missing_segments) == (1, 0)  # a marca volta quando a entrada fechar sem base
+    assert (run.entries, run.missing_segments) == (1, 0)  # the badge returns when the entry closes without a baseline
     _go(tracker, closed + timedelta(minutes=3), *HIDEOUT)
     assert tracker.snapshot({"chaos": Stack(30, 0.1)}, closed + timedelta(minutes=3)) is None
     assert (len(tracker.runs), run.entries, run.missing_segments) == (1, 1, 1)
@@ -110,10 +110,10 @@ def test_app_reopened_with_the_player_still_inside_continues_the_same_entry(tmp_
 
 def test_entry_made_with_the_app_closed_is_counted_as_unread(tmp_path):
     closed, steps = _first_session(tmp_path, quit_inside=False)
-    played = [(closed + timedelta(minutes=1), MAP), (closed + timedelta(minutes=4), HIDEOUT)]  # sem o app
+    played = [(closed + timedelta(minutes=1), MAP), (closed + timedelta(minutes=4), HIDEOUT)]  # without the app
     engine = _engine(tmp_path, *steps, *played)
     tracker = engine.tracker
-    tracker.snapshot({"chaos": Stack(40, 0.1)}, closed + timedelta(minutes=5))  # o loot daquela entrada está aqui
+    tracker.snapshot({"chaos": Stack(40, 0.1)}, closed + timedelta(minutes=5))  # loot from that entry is here
     _go(tracker, closed + timedelta(minutes=6), *MAP)
     _go(tracker, closed + timedelta(minutes=9), *HIDEOUT)
     assert tracker.snapshot({"chaos": Stack(41, 0.1)}, closed + timedelta(minutes=9)) == {"chaos": Stack(1, 0.1)}
@@ -133,7 +133,7 @@ def test_other_map_seen_with_the_app_closed_never_reopens(tmp_path):
 
 
 def test_reopened_tracker_charges_one_map_once():
-    """Reprodução do caso: o tracker reaberto com os mapas da sessão (`engine_sessions._continue`)."""
+    """Reproduction: reopen the tracker with the session's maps (`engine_sessions._continue`)."""
     calls = []
 
     def pricing():
@@ -154,15 +154,15 @@ def test_reopened_tracker_charges_one_map_once():
 
 
 def test_reopened_inside_without_the_history_of_the_closing_counts_a_new_entry():
-    """O Client.txt lido na abertura (256 KiB) nem sempre alcança o fechamento: sem ele, a entrada em
-    andamento conta como nova (a marca do fechamento fica), e as marcas nunca passam das entradas."""
+    """The Client.txt history read at startup (256 KiB) does not always reach the close. Without it, the entry in
+    progress counts as new (the close's mark remains), and marks never outnumber entries."""
     at = datetime(2026, 11, 28, 10, 0).astimezone()
     first = RunTracker()
     _go(first, at, "MapPit", 7)
-    first.close_session(at + timedelta(minutes=2))  # fechou dentro do mapa: entrada marcada
+    first.close_session(at + timedelta(minutes=2))  # closed inside the map: flagged entry
     second = RunTracker()
     second.runs = first.runs
-    second.replayed([], since=at + timedelta(minutes=5))  # o histórico começa depois do fechamento
+    second.replayed([], since=at + timedelta(minutes=5))  # history starts after the close
     second.resume("MapPit", 7, at + timedelta(minutes=6))
     run = second.current
     assert run is first.runs[0] and (run.entries, run.missing_segments) == (2, 1)

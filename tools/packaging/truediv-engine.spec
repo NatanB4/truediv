@@ -1,5 +1,5 @@
-# PyInstaller: motor do TrueDiv em uma pasta (one-folder, abre rápido). Rode pelo tools/build_installer.ps1,
-# que prepara a semente em build/seed/data (catálogo, ícones e modelos) antes desta etapa.
+# Bundle the TrueDiv engine in a single PyInstaller folder for fast startup. Run tools/build_installer.ps1,
+# which prepares the seed (catalog, icons, and models) under build/seed/data before this step.
 from pathlib import Path
 import sys
 
@@ -8,20 +8,20 @@ SEED = ROOT / "build" / "seed" / "data"
 if not (SEED / "cache" / "catalog.json").is_file():
     raise SystemExit(f"Semente ausente em {SEED}: rode tools/build_installer.ps1")
 
-# Manifesto da semente (tamanho e sha256 de cada arquivo de cache/ e models/), lido na abertura por seed_sync.py.
+# seed_sync.py reads the seed manifest at startup. It contains the size and SHA-256 of each file in cache/ and models/.
 sys.path.insert(0, str(ROOT / "tools" / "packaging"))
 import seed_sync  # noqa: E402
 
 MANIFEST = SEED.parent / seed_sync.MANIFEST_NAME
 seed_sync.write_manifest(SEED, MANIFEST)
 
-# Recursos lidos ao lado do código (Path(__file__)): os JSON do pacote e os exemplos dos dígitos.
+# Resources loaded relative to Path(__file__): package JSON files and digit exemplars.
 datas = [(str(path), "truediv") for path in (ROOT / "truediv").glob("*.json")]
 datas += [(str(ROOT / "data" / "digits"), "data/digits"), (str(SEED), "seed/data"),
           (str(ROOT / "overlay" / "package.json"), "overlay"),
           (str(MANIFEST), "seed")]
 
-# Só preparo e treino (nunca em tempo de uso) e ferramentas de teste/servidor: fora do pacote.
+# Exclude preparation and training dependencies and test and server tools from the runtime package.
 EXCLUDES = ["torch", "torchvision", "onnx", "pytest", "tkinter", "matplotlib", "scipy", "pandas", "IPython",
             "waitress", "truediv.price_server"]
 
@@ -40,7 +40,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="truediv-engine",
-    console=True,  # stdin/stdout em pipe com o Electron; a janela fica escondida (windowsHide)
+    console=True,  # Electron pipes stdin/stdout and hides the window (windowsHide).
     upx=False,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="truediv-engine", upx=False)

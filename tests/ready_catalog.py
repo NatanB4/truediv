@@ -1,6 +1,6 @@
-"""Moldes do catálogo do repositório montados uma vez por processo: abrir e preparar os ícones era quase todo o tempo dos
-testes que abrem o motor de verdade. O leitor continua o de verdade, e o que ele guarda (células e dígitos lidos) é só
-dele; só os moldes, que ninguém altera, são os mesmos. Catálogo de outra pasta é montado sempre dos ícones dela."""
+"""Build templates from the repository catalog once per process. Opening and preparing icons took nearly all the
+time in tests that start the real engine. The reader is still the real one and keeps its own cached cells and digits.
+Only the templates, which nobody modifies, are shared. A catalog in another folder is always built from its own icons."""
 
 from contextlib import contextmanager
 import copy
@@ -16,7 +16,7 @@ _BUILT: dict[tuple, dict] = {}
 
 
 def _own(value):
-    """Cópia para outro leitor: os vetores são os mesmos (só leitura); o que pode mudar é de cada um."""
+    """Copy for another reader. The vectors are shared and read-only, while mutable state belongs to each reader."""
     if isinstance(value, np.ndarray):
         value.setflags(write=False)
         return value

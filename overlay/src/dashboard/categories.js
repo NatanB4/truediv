@@ -1,6 +1,6 @@
 import { categoryId, categoryLabel } from '../itemLabels.js';
-// Cores categóricas por categoria do catálogo: fixas por entidade, nunca por
-// posição. Paleta validada no fundo escuro (#11161f) com o validador do dataviz.
+// Categorical colors by catalog category: fixed by entity, never by
+// position. The palette was validated on the dark background (#11161f) with the dataviz validator.
 export const CATEGORY_COLORS = {
   Currency: '#3987e5',
   Fragments: '#d95926',

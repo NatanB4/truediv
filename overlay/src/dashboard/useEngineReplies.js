@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
-// Respostas do motor que só viram dado na tela da dashboard: catálogos, conferência do mapa,
-// saúde da captura, Configurações › Dados, recibo da sessão, voto de preço e cópias do banco.
+// Engine replies that only become dashboard data: catalogs, map review,
+// capture health, Settings › Data, session receipt, price vote, and database backups.
 import { onBeforeUnmount, reactive, ref } from 'vue';
 import { createPending } from './clickGuard.js';
 
@@ -33,7 +33,7 @@ function useFileSave(timeoutKey) {
   }
   async function invoke(request, expectEngineReply = false) {
     const current = attempt;
-    // Enquanto o seletor do Windows está aberto, a escolha é do jogador.
+    // While the Windows picker is open, the choice belongs to the player.
     pending.done();
     let reply;
     try {
@@ -56,10 +56,10 @@ function useFileSave(timeoutKey) {
 
 export function useEngineReplies(api) {
   const catalog = ref([]);
-  // Catálogo da conferência: o de moedas mais únicos e monetários extras que o leitor reconhece.
+  // Review catalog: the currency catalog plus uniques and additional monetary items the reader recognizes.
   const labelCatalog = ref([]);
-  const runCheck = ref(null); // células e bases do mapa escolhido (resposta do run_check)
-  const captureHealth = ref(null); // saúde da captura (resposta do capture_health)
+  const runCheck = ref(null); // cells and baselines of the selected map (run_check response)
+  const captureHealth = ref(null); // capture health (capture_health response)
   const report = useFileSave('dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime');
   const dataInfo = reactive({
     usage: null,
@@ -69,12 +69,12 @@ export function useEngineReplies(api) {
     savingBundle: report.busy,
     saveBundle: () => report.start() && report.invoke(() => api.saveSupportBundle(), true),
   });
-  const receipt = ref(null); // recibo de sessão aberto (F2) e o resultado da exportação dele
+  const receipt = ref(null); // open session receipt (F2) and the outcome of its export
   const csv = useFileSave('dashboard.useEngineReplies.engineTookTooLongPrepareCsv');
   let exportSession = null;
   const voteResult = ref(null);
   const priceResult = ref(null);
-  // Cópias do banco (Configurações › Cópias de segurança): pedidas ao abrir as Configurações.
+  // Database backups (Settings › Backups): requested when Settings opens.
   const backups = ref(null);
   function exportCsv(session) {
     if (!csv.start()) return;
@@ -88,7 +88,7 @@ export function useEngineReplies(api) {
     if (session !== receipt.value?.session.id) csv.finish(null);
     else csv.invoke(() => api.saveCsv(filename, text));
   }
-  // true se a mensagem era uma dessas respostas (e já virou dado).
+  // true if the message was one of those responses (and has already become data).
   function onMessage(message) {
     if (message.type === 'catalog') {
       if (message.scope === 'label') labelCatalog.value = message.items;
@@ -98,14 +98,14 @@ export function useEngineReplies(api) {
     else if (message.type === 'data_usage') dataInfo.usage = message;
     else if (message.type === 'support_preview') dataInfo.preview = message.files;
     else if (message.type === 'capture_preview')
-      dataInfo.captures = message; // F10: o que sairia, antes de apagar
+      dataInfo.captures = message; // F10: what would be removed, before deleting
     else if (message.type === 'support_bundle') report.finish(message);
     else if (message.type === 'session_receipt') [receipt.value, csv.result.value] = [message, null];
     else if (message.type === 'session_csv') saveCsv(message);
     else if (message.type === 'error' && (message.undelivered ?? message.cmd) === 'session_csv' && csv.busy.value && exportSession !== null) {
       exportSession = null;
       csv.finish({ ...message, ok: false });
-      return false; // mantém também o aviso que a dashboard já exibia
+      return false; // also keep the notice the dashboard was already displaying
     } else if (message.type === 'error' && message.cmd === 'support_bundle' && report.busy.value) {
       report.finish({ ...message, ok: false });
       return false;
@@ -121,7 +121,7 @@ export function useEngineReplies(api) {
     } else if (message.type === 'backups') backups.value = message;
     else if (message.type === 'error' && (message.cmd === 'backups' || message.undelivered === 'backups')) backups.value = { error: true };
     else if (message.type === 'notice' && message.backup_id) {
-      backups.value = null; // A cópia foi feita e o motor está conferindo a lista atualizada.
+      backups.value = null; // Backup completed and the engine is checking the updated list.
       return false;
     } else if (message.type === 'error' && message.cmd === 'backup_restore' && message.backup_name && backups.value?.items) {
       backups.value = {

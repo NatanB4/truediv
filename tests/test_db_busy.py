@@ -1,4 +1,4 @@
-"""Banco ocupado por outro programa: o motor sai com um código próprio, nada é mexido e nenhuma cópia é feita por tentativa."""
+"""Database busy in another program: the engine exits with its own code, changes nothing, and makes no backup per attempt."""
 
 import ctypes
 from datetime import datetime
@@ -18,7 +18,7 @@ from truediv import db_backup, db_busy, db_recovery, db_schema, engine, store
 
 @pytest.fixture(autouse=True)
 def short_wait(monkeypatch):
-    """A espera do SQLite pela trava, mais curta (a de verdade é 5 s por tentativa)."""
+    """SQLite's shorter lock wait (the real one is 5 s per attempt)."""
     real = sqlite3.connect
     monkeypatch.setattr(store.sqlite3, "connect", lambda *args, **kw: real(*args, **{**kw, "timeout": 0.1}))
 
@@ -34,7 +34,7 @@ def _files(db):
 
 
 def _waits(result):
-    """O motor espera pelo banco: sai com o código que o Electron reconhece ou fica esperando ele mesmo (`db_wait`)."""
+    """The engine waits for the database: it exits with the code Electron recognizes or keeps waiting itself (`db_wait`)."""
     code, lines = result
     assert not any(line["type"] == "db_problem" for line in lines) and "reinst" not in str(lines).lower()
     return code == db_busy.DB_BUSY_EXIT == 77 or (code == 0 and any(line["type"] == "db_wait" for line in lines))
@@ -47,7 +47,7 @@ def _old_schema(db):
 
 
 def test_proof_of_writing_lets_the_db_go(tmp_path):
-    """Primeiro do arquivo: com a prova aberta, a cópia seguinte do mesmo banco giraria para sempre."""
+    """First in the file: with the probe open, the next backup of the same database would spin forever."""
     opened = store.RunStore(tmp_path / "truediv.db")
     opened._prove_writable()
     assert not opened.db.in_transaction
@@ -55,7 +55,7 @@ def test_proof_of_writing_lets_the_db_go(tmp_path):
     with pytest.raises(sqlite3.OperationalError):
         opened._prove_writable()
     other.rollback()
-    with pytest.MonkeyPatch.context() as patch:  # falha depois do BEGIN: também solta
+    with pytest.MonkeyPatch.context() as patch:  # failure after BEGIN releases the lock too
         patch.setattr(store.db_schema, "version", lambda _db: "inválida'")
         with pytest.raises(sqlite3.OperationalError):
             opened._prove_writable()
@@ -67,7 +67,7 @@ def test_proof_of_writing_lets_the_db_go(tmp_path):
 
 def test_engine_with_a_locked_db_exits_with_the_busy_code(tmp_path, monkeypatch, capsys):
     db, _ = _good_db_with_backup(tmp_path)
-    for _ in range(6):  # mais que as 5 falhas em que o supervisor desistia
+    for _ in range(6):  # more than the 5 failures at which the supervisor gave up
         holder = _hold(db, "BEGIN EXCLUSIVE")
         try:
             assert _waits(_run_engine_main(tmp_path, db, monkeypatch, capsys))
@@ -77,8 +77,8 @@ def test_engine_with_a_locked_db_exits_with_the_busy_code(tmp_path, monkeypatch,
 
 @pytest.mark.parametrize("how", ["BEGIN EXCLUSIVE", "BEGIN IMMEDIATE"])
 def test_waiting_to_migrate_makes_no_copy_and_touches_nothing(tmp_path, monkeypatch, capsys, how):
-    """A trava só de escrita deixa ler: sem provar antes, cada tentativa deixava uma cópia `pre_migration` a mais, e a
-    rotação (5) apagava as de antes."""
+    """A write-only lock still permits reads. Without probing first, each attempt left another `pre_migration`
+    backup and rotation (5) deleted the earlier ones."""
     db, _ = _good_db_with_backup(tmp_path)
     _old_schema(db)
     before = _files(db)
@@ -88,7 +88,7 @@ def test_waiting_to_migrate_makes_no_copy_and_touches_nothing(tmp_path, monkeypa
     finally:
         holder.close()
     assert _files(db) == before
-    opened = store.RunStore(db)  # soltou: abre, migra e faz a cópia uma vez
+    opened = store.RunStore(db)  # lock released: open, migrate, and back up once
     assert db_schema.version(opened.db) == db_schema.SCHEMA_VERSION
     opened.db.close()
     copies = [b.kind for b in db_backup.list_backups(db_backup.folder_for(db))]
@@ -121,7 +121,7 @@ def test_proof_of_writing_never_undoes_what_is_open(tmp_path):
 
 
 def _deny(path, how):
-    """Tira a escrita do arquivo do banco ou a criação de arquivos na pasta dele; devolve o desfazer."""
+    """Deny writes to the database file or file creation in its folder. Return the action that restores access."""
     if how == "file":
         mode = path.stat().st_mode
         path.chmod(stat.S_IREAD)
@@ -133,7 +133,7 @@ def _deny(path, how):
         return lambda: folder.chmod(mode)
     user = os.environ["USERNAME"]
     run = partial(subprocess.run, capture_output=True, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
-    run(["icacls", str(folder), "/deny", f"{user}:(WD,AD)"])  # só nesta pasta: a das cópias continua aceitando
+    run(["icacls", str(folder), "/deny", f"{user}:(WD,AD)"])  # only in this folder: the backup folder still allows writes
     return lambda: run(["icacls", str(folder), "/remove:d", user])
 
 
@@ -141,7 +141,7 @@ def _deny(path, how):
 @pytest.mark.parametrize("write", ["migration", "repair"])
 @pytest.mark.parametrize("how", ["file", "folder"])
 def test_db_that_cannot_be_written_makes_no_copy_however_many_attempts(tmp_path, monkeypatch, how, write):
-    """Banco somente leitura, ou pasta que nega criar arquivo: o `BEGIN EXCLUSIVE` passa, e só gravar prova."""
+    """Read-only database or folder denying file creation: `BEGIN EXCLUSIVE` succeeds, so only writing proves access."""
     home = tmp_path / "home"
     home.mkdir()
     db, _ = _good_db_with_backup(home)
@@ -150,7 +150,7 @@ def test_db_that_cannot_be_written_makes_no_copy_however_many_attempts(tmp_path,
               for n in range(1, db_backup.KEEP_OTHER + 1)]
     if write == "migration":
         raw.execute("PRAGMA user_version = 1")
-    else:  # o conserto de custos na abertura também faz a cópia antes
+    else:  # the startup cost repair also backs up first
         raw.execute("""INSERT INTO runs (started_at, seed, area, entries, deaths, map_seconds, loot_divine, loot_json,
                        missing_segments, cost_json) VALUES ('2026-01-01', 1, 'x', 1, 0, 1, 1, '{}', 0, '{"total": Infinity}')""")
     raw.close()
@@ -165,7 +165,7 @@ def test_db_that_cannot_be_written_makes_no_copy_however_many_attempts(tmp_path,
         undo()
     assert _files(db) == before and db.stat().st_mtime_ns == modified
     with monkeypatch.context() as patch:
-        patch.setattr(store.RunStore, "_prove_writable", lambda _self: None)  # sem a prova haveria cópia: o caso vale
+        patch.setattr(store.RunStore, "_prove_writable", lambda _self: None)  # without the probe there would be a backup, so the case is meaningful
         store.RunStore(db).db.close()
     after = _files(db)
     created, = after.keys() - before.keys()
@@ -188,9 +188,9 @@ opened._prove_writable()
 @pytest.mark.parametrize("ending", ["finishes", "dies"])
 @pytest.mark.parametrize("journal", ["delete", "truncate", "persist", "wal"])
 def test_proof_of_writing_never_changes_the_db(tmp_path, journal, ending):
-    """Nem terminando, nem com o processo morto entre gravar e desfazer; e quem abre depois acha o banco igual."""
+    """Even if it completes or the process dies between writing and rollback, the next opener finds the database unchanged."""
     db, _ = _good_db_with_backup(tmp_path)
-    keeper = _hold(db, f"PRAGMA journal_mode = {journal}")  # aberto: o WAL não é recolhido por quem fecha
+    keeper = _hold(db, f"PRAGMA journal_mode = {journal}")  # still open: closing does not checkpoint the WAL
     keeper.execute("PRAGMA wal_autocheckpoint = 0")
     keeper.execute("PRAGMA user_version = 1")
 
@@ -206,7 +206,7 @@ def test_proof_of_writing_never_changes_the_db(tmp_path, journal, ending):
     if ending == "dies":
         assert subprocess.run([sys.executable, "-c", _DIE, str(db)], cwd=Path(store.__file__).parents[1],
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 9
-        assert journal == "wal" or (db.parent / "truediv.db-journal").exists()  # morreu com a gravação em aberto
+        assert journal == "wal" or (db.parent / "truediv.db-journal").exists()  # died with the write still open
     else:
         opened = object.__new__(store.RunStore)
         opened.db = sqlite3.connect(db, factory=store.run_check.Connection)
@@ -221,7 +221,7 @@ def test_proof_of_writing_never_changes_the_db(tmp_path, journal, ending):
     assert again.execute("PRAGMA user_version").fetchone() == (1,)
     assert again.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     again.close()
-    if journal != "wal":  # no WAL, quem fecha por último recolhe o que já estava gravado
+    if journal != "wal":  # in WAL mode, the last connection to close checkpoints already committed writes
         assert (db.read_bytes(), db.stat().st_mtime_ns) == before[0][1:]
 
 
@@ -249,7 +249,7 @@ def test_database_error_that_is_not_about_access_still_raises(tmp_path, monkeypa
 
 
 def test_access_error_that_reaches_the_end_of_main_is_a_wait_and_not_a_crash(tmp_path, monkeypatch, capsys):
-    """O erro de acesso que nenhuma espera de dentro do motor pegou sai com o código da espera."""
+    """The access error that none of the waits inside the engine caught exits with the wait code."""
     def busy(*_args, **_kw):
         error = sqlite3.OperationalError("database is locked")
         error.sqlite_errorname = "SQLITE_BUSY"

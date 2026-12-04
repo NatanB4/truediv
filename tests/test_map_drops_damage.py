@@ -1,5 +1,5 @@
-"""Os mapas de fora da tabela de drops (`map_drops.left_out`) seguem as mesmas regras da tabela: o período pelo instante, a
-liga que não se lê como "não registrada" e o nome que não se lê como o que dá para mostrar."""
+"""Maps excluded from the drops table (`map_drops.left_out`) follow the same rules as the table: period uses the
+instant, unreadable league is "not recorded", and unreadable name falls back to what can be shown."""
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -42,7 +42,7 @@ def changed(store: RunStore, column: str, value) -> None:
     store.db.commit()
 
 
-# Dois fusos: no banco a hora vem com o fuso de quando foi gravada, e o texto não ordena os instantes
+# Two time zones: the database uses the zone at write time, and sorting the text does not sort instants
 @pytest.mark.parametrize("zone", [-11, -3, 0, 9, 14])
 @pytest.mark.parametrize("minutes", [-1, 0, 1, -600, 600])
 def test_period_is_of_the_instants_like_the_table(store, zone, minutes):
@@ -66,13 +66,13 @@ def test_map_whose_date_does_not_read_is_of_no_period(store):
         assert left_out(store, None, None, LEAGUE)["unreadable"] == 1, value
 
 
-# Liga que não se lê: "não registrada", como na tabela
+# unreadable league: "not recorded", as in the table
 @pytest.mark.parametrize("value", [BLOB, NOT_UTF8, LEAGUE.encode(), bytearray(LEAGUE.encode() + b"\xff"), None, 5])
 def test_unreadable_league_is_no_league(store, value):
     save(store, 1, SINCE)
     save(store, 2, SINCE + timedelta(minutes=9), missing=1)
     changed(store, "league", value)
-    if value == 5:  # o SQLite guarda o número como texto: é uma liga de nome "5"
+    if value == 5:  # SQLite stores the number as text: a league named "5"
         assert left_out(store, None, None, LEAGUE)["other_league"] == 2
         return
     for league in (LEAGUE, OTHER):
@@ -84,7 +84,7 @@ def test_unreadable_league_is_no_league(store, value):
     assert table(store, None, None) == table(store, None, ANY_LEAGUE) == 1 and table(store, None, LEAGUE) == 0
 
 
-# Nome que não se lê
+# Unreadable name
 @pytest.mark.parametrize("value,shown", [(b"MapPit", "MapPit"), (BLOB, "��"), (bytearray(b"Map\xffPit"), "Map�Pit")])
 @pytest.mark.parametrize("closed", [True, False])
 def test_unreadable_name_is_shown_as_it_can_be(store, value, shown, closed):
@@ -100,7 +100,7 @@ def test_unreadable_name_is_shown_as_it_can_be(store, value, shown, closed):
 
 @pytest.mark.parametrize("column,value", [("area", BLOB), ("area", NOT_UTF8), ("league", BLOB), ("league", NOT_UTF8)])
 def test_drops_screen_answers_with_a_broken_partial_map(tmp_path, monkeypatch, column, value):
-    """Pelo caminho da tela: um mapa parcial com o campo estragado não pode deixar a aba sem resposta."""
+    """Through the UI path: a partial map with a corrupt field cannot leave the tab without a response."""
     freeze(monkeypatch)
     world = World(_engine(tmp_path))
     first, _ = two_sessions(world)

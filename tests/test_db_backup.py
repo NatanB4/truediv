@@ -1,5 +1,5 @@
-"""Cópia de segurança, versão do esquema e restauração do banco (W2). Integridade de dados:
-banco de exemplo sintético, falha no meio da cópia, disco cheio e restauração de versão antiga."""
+"""Database backup, schema version, and restore (W2). Data integrity: synthetic sample database,
+mid-backup failure, full disk, and restoration of an older version."""
 
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -21,7 +21,7 @@ from truediv.store import RunStore
 T0 = datetime(2026, 11, 27, 10, 0, tzinfo=timezone.utc)
 NOW = datetime(2026, 11, 27, 12, 0, 0)
 
-# Esquema de antes da versão (só as colunas originais de runs) com uma run gravada.
+# Unversioned schema (original runs columns only) with one saved run.
 OLD_SCHEMA = """
 CREATE TABLE runs (started_at TEXT NOT NULL, seed INTEGER NOT NULL, area TEXT NOT NULL, ended_at TEXT,
     entries INTEGER NOT NULL, deaths INTEGER NOT NULL, map_seconds REAL NOT NULL, loot_divine REAL NOT NULL,
@@ -32,7 +32,7 @@ INSERT INTO runs VALUES ('2026-11-20T10:00:00+00:00', 7, 'MapIceCave', '2026-11-
 
 
 def sample_db(path, runs=3):
-    """Banco de exemplo sintético com runs, sessão e leituras, como o motor deixa."""
+    """Synthetic sample database with runs, session, and reads as the engine leaves them."""
     store = RunStore(path)
     session = SessionStore(store).create("Sessão de teste", T0)
     for i in range(runs):
@@ -61,7 +61,7 @@ def test_backup_ignores_an_open_write_transaction_of_another_connection(tmp_path
     store = sample_db(tmp_path / "truediv.db")
     writer = sqlite3.connect(tmp_path / "truediv.db")
     writer.execute("BEGIN IMMEDIATE")
-    writer.execute("DELETE FROM runs")  # ainda não confirmado
+    writer.execute("DELETE FROM runs")  # not confirmed yet
     made = db_backup.backup(store.db, tmp_path / "backups", "daily", NOW)
     writer.rollback()
     writer.close()
@@ -69,7 +69,7 @@ def test_backup_ignores_an_open_write_transaction_of_another_connection(tmp_path
 
 
 class _FailingDb:
-    """Conexão falsa: escreve um pedaço da cópia e falha no meio (erro de E/S ou disco cheio)."""
+    """Fake connection: write part of the backup and then fail (I/O error or full disk)."""
 
     def __init__(self, message):
         self.message = message
@@ -108,10 +108,10 @@ def test_daily_backup_once_per_day_and_engine_job_never_raises(tmp_path, monkeyp
     assert db_backup.daily(store.db, folder, NOW) is not None
     assert db_backup.daily(store.db, folder, NOW + timedelta(hours=3)) is None
     job = db_backup.DailyJob(store.db, folder)
-    assert job.tick(100.0, busy=True) is None  # no mapa: espera
+    assert job.tick(100.0, busy=True) is None  # in a map: wait
     monkeypatch.setattr(db_backup, "daily", lambda db, f: (_ for _ in ()).throw(db_backup.BackupError("disco cheio")))
     assert "não feita" in job.tick(100.0, busy=False)
-    assert job.tick(130.0, busy=False) is None  # só confere de novo depois de um minuto
+    assert job.tick(130.0, busy=False) is None  # only check again after a minute
 
 
 def test_daily_job_logs_the_original_write_error_with_its_traceback(tmp_path, monkeypatch, caplog):
@@ -193,13 +193,13 @@ def test_rotation_keeps_7_daily_4_weekly_and_5_of_each_safety_kind(tmp_path):
     with closing(sqlite3.connect(":memory:")) as db:
         db.execute("CREATE TABLE example (value INTEGER)")
         content = db.serialize()
-    for day in reversed(range(60)):  # na ordem em que seriam feitas
+    for day in reversed(range(60)):  # in the order in which they would be made
         (folder / f"truediv-{NOW - timedelta(days=day):%Y%m%d-%H%M%S}-daily.db").write_bytes(content)
     for n in reversed(range(8)):
         (folder / f"truediv-{NOW - timedelta(hours=n):%Y%m%d-%H%M%S}-pre_restore.db").write_bytes(content)
     leftover = folder / "truediv-20261101-000000-daily.partial"
     leftover.write_bytes(b"x")
-    stale = leftover.stat().st_mtime - db_backup.LEFTOVER_SECONDS - 60  # só a sobra velha sai (a nova pode estar em uso)
+    stale = leftover.stat().st_mtime - db_backup.LEFTOVER_SECONDS - 60  # only remove old leftovers (the new one may be in use)
     os.utime(leftover, (stale, stale))
     db_backup.rotate(folder, NOW)
     kept = db_backup.list_backups(folder)
@@ -264,7 +264,7 @@ def test_restore_reads_the_chosen_pre_restore_before_rotating_it(tmp_path, monke
 def test_new_database_gets_the_current_schema_version(tmp_path):
     store = RunStore(tmp_path / "truediv.db")
     assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION
-    assert not (tmp_path / "backups").exists()  # banco vazio: nada para guardar
+    assert not (tmp_path / "backups").exists()  # empty database: nothing to save
 
 
 def test_old_database_is_backed_up_then_migrated_and_keeps_its_data(tmp_path):
@@ -279,7 +279,7 @@ def test_old_database_is_backed_up_then_migrated_and_keeps_its_data(tmp_path):
     backups = db_backup.list_backups(tmp_path / "backups")
     assert [b.kind for b in backups] == ["pre_migration"] and db_backup.schema_version(backups[0].path) == 0
     store.db.close()
-    RunStore(path).db.close()  # reabrir não migra nem copia de novo
+    RunStore(path).db.close()  # reopening does not migrate or back up again
     assert len(db_backup.list_backups(tmp_path / "backups")) == 1
 
 
@@ -289,7 +289,7 @@ def test_migrations_run_in_order_once_and_a_failing_one_rolls_back(tmp_path):
     steps = [lambda d: ran.append(1) or d.execute("CREATE TABLE a (x)"),
              lambda d: ran.append(2) or d.execute("CREATE TABLE b (x)")]
     assert db_schema.migrate(db, steps) == 2 and ran == [1, 2] and db_schema.version(db) == 2
-    assert db_schema.migrate(db, steps) == 0 and ran == [1, 2]  # idempotente
+    assert db_schema.migrate(db, steps) == 0 and ran == [1, 2]  # idempotent
 
     def broken(d):
         d.execute("CREATE TABLE c (x)")
@@ -338,7 +338,7 @@ def test_restore_of_an_old_version_copy_migrates_on_open(tmp_path):
         db.executescript(OLD_SCHEMA)
     db_backup.restore(path, old, NOW)
     assert db_backup.schema_version(path) == 0
-    store = RunStore(path)  # o motor abre: migra (com cópia pre_migration) e os dados ficam
+    store = RunStore(path)  # the engine opens, migrates (with pre_migration backup), and preserves the data
     assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION and count(path) == 1
     assert {b.kind for b in db_backup.list_backups(tmp_path / "backups")} == {"pre_restore", "pre_migration"}
 
@@ -389,7 +389,7 @@ def test_locked_database_reports_the_real_error_when_migrating(tmp_path):
     holder = sqlite3.connect(path)
     holder.execute("CREATE TABLE t (x)")
     holder.commit()
-    holder.execute("BEGIN IMMEDIATE")  # outra conexão segura a escrita
+    holder.execute("BEGIN IMMEDIATE")  # another connection holds the write lock
     db = sqlite3.connect(path, timeout=0.1)
     with pytest.raises(sqlite3.OperationalError, match="locked"):
         db_schema.migrate(db, [lambda d: d.execute("CREATE TABLE a (x)")])
@@ -397,7 +397,7 @@ def test_locked_database_reports_the_real_error_when_migrating(tmp_path):
     assert db_schema.version(db) == 0
 
 
-# W2b: as tabelas do QualityStore entram na versão do esquema (migração 2).
+# W2b: the QualityStore tables are covered by schema versioning (migration 2).
 def _table_rows(db):
     names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
     return {n: sorted(db.execute(f'SELECT * FROM "{n}"').fetchall(), key=repr) for n in names}
@@ -410,10 +410,24 @@ def test_new_database_has_the_quality_tables_inside_the_schema_version(tmp_path)
     assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION >= 2
 
 
+def test_v13_preserves_an_existing_tooltip_column(tmp_path):
+    path = tmp_path / "truediv.db"
+    with sqlite3.connect(path) as db:
+        db_schema.migrate(db, db_schema.MIGRATIONS[:12])
+        db.execute("ALTER TABLE runs ADD COLUMN tooltip_partial_segments INTEGER NOT NULL DEFAULT 0")
+    store = RunStore(path)
+    try:
+        assert db_schema.version(store.db) == 13
+        columns = [row[1] for row in store.db.execute("PRAGMA table_info(runs)")]
+        assert columns.count("tooltip_partial_segments") == 1
+    finally:
+        store.close()
+
+
 def test_v1_database_with_quality_rows_only_gets_the_number_and_a_copy(tmp_path):
     path = tmp_path / "truediv.db"
-    store = sample_db(path)  # runs, sessão e uma leitura, como o motor deixa
-    store.db.execute("PRAGMA user_version = 1")  # banco gravado pela versão da W2 (v1)
+    store = sample_db(path)  # runs, session, and a read, as the engine leaves them
+    store.db.execute("PRAGMA user_version = 1")  # database saved by the W2 version (v1)
     store.db.commit()
     before = _table_rows(store.db)
     store.db.close()
@@ -421,8 +435,8 @@ def test_v1_database_with_quality_rows_only_gets_the_number_and_a_copy(tmp_path)
     assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION
     copies = db_backup.list_backups(tmp_path / "backups")
     assert [b.kind for b in copies] == ["pre_migration"] and db_backup.schema_version(copies[0].path) == 1
-    # A migração 2 sozinha (na cópia de antes) só dá o número: nenhuma linha criada ou alterada.
-    # As seguintes têm os seus testes (a 4 acrescenta colunas: tests/test_league_migration.py).
+    # Migration 2 alone (on the earlier backup) only sets the version: no row is created or changed.
+    # Later migrations have their own tests (4 adds columns: tests/test_league_migration.py).
     with sqlite3.connect(copies[0].path) as copy:
         db_schema.migrate(copy, db_schema.MIGRATIONS[:2])
         assert db_schema.version(copy) == 2 and _table_rows(copy) == before
@@ -432,7 +446,7 @@ def test_v1_database_without_quality_tables_gets_them_empty(tmp_path):
     path = tmp_path / "truediv.db"
     with sqlite3.connect(path) as db:
         db.executescript(OLD_SCHEMA)
-        db_schema.migrate(db, db_schema.MIGRATIONS[:1])  # para na v1, sem as tabelas de leitura
+        db_schema.migrate(db, db_schema.MIGRATIONS[:1])  # stop at v1, without the read tables
     assert not sqlite3.connect(path).execute("SELECT 1 FROM sqlite_master WHERE name='inventory_reads'").fetchone()
     store = RunStore(path)
     assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION

@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.1.2
+
+- O cronômetro para quando o jogo fecha dentro de um mapa. Ao reiniciar o TrueDiv com a mesma instância do jogo ainda
+  aberta no mapa, o tempo já jogado é recuperado do `Client.txt`. / The map timer stops when the game closes mid-map.
+  Restarting TrueDiv while the same game instance is still running in the map recovers elapsed time from `Client.txt`.
+- Colunas faltantes na tabela de mapas de bancos antigos afetados são restauradas na inicialização. / Missing columns
+  in the map table of affected older databases are restored at startup.
+- Se um tooltip cobrir parte do inventário na volta ao Refúgio, o TrueDiv compara as células visíveis com a leitura feita antes do mapa e mostra o lucro como parcial. As células cobertas ficam fora da conta dessa volta mesmo depois que o inventário fecha. / If a tooltip covers part of the inventory when you return to the Hideout, TrueDiv compares visible cells with the pre-map reading and marks profit as partial. Covered cells stay out of that return’s total even after the inventory closes.
+- Português do Brasil e japonês usam termos oficiais do jogo. A busca nas configurações aceita termos antigos e novos,
+  e os nomes dos itens seguem o catálogo em inglês. / Brazilian Portuguese and Japanese use official game terminology.
+  Settings search accepts old and updated terms, and item names follow the English catalog.
+- README público e vários guias em japonês, com revisão por falante nativo ainda pendente. / The public README and
+  several guides are available in Japanese, with native-speaker review pending.
+
 ## v1.1.1
 
 - Captura confere os ícones de novo antes de ler e espera enquanto eles chegam; sem tempo, guarda a captura e deixa a
@@ -33,7 +47,7 @@ Primeira versão pública / Initial public release. GPL-3.0-or-later (`LICENSE`,
 - Loot e lucro por mapa pela leitura da grade do inventário na tela. / Per-map loot and profit from reading the inventory
   grid on screen.
 - Mapas, reentradas, tempo e mortes pelo `Client.txt`. / Maps, re-entries, time and deaths from `Client.txt`.
-- Custo de entrada por estratégia, com tablet dividido pelos usos. / Entry cost per strategy, with tablets split by uses.
+- Custo de entrada por estratégia, com o custo das tábuas dividido pelos usos. / Entry cost per strategy, with tablets split by uses.
 - Cotações por liga e preço comunitário opcional. / Quotes per league and optional community prices.
 - Marcas firme, `~` e `?` no lucro. / Firm, `~` and `?` marks on profit.
 - Overlay, dashboard, sessões, histórico e estatísticas. / Overlay, dashboard, sessions, history and statistics.

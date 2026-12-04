@@ -1,8 +1,8 @@
-"""Leituras do inventário e células não reconhecidas, no mesmo SQLite das runs.
+"""Inventory readings and unrecognized cells in the same SQLite database as runs.
 
-Serve à confiança do lucro: cada leitura fica gravada (para escolher a base de um mapa
-depois que ele acabou) e as células que o leitor não reconheceu numa volta de mapa ficam
-à vista, com o recorte, até o usuário rotular ou descartar.
+Supports profit confidence. Each reading is stored so the player can choose a map's baseline
+after it ends. Cells the reader did not recognize on a map return remain
+visible with their crops until the player labels or dismisses them.
 """
 
 from collections.abc import Callable
@@ -21,23 +21,23 @@ from truediv.quotes import (Stack, attach, dump_inventory, dump_pairs, dump_quot
                             stack_json, usable_unit, whole)
 from truediv.runs import Inventory, ReturnRead, counted, value_of
 
-READS_KEPT_DAYS = 45  # leituras soltas (sem mapa) mais velhas que isso saem do banco
+READS_KEPT_DAYS = 45  # Standalone readings (without a map) older than this are removed from the database.
 
 
 class StaleCorrection(ValueError):
-    """A evidência no banco não está mais no estado que a correção esperava (já aplicada ou desfeita)."""
+    """The saved evidence no longer has the expected state for correction (already applied or undone)."""
 
 
 class CellStatus(StrEnum):
-    PENDING = "pending"  # à vista, esperando o usuário
-    LABELED = "labeled"  # o usuário disse qual item é; entrou no loot do mapa
-    DISMISSED = "dismissed"  # o usuário disse que não conta (aviso descartado)
+    PENDING = "pending"  # Visible, waiting for the player.
+    LABELED = "labeled"  # The player identified the item. It was added to map loot.
+    DISMISSED = "dismissed"  # The player said it does not count (notice dismissed).
 
 
 class BaseKind(StrEnum):
-    FRESH = "fresh"  # leitura no Hideout depois da volta anterior
-    STALE = "stale"  # base velha
-    NONE = "none"  # sem base: o loot da entrada ficou de fora
+    FRESH = "fresh"  # Hideout reading after the previous return.
+    STALE = "stale"  # Stale baseline.
+    NONE = "none"  # No baseline. The entry's loot was excluded.
 
 
 RunKey = tuple[str, int]
@@ -46,7 +46,7 @@ _STATUSES = frozenset(status.value for status in CellStatus)
 
 @dataclass(frozen=True)
 class EntryRead:
-    """A leitura que fechou uma entrada de um mapa, com a base usada e a escolhida à mão."""
+    """The reading that closed a map entry, with the baseline used and any manually selected baseline."""
 
     read_id: int
     entry: int
@@ -58,7 +58,7 @@ class EntryRead:
     loot: Inventory
     manual_read_id: int | None
     manual_loot: Inventory | None
-    session_id: int | None = None  # sessão em que a leitura foi feita: as bases possíveis são só dela
+    session_id: int | None = None  # Session in which the reading was made. Possible baselines come only from that session.
     reviewed_quantities: frozenset[str] = frozenset()
 
     @property
@@ -67,12 +67,12 @@ class EntryRead:
 
     @property
     def automatic_loot(self) -> Inventory:
-        # O que foi encaminhado à conferência entra apenas pelo rótulo do jogador, mesmo ao trocar a base.
+        # Anything sent to review can be included only through the player's label, even when the baseline changes.
         return {key: stack for key, stack in self.loot.items() if key not in self.reviewed_quantities}
 
 
 def _utc(at: datetime) -> str:
-    """Horas das leituras em UTC: a comparação de texto ordena certo mesmo com troca de fuso."""
+    """Reading timestamps in UTC, so text comparison sorts correctly across time zone changes."""
     return at.astimezone(UTC).isoformat()
 
 
@@ -81,8 +81,8 @@ def _load(raw: str | None) -> Inventory:
 
 
 def _legible(rows: list[tuple], build: Callable[[tuple], object] = tuple) -> list:
-    """Cada linha de leitura ou de célula por `build`. Com texto que não é UTF-8, ou valor que não se lê, é recusada: o
-    loot e a base de um mapa nunca saem de texto trocado. `sqlite3.DataError` é erro tratado em todos os que chamam."""
+    """Builds each reading or cell row through `build`. Rejects non-UTF-8 text or an unreadable value, so map
+    loot and baselines never come from substituted text. All callers handle `sqlite3.DataError`."""
     if any(isinstance(value, BadText) for row in rows for value in row):
         raise sqlite3.DataError("texto ilegível numa leitura")
     try:
@@ -92,7 +92,7 @@ def _legible(rows: list[tuple], build: Callable[[tuple], object] = tuple) -> lis
 
 
 def unread(db: sqlite3.Connection, run: tuple[str, int]) -> bool:
-    """Alguma leitura do mapa tem pilha que não se lê inteira: o mapa que ficou aberto não abre como confirmado."""
+    """Whether any reading has a stack that cannot be read in full. A map left open then cannot reopen as confirmed."""
     try:
         rows = db.execute("""SELECT inventory_json, loot_json, manual_loot_json, at, entered_at, base_kind, entry, base_read_id,
                                     manual_read_id, session_id
@@ -100,20 +100,20 @@ def unread(db: sqlite3.Connection, run: tuple[str, int]) -> bool:
         return not all(_legible(rows, lambda r: all(
             whole(stack) for raw in r[:3] for stack in json.loads(raw or "{}").values()) and bool(BaseKind(r[5]))))
     except sqlite3.OperationalError:
-        raise  # travado ou preso agora: não é leitura ilegível, e a marca ficaria gravada num mapa sadio
+        raise  # Temporarily locked or busy. This does not establish an unreadable reading and would persist a flag on a healthy map.
     except sqlite3.Error:
         return True
 
 
 def _labeled(cell: dict) -> dict:
-    """A célula como se lê: o rótulo com preço ilegível vira pilha sem cotação (unidade 0 sem lote, quotes.py)."""
+    """The cell as read. A label with an unreadable price becomes an unquoted stack (unit value 0 with no lot, quotes.py)."""
     if cell["status"] == CellStatus.LABELED and not cell["waystone"] and usable_unit(cell["label_unit"]) is None:
         cell["label_unit"] = 0.0
     return cell
 
 
 def cell_label_stack(cell: dict) -> Stack:
-    """Pilha gravada junto com o rótulo da Waystone. Rótulos antigos só guardavam a unidade."""
+    """Stack saved with the Waystone label. Old labels stored only the unit value."""
     if cell["label_stack"] is not None:
         try:
             return stack_from_json(json.loads(cell["label_stack"]))
@@ -132,27 +132,27 @@ def _dated(started_at: object) -> bool:
 class QualityStore:
     def __init__(self, db: sqlite3.Connection) -> None:
         self.db = db
-        db_schema.ensure_quality_tables(self.db)  # banco aberto sem o RunStore (demo, testes)
-        self.version = 0  # muda a cada rótulo, descarte ou base escolhida
+        db_schema.ensure_quality_tables(self.db)  # Database opened without RunStore (demo, tests).
+        self.version = 0  # Changes with each label, dismissal, or baseline choice.
         self._counts: dict[RunKey, dict[str, int]] | None = None
-        self._known: dict[RunKey, dict[str, int]] = {}  # as últimas células lidas (`known_counts`)
-        self._wrote: dict[RunKey, int] = {}  # as que ficaram à vista depois dessa leitura (`wrote`)
-        self._written: set[RunKey] = set()  # e os mapas de todas elas, mesmo depois de lidas (`written`)
-        self._lost: list[int | None] = []  # a sessão de cada célula cujo mapa não se lê (`counts` preenche)
+        self._known: dict[RunKey, dict[str, int]] = {}  # The most recently read cells (`known_counts`).
+        self._wrote: dict[RunKey, int] = {}  # Those that became visible after that reading (`wrote`).
+        self._written: set[RunKey] = set()  # The maps for all of them, even after reading (`written`).
+        self._lost: list[int | None] = []  # Session of each cell with an unreadable map (`counts` fills this in).
         self._manual: set[RunKey] | None = None
         if (level := getattr(db, "level", None)) is not None:
-            level.cells = self.counts  # o nível do lucro (run_level.py) sai das mesmas células que o selo da lista
+            level.cells = self.counts  # Profit level (run_level.py) uses the same cells as the badge in the list.
 
     def _changed(self) -> None:
-        """Quem grava ou apaga leituras e células por fora (sessão excluída, únicos) também chama: os caches daqui e
-        os de confiança (`version`) não podem falar de linha que não existe mais."""
+        """Call this also when readings or cells are written or deleted externally (deleted session, uniques), so these
+        caches and the confidence caches (`version`) never refer to a row that no longer exists."""
         self.version += 1
         self._counts = self._manual = None
 
-    # Leituras
+    # Readings.
     def add_read(self, at: datetime, source: str, session_id: int | None, inventory: Inventory,
                  *, quantities: dict[str, str] | None = None) -> int:
-        """Grava uma leitura; o id vira a `ref` da grade no tracker."""
+        """Saves a reading. Its ID becomes the grid's `ref` in the tracker."""
         cursor = self.db.execute(
             """INSERT INTO inventory_reads (at, source, session_id, inventory_json, value_divine, pending_quantities)
                VALUES (?, ?, ?, ?, ?, ?)""",
@@ -162,8 +162,8 @@ class QualityStore:
         return int(cursor.lastrowid)
 
     def link_return(self, read_id: int, back: ReturnRead, commit: bool = True) -> None:
-        """Liga a leitura à entrada do mapa que ela fechou, com a base e o loot calculados.
-        `commit=False`: fica na transação aberta, para entrar junto com a run (`RunStore.save`)."""
+        """Links the reading to the map entry it closed, with the baseline and computed loot.
+        `commit=False`: keep it in the open transaction so it is saved with the run (`RunStore.save`)."""
         kind = BaseKind.NONE if back.base_ref is None else BaseKind.FRESH if back.base_fresh else BaseKind.STALE
         self.db.execute(
             """UPDATE inventory_reads SET run_started_at = ?, run_seed = ?, entry = ?, entered_at = ?,
@@ -190,11 +190,11 @@ class QualityStore:
             _load(r[9]) if r[9] is not None else None, r[10], frozenset(reviewed.get(r[1], ()))))
 
     def candidates(self, entry: EntryRead, run: RunKey, limit: int = 6) -> list[dict]:
-        """Leituras de antes da entrada no mapa, mais novas primeiro: as bases possíveis.
+        """Readings from before the map entry, newest first, are the possible baselines.
 
-        Só as da sessão da entrada (sessão nova começa do zero: a grade de outra sessão não é base
-        dela, e leitura sem sessão não tem base possível) e só do contexto dela (`_context_start`):
-        uma leitura de antes da entrada anterior em mapa poria neste mapa o loot do mapa anterior."""
+        Only readings from that entry's session (a new session starts fresh, so another session's grid cannot be its baseline,
+        and a reading without a session is not a possible baseline) and only from its context (`_context_start`).
+        A reading from before the previous map entry would credit that map's loot to this one."""
         floor = self._context_start(entry, run) if entry.session_id is not None else None
         if floor is None:
             return []
@@ -206,17 +206,17 @@ class QualityStore:
                                          "value_divine": value_of(bag) if usable_unit(r[3]) is None else r[3]})
 
     def _context_start(self, entry: EntryRead, run: RunKey) -> str | None:
-        """De quando em diante uma leitura pode ser base da entrada: a volta lida anterior da sessão ou,
-        se a entrada anterior em mapa ficou sem leitura, o começo dela (leituras de antes dela não
-        têm o loot desse mapa). None: não dá para saber quando ela começou (reentrada sem leitura no
-        mapa anterior), então nenhuma leitura é oferecida."""
+        """Earliest time a reading can serve as the entry baseline: the previous read return in the session,
+        or, if the previous map entry was left unread, the start of that entry (earlier readings do not contain
+        that map's loot). None if its start is unknown (unread reentry in the previous map), so
+        offer no readings."""
         before, session = entry.entered_at or entry.at, entry.session_id
         linked = self.db.execute(
             """SELECT MAX(at) FROM inventory_reads
                WHERE session_id = ? AND run_started_at IS NOT NULL AND at < ? AND id != ?""",
             (session, before, entry.read_id)).fetchone()[0] or ""
-        started = run[0]  # reentrada: a entrada anterior é deste mapa, que começou aqui
-        if entry.entry == 1:  # primeira entrada: a anterior é a última do mapa anterior da sessão
+        started = run[0]  # Reentry: the previous entry is for this map, which started here.
+        if entry.entry == 1:  # First entry: the previous entry is the last one from the session's previous map.
             previous = self.db.execute(
                 """SELECT started_at, seed, entries FROM runs WHERE session_id = ? AND started_at < ?
                    ORDER BY started_at DESC LIMIT 1""", (session, run[0])).fetchone()
@@ -229,11 +229,11 @@ class QualityStore:
                 return None
         try:
             return max(linked, _utc(aware(started)))
-        except (ValueError, TypeError, OverflowError, OSError):  # mapa anterior de data gravada ilegível
+        except (ValueError, TypeError, OverflowError, OSError):  # Previous map with an unreadable stored date.
             return None
 
     def last_read_at(self, session_id: int | None, since: datetime) -> datetime | None:
-        """A leitura mais recente da sessão a partir de `since` (o motor estava de pé nesse instante)."""
+        """Latest session reading from `since` onward (the engine was running at that time)."""
         if session_id is None:
             return None
         rows = self.db.execute("SELECT MAX(at) FROM inventory_reads WHERE session_id = ? AND at >= ?",
@@ -256,8 +256,8 @@ class QualityStore:
         return next(iter(_legible(rows, load)), {})
 
     def manual_bases(self) -> set[RunKey]:
-        """Mapas com a base escolhida à mão. Guardado até a próxima correção: a consulta lê a tabela toda das
-        leituras, e a confiança de cada mapa do histórico pergunta por ela."""
+        """Maps with a manually selected baseline. Cached until the next correction because the query reads the whole
+        readings table, and every historical map's confidence consults it."""
         if self._manual is None:
             rows = self.db.execute(
                 "SELECT DISTINCT run_started_at, run_seed FROM inventory_reads WHERE manual_read_id IS NOT NULL").fetchall()
@@ -265,7 +265,7 @@ class QualityStore:
         return self._manual
 
     def prune(self, now: datetime) -> None:
-        """Leituras sem mapa e velhas saem; as que fecharam entradas e as usadas como base ficam."""
+        """Deletes old readings without maps. Keeps readings that closed entries or served as baselines."""
         limit = _utc(now - timedelta(days=READS_KEPT_DAYS))
         self.db.execute(
             """DELETE FROM inventory_reads WHERE run_started_at IS NULL AND at < ?
@@ -274,12 +274,12 @@ class QualityStore:
             (limit,))
         self.db.commit()
 
-    # Células não reconhecidas
+    # Unrecognized cells.
     def add_unknowns(self, read_id: int, run: RunKey, entry: int, cells: list[tuple[int, int, int, str]],
                      grid_height: int = 0, commit: bool = True,
                      *, waystones: frozenset[tuple[int, int]] = frozenset(),
                      suggestions: list[tuple[str | None, str | None]] | None = None) -> None:
-        """`cells`: (linha, coluna, quantidade lida, caminho do recorte); `grid_height`: altura da grade em px."""
+        """`cells`: (row, column, quantity read, crop path). `grid_height`: grid height in px."""
         self.db.executemany(
             """INSERT INTO unknown_cells (read_id, run_started_at, run_seed, entry, row, col, quantity, image,
                                           grid_height, waystone, suggested_id, suggested_name)
@@ -309,9 +309,9 @@ class QualityStore:
         return next(iter(_legible(rows, lambda row: _labeled(dict(zip(keys, row))))), None)
 
     def counts(self) -> dict[RunKey, dict[str, int]]:
-        """Por mapa: células à vista, rotuladas e descartadas. A de situação ilegível conta como à vista, e a de mapa
-        ilegível, nos que podem ser o dela (`_maps_of`) ou, sem nenhum, no conjunto da sessão (`lost_cells`): o lucro
-        nunca sai firme por causa de uma célula que não se lê."""
+        """Per map: visible, labeled, and dismissed cells. An unreadable cell status counts as visible. If the map
+        is unreadable, count it on possible matching maps (`_maps_of`), or across the session if none match (`lost_cells`).
+        An unreadable cell never makes the profit appear firm."""
         if self._counts is None:
             rows = self.db.execute(
                 """SELECT read_id, run_started_at, run_seed, status, COUNT(*) FROM unknown_cells
@@ -332,14 +332,14 @@ class QualityStore:
         return self._counts
 
     def wrote(self, run: RunKey, cells: int) -> None:
-        """`cells` células acabaram de ficar à vista (gravadas, ou uma correção desfeita). Até a próxima leitura
-        (`counts`) `known_counts` as soma, para a tela não falar de um banco que não as tem."""
+        """`cells` cells just became visible (saved, or a correction was undone). Until the next read (`counts`),
+        `known_counts` adds them so the UI does not describe a database state that lacks them."""
         self._written.add(run)
         if cells and self._counts is None:
             self._wrote[run] = self._wrote.get(run, 0) + cells
 
     def known_counts(self) -> tuple[dict[RunKey, dict[str, int]], bool]:
-        """`counts` sem tocar no banco: as últimas células lidas, e se nada mudou depois dessa leitura."""
+        """`counts` without reading the database: the latest cells read and whether nothing has changed since."""
         known = dict(self._known)
         for run, cells in self._wrote.items():
             found = known.get(run, {})
@@ -347,16 +347,16 @@ class QualityStore:
         return known, self._counts is not None
 
     def written(self) -> dict[RunKey, dict[str, int]]:
-        """As células à vista só dos mapas em que este processo gravou (`wrote`): o que ele mesmo sabe sem o banco."""
+        """Visible cells only for maps this process wrote to (`wrote`): what it knows without the database."""
         known, _ = self.known_counts()
         return {run: known[run] for run in self._written if run in known}
 
     def known_lost(self, session_id: int | None) -> int:
-        """`lost_cells` sem tocar no banco: as últimas lidas."""
+        """`lost_cells` without touching the database: most recently read cells."""
         return sum(1 for session in self._lost if session_id is None or session in (session_id, None))
 
     def _maps_of(self, started_at: object, seed: object) -> list[RunKey]:
-        """O mapa de uma célula; se o início ou o seed gravado nela não se lê, os mapas que têm o outro."""
+        """The map for a cell. If its stored start or seed cannot be read, use maps matching the other field."""
         dated, whole = _dated(started_at), isinstance(seed, int)
         if dated and whole:
             return [(started_at, seed)]
@@ -364,11 +364,11 @@ class QualityStore:
         return self.db.execute(f"SELECT started_at, seed FROM runs WHERE {column} = ?", (value,)).fetchall()
 
     def lost_cells(self, session_id: int | None) -> int:
-        """Células cujo mapa não se lê, na sessão (None = todas). A que nem a sessão se sabe conta em todas."""
+        """Cells with an unreadable map in the session (None = all). A cell whose session is unknown counts in all sessions."""
         self.counts()
         return sum(1 for session in self._lost if session_id is None or session in (session_id, None))
 
-    # Runs fora do tracker (mapas já fechados)
+    # Runs outside the tracker (already closed maps).
     def update_run(self, run: RunKey, loot: Inventory, missing: int, stale: list[int], *,
                    consumption: tuple[Inventory, bool] | None = None, cost: RunCost | None = None) -> bool:
         row = self._run(run, "excluded_json")
@@ -382,7 +382,7 @@ class QualityStore:
             values.update(consumed_json=dump_inventory(consumed), consumption_pending=int(pending))
         if cost is not None:
             values["cost_json"] = json.dumps(cost.to_dict())
-        check = getattr(self.db, "check", None)  # a coluna ilegível que não mudou fica como está no banco
+        check = getattr(self.db, "check", None)  # An unreadable column that did not change stays as is in the database.
         for name in check.kept(run, values) if check is not None else ():
             del values[name]
         self.db.execute(f"UPDATE runs SET {', '.join(f'{name} = ?' for name in values)} WHERE started_at = ? AND seed = ?",
@@ -391,7 +391,7 @@ class QualityStore:
         return True
 
     def _run(self, run: RunKey, *names: str) -> tuple | None:
-        """As colunas de um mapa, como a lista as lê; None se ele não existe ou não dá para somar (run_check.py)."""
+        """Map columns as read by the list. None if the map does not exist or cannot be summed (run_check.py)."""
         usable = READABLE if hasattr(self.db, "check") else "1"
         names = ("started_at", "seed", *names)
         found = self.db.execute(f"SELECT {', '.join(names)} FROM runs WHERE started_at = ? AND seed = ? AND {usable}",
@@ -407,7 +407,7 @@ class QualityStore:
         return RunCost.from_json(row[0]) if row else None
 
     def consumption_change(self, run: RunKey, previous: dict) -> tuple[Inventory, Inventory, Inventory, bool]:
-        """Depois de gravar a evidência, recalcula apenas o item e a entrada do rótulo."""
+        """After saving the evidence, recalculate only the labeled item and entry."""
         key = previous["suggested_id"]
         rows = [cell for cell in self.cells(run) if cell["consumption_review"] is not None]
         group = [cell for cell in rows if cell["entry"] == previous["entry"] and cell["suggested_id"] == key]
@@ -426,16 +426,16 @@ class QualityStore:
         pending = bool(untracked) or any(cell["status"] != CellStatus.LABELED for cell in rows)
         return _load(consumed), old, new, pending
 
-    # Correções com evidência: a run e a evidência entram na mesma transação, ou nenhuma entra.
+    # Corrections with evidence: save the run and evidence in one transaction or save neither.
     def _correct(self, evidence: str, params: tuple, write_run: Callable[[], object] | None = None) -> int | None:
-        """Grava a evidência de uma correção e, com `write_run`, a run corrigida, numa transação só.
+        """Saves correction evidence and, using `write_run`, the corrected run in one transaction.
 
-        O UPDATE da evidência abre a transação e só casa com o estado esperado (`... AND status = ?`):
-        repetir a mesma correção não muda nada. `write_run` grava a run e fecha a transação com o
-        commit dele (`RunStore.save` ou `update_run`, que só fazem commit no fim); qualquer falha
-        desfaz as duas gravações, então não existe "lucro editado com a evidência por atualizar".
-        Devolve o `lastrowid` da evidência (o id da linha, quando ela é um INSERT)."""
-        self.db.commit()  # nada pendente de antes entra nesta transação
+        The evidence UPDATE opens the transaction and matches only the expected state (`... AND status = ?`).
+        Repeating the same correction changes nothing. `write_run` saves the run and closes the transaction with
+        its commit (`RunStore.save` or `update_run`, which commit only at the end). Any failure rolls back
+        both writes, so there is no "edited profit with evidence still to update".
+        Returns the evidence's `lastrowid` (the row ID for an INSERT)."""
+        self.db.commit()  # Pending work from earlier stays out of this transaction.
         try:
             cursor = self.db.execute(evidence, params)
             if cursor.rowcount != 1:
@@ -451,7 +451,7 @@ class QualityStore:
 
     def label_cell(self, cell_id: int, at: datetime, item_id: str, quantity: int, unit: float | None,
                    write_run: Callable[[], object], *, stack: Stack | None = None) -> None:
-        """Célula à vista → rotulada, junto com o loot do mapa que ganhou o item."""
+        """Visible cell → labeled, together with the map loot that gained the item."""
         self._correct(
             """UPDATE unknown_cells SET status = ?, item_id = ?, label_quantity = ?, label_unit = ?, label_stack = ?,
                       changed_at = ?
@@ -465,7 +465,7 @@ class QualityStore:
 
     def restore_cell(self, cell_id: int, was: str, at: datetime, write_run: Callable[[], object] | None = None,
                      *, run: RunKey | None = None, consumption: bool = False) -> None:
-        """Célula de volta para conferir; `write_run` tira do mapa o item que o rótulo tinha posto."""
+        """Cell returned to review. `write_run` removes the item the label added to the map."""
         if run is None and (found := self.cell(cell_id)) is not None:
             run = found["started_at"], found["seed"]
         self._correct(
@@ -478,7 +478,7 @@ class QualityStore:
     def set_manual_base(self, read_id: int, manual_read_id: int | None, loot: Inventory | None,
                         was: int | None, write_run: Callable[[], object], *,
                         run: RunKey | None = None, entry: int = 0, review: dict[str, str] | None = None) -> None:
-        """Base escolhida à mão (ou de volta à automática, com None); `was`: a escolha gravada até aqui."""
+        """Manually selected baseline (or return to automatic with None). `was`: previously saved choice."""
         def write():
             if review and run is not None:
                 cells = [(-1, index, 0, "") for index in range(len(review))]

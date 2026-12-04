@@ -57,7 +57,7 @@ function stopSample() {
 
 function playSample(sample) {
   stopSample();
-  if (!sampleVolume()) return; // desligado, escondido ou volume zero: nenhum som
+  if (!sampleVolume()) return; // Disabled, hidden, or zero volume: no sound.
   const audio = new Audio(sample.src);
   audio.volume = sampleVolume();
   activeAudio = audio;
@@ -72,7 +72,7 @@ function playSample(sample) {
   });
 }
 
-// O exemplo que está tocando segue o volume na hora e para quando os sons são desligados, o Breu é escondido ou o volume vai a zero.
+// The sample playing follows volume changes immediately and stops when sounds are disabled, Breu is hidden, or volume reaches zero.
 watch(
   sampleVolume,
   (volume) => {

@@ -1,6 +1,6 @@
-// Liga o estado do motor (L16) a uma tela: último engine_status do processo principal, hora do
-// último state e um relógio de 1 s para notar o motor que parou de falar sem avisar. A leitura da
-// mensagem é pura (engineMessageStep, em engineHealth.js), testada em tools/engine_recovery_test.mjs e engine_order_test.mjs.
+// Connect engine state (L16) to a screen: latest engine_status from the main process, time of the
+// latest state, and a 1 s clock to notice when the engine goes quiet without warning. Message handling
+// is pure (engineMessageStep in engineHealth.js), tested in tools/engine_recovery_test.mjs and engine_order_test.mjs.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ENGINE_UNKNOWN, engineMessageStep, engineProblem, restartLeft } from './engineHealth.js';
 
@@ -10,14 +10,14 @@ export function useEngineHealth(live, { onRecovered = () => {} } = {}) {
   const now = ref(Date.now());
   let timer = null;
 
-  // Chamar em cada mensagem do motor (antes de qualquer `return` do handler da tela).
+  // Call for every engine message (before any `return` in the screen's handler).
   function onMessage(message) {
     if (message.type !== 'engine_status' && message.type !== 'state' && message.type !== 'db_wait') return;
     const { next, recovered } = engineMessageStep(status.value, message, Date.now());
     status.value = next;
     now.value = Date.now();
     if (message.type === 'state') lastStateAt.value = now.value;
-    if (recovered) onRecovered(); // motor novo: as telas pedem de novo o que só pediam ao abrir
+    if (recovered) onRecovered(); // new engine: screens re-request what they only requested on open
   }
 
   onMounted(() => (timer = setInterval(() => (now.value = Date.now()), 1000)));
@@ -36,9 +36,9 @@ export function useEngineHealth(live, { onRecovered = () => {} } = {}) {
       now.value,
     ),
   );
-  // M2 (QA de abuso da interface): o supervisor desistiu: a tela oferece "Tentar de novo" (nunca no banco que não abre).
+  // M2 (UI abuse QA): the supervisor gave up, so the screen offers "Try again" (never for a database that will not open).
   const gaveUp = computed(() => status.value.gaveUp);
-  // Contagem regressiva de verdade até a próxima tentativa (segundos; null sem tentativa marcada).
+  // Actual countdown to the next attempt (seconds; null if none is scheduled).
   const restartIn = computed(() => restartLeft(status.value.restartAt, now.value));
   return { status, problem, onMessage, gaveUp, restartIn };
 }

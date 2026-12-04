@@ -53,7 +53,7 @@ def test_fetches_once_a_day_with_app_user_agent_and_etag(tmp_path, package_versi
     clock, get = Clock(), Fake(_ok(ETag='"v1"'), Response(304, b"", {}))
     trade = TradeStatic(tmp_path, get, clock)
     assert len(trade("League")) == 120
-    assert trade("League") and len(get.calls) == 1  # dentro de 24 h não consulta de novo
+    assert trade("League") and len(get.calls) == 1  # do not query again within 24 h
     user_agent = get.calls[0]["User-Agent"]
     assert user_agent.split()[0] == f"TrueDiv/{package_version}" and "@" not in user_agent
     clock.now += REFRESH_SECONDS
@@ -83,7 +83,7 @@ def test_rate_limit_headers_postpone_the_next_attempt(tmp_path):
     trade = TradeStatic(tmp_path, get, clock)
     assert trade("L") == [] and len(get.calls) == 1
     clock.now += 300
-    assert trade("L") == [] and len(get.calls) == 1  # ainda dentro do Retry-After
+    assert trade("L") == [] and len(get.calls) == 1  # still inside Retry-After
     clock.now += 301
     assert len(trade("L")) == 120
 
@@ -96,7 +96,7 @@ def test_rate_limit_state_parsing():
 
 def test_last_valid_catalog_survives_a_restart(tmp_path):
     TradeStatic(tmp_path, Fake(_ok()), Clock())("L")
-    reborn = TradeStatic(tmp_path, Fake(), Clock())  # sem rede: não pode chamar
+    reborn = TradeStatic(tmp_path, Fake(), Clock())  # offline: no calls allowed
     assert len(reborn("L")) == 120
 
 
@@ -177,7 +177,7 @@ def test_cloudflare_block_is_visible_in_status_and_backs_off(tmp_path):
     assert status["last_result"] == "403" and status["entries"] == 0 and status["retry_after"]
     clock.now += 3600
     trade("L")
-    assert len(get.calls) == 1  # não insiste a cada ciclo do feed
+    assert len(get.calls) == 1  # do not retry on every feed cycle
     clock.now += FAILURE_BACKOFF_SECONDS
     assert len(trade("L")) == 120 and trade.status()["last_result"] == "200"
     code, headers, body = request(application(tmp_path, trade.status), "/status.json")

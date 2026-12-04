@@ -1,4 +1,4 @@
-"""Copia os avisos integrais do Python e dos wheels usados pelo PyInstaller."""
+"""Copy the full notices for Python and the wheels used by PyInstaller."""
 
 import json
 import sys
@@ -18,12 +18,12 @@ RELEASE_EXTRA = ROOT / "build" / "release-extra"
 FFMPEG_SOURCE_COMMIT = "7e0f58e459a06b8a9ae6247923d619d24582fe79"
 FFMPEG_SOURCE_NAME = f"opencv_3rdparty-{FFMPEG_SOURCE_COMMIT}.tar.gz"
 FFMPEG_SOURCE_URL = f"https://github.com/opencv/opencv_3rdparty/archive/{FFMPEG_SOURCE_COMMIT}.tar.gz"
-# Fixar o SHA-256 dos bytes do tar.gz publicado no URL acima antes da primeira release.
+# Pin the SHA-256 of the tar.gz bytes published at the URL above before the first release.
 FFMPEG_SOURCE_SHA256: str | None = "6a68f12dd53a63aaaa7fb1920d0914f8a21498f0fcfc1ff85bfa3885ef927494"
 
 
 def wheel_license(wheel: Distribution, relative: str) -> Path:
-    """Localiza um texto na dist-info do próprio wheel, pelo RECORD."""
+    """Locate text in the wheel's own dist-info via RECORD."""
     suffix = PurePosixPath(relative).parts
     for entry in wheel.files or ():
         if entry.parts[0].endswith(".dist-info") and entry.parts[1:] == suffix:
@@ -41,7 +41,7 @@ def license_source(entry: dict[str, str]) -> Path:
 
 
 def collect_engine_licenses() -> None:
-    # O aviso versionado identifica a fonte desta DLL Windows x64.
+    # The versioned notice identifies the source of this Windows x64 DLL.
     ffmpeg = distribution("opencv-python").locate_file("cv2/opencv_videoio_ffmpeg510_64.dll")
     with ffmpeg.open("rb") as binary:
         if file_digest(binary, "sha256").hexdigest() != "939bb62c07dd6884fef14d31bd423aee1be8f6a08cac599593b73540b8e3c326":

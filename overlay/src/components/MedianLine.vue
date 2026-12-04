@@ -1,9 +1,9 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Linha da revelação (F5): o lucro do mapa contra a sua mediana naquele mapa e estratégia
-// ("▲ 2.0× a sua mediana neste mapa"). O motor só manda com 5 mapas ou mais na amostra.
-// Seta e sinal além da cor; o leitor de tela recebe a frase inteira.
+// Reveal line (F5): map profit against your median for that map and strategy
+// ("▲ 2.0× your median on this map"). The engine only sends it with 5 or more maps in the sample.
+// Arrow and sign in addition to color. The screen reader gets the whole sentence.
 import { computed } from 'vue';
 import { prefixOf } from '../confidence.js';
 import { signed, fixed } from '../format.js';
@@ -11,13 +11,13 @@ import { signed, fixed } from '../format.js';
 const props = defineProps({
   // loot_revelation.median: { kind, ratio, delta, median, median_confidence, runs, level, area_name }.
   median: { type: Object, required: true },
-  // No subtítulo do número grande: só a seta e a frase, sem a referência à direita.
+  // In the subtitle below the big number: just the arrow and sentence, without the reference on the right.
   compact: Boolean,
 });
 
 const view = computed(() => {
   const m = props.median;
-  const where = t('overlay.median.map'); // o nível (quando a amostra é do mesmo nível) vai no title e na fala
+  const where = t('overlay.median.map'); // The level (when the sample is from the same level) goes in the title and the spoken text.
   if (m.kind === 'multiple') {
     return { arrow: '▲', tone: 'text-emerald-300', text: t('overlay.median.median', { value1: fixed(m.ratio, 1), where }) };
   }
@@ -44,7 +44,7 @@ const spoken = computed(() => {
   <div class="flex flex-wrap min-w-0 items-center gap-x-2" :title="t('overlay.median.mapsStrategy', { area_name: median.area_name, scope, runs: median.runs })">
     <span class="sr-only">{{ spoken }}</span>
     <span aria-hidden="true" :class="['shrink-0 text-[0.75em] leading-none', view.tone]">{{ view.arrow }}</span>
-    <!-- Texto grande (160%): a referência desce para a linha de baixo e a frase quebra em até 2 linhas, sem cortar. -->
+    <!-- Large text (160%): the reference moves down to the next line, and the sentence wraps to at most 2 lines without clipping. -->
     <span aria-hidden="true" :class="['flex-1 min-w-[11em] line-clamp-2 leading-snug font-medium', view.tone]">{{ comparisonMark + view.text }}</span>
     <span v-if="!compact" aria-hidden="true" class="ml-auto shrink-0 font-mono tabular-nums text-slate-300">{{
       t('overlay.median.median4', { value1: referenceMark + reference })

@@ -1,10 +1,10 @@
-// Comportamento comum dos diálogos da dashboard: Esc fecha (ouvido na window, vale com o
-// foco em qualquer lugar), Tab preso quando modal, foco inicial no [data-autofocus] (ou no
-// primeiro botão, o de fechar) e volta ao elemento de origem ao fechar (ou a `returnTo`).
+// Shared dashboard dialog behavior: Esc closes (listened for on window, works regardless of
+// focus), Tab is trapped in modal dialogs, initial focus goes to [data-autofocus] (or the
+// first button, Close), and returns to the originating element on close (or to `returnTo`).
 import { onBeforeUnmount, onMounted } from 'vue';
 
-// Pilha dos diálogos abertos: só o de cima ouve o Esc e o Tab (o Recibo por cima das Configurações
-// fecha sozinho, e o foco volta para as Configurações).
+// Stack of open dialogs: only the top one listens for Esc and Tab (a Receipt above Settings
+// closes on its own, and focus returns to Settings).
 const stack = [];
 export const dialogStack = {
   open: (id) => stack.push(id),
@@ -15,9 +15,9 @@ export const dialogStack = {
   isTop: (id) => stack[stack.length - 1] === id,
 };
 
-// Fundo escuro que fecha o diálogo: só com mousedown, mouseup e click no próprio fundo (arrastar de dentro para fora ou
-// de fora para dentro não fecha), e não logo depois de abrir (o 2º clique de um duplo clique no botão que abriu cairia
-// no fundo e fecharia na hora).
+// Dark backdrop that closes the dialog: only when mousedown, mouseup, and click all land on the backdrop itself (dragging out from inside or
+// in from outside does not close it), and never right after opening (the second click of a double-click on the opener would land
+// on the backdrop and close it immediately).
 export const BACKDROP_GRACE_MS = 400;
 export function useBackdrop(close, { now = () => performance.now(), grace = BACKDROP_GRACE_MS } = {}) {
   const opened = now();
@@ -35,7 +35,7 @@ export function useBackdrop(close, { now = () => performance.now(), grace = BACK
 }
 
 const FOCUSABLE = 'button, input, select, textarea, summary, [href], [tabindex]';
-// Alcançável pelo Tab: na tela, habilitado, fora de área inerte; num grupo de rádios, só o marcado.
+// Reachable by Tab: on screen, enabled, outside inert areas; in a radio group, only the checked one.
 function reachable(el, all) {
   if (el.tabIndex < 0 || el.matches(':disabled') || el.closest('[inert]')) return false;
   if (!el.getClientRects().length || (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true }))) return false;
@@ -47,8 +47,8 @@ export function tabStops(root) {
   return all.filter((el) => reachable(el, all));
 }
 
-// Para onde o Tab vai com o foco preso; null = o navegador segue sozinho. `active` pode ser um elemento de dentro que não é
-// parada do Tab (a seção que a busca focou): vale a posição dele na página.
+// Where Tab goes when focus is trapped; null = let the browser proceed. `active` may be an element inside that is not
+// a tab stop (the section focused by search): use its position on the page.
 const PRECEDING = 2;
 export function trapTarget(stops, active, { shift = false, inside = true } = {}) {
   const [first, last] = [stops[0] ?? null, stops[stops.length - 1] ?? null];
@@ -77,14 +77,14 @@ if (typeof window !== 'undefined') {
   );
 }
 
-// Devolve o foco quando um diálogo fecha. Fechado por baixo de outro: o foco fica no de cima, que passa a devolver para a
-// origem deste. Cada diálogo: { origin, holds(el) }.
+// Restore focus when a dialog closes. If it closes below another, focus stays on the top one, which now restores focus to this
+// dialog's origin. Each dialog: { origin, holds(el) }.
 export function handFocus(self, mounted, top) {
   for (const other of mounted) if (self.holds(other.origin)) other.origin = self.origin;
   if (top && self.origin?.isConnected) self.origin.focus({ preventScroll: true });
 }
 
-// Diálogos montados, para o foco voltar certo com janelas empilhadas.
+// Mounted dialogs, so focus returns correctly with stacked windows.
 const mounted = new Set();
 
 export function useDialog(panel, { close, modal = () => true, returnTo = () => null }) {
@@ -106,7 +106,7 @@ export function useDialog(panel, { close, modal = () => true, returnTo = () => n
     target?.focus();
   }
 
-  // preventScroll: o painel ainda está entrando (fora da tela ou em escala); sem outline ao abrir pelo mouse.
+  // preventScroll: the panel is still entering (off screen or scaling); no outline when opened with the mouse.
   onMounted(() => {
     self.origin = returnTo() || document.activeElement;
     dialogStack.open(id);

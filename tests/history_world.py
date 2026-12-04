@@ -1,7 +1,7 @@
-"""Mapas de teste da G1 (totais do período): o `Engine` de verdade com mapas gravados como o motor grava, e a soma
-ingênua de cada mapa, feita aqui à mão, para comparar com tudo o que a tela mostra.
+"""G1 test maps (period totals): the real `Engine` with maps saved the way it saves them, and each map's naive total
+computed by hand here for comparison with everything the screen displays.
 
-Uso: tests/test_period_totals.py e o gerador da amostra da tela (tests/fixtures/history_totals.json)."""
+Used by tests/test_period_totals.py and the screen sample generator (tests/fixtures/history_totals.json)."""
 
 import csv
 from datetime import datetime, timedelta, timezone
@@ -24,8 +24,8 @@ BRT = timezone(timedelta(hours=-3))
 
 
 class Clock(datetime):
-    """O relógio do motor de teste, parado em `NOW`: "hoje" não vira no meio do teste, e o fuso local é sempre o de
-    Brasília, qualquer que seja o da máquina (o CI roda em UTC)."""
+    """The test engine's clock is fixed at `NOW`, so "today" stays the same throughout the test. The local time zone is
+    always Brasilia's, regardless of the machine's time zone (CI runs in UTC)."""
 
     @classmethod
     def now(cls, tz=None):
@@ -44,8 +44,9 @@ HIDEOUT = "HideoutRemidusMonastery_"
 
 
 def freeze(monkeypatch):
-    """Para o relógio de todas as partes do motor (`truediv.engine*`), onde quer que cada comando more. E o motor abre sem
-    o leitor de imagem: nenhum destes testes lê tela, e montar as artes do catálogo era quase todo o tempo deles."""
+    """Freeze the clock in every part of the engine (`truediv.engine*`), wherever each command lives. The engine also
+    opens without the image reader. These tests never read the screen, and preparing catalog artwork took nearly
+    all their time."""
     monkeypatch.setattr("truediv.engine.InventoryReader", lambda catalog: SimpleNamespace())
     for name, module in list(sys.modules.items()):
         if name.startswith("truediv.engine") and getattr(module, "datetime", None) is datetime:
@@ -53,7 +54,7 @@ def freeze(monkeypatch):
 
 
 def random_stack(rng: random.Random) -> Stack:
-    """Pilha com procedência, com lotes sem cotação, de várias cotações, ou de antes da procedência."""
+    """A stack with provenance, unpriced lots, multiple quotes, or one predating provenance tracking."""
     def lot():
         unit = None if rng.random() < 0.25 else round(rng.uniform(0.0005, 3), rng.choice((2, 5, 9)))
         wide = {"low": unit * 0.5, "high": unit * 1.6} if unit and rng.random() < 0.3 else {}
@@ -61,7 +62,7 @@ def random_stack(rng: random.Random) -> Stack:
 
     kind = rng.random()
     if kind < 0.25:
-        return Stack(rng.randint(1, 30), rng.choice((0.0, 0.37, 1.0)))  # de antes da procedência
+        return Stack(rng.randint(1, 30), rng.choice((0.0, 0.37, 1.0)))  # predates provenance tracking
     stack = lot()
     for _ in range(rng.randint(0, 2)):
         stack = combined(stack, lot() if kind > 0.4 else Stack(rng.randint(1, 9), 0.21))
@@ -73,7 +74,7 @@ def random_cost(rng: random.Random) -> RunCost | None:
         return None
     lines = [CostLine("Waystone", 1, round(rng.uniform(0.001, 0.4), 4), None, "manual"),
              CostLine("Exalted Orb", rng.randint(1, 5), 0.0025, "exalted", "catalog")]
-    if rng.random() < 0.3:  # linha sem cotação: fora do custo, não custa 0
+    if rng.random() < 0.3:  # unpriced line: excluded from cost, never counted as zero
         lines.append(CostLine("Runa", 3, 0.0, "rune", "catalog", unpriced=True))
     return RunCost("profile", lines, "T15", 1)
 
@@ -81,7 +82,7 @@ def random_cost(rng: random.Random) -> RunCost | None:
 def random_run(rng: random.Random, number: int, started: datetime) -> Run:
     minutes = rng.randint(2, 12)
     loot = {key: random_stack(rng) for key in rng.sample(ITEMS, rng.randint(0, 4))}
-    if "unique_unidentified" in loot:  # único a confirmar: uma ou duas peças, sempre sem preço
+    if "unique_unidentified" in loot:  # unique pending confirmation: one or two pieces, always unpriced
         loot["unique_unidentified"] = stamped(rng.randint(1, 2), None, "none")
     league, confirmed = rng.choice(LEAGUES)
     return Run(number, rng.choice(("MapPit", "MapIceCave")), 5000 + number, started, started + timedelta(minutes=minutes),
@@ -92,7 +93,7 @@ def random_run(rng: random.Random, number: int, started: datetime) -> Run:
 
 
 def plain_run(number: int, started: datetime) -> Run:
-    """O caso da revisão: mapa de 1 div, 1 morte e custo 0,0324."""
+    """The review case: a 1-div map with 1 death and a cost of 0.0324."""
     return Run(number, "MapPit", 5000 + number, started, started + timedelta(minutes=5), deaths=1, map_seconds=240.0,
                loot={"divine": stamped(1, 1.0, "ninja", "2026-11-20T00:00:00+00:00", 400.0)},
                cost=RunCost("profile", [CostLine("Waystone", 1, 0.0324)], "T15", 1), league="Runes of Aldur",
@@ -100,11 +101,11 @@ def plain_run(number: int, started: datetime) -> Run:
 
 
 class World:
-    """O motor de teste e a lista de mapas como o teste os criou: (sessão, mapa)."""
+    """The test engine and the maps as created by the test: (session, map)."""
 
     def __init__(self, engine):
         self.engine, self.maps = engine, []
-        self.engine.store.db.execute("PRAGMA synchronous = OFF")  # milhares de mapas: banco de teste, sem esperar o disco
+        self.engine.store.db.execute("PRAGMA synchronous = OFF")  # thousands of maps: test database, with no waiting for disk
         self.engine.store.db.execute("PRAGMA journal_mode = MEMORY")
         self._number = 0
 
@@ -112,7 +113,7 @@ class World:
         return self.engine.sessions.create(name, NOW - timedelta(days=60 - len(self.engine.sessions.list())))
 
     def add(self, session: int, count: int, build=plain_run, newest=timedelta(minutes=20), step=timedelta(minutes=13)):
-        """`count` mapas na sessão, do mais antigo ao mais novo, o último `newest` antes de agora."""
+        """`count` maps in the session, oldest to newest, with the last one `newest` before now."""
         for index in range(count):
             self._number += 1
             started = (NOW - newest - (count - 1 - index) * step).replace(microsecond=0)
@@ -121,8 +122,8 @@ class World:
             self.maps.append((session, run))
 
     def without_league_since(self, since: datetime) -> None:
-        """A partir daqui o jogador jogou sem liga escolhida (PC novo): o primeiro mapa sem liga, pelo caminho do motor (a
-        marca vale desde um dia antes dele)."""
+        """From here on the player played without choosing a league (new PC). Create the first league-less map through the
+        engine path (the marker applies from one day before that map)."""
         desk = self.engine.league
         choice, desk.choice = desk.choice, Choice(None)
         with mock.patch.object(quote_age, "now", lambda: since + timedelta(days=1)):
@@ -130,16 +131,16 @@ class World:
         desk.choice = choice
 
     def activate(self, session: int) -> None:
-        """A sessão vira a ativa como na abertura do app: os mapas dela voltam ao tracker."""
+        """Make the session active as on app startup, restoring its maps to the tracker."""
         self.engine._continue(session)
         tracked = {(run.started_at, run.seed): run for run in self.engine.tracker.runs}
         self.maps = [(owner, tracked.get((run.started_at, run.seed), run)) for owner, run in self.maps]
 
     def enter_map(self, seconds_ago: int = 90) -> Run:
-        """Um mapa em andamento, com o custo de entrada já cobrado e aguardando a volta."""
+        """A map in progress, with its entry cost already charged and awaiting the return."""
         tracker, at = self.engine.tracker, NOW - timedelta(seconds=seconds_ago)
         tracker.pricing = lambda: RunCost("profile", [CostLine("Waystone", 1, 0.125)], "T15", 1)
-        tracker.league = lambda: LEAGUES[1]  # em uso e não confirmada, qualquer que seja a liga inicial do motor
+        tracker.league = lambda: LEAGUES[1]  # in use and unconfirmed, regardless of the engine's initial league
         for event in (AreaGenerated(at - timedelta(seconds=60), HIDEOUT, 1), AreaLoaded(at - timedelta(seconds=50), HIDEOUT, 1)):
             tracker.feed(event)
         tracker.snapshot({"divine": Stack(2, 1.0)}, at - timedelta(seconds=40))
@@ -148,7 +149,7 @@ class World:
         return self._track()
 
     def return_with(self, quantity: int, seconds_ago: int = 30) -> Run:
-        """A volta lida: o mapa continua aberto, agora confirmado, com o loot."""
+        """The return was read. The map stays open, now confirmed and with its loot."""
         tracker, at = self.engine.tracker, NOW - timedelta(seconds=seconds_ago)
         for event in (AreaGenerated(at, HIDEOUT, 1), AreaLoaded(at, HIDEOUT, 1)):
             tracker.feed(event)
@@ -178,7 +179,7 @@ class World:
 
 
 def naive(run: Run) -> dict:
-    """A conta de um mapa à mão, em frações exatas."""
+    """Compute one map by hand using exact fractions."""
     loot = Fraction(0)
     for key, stack in run.loot.items():
         if key in run.excluded:
@@ -191,7 +192,7 @@ def naive(run: Run) -> dict:
 
 
 def naive_cells(world: "World", run: Run) -> dict:
-    """Quantas células do mapa estão à vista e quantas o jogador descartou, direto da tabela."""
+    """How many of the map's cells are visible and how many the player discarded, straight from the table."""
     rows = world.engine.store.db.execute("SELECT status FROM unknown_cells WHERE run_started_at = ? AND run_seed = ?",
                                          (run.started_at.isoformat(), run.seed)).fetchall()
     return {status: sum(1 for row in rows if row[0] == status) for status in ("pending", "dismissed")}
@@ -206,8 +207,8 @@ def naive_sum(runs) -> dict:
 
 
 def screen(message: dict) -> dict:
-    """O que a tela mostra de um `history` sozinho: os totais mais o mapa em andamento da própria mensagem. A
-    tela de verdade (useRunHistory.js) é provada em tools/coverage_test.mjs com as mensagens deste motor."""
+    """What the screen displays from a single `history` message: totals plus the in-progress map from that same message.
+    The real screen (useRunHistory.js) is verified in tools/coverage_test.mjs with messages from this engine."""
     totals, live = message["totals"], message["totals"]["open"]
     return {"loot": totals["gross_divine"] + (live["loot_divine"] if live else 0.0),
             "cost": totals["cost_divine"] + (live["cost_divine"] if live else 0.0),
@@ -216,7 +217,7 @@ def screen(message: dict) -> dict:
 
 
 def card(message: dict) -> dict:
-    """O cartão do recibo."""
+    """The receipt card."""
     return {"loot": message["loot_divine"], "cost": message["cost_divine"], "profit": message["profit_divine"],
             "deaths": message["deaths"], "maps": message["maps"]}
 
@@ -226,7 +227,7 @@ def csv_rows(message: dict) -> list[dict]:
 
 
 def csv_sum(message: dict) -> dict:
-    """A soma das colunas do CSV, como o Excel em português soma (o mapa que não dá para somar vem sem números)."""
+    """Sum the CSV columns the way Excel in Portuguese does (a map that cannot be summed comes with no numbers)."""
     rows = [row for row in csv_rows(message) if row["Confiança"] != UNREADABLE]
 
     def column(name):

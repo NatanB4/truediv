@@ -1,4 +1,4 @@
-// Mapas da sessão e do período escolhidos: histórico do banco, o mapa em andamento do estado e os totais.
+// Maps from the selected session and period: database history, in-progress map from state, and totals.
 import { computed, ref, shallowRef, watch } from 'vue';
 import { withOlder } from '../olderMaps.js';
 import { perTime, clock } from '../format.js';
@@ -8,16 +8,16 @@ import { cumulativeProfit, keyOf, periodConfidence, periodRuns, sumPeriod } from
 const NOTHING = { runs: [], total: 0, totals: null, older: null };
 
 export function useRunHistory(api, live, sessions, mapsRange, wholeActive) {
-  // A última resposta do motor: a lista (os 500 mapas mais recentes), quantos o período tem e os totais de todos.
+  // Latest engine response: the list (500 newest maps), the number in the period, and totals for all of them.
   const message = shallowRef(NOTHING);
-  // Sessão e período dos dados em `message`: até o motor responder ao pedido novo, a lista
-  // mostra "Carregando…" em vez dos mapas do pedido anterior.
+  // Session and period of the data in `message`: until the engine answers the new request, the list
+  // shows "Loading…" in place of the maps from the previous request.
   const historyKey = ref(null);
   const wantedKey = computed(() => `${sessions.scope.value}|${mapsRange.value}`);
   const history = computed(() => (historyKey.value === wantedKey.value ? message.value : NOTHING));
   const selected = ref(null);
   const loading = ref(false);
-  // As duas mensagens trazem o mapa em andamento: vale a que chegou por último (o motor as manda em ordem).
+  // Both messages have the in-progress map: use the one that arrived last (the engine sends them in order).
   const stateIsNewer = ref(true);
   watch(
     () => live.current,
@@ -27,30 +27,30 @@ export function useRunHistory(api, live, sessions, mapsRange, wholeActive) {
   const period = computed(() => {
     const { runs, totals } = history.value;
     if (totals) return periodRuns(history.value, live, stateIsNewer.value);
-    // Motor antigo: na sessão ativa, o mapa em andamento vem do estado (tempo correndo); o resto, do banco.
+    // Old engine: in the active session, the in-progress map comes from state (clock running); the rest comes from the database.
     const current = sessions.isActive.value && historyKey.value === wantedKey.value ? live.current : null;
     const rows = current?.active ? [current, ...runs.filter((run) => keyOf(run) !== keyOf(current))] : runs;
     return { rows, parts: rows, added: 0 };
   });
   const runs = computed(() => withOlder(period.value.rows, history.value.older));
-  // Mapas do período no banco: a lista traz só os 500 mais recentes, e o MapLog avisa quando há mais.
+  // Maps in the period from the database: the list has only the latest 500, and MapLog warns if there are more.
   const historyTotal = computed(() => (history.value.total ?? history.value.runs.length) + period.value.added);
-  // Sem o primeiro estado do motor ou com o pedido novo ainda a caminho.
+  // Before the engine's first state, or while a new request is still pending.
   const waiting = computed(() => !live.alive || historyKey.value !== wantedKey.value);
   const selectedRun = computed(() => runs.value.find((run) => keyOf(run) === selected.value) || null);
   const chronological = computed(() => [...runs.value].reverse());
 
-  // Todos os mapas do período, pela conta do motor; o mapa em andamento por cima (periodTotals.js).
+  // All maps in the period by the engine's count, with the in-progress map added on top (periodTotals.js).
   const summed = computed(() => sumPeriod(period.value.parts, history.value.totals));
   const totals = computed(() => {
     const session = wholeActive.value ? live.session : null;
-    // Com a pausa no Hideout, o motor manda o tempo e o Div/h com Hideout já descontados em stats.session.
+    // When Hideout pause is on, the engine sends time and Div/h with Hideout already adjusted in stats.session.
     const real = wholeActive.value ? live.stats?.session : null;
     return {
       ...summed.value,
-      // Taxa que o motor diz que não existe (null) não é refeita aqui com outro tempo.
+      // A rate the engine says does not exist (null) is not recalculated here with a different time.
       realPerHour: real ? (real.div_per_hour_real ?? null) : session ? perTime(session.rate_divine, session.rate_real_seconds) : null,
-      realRateSeconds: (real ?? session)?.rate_real_seconds ?? null, // o tempo dos mapas que estão na taxa
+      realRateSeconds: (real ?? session)?.rate_real_seconds ?? null, // time for maps included in the rate
       realRateLevel: (real ?? session)?.rate_level ?? null,
       sessionSeconds: real?.seconds ?? (session ? session.session_seconds : null),
     };
@@ -61,15 +61,15 @@ export function useRunHistory(api, live, sessions, mapsRange, wholeActive) {
 
   function load({ keepSelection = false } = {}) {
     if (!keepSelection) selected.value = null;
-    if (sessions.scope.value === null) return; // sessão ativa ainda não chegou no estado
+    if (sessions.scope.value === null) return; // active session has yet to arrive in state
     loading.value = true;
     api.command('history', { range: mapsRange.value, session: sessions.scope.value });
   }
   watch(wantedKey, () => load());
-  // Resposta do motor ao pedido de histórico; false se for de um pedido que a tela já trocou.
+  // Engine response to the history request; false if it is for a request the screen already replaced.
   function onHistory(answer) {
     const key = `${answer.session}|${answer.range}`;
-    if (key !== wantedKey.value) return false; // resposta de um pedido que a tela já trocou
+    if (key !== wantedKey.value) return false; // response to a request the screen already replaced
     message.value = answer;
     historyKey.value = key;
     stateIsNewer.value = false;

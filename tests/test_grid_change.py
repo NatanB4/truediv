@@ -1,5 +1,5 @@
-"""Mexida de mão x fade do fechamento (grid_change.local_jump), em grades sintéticas e, quando houver, nas nativas de
-desenvolvimento. A suíte usa grades sintéticas por padrão."""
+"""Manual inventory change vs. closing fade (grid_change.local_jump), on synthetic grids and, when available,
+native development grids. The suite uses synthetic grids by default."""
 
 from pathlib import Path
 
@@ -12,8 +12,8 @@ from truediv.capture import signature
 from truediv.capture_art import cell_art
 from truediv.grid_change import local_jump
 
-NATIVE = Path(__file__).resolve().parents[1] / "data" / "experiment" / "native"  # desenvolvimento, fora do git
-FADE = (1.0, 0.97, 0.93, 0.88, 0.82, 0.75, 0.65, 0.5, 0.35)  # brilho entre checagens seguidas
+NATIVE = Path(__file__).resolve().parents[1] / "data" / "experiment" / "native"  # development, outside git
+FADE = (1.0, 0.97, 0.93, 0.88, 0.82, 0.75, 0.65, 0.5, 0.35)  # brightness between consecutive checks
 
 
 @pytest.fixture(params=["sintética", "nativa"])
@@ -43,7 +43,7 @@ def test_closing_fade_on_real_grids_is_never_a_hand_move(real_grids):
 
 
 def test_closing_fade_with_a_flat_gray_cell_is_never_a_hand_move():
-    """A célula cinza some mais que o resto: é a única que passa do limiar, e só o resto inquieto denuncia o fade."""
+    """The gray cell fades more than the rest. It alone crosses the threshold, and only movement elsewhere reveals the fade."""
     for grid, _ in grids(9):
         y0, y1, x0, x1 = _cell(grid, 4, 6)
         grid[y0 + 2:y1 - 2, x0 + 2:x1 - 2] = 110
@@ -69,7 +69,7 @@ def test_copying_an_item_into_an_empty_cell_of_a_real_grid_is_a_hand_move(real_g
 
 
 def _occupied_block(busy, rows, cols):
-    """Canto de cima à esquerda de um bloco rows x cols só de células ocupadas, ou None."""
+    """Top-left corner of a rows x cols block of occupied cells, or None."""
     for r in range(5 - rows + 1):
         for c in range(12 - cols + 1):
             if all((r + i, c + j) in busy for i in range(rows) for j in range(cols)):
@@ -89,9 +89,9 @@ def test_hover_highlight_and_tooltip_over_items_on_real_grids_are_not_hand_moves
             y0, _, x0, _ = _cell(grid, r, c)
             _, y1, _, x1 = _cell(grid, r + rows - 1, c + cols - 1)
             if rows == 1:
-                out[y0:y1, x0:x1] *= 1.25  # realce do item sob o mouse
+                out[y0:y1, x0:x1] *= 1.25  # hovered item highlight
             else:
-                out[y0:y1, x0:x1] = 18  # tooltip escuro por cima de itens
+                out[y0:y1, x0:x1] = 18  # dark tooltip over items
             changed = np.clip(out, 0, 255).astype(np.uint8)
             assert not local_jump(signature(grid), signature(changed), busy)
             checked += 1
@@ -107,5 +107,5 @@ def test_adding_to_an_existing_stack_on_a_real_grid_is_a_hand_move(real_grids):
             corner = moved[y0:y0 + (y1 - y0) // 2, x0:x0 + (x1 - x0) // 2].astype(np.int16)
             moved[y0:y0 + (y1 - y0) // 2, x0:x0 + (x1 - x0) // 2] = np.clip(corner + 14, 0, 255)
             if local_jump(signature(grid), signature(moved), busy):
-                return  # só o número da pilha mudou numa célula ocupada
+                return  # only the stack count changed in an occupied cell
     pytest.fail("nenhuma mudança só de pilha virou mexida de mão")

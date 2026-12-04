@@ -1,11 +1,11 @@
-﻿; Caminhos: de que pasta se fala, escrita de qualquer jeito (nome curto, .., UNC, prefixo \\?\, junção). É a proteção dos dados
-; do jogador: atualizar ou desinstalar apaga a pasta do programa inteira. Incluído por close-app.nsh.
+﻿; Resolve folder identity across different path spellings (short names, .., UNC, the \\?\ prefix, and junctions). This protects player
+; data because updating or uninstalling deletes the whole program folder. Included by close-app.nsh.
 
 !macro TRUEDIV_PATHS UN
 
-; O caminho na pilha é completo ("X:", "X:\..." ou "\\servidor\...")? Devolve 1 ou 0 na pilha. Fora disso ("C:Users", "\x", "x"), o
-; Windows completaria com a pasta atual do processo, que o próprio instalador troca (SetOutPath). O NSIS tira as barras normais de
-; "C:/Users/x". Prefixo de dispositivo (\\.\) não é pasta de programa.
+; Check whether the path on the stack is complete ("X:", "X:\...", or "\\server\..."). Return 1 or 0 on the stack. For other forms
+; ("C:Users", "\x", "x"), Windows uses the working directory, which the installer changes via SetOutPath. NSIS strips forward slashes
+; from "C:/Users/x". A device path (\\.\) is not a program folder.
 Function ${UN}truedivComplete
   Exch $0
   Push $1
@@ -42,8 +42,8 @@ Function ${UN}truedivComplete
   Exch $0
 FunctionEnd
 
-; Caminho inteiro, com \ e sem . nem .., na pilha (entra e sai). O prefixo \\?\ sai antes: com ele o Windows não normaliza.
-; O que não é completo sai como entrou, e "X:" (a raiz do disco) também: o Windows daria a pasta atual do disco.
+; Normalize the full path on the stack to backslashes with no . or .. components. Remove \\?\ first because it disables Windows normalization.
+; Leave incomplete paths and drive roots such as "X:" unchanged. Windows would otherwise use the current directory on that drive.
 Function ${UN}truedivFull
   Exch $0
   Push $1
@@ -69,7 +69,7 @@ Function ${UN}truedivFull
         StrCpy $0 $1
       ${EndIf}
     ${EndIf}
-    ; sem a barra do fim
+    ; Remove the trailing backslash.
     StrCpy $1 $0 1 -1
     ${If} $1 == "\"
       StrCpy $0 $0 -1
@@ -79,7 +79,7 @@ Function ${UN}truedivFull
   Exch $0
 FunctionEnd
 
-; Caminho na pilha → a pasta de cima. A raiz (X: ou \\servidor\pasta) não tem: sai a mesma.
+; Replace the path on the stack with its parent. Leave roots (X: or \\server\share) unchanged.
 Function ${UN}truedivParent
   Exch $0
   Push $1
@@ -92,7 +92,7 @@ Function ${UN}truedivParent
     ${If} $2 == "\"
       StrCpy $2 $0 2
       ${If} $2 == "\\"
-        ; de rede: o que sobra ainda precisa ter \\servidor\pasta
+        ; A network path must still contain \\server\share.
         StrCpy $3 1
         ${Do}
           IntOp $3 $3 + 1
@@ -117,12 +117,12 @@ Function ${UN}truedivParent
   Exch $0
 FunctionEnd
 
-; Identidade do arquivo ou pasta na pilha: disco e número do arquivo. O que ainda não existe leva a identidade da pasta de
-; cima mais próxima que existe, e o resto do caminho. Dois caminhos da mesma coisa têm a mesma chave.
+; Return the identity of the file or folder on the stack using the volume and file number. For missing paths, use the nearest
+; existing ancestor's identity and the remaining path. Two paths to the same entry have the same key.
 Function ${UN}truedivKey
-  Exch $0 ; caminho
-  Push $1 ; resto que não existe
-  Push $2 ; aberto
+  Exch $0 ; Path
+  Push $1 ; Missing portion of the path
+  Push $2 ; Open handle
   Push $3
   Push $4
   Push $5
@@ -137,9 +137,9 @@ Function ${UN}truedivKey
     StrCpy $5 $0
     StrLen $2 $0
     ${If} $2 = 2
-      StrCpy $5 "$0\" ; "C:" sozinho seria a pasta atual do disco
+      StrCpy $5 "$0\" ; "C:" on its own would refer to the current directory on that drive.
     ${EndIf}
-    ; sem pedir acesso nenhum, compartilhando tudo, pasta inclusive (0x02000000); junção leva ao destino
+    ; Request no access and share all modes, including directory handles (0x02000000). Follow junctions to their targets.
     System::Call 'kernel32::CreateFileW(w r5, i 0, i 7, p 0, i 3, i 0x02000000, p 0) p .r2'
     ${If} $2 <> -1
       System::Alloc 52 ; BY_HANDLE_FILE_INFORMATION
@@ -155,7 +155,7 @@ Function ${UN}truedivKey
     Call ${UN}truedivParent
     Pop $2
     ${If} $2 == $0
-      StrCpy $0 "$0$1" ; nada existe, nem o disco: compara o texto
+      StrCpy $0 "$0$1" ; If even the drive does not exist, compare the path strings.
       ${ExitDo}
     ${EndIf}
     StrLen $3 $2
@@ -172,7 +172,7 @@ Function ${UN}truedivKey
   Exch $0
 FunctionEnd
 
-; Caminho real na pilha: com as junções do meio resolvidas, para subir de pasta em pasta pelo lugar de verdade.
+; Return the resolved path on the stack, following intermediate junctions so parent traversal follows the actual location.
 Function ${UN}truedivReal
   Exch $0
   Push $1
@@ -211,7 +211,7 @@ Function ${UN}truedivReal
   Exch $0
 FunctionEnd
 
-; $R0 está dentro de $R1, ou é a mesma pasta? Devolve 1 ou 0 em $R2. Sobe de $R0 comparando a identidade de cada pasta.
+; Return 1 in $R2 if $R0 equals or is inside $R1, or 0 otherwise. Walk up from $R0 and compare each folder's identity.
 Function ${UN}truedivInside
   Push $0
   Push $1
@@ -245,9 +245,9 @@ Function ${UN}truedivInside
   Pop $0
 FunctionEnd
 
-; A pasta $R0 se mistura com a dos dados (%APPDATA%\TrueDiv), ou não é um caminho completo? Instalar ali e depois atualizar ou
-; desinstalar apagaria o banco e as capturas. Devolve 1 ou 0 em $R2. A variável de ambiente não muda com o modo "todos os
-; usuários" (o $APPDATA do NSIS muda).
+; Check whether $R0 overlaps the data folder (%APPDATA%\TrueDiv) or is incomplete. Updating or uninstalling after installing there
+; would delete the database and screenshots. Return 1 or 0 in $R2. The environment variable stays the same in all-users mode
+; while the NSIS $APPDATA value changes.
 Function ${UN}truedivMixed
   Push $0
   Push $R0
@@ -276,7 +276,7 @@ Function ${UN}truedivMixed
   Pop $0
 FunctionEnd
 
-; O mesmo, com a pasta do programa ($INSTDIR).
+; Same check for the program folder ($INSTDIR).
 Function ${UN}truedivDataFolder
   Push $R0
   StrCpy $R0 $INSTDIR

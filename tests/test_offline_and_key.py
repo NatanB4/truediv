@@ -1,4 +1,4 @@
-"""L9 (modo sem rede com o leitor inteiro), L1 (tecla do inventário só com confirmação) e state.health."""
+"""L9 (offline mode with the complete reader), L1 (inventory key only after confirmation), and state.health."""
 
 from datetime import datetime, timezone
 import json
@@ -41,15 +41,15 @@ def test_offline_keeps_cached_catalogs_and_prices_without_network(tmp_path, monk
     feeds = engine_feeds.Feeds("off", tmp_path)
     assert feeds.offline
     assert feeds.price_feed is None and feeds.community is None and feeds.exchange is None
-    assert set(feeds.uniques.items) == {"u"}  # o leitor de únicos continua montado com o cache
+    assert set(feeds.uniques.items) == {"u"}  # the unique reader stays initialized from cache
     assert feeds.extras is not None
-    # As cotações em cache são as da liga em uso (W7): o motor aponta o leitor do cache para ela.
-    assert feeds.price_cache.cached() is None  # sem liga, nenhum snapshot serve
+    # Cached quotes belong to the active league (W7): the engine points the cache reader to it.
+    assert feeds.price_cache.cached() is None  # no league, no applicable snapshot
     feeds.price_cache.set_league("Runes of Aldur")
     assert feeds.price_cache.cached()["quotes"]["a"]["value_divine"] == 0.07
     feeds.price_cache.set_league("Forbidden Rites")
-    assert feeds.price_cache.cached() is None  # o cache de outra liga não é reaproveitado
-    assert feeds.leagues.cached() is None  # lista de ligas: só a que estiver em cache
+    assert feeds.price_cache.cached() is None  # never reuse the cache from a different league
+    assert feeds.leagues.cached() is None  # league list: only the cached league
 
 
 def test_online_feeds_are_unchanged(tmp_path):
@@ -57,7 +57,7 @@ def test_online_feeds_are_unchanged(tmp_path):
     assert not feeds.offline and feeds.price_feed is feeds.price_cache and feeds.price_feed.league is None
 
 
-# ---- L1: tecla do inventário ----
+# ---- L1: inventory key ----
 
 def test_allowed_keys_never_include_esc_enter_or_modifiers():
     vks = set(wc.INVENTORY_KEYS.values())
@@ -71,7 +71,7 @@ class _Api:
     def __init__(self, pressed=()):
         self.pressed, self.sent = set(pressed), []
 
-    def GetAsyncKeyState(self, key):  # noqa: N802 - nome da API do Windows
+    def GetAsyncKeyState(self, key):  # noqa: N802 - Windows API name
         return -0x8000 if key in self.pressed else 0
 
     def MapVirtualKeyW(self, vk, _kind):  # noqa: N802
@@ -102,7 +102,7 @@ def test_confirmed_key_is_the_one_sent():
     assert desktop.set_key("k")
     assert desktop.toggle(1, 99) is True
     assert api.sent == [(0x4B, 0), (0x4B, wc._KEYUP)] and desktop.scan == 0x4B + 0x100
-    assert desktop.set_key("Enter") is False and desktop.toggle(1, 99) is False  # nunca Enter
+    assert desktop.set_key("Enter") is False and desktop.toggle(1, 99) is False  # never Enter
 
 
 def test_key_not_sent_with_modifier_or_key_held():
@@ -130,7 +130,7 @@ def test_health_reports_log_game_and_key(tmp_path):
     data = health.payload()
     assert data["log"]["ok"] and data["game"]["pid"] == 777 and data["inventory_key"]["confirmed"]
     health.payload()
-    assert asked == [None, 777]  # consulta ao sistema só quando o PID muda (ou a cada 5 s)
+    assert asked == [None, 777]  # query the system only when the PID changes (or every 5 s)
 
 
 class _Store:

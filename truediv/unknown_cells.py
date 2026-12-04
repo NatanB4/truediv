@@ -1,8 +1,8 @@
-"""Células que o leitor não reconheceu: recorte, filtro de vazias e "já estava na base".
+"""Cells the reader did not recognize: crops, filtering empty cells, and checking whether they were already in the baseline.
 
-Só as células não reconhecidas que apareceram no mapa vão para a dashboard: uma célula
-desconhecida que já estava na leitura usada como base (mesmo recorte, em qualquer posição)
-não é loot. Células quase lisas são vazias mal lidas e nunca aparecem.
+Only unrecognized cells that appeared in the map go to the dashboard. An unknown cell
+already present in the baseline reading (same crop at any position) does not count
+as loot. Nearly plain cells are misread empty cells and never appear.
 """
 
 from dataclasses import dataclass, field
@@ -16,10 +16,10 @@ from truediv.image_file import write_png
 from truediv.vision import _grid_edges
 
 ROWS, COLS = 5, 12
-MIN_STD = 8.0  # miolo com desvio padrão abaixo disso é célula vazia
-SAME_DELTA = 6.0  # diferença média da miniatura até a qual dois recortes são o mesmo item
+MIN_STD = 8.0  # Center standard deviation below this means the cell is empty.
+SAME_DELTA = 6.0  # Maximum mean thumbnail difference for two crops of the same item.
 _THUMB = (24, 24)
-KEPT_READS = 8  # leituras recentes cujos desconhecidos ficam na memória (bases possíveis)
+KEPT_READS = 8  # Recent readings whose unknown cells are retained in memory (possible baselines).
 
 
 @dataclass(frozen=True)
@@ -46,7 +46,7 @@ def _thumb(crop: np.ndarray) -> np.ndarray:
 
 def unknown_cells(frame: np.ndarray, result: SnapshotResult,
                   skip: frozenset[tuple[int, int]] = frozenset()) -> list[UnknownCell]:
-    """Recortes das células ocupadas sem item reconhecido (sem as que parecem vazias)."""
+    """Crops of occupied cells without a recognized item, excluding ones that look empty."""
     height, width = frame.shape[:2]
     xs, ys = _grid_edges(0, width, COLS), _grid_edges(0, height, ROWS)
     cells = []
@@ -66,7 +66,7 @@ def unknown_cells(frame: np.ndarray, result: SnapshotResult,
 
 
 def new_in_map(after: list[UnknownCell], base: list[UnknownCell]) -> list[UnknownCell]:
-    """Desconhecidas da volta que não estavam na base (cada uma da base casa uma vez só)."""
+    """Unknown cells from the return that were absent from the baseline (each baseline cell matches at most once)."""
     left = list(base)
     fresh = []
     for cell in after:
@@ -86,7 +86,7 @@ def save_crop(cell: UnknownCell, folder: Path, name: str) -> Path:
 
 
 class RecentUnknowns:
-    """Desconhecidos das últimas leituras, pelo id da leitura (para comparar com a base)."""
+    """Unknown cells from recent readings, by reading ID, for comparison with the baseline."""
 
     def __init__(self) -> None:
         self._reads: dict[int, list[UnknownCell]] = {}

@@ -52,7 +52,7 @@ def test_grid_detection_tolerates_multi_cell_items_hiding_half_of_dividers() -> 
         grid[:, round(col * width / 12)] = 60
     for row in range(1, 5):
         grid[round(row * height / 5), :] = 60
-    # Quatro itens 2x3 cobrem ~58% de 4 divisórias verticais (restam ~42% visíveis embaixo).
+    # Four 2x3 items cover ~58% of 4 vertical dividers (~42% remains visible below).
     for start_col in (0, 2, 4, 6):
         x0 = round(start_col * width / 12) + 2
         x1 = round((start_col + 2) * width / 12) - 2
@@ -129,7 +129,7 @@ def test_scaled_inventory_across_commands(
     size = (3840, 2160)
     rect = GridRect(2544, 1182, 1260, 524)
     image = _render_inventory(rect, {(3, 9): (icons["divine"], None)}, img_wh=size)
-    # Mantém o contraste das divisórias após a redução de 4K para a escala de referência.
+    # Preserve divider contrast after reducing 4K to the reference scale.
     for col in range(1, 12):
         x = rect.left + round(col * rect.width / 12)
         image[rect.top : rect.top + rect.height, x] = 60

@@ -1,6 +1,6 @@
 <script setup>
-// Pré-visualização isolada do mascote (npm run preview:mascot). Não usa o motor nem o
-// Electron: poses, balões, posição em cada modo e um simulador com a lógica real.
+// Standalone mascot preview (npm run preview:mascot). It uses neither the engine nor
+// Electron: poses, bubbles, position in each mode, and a simulator using the real logic.
 import { onMounted, reactive, ref } from 'vue';
 import { t } from '../i18n/index.js';
 import Mascot from '../components/Mascot.vue';
@@ -14,9 +14,9 @@ import { useMascot } from '../useMascot.js';
 import MascotGuide from '../dashboard/MascotGuide.vue';
 import { useSettings } from '../settings.js';
 
-// Só escala inteira: 2 = 48 px (overlay), 3 = 72 px (destaque).
+// Integer scaling only: 2 = 48 px (overlay), 3 = 72 px (featured).
 const SCALES = [2, 3];
-// Fundos usados na revisão visual: overlay sobre sombra e sobre a pedra clara do Hideout.
+// Backgrounds used in visual review: overlay over shadow and over the Hideout's light stone.
 const GROUNDS = [
   ['Overlay sobre sombra', '#141414'],
   ['Overlay sobre pedra', '#a09d96'],
@@ -32,19 +32,19 @@ const sample = (kind) => ({
 });
 const overlayBg = 'linear-gradient(180deg, rgba(17,22,32,0.92), rgba(10,13,20,0.92))';
 
-// ---- Gestos: toca um gesto do frames.json no Breu de 72 px ----
+// ---- Gestures: play a gesture from frames.json on the 72 px Breu ----
 const gestureCue = ref(null);
 const gesturePose = ref('idle');
 const gestureCat = ref(null);
 let cueSeq = 0;
-// Evento pelo caminho real (cue); transição pela troca de pose; micro, ocioso e reação direto no componente.
+// Events through the real path (cue), transitions through pose changes, micro and idle gestures and reactions directly on the component.
 function playGesture(name) {
   const { kind, then } = GESTURES[name];
   if (kind === 'event') {
     gesturePose.value = then;
     gestureCue.value = { gesture: name, key: `g${(cueSeq += 1)}`, at: Date.now() };
   } else if (name === 'nod-off') gesturePose.value = 'sleep';
-  // Acordado, "wake" primeiro faz dormir; um segundo clique acorda.
+  // When awake, "wake" puts him to sleep first. A second click wakes him up.
   else if (name === 'wake') gesturePose.value = gesturePose.value === 'sleep' ? 'idle' : 'sleep';
   else {
     gesturePose.value = 'idle';
@@ -52,25 +52,25 @@ function playGesture(name) {
   }
 }
 
-// ---- Guia: alvos falsos com os mesmos data-guide da dashboard ----
+// ---- Guide: mock targets with the same data-guide as the dashboard ----
 const appSettings = useSettings();
 function replayGuide() {
   appSettings.value.mascotMode = 'on';
   appSettings.value.guideSessionId = null;
   const at = Number(new URLSearchParams(window.location.search).get('guideStep') || 0);
   appSettings.value.guideStep = at;
-  // Retomar de um passo é o caminho do "paused" (o "new" começa do primeiro).
+  // Resuming at a step takes the "paused" path ("new" starts at the first step).
   appSettings.value.guide = at ? 'paused' : 'new';
 }
 
-// ?play=<gesto> toca um gesto ao abrir (prints com navegador headless).
+// ?play=<gesture> plays a gesture on startup (screenshots with a headless browser).
 onMounted(() => {
   const name = new URLSearchParams(window.location.search).get('play');
   if (name && GESTURES[name]) setTimeout(() => playGesture(name), 100);
   if (new URLSearchParams(window.location.search).has('guide')) replayGuide();
 });
 
-// ---- Simulador: estado falso do motor + useMascot real ----
+// ---- Simulator: fake engine state + real useMascot ----
 const settings = ref({ mascotMode: 'on', mascotMuted: {}, lootTipDismissed: false });
 const mode = ref('extended');
 const state = reactive({
@@ -82,7 +82,7 @@ const state = reactive({
 });
 let clockOffset = 0;
 const clock = () => Date.now() + clockOffset;
-// Balão de 5 s é curto para olhar com calma aqui: 12 s na pré-visualização.
+// A 5 s bubble is too short to inspect here at leisure: 12 s in the preview.
 const mascot = useMascot(
   () => state,
   settings,
@@ -121,7 +121,7 @@ function endMap(outcome) {
   Object.assign(state, { location: 'hideout' });
   mascot.reportMapResult(key, outcome);
 }
-// Reações sem fala: a captura do inventário na volta ao Hideout.
+// Reactions without speech: the inventory capture on returning to the Hideout.
 let captureSeq = 0;
 function capture(phase, extra = {}, profit = null) {
   if (!state.current) enterMap();
@@ -130,7 +130,7 @@ function capture(phase, extra = {}, profit = null) {
   Object.assign(state, { location: 'hideout', capture: { phase, at: `leitura-${captureSeq}`, ...extra } });
 }
 const toggleMotion = () => (appSettings.value.motion = appSettings.value.motion === 'reduced' ? 'full' : 'reduced');
-// Pula o intervalo entre falas (10 min) para ver a próxima sem esperar.
+// Skip the gap between lines (10 min) to see the next one without waiting.
 function skipTime() {
   clockOffset += DEFAULT_CONFIG.minGapMs;
   mascot.close();
@@ -220,7 +220,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
     <section class="flex flex-col gap-3" data-shot="modes">
       <h2 class="label">Onde entra em cada modo (esboço; dados reais ficam onde estão)</h2>
       <div class="flex items-start gap-5 rounded-xl p-4" style="background: #141414">
-        <!-- Estendido: linha própria entre a grade da sessão e o loot (no lugar da dica do loot). -->
+        <!-- Extended: its own row between the session grid and loot (in place of the loot tip). -->
         <div class="w-[340px] rounded-xl ring-1 ring-white/10 overflow-hidden text-[16px]" :style="{ background: overlayBg }">
           <div class="h-[2em] px-2 flex items-center border-b border-white/[0.06] text-[13px] font-semibold">
             TrueDiv <span class="ml-2 text-[11px] font-normal text-slate-300">No mapa</span>
@@ -240,7 +240,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
             <div>Divine Orb ×1 …</div>
           </div>
         </div>
-        <!-- Compacto: só aparece com dica, numa linha abaixo da grade. -->
+        <!-- Compact: shown only with a tip, in a row below the grid. -->
         <div class="w-[340px] rounded-xl ring-1 ring-white/10 overflow-hidden text-[16px]" :style="{ background: overlayBg }">
           <div class="h-[2em] px-2 flex items-center border-b border-white/[0.06] text-[13px] font-semibold">
             TrueDiv <span class="ml-2 text-[11px] font-normal text-slate-300">No Hideout</span>
@@ -254,7 +254,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
             <MascotTip class="flex-1 mt-0.5" :tip="sample('stale-baseline')" />
           </div>
         </div>
-        <!-- Mínimo: abaixo da barra, como a revelação; só avisos e sessão nova. -->
+        <!-- Minimal: below the bar, like the reveal. Only warnings and new-session notices. -->
         <div class="w-[302px] text-[16px]">
           <div class="h-8 rounded-xl ring-1 ring-white/10 px-3 flex items-center gap-3 text-[13px]" :style="{ background: overlayBg }">
             <span class="font-semibold text-emerald-300">+1.24</span><span class="text-slate-300">12:03</span><span class="text-slate-300">+6.1/h</span>
@@ -314,7 +314,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
 </template>
 
 <style>
-/* O style.css do app trava a rolagem (janela do overlay); aqui a página rola. */
+/* The app's style.css prevents scrolling (overlay window). The page scrolls here. */
 html:has(body.preview),
 body.preview,
 body.preview #app {

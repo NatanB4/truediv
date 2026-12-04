@@ -15,7 +15,7 @@ def _cell(r, c):
 
 
 def _grid(tints):
-    """`tints`: {(linha, coluna): cor do fundo}; as outras células ficam vazias (cinza escuro)."""
+    """`tints`: {(row, column): background color}. The remaining cells are empty (dark gray)."""
     frame = np.full((H, W, 3), 12, np.uint8)
     for (r, c), color in tints.items():
         y, x = _cell(r, c)
@@ -50,29 +50,29 @@ def _stack(frame, r, c):
 
 def test_sockets_tier_and_stack_text_do_not_count_as_art():
     frame = _grid({**{(r, c): RED for r in range(3) for c in (5, 6)}, (0, 2): BLUE, (0, 3): BLUE})
-    _socket(frame, 78, 315)  # elmo 2x3 sem ícone, só o encaixe
-    _tier(frame, 0, 2)  # waystone sem ícone
-    _stack(frame, 0, 3)  # moeda sem ícone
+    _socket(frame, 78, 315)  # 2x3 helmet with no icon, only the socket
+    _tier(frame, 0, 2)  # waystone with no icon
+    _stack(frame, 0, 3)  # currency with no icon
     report = art_report(frame)
     assert report.busy == 8 and not report.ready
     assert set(report.missing) >= {(0, 2), (0, 3), (1, 5), (1, 6)}
-    assert report.stack_missing == 1  # conta a pilha, o tier e o soquete continuam fora
+    assert report.stack_missing == 1  # count the stack; leave the tier and socket out
 
 
 def test_loaded_items_with_text_and_flat_cells_are_ready():
     frame = _grid({**{(r, c): RED for r in range(3) for c in (5, 6)}, (0, 2): BLUE, (0, 3): BLUE})
-    _art(frame, 0, 5, box=(10, 20, 43, 33))  # arte do item grande passa para a célula vizinha
+    _art(frame, 0, 5, box=(10, 20, 43, 33))  # artwork from the large item extends into the neighboring cell
     _art(frame, 1, 5, seed=1, box=(0, 20, 40, 33))
     _art(frame, 0, 6, seed=2, box=(10, 0, 43, 20))
     _art(frame, 1, 6, seed=5, box=(0, 0, 53, 35))
     _art(frame, 2, 5, seed=6, box=(0, 20, 20, 33))
-    _socket(frame, 78, 315)  # encaixe por cima da arte
+    _socket(frame, 78, 315)  # socket over the artwork
     _art(frame, 0, 2, seed=3)
     _tier(frame, 0, 2)
     _art(frame, 0, 3, seed=4)
     _stack(frame, 0, 3)
     report = art_report(frame)
-    assert report.missing == () and report.ready  # (2, 6) é parte lisa do mesmo item
+    assert report.missing == () and report.ready  # (2, 6) is a flat part of the same item
 
 
 def test_one_unloaded_item_among_loaded_ones_is_not_ready():
@@ -81,7 +81,7 @@ def test_one_unloaded_item_among_loaded_ones_is_not_ready():
     for i, (r, c) in enumerate(tints):
         if (r, c) != (2, 3):
             _art(frame, r, c, seed=i)
-    _stack(frame, 2, 3)  # um único item ainda sem ícone
+    _stack(frame, 2, 3)  # a single item still without an icon
     assert art_report(frame).missing == ((2, 3),)
 
 
@@ -116,21 +116,21 @@ def test_flat_corners_of_a_big_item_are_explained_by_strong_inner_dividers():
     from truediv.capture_art import _explain
     from truediv.grid_shapes import Footprint
 
-    staff = Footprint(col=9, row=0, width=2, height=3)  # cajado em diagonal: dois cantos lisos
+    staff = Footprint(col=9, row=0, width=2, height=3)  # diagonal staff: two flat corners
     cells = {(r, c): (0, (r, c) not in {(0, 9), (2, 10)}, False) for r in range(3) for c in (9, 10)}
     assert _explain(cells, [staff], _logits(2.5)).missing == ()
-    assert _explain(cells, [staff], _logits(0.5)).missing == ((0, 9), (2, 10))  # divisa fraca: não liga
+    assert _explain(cells, [staff], _logits(0.5)).missing == ((0, 9), (2, 10))  # weak boundary: do not join
 
 
 def test_an_unloaded_item_merged_into_its_neighbor_is_missing():
     from truediv.capture_art import _explain
     from truediv.grid_shapes import Footprint
 
-    # 1x1 sem ícone colado a uma moeda: o contorno juntou os dois num 1x2 (faixa lisa inteira)
+    # iconless 1x1 touching currency: the outline joined them into a 1x2 (an entire flat strip)
     pair = Footprint(col=0, row=1, width=1, height=2)
     cells = {(1, 0): (0, True, False), (2, 0): (0, False, False)}
     assert _explain(cells, [pair], _logits(2.5)).missing == ((2, 0),)
-    # 2x1 sem ícone embaixo de outro 2x1: viraram um 2x2 com a linha de baixo lisa
+    # iconless 2x1 below another 2x1: they formed a 2x2 with a flat bottom row
     square = Footprint(col=0, row=2, width=2, height=2)
     cells = {(2, 0): (0, True, False), (2, 1): (0, True, False), (3, 0): (0, False, False), (3, 1): (0, False, False)}
     assert _explain(cells, [square], _logits(2.5)).missing == ((3, 0), (3, 1))

@@ -1,16 +1,16 @@
 const { t } = require('./i18n.cjs');
-// Janela da dashboard: tamanho que cabe na tela e zoom (régua v2, item 5).
+// Dashboard window: sizing to fit the screen and zoom (v2 checklist, item 5).
 const { BrowserWindow, screen } = require('electron');
 
-// Zoom: Ctrl + / Ctrl − / Ctrl 0 (e Ctrl + roda), de 100% a 200%, salvo. O layout é desenhado para 960 px de largura útil: o
-// zoom aplicado para no que cabe na janela, e o aviso diz quando a janela precisa ficar mais larga.
+// Zoom: Ctrl + / Ctrl − / Ctrl 0 (and Ctrl + wheel), from 100% to 200%, saved. The layout is designed for 960 px of usable width:
+// the applied zoom is capped at what fits, and the notice says when the window needs to be wider.
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 2;
 const ZOOM_STEP = 0.1;
 const DASHBOARD_MIN_CSS = 960;
 const SIZE = { width: 1280, height: 780, minWidth: DASHBOARD_MIN_CSS, minHeight: 600 };
 
-// Tela menor que a janela (720p em 150% tem 853 × 480): maior que a tela, os botões do topo ficariam fora do alcance.
+// Screen smaller than the window (720p at 150% is 853 × 480): a window larger than the screen would put its top buttons out of reach.
 function sizeFor(area) {
   const { width, height, minWidth, minHeight } = SIZE;
   return {
@@ -36,7 +36,7 @@ function enableZoom(target, { load, save }) {
     target.webContents.send('engine', { type: 'zoom', zoom, message: t('electron.dashboardWindow.zoomCtrlResets', { percent, limited }) });
   };
   const step = (delta) => {
-    // Parte do zoom aplicado (não do desejado): Ctrl − responde já, mesmo com a janela limitando o zoom.
+    // Starts from the applied zoom instead of the requested zoom: Ctrl − responds immediately even when window width limits the zoom.
     const current = target.webContents.getZoomFactor();
     const next = delta === 0 ? ZOOM_MIN : round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, current + delta)));
     save({ dashboardZoom: next });
@@ -56,7 +56,7 @@ function enableZoom(target, { load, save }) {
   target.on('resize', () => apply(false));
 }
 
-// `page`: endereço do index.html. `settings`: { load, save } do window.json.
+// `page`: address of index.html. `settings`: { load, save } for window.json.
 function createDashboard({ page, icon, webPreferences, settings }) {
   const dashboard = new BrowserWindow({
     ...sizeFor(screen.getPrimaryDisplay().workArea),

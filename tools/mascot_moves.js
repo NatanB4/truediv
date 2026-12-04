@@ -1,12 +1,12 @@
-// Movimento do Breu: gestos (`[quadro, ms]`), laços de estado e agendas. Só dados; quem grava
-// o frames.json é o tools/mascot_pixel.js.
+// Breu's movement: gestures (`[frame, ms]`), state loops, and schedules. Data only;
+// tools/mascot_pixel.js writes frames.json.
 //
-// O "easing" de uma animação por quadros está no tempo de cada quadro: os intermediários
-// passam rápido (50 a 90 ms) e os extremos seguram (200 ms ou mais). Todo gesto grande tem
-// antecipação (agacha antes de subir) e assentamento (amortece ao pousar).
+// "Easing" in a frame animation comes from the duration of each frame: the intermediate frames
+// pass quickly (50 to 90 ms) and the extremes hold (200 ms or longer). Every large gesture has
+// anticipation (crouch before jumping) and settling (cushion the landing).
 const rep = (n, steps) => Array.from({ length: n }, () => steps).flat();
 
-// Balanço da cauda para um lado: a base sai, a ponta chega depois; na volta, o contrário.
+// Tail swing to one side: the base leads and the tip follows; the reverse happens on the way back.
 const swishRight = [
   ['tail-r1', 70],
   ['tail-r2', 60],
@@ -29,7 +29,7 @@ const STRETCH = [
   ['crouch', 160],
 ];
 const gestures = {
-  // --- micro: pequenos e frequentes, só com o Breu parado no Hideout (agenda `microSchedule`) ---
+  // --- micro: small and frequent, only when Breu is still in the Hideout (`microSchedule`) ---
   'tail-sway': { kind: 'micro', steps: [...swishRight, ['idle', 60], ...swishLeft] },
   'tail-sway-r': { kind: 'micro', steps: swishRight },
   'tail-sway-l': { kind: 'micro', steps: swishLeft },
@@ -53,7 +53,7 @@ const gestures = {
       ['idle-breath-1', 260],
     ],
   },
-  // --- ociosos: raros (agenda `idleSchedule`) ---
+  // --- idle gestures: rare (`idleSchedule`) ---
   ear: {
     kind: 'idle',
     steps: [
@@ -129,7 +129,7 @@ const gestures = {
       ['crouch', 180],
     ],
   },
-  // --- reações ao overlay: pequenas, sem fala, só no Hideout ---
+  // --- overlay reactions: small, silent, Hideout only ---
   pleased: {
     kind: 'react',
     then: 'idle',
@@ -161,7 +161,7 @@ const gestures = {
       ['tilt-1', 130],
     ],
   },
-  // captura pendente (a volta do mapa não foi lida): o susto do alerta, sem fala
+  // capture pending (return from the map was not read): the startled alert pose, without speech
   concern: {
     kind: 'react',
     then: 'idle',
@@ -174,7 +174,7 @@ const gestures = {
       ['alert', 500],
     ],
   },
-  // --- transições e eventos ---
+  // --- transitions and events ---
   'nod-off': {
     kind: 'transition',
     then: 'sleep',
@@ -248,8 +248,8 @@ const gestures = {
   'session-start': { kind: 'event', then: 'tip', steps: [...STRETCH, ['blink', 90]] },
 };
 
-// Laços de estado. O `idle` não tem laço: fica no quadro de repouso e a agenda `micro` mexe a
-// cauda e a respiração de vez em quando, sem ritmo fixo.
+// State loops. `idle` has no loop: stays on the resting frame and the `micro` schedule moves the
+// tail and breathes every so often, with no fixed rhythm.
 const loops = {
   tip: {
     steps: [
@@ -282,23 +282,23 @@ const loops = {
   },
 };
 
-// Ociosos: um a cada 20-45 s, sem repetir o último.
+// Idle gestures: one every 20-45 s, without repeating the last.
 const idleSchedule = {
   minMs: 20000,
   maxMs: 45000,
   noRepeat: true,
   weights: { ear: 18, look: 16, 'ear-l': 10, tilt: 10, lick: 9, 'look-up': 8, 'tail-whip': 8, yawn: 8, loaf: 7, stretch: 6 },
 };
-// Micro: um a cada 4-10 s, e o mais comum é o mais discreto (a respiração). A maior parte do
-// tempo o Breu fica parado de verdade.
+// Micro gestures: one every 4-10 s, with the subtlest (breathing) most common. Most of the time
+// Breu actually stays still.
 const microSchedule = {
   minMs: 4000,
   maxMs: 10000,
   noRepeat: false,
   weights: { breath: 34, 'tail-flick': 20, 'tail-sway': 18, 'tail-sway-r': 14, 'tail-sway-l': 14 },
 };
-// Piscar: pálpebras por cima do quadro (blink-eyes.png; estágio 0 = olho aberto), a cada 3-7,5 s
-// (4,5-9 s no mapa). Simples quase sempre; às vezes duas seguidas ou a piscada lenta de gato.
+// Blinking: eyelids over the frame (blink-eyes.png; stage 0 = eye open), every 3-7.5 s
+// (4.5-9 s on the map). Usually a single blink, sometimes two in a row or a slow cat blink.
 const blink = {
   minMs: 3200,
   maxMs: 7500,

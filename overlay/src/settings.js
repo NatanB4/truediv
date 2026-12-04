@@ -1,22 +1,22 @@
-// Preferências locais da interface, no localStorage compartilhado pelas duas janelas
-// (mesma origem). O evento `storage` mantém a outra janela em dia (settingsSync.js: uma não apaga a escolha da outra).
+// Local UI preferences in localStorage, shared by the two windows
+// (same origin). The `storage` event keeps the other window up to date (settingsSync.js: neither overwrites the other's choice).
 import { ref, watch } from 'vue';
 import { MASCOT_MODES } from './mascot-visibility.js';
 import { createReplica } from './settingsSync.js';
-import { LANGUAGES, resolveLanguage, setLanguage } from './i18n/index.js';
+import { LANGUAGES, initialRendererLanguage, setLanguage } from './i18n/index.js';
+import { LEGACY_LANGUAGE } from './i18n/languages.js';
 
 const STORAGE = 'truediv.settings';
-// Opacidade do fundo do overlay (Storybook): mínimo de 40%; abaixo de 70% as letras ganham contorno automático.
+// Overlay background opacity (Storybook): at least 40%; below 70%, text gets an automatic outline.
 export const OPACITY_MIN = 0.4;
 export const OUTLINE_BELOW = 0.7;
 export const BASE_FONT_PX = 13;
-// Escala do usuário até 160%: 13 px em 100% (9 px em 70%, 21 px em 160%).
+// User scale up to 160%: 13 px at 100% (9 px at 70%, 21 px at 160%).
 export const FONT_MAX = 1.6;
-// Movimento no app: "full" segue o sistema; "reduced" aplica as regras de prefers-reduced-motion.
+// Motion in the app: "full" follows the system; "reduced" applies prefers-reduced-motion rules.
 export const MOTIONS = ['full', 'reduced'];
 const THEMES = ['black', 'original'];
 const DEFAULTS_VERSION = 3;
-const initialLanguage = () => resolveLanguage(window.truediv?.initialLanguage ?? window.truediv?.systemLocale ?? window.navigator?.language ?? 'pt-BR');
 const DEFAULTS = {
   opacity: 0.88,
   fontScale: 1,
@@ -26,10 +26,10 @@ const DEFAULTS = {
   lootTipDismissed: false,
   mascotMode: 'guide',
   mascotMuted: {},
-  // Breu: sons opcionais, aviso de inventário quase cheio e guia da primeira sessão.
+  // Breu: optional sounds, near-full inventory warning, and first-session guide.
   mascotSound: false,
   mascotVolume: 0.3,
-  // Sons da interface (uiSounds.js): ligados, no volume do designer.
+  // UI sounds (uiSounds.js): on, at the designer's volume.
   uiSound: true,
   uiVolume: 0.55,
   freeCellsLimit: 6,
@@ -38,24 +38,24 @@ const DEFAULTS = {
   guideSessionId: null,
   mascotFirstSessionId: null,
   mascotFirstSessionEnded: false,
-  // Sessão em que o Breu foi silenciado pelo balão (vale até a sessão mudar).
+  // Session in which Breu was muted from the bubble (applies until the session changes).
   mascotSilencedSession: null,
 };
 export const FREE_CELLS_MAX = 20;
-// Guia: new (nunca visto), running (na tela da dashboard), paused (no mapa ou janela fechada), done.
+// Guide: new (never seen), running (on the dashboard), paused (in a map or window closed), done.
 const GUIDE_STATES = ['new', 'running', 'paused', 'done'];
 
-// Só número (ou texto com número): `true` não vira 100% nem lista vira valor.
+// Numbers only (or text containing a number): `true` does not become 100%, and a list is not a value.
 const finite = (value, fallback) =>
   (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value)) ? Number(value) : fallback;
 
-// O que está gravado, com os padrões no que falta e dentro das faixas.
+// The saved values, using defaults where missing and keeping them within range.
 function normalize(saved) {
   const settings = { ...DEFAULTS, ...saved };
-  settings.language = LANGUAGES.includes(settings.language) ? settings.language : initialLanguage();
-  delete settings._at; // a hora de cada escolha é da gravação, não da tela
+  settings.language = LANGUAGES.includes(settings.language) ? settings.language : initialRendererLanguage();
+  delete settings._at; // Each choice takes its timestamp from the write, rather than the screen.
   delete settings.showMascot;
-  // Preferência antiga fora da faixa nova volta para dentro dela.
+  // Old preference outside the new range is clamped to it.
   settings.opacity = Math.min(1, Math.max(OPACITY_MIN, finite(settings.opacity, DEFAULTS.opacity) || DEFAULTS.opacity));
   settings.fontScale = Math.min(FONT_MAX, Math.max(0.7, finite(settings.fontScale, DEFAULTS.fontScale) || DEFAULTS.fontScale));
   settings.theme = THEMES.includes(settings.theme) ? settings.theme : DEFAULTS.theme;
@@ -72,13 +72,13 @@ function normalize(saved) {
   settings.mascotFirstSessionEnded = settings.mascotFirstSessionEnded === true;
   if (!Number.isInteger(settings.mascotSilencedSession)) settings.mascotSilencedSession = null;
   settings.motion = MOTIONS.includes(settings.motion) ? settings.motion : DEFAULTS.motion;
-  // Tipos de dica que o usuário escondeu ("Não mostrar de novo"): { kind: true }.
+  // Types of tips the user hid ("Don't show again"): { kind: true }.
   const muted = settings.mascotMuted;
   settings.mascotMuted = muted && typeof muted === 'object' && !Array.isArray(muted) ? muted : {};
   return settings;
 }
 
-// Leitura bloqueada (sem permissão de storage) não impede a abertura: é como nada gravado.
+// Blocked reads (no storage permission) do not prevent startup: treat as nothing saved.
 function read() {
   try {
     return localStorage.getItem(STORAGE);
@@ -87,8 +87,8 @@ function read() {
   }
 }
 
-// Um ref por janela: os componentes da mesma janela veem a mesma mudança na hora (o evento
-// `storage` só chega às outras janelas).
+// One ref per window: components in the same window see the same change immediately (the
+// `storage` event reaches only other windows).
 let shared = null;
 
 export function useSettings() {
@@ -99,18 +99,18 @@ export function useSettings() {
   if (version < DEFAULTS_VERSION) {
     const { theme, opacity, fontScale } = DEFAULTS;
     const changes = version < 1 ? { theme, opacity, fontScale } : {};
-    // Cada ramo da v2 já pode ter gravado uma destas escolhas. Complete só a que falta.
+    // Each v2 branch may already have saved one of these choices. Fill only the missing one.
     if (!MASCOT_MODES.includes(saved.mascotMode)) changes.mascotMode = saved.showMascot === false ? 'off' : 'guide';
-    if (!LANGUAGES.includes(saved.language)) changes.language = Object.keys(saved).length ? 'pt-BR' : initialLanguage();
-    // A hora 1 perde de qualquer escolha que a outra janela já tenha feito.
+    if (!LANGUAGES.includes(saved.language)) changes.language = Object.keys(saved).length ? LEGACY_LANGUAGE : initialRendererLanguage();
+    // Timestamp 1 loses to any choice the other window has already made.
     replica.change({ ...changes, defaultsVersion: DEFAULTS_VERSION }, 1);
   }
   shared = ref(normalize(replica.doc()));
   watch(() => shared.value.language, setLanguage, { immediate: true, flush: 'sync' });
-  const known = {}; // o que já foi gravado ou recebido, por chave: só o que sai disto é escolha desta janela
+  const known = {}; // what was already saved or received, by key: only deviations are choices made in this window
   const note = (keys) => keys.forEach((key) => (known[key] = JSON.stringify(shared.value[key])));
   note(Object.keys(shared.value));
-  // Chaves que a outra janela gravou: entram na tela e não voltam para o disco.
+  // Keys saved by the other window appear on screen and are not written back to disk.
   function adopt(keys) {
     const fresh = normalize(replica.doc());
     const visibleKeys = keys.filter((key) => Object.hasOwn(fresh, key));

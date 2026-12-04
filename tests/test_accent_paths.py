@@ -1,8 +1,8 @@
-"""Leitores numa pasta com acento, cirílico e japonês: a mesma leitura, até a última casa da confiança.
+"""Readers in a folder with accented, Cyrillic, and Japanese characters give the same reading down to the last confidence digit.
 
-A semente vai para uma pasta temporária (nunca a pasta de dados): os modelos inteiros e uma parte dos ícones. A imagem
-do inventário é montada com as próprias artes. Antes, no Windows e com caminho absoluto, todas as artes de monetário,
-gema e único davam `None`: nada de único, nada de monetário, e nenhum erro.
+Put the seed data in a temporary folder (never the data folder), with all the models and some of the icons. Build the
+inventory image from the artwork itself. Previously, on Windows with an absolute path, all monetary item, gem, and
+unique artwork returned `None`: no uniques, no monetary items, and no error.
 """
 from pathlib import Path
 import shutil
@@ -40,7 +40,7 @@ GEM, OFFICIAL = (0, 8), (2, 8)
 
 
 def _icons() -> tuple[set[Path], Path]:
-    """Ícones que vão para a pasta: os usados na imagem, líquidos, únicos sem classe na cabeça e uma amostra do resto."""
+    """Icons copied to the folder: those in the image, liquids, uniques without a class in the head, and a sample of the rest."""
     cache = SEED / "cache"
     uniques, official = UniqueCatalog(URL, cache), OfficialMoneyCatalog(cache).arts()
     head_icons = {cache / rel for rel in UniqueHead.load(SEED / "models" / HEAD_FILE).icons}
@@ -57,7 +57,7 @@ def _icons() -> tuple[set[Path], Path]:
 
 @pytest.fixture(scope="module")
 def mini_seed(tmp_path_factory):
-    """A semente reduzida numa pasta ASCII e, igual, numa pasta com acento, cirílico e japonês."""
+    """The same reduced seed data in an ASCII folder and one with accented, Cyrillic, and Japanese characters."""
     base = tmp_path_factory.mktemp("semente")
     plain = base / "plain"
     shutil.copytree(SEED / "models", plain / "models")
@@ -80,7 +80,7 @@ def _grid(data: Path) -> np.ndarray:
     def paste(path, row, col, w=1, h=1):
         (y0, y1), (x0, x1) = (round(row * 52.4), round((row + h) * 52.4)), (round(col * 52.5), round((col + w) * 52.5))
         icon = cv2.resize(read_image(path, cv2.IMREAD_UNCHANGED), (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
-        alpha, cell = icon[:, :, 3:] / 255.0, np.full((y1 - y0, x1 - x0, 3), (52, 18, 16), np.float64)  # fundo azulado
+        alpha, cell = icon[:, :, 3:] / 255.0, np.full((y1 - y0, x1 - x0, 3), (52, 18, 16), np.float64)  # bluish background
         grid[y0:y1, x0:x1] = (icon[:, :, :3] * alpha + cell * (1 - alpha)).astype(np.uint8)
 
     cache = data / "cache"
@@ -100,13 +100,13 @@ def _number(x) -> str | None:
 
 
 def _read(data: Path, grid: np.ndarray) -> dict:
-    """Tudo o que os leitores dizem da imagem, com os números inteiros (sem arredondar)."""
+    """Everything the readers report about the image, with full numeric values (no rounding)."""
     cache = data / "cache"
     catalog, uniques = LocalCatalog(cache), UniqueCatalog(URL, cache)
     extras = ExtraArtCatalog(URL, cache).arts() + GemArtLibrary(cache).arts()
     money = MoneyReader(money_arts(catalog.items(), BaseCatalog(cache), uniques, extras))
     coins, reader = InventoryReader(catalog), UniqueReader(data / "models", uniques, cache, money)
-    reader.stop.set()  # a thread de únicos novos não disputa com a chamada direta
+    reader.stop.set()  # the new-uniques thread does not compete with the direct call
     reader.ready_new_arts()
     decided, decide = [], reader._decide
     reader._decide = lambda *a, **k: decided.append(decide(*a, **k)) or decided[-1]
@@ -135,7 +135,7 @@ def expected(mini_seed):
 
 
 def test_reference_reads_something_of_each_kind(expected):
-    """Sem isto, duas leituras vazias contariam como iguais."""
+    """Without this, two empty readings would count as equal."""
     _, read = expected
     uniques = {names[0] for *_, unique, names, _, _, _ in read["pieces"] if unique}
     assert {"Headhunter", "Temporalis", "Goldrim", "Astramentis"} <= uniques
@@ -153,13 +153,13 @@ def test_readers_give_the_same_reading_in_a_folder_with_accents(mini_seed, expec
     assert _grid(data).tobytes() == grid.tobytes()
     read = _read(data, grid)
     assert {k: read[k] for k in read if read[k] != reference[k]} == {}
-    fixed = list((data / "cache/.cache/uniques/fixed").glob("*.png"))  # o ícone corrigido foi gravado nessa pasta
+    fixed = list((data / "cache/.cache/uniques/fixed").glob("*.png"))  # the corrected icon was saved in this folder
     assert fixed and all(read_image(p, cv2.IMREAD_UNCHANGED).shape[2] == 4 for p in fixed)
 
 
 @pytest.mark.parametrize("how", ["absolute", "relative"])
 def test_the_other_users_of_images_read_in_a_folder_with_accents(mini_seed, monkeypatch, how):
-    """Treino dos exemplos, recorte rotulado para o envio e o ícone do modo demo."""
+    """Training on the examples, the labeled crop to upload, and the demo mode icon."""
     from truediv import demo_quality
 
     monkeypatch.chdir(mini_seed)

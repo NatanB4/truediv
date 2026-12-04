@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
-// Modos do overlay: um papel por modo (mínimo para o mapa, compacto para um relance,
-// estendido = compacto + loot).
+// Overlay modes: one role per mode (minimal for mapping, compact for a quick glance,
+// extended = compact + loot).
 export const MODES = ['extended', 'compact', 'minimal'];
 export const MODE_LABEL = {
   get extended() {

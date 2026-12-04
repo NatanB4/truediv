@@ -1,10 +1,10 @@
-"""Único não identificado: a peça entra no loot sem valor e o jogador escolhe o nome no catálogo de únicos.
+"""Unidentified unique: the piece enters loot without a value, and the player chooses its name from the unique catalog.
 
-- Cada peça nova da volta vira uma linha com as sugestões do leitor; a dashboard recebe uma por peça.
-- O nome só vale se estiver no catálogo de únicos; a troca entra no lucro do mapa e da sessão.
-- Duas peças recebem nomes diferentes; repetir o comando não troca duas vezes; desfazer devolve.
-- Mapa fechado (fora do tracker), mapa sem linhas e base trocada à mão depois da escolha.
-- O banco v4 com dados migra para a v5 sem perder nada.
+- Each new piece on return becomes a row with reader suggestions. The dashboard receives one row per piece.
+- The name only applies if it is in the unique catalog. The change affects map and session profit.
+- Two pieces get different names. Repeating the command does not replace twice, and undo restores the original.
+- Closed map (outside the tracker), map without rows, and baseline changed manually after selection.
+- The v4 database with data migrates to v5 without losing anything.
 """
 
 from datetime import timedelta
@@ -86,7 +86,7 @@ def test_unique_correction_reports_when_its_map_is_gone_at_write_time(tmp_path, 
 
 def test_two_pieces_get_two_different_names_and_the_profit_follows(tmp_path):
     engine = UniqueEngine(tmp_path)
-    old = piece(0, 0, "Astramentis")  # já estava na bolsa antes do mapa: não é loot
+    old = piece(0, 0, "Astramentis")  # already in inventory before the map: no loot
     run = map_with(engine, {UNID: Stack(1, 0.0)}, {UNID: Stack(3, 0.0), "exalted": Stack(5, 0.002)}, [old],
                    [old, piece(1, 4, "Headhunter", "Astramentis"), piece(3, 8, "Astramentis")])
     assert run.loot[UNID].quantity == 2 and run.loot_divine == 0.01
@@ -137,9 +137,9 @@ def test_without_the_unique_catalog_nothing_changes(tmp_path):
 
 def test_closed_map_from_the_database_and_piece_without_row(tmp_path):
     engine = UniqueEngine(tmp_path)
-    run = map_with(engine, {}, {UNID: Stack(1, 0.0)})  # leitor sem peças (mapa antigo): sem linha
+    run = map_with(engine, {}, {UNID: Stack(1, 0.0)})  # reader without pieces (old map): no row
     key = _key(run)
-    engine.tracker = RunTracker()  # app reaberto em outra sessão: o mapa só existe no banco
+    engine.tracker = RunTracker()  # app reopened in another session: the map exists only in the database
     record = engine._with_quality(engine.payloads.record(engine.store.history()[0]))
     assert record["unidentified"] == [{"id": None, "candidates": [], "confidence": None, "row": None, "col": None}]
     engine.send("unique_identify", **key, id=None, item_id=ASTRA)
@@ -152,7 +152,7 @@ def test_closed_map_from_the_database_and_piece_without_row(tmp_path):
 def test_excluded_unidentified_piece_cannot_be_named(tmp_path):
     engine = UniqueEngine(tmp_path)
     run = map_with(engine, {}, {UNID: Stack(1, 0.0)}, pieces=[piece(0, 0)])
-    run.excluded = [UNID]  # "não foi drop"
+    run.excluded = [UNID]  # "não foi drop" ("not a drop")
     answer = engine.send("unique_identify", **_key(run), id=None, item_id=HH)
     assert answer["type"] == "error" and run.loot == {UNID: Stack(1, 0.0)}
 
@@ -160,15 +160,15 @@ def test_excluded_unidentified_piece_cannot_be_named(tmp_path):
 def test_manual_base_after_naming_does_not_bring_the_piece_back(tmp_path):
     engine = UniqueEngine(tmp_path)
     bag = piece(2, 2, "Headhunter")
-    with_piece = engine.read_with({UNID: Stack(1, 0.0)}, [bag], at=T0 - timedelta(minutes=3))  # peça já na bolsa
-    engine.read_with({}, at=T0 - timedelta(minutes=1))  # leitura sem ela: vira a base automática
+    with_piece = engine.read_with({UNID: Stack(1, 0.0)}, [bag], at=T0 - timedelta(minutes=3))  # piece already in inventory
+    engine.read_with({}, at=T0 - timedelta(minutes=1))  # read without it: becomes the automatic baseline
     engine.go("MapIceCave", 7, T0)
     engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
     engine.read_with({UNID: Stack(1, 0.0)}, [bag], at=T0 + timedelta(minutes=5))
     run = engine.tracker.runs[-1]
     engine.send("unique_identify", **_key(run), id=None, item_id=HH)
     assert run.loot == {HH: Stack(1, 40.0)}
-    engine.send("run_base_set", **_key(run), entry=1, read_id=with_piece)  # a peça já estava: não é loot
+    engine.send("run_base_set", **_key(run), entry=1, read_id=with_piece)  # the piece was already there: no loot
     assert run.loot == {}, "o nome escolhido sai junto; o não identificado não volta"
     engine.send("run_base_reset", **_key(run), entry=1)
     assert run.loot == {HH: Stack(1, 40.0)}, "de volta à base automática, o nome escolhido continua valendo"
@@ -189,7 +189,7 @@ def test_v4_database_with_data_migrates_and_gains_unique_picks(tmp_path):
 
 
 def _bag_map(engine, pieces_in_bag, pieces_back):
-    """Leitura com as peças já na bolsa (vira candidata a base), leitura sem elas (base automática) e a volta."""
+    """Read with the pieces already in inventory (baseline candidate), read without them (automatic baseline), and the return."""
     with_pieces = engine.read_with({UNID: Stack(len(pieces_in_bag), 0.0)} if pieces_in_bag else {}, pieces_in_bag,
                                    at=T0 - timedelta(minutes=3))
     engine.read_with({}, at=T0 - timedelta(minutes=1))
@@ -200,7 +200,7 @@ def _bag_map(engine, pieces_in_bag, pieces_back):
 
 
 def test_undo_after_manual_base_never_counts_the_unique_twice(tmp_path):
-    """Revisão do leitor: nome, base com a peça já na bolsa, desfazer, nome de novo e base automática = 80 div."""
+    """Reader review: name, baseline with the piece already in inventory, undo, name again, and automatic baseline = 80 div."""
     engine = UniqueEngine(tmp_path)
     run, with_piece = _bag_map(engine, [piece(2, 2, "Headhunter")], [piece(2, 2, "Headhunter")])
     pick = engine.payload(run)["unidentified"][0]["id"]
@@ -208,27 +208,27 @@ def test_undo_after_manual_base_never_counts_the_unique_twice(tmp_path):
     assert run.loot == {HH: Stack(1, 40.0)} and run.loot_divine == 40.0
     engine.send("run_base_set", **_key(run), entry=1, read_id=with_piece)  # 2
     assert run.loot == {} and run.loot_divine == 0.0
-    answer = engine.send("unique_unidentify", id=pick)  # 3: recusado, nada de não identificado fantasma
+    answer = engine.send("unique_unidentify", id=pick)  # 3: rejected, no phantom unidentified piece
     assert answer == {
         "type": "error",
         "code": "engine.unique.base_changed", "params": {},
         "message": "A base deste mapa mudou e esse único saiu do loot. Volte à base automática para desfazer."
     }
     assert run.loot == {} and engine.payload(run)["unidentified"] == []
-    assert engine.send("unique_identify", **_key(run), id=pick, item_id=HH)["type"] == "error"  # 4: sem peça para nomear
+    assert engine.send("unique_identify", **_key(run), id=pick, item_id=HH)["type"] == "error"  # 4: no piece to name
     assert run.loot == {}
     engine.send("run_base_reset", **_key(run), entry=1)  # 5
     assert run.loot == {HH: Stack(1, 40.0)} and run.loot_divine == 40.0
     saved = json.loads(engine.store.db.execute("SELECT loot_json FROM runs").fetchone()[0])
     assert saved == {HH: [1, 40.0]}
-    engine.send("unique_unidentify", id=pick)  # de volta à base automática, o desfazer vale
+    engine.send("unique_unidentify", id=pick)  # back on automatic baseline, undo works
     assert run.loot == {UNID: Stack(1, 0.0)} and run.loot_divine == 0.0
 
 
 def test_pieces_without_rows_keep_their_names_through_a_manual_base(tmp_path):
     engine = UniqueEngine(tmp_path)
-    one_in_bag = engine.read_with({UNID: Stack(1, 0.0)}, at=T0 - timedelta(minutes=3))  # leitor sem peças: sem linhas
-    engine.read_with({}, at=T0 - timedelta(minutes=1))  # base automática: bolsa sem únicos
+    one_in_bag = engine.read_with({UNID: Stack(1, 0.0)}, at=T0 - timedelta(minutes=3))  # reader without pieces: no rows
+    engine.read_with({}, at=T0 - timedelta(minutes=1))  # automatic baseline: inventory with no uniques
     engine.go("MapIceCave", 7, T0)
     engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
     engine.read_with({UNID: Stack(2, 0.0)}, at=T0 + timedelta(minutes=5))
@@ -240,7 +240,7 @@ def test_pieces_without_rows_keep_their_names_through_a_manual_base(tmp_path):
     assert first["undo"]["id"] != second["undo"]["id"], "cada peça sem linha ganha a sua, já com o nome"
     assert run.loot == {HH: Stack(1, 40.0), ASTRA: Stack(1, 2.5)} and run.loot_divine == 42.5
     assert engine.payload(run)["unidentified"] == []
-    engine.send("run_base_set", **_key(run), entry=1, read_id=one_in_bag)  # uma das duas já estava na bolsa
+    engine.send("run_base_set", **_key(run), entry=1, read_id=one_in_bag)  # one of the two was already in inventory
     assert sum(stack.quantity for stack in run.loot.values()) == 1 and UNID not in run.loot
     engine.send("run_base_reset", **_key(run), entry=1)
     assert run.loot == {HH: Stack(1, 40.0), ASTRA: Stack(1, 2.5)}, "a base automática devolve os dois nomes"

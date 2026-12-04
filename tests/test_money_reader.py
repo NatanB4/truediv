@@ -11,7 +11,7 @@ def _icon(seed):
 
 
 def _grid_with(icon, row, col):
-    """Grade com o ícone 1x1 desenhado como no jogo (47 px × SCALE, centralizado)."""
+    """Grid with the 1x1 icon drawn as in the game (47 px × SCALE, centered)."""
     grid = np.full((262, 630, 3), (45, 16, 10), np.uint8)
     size = round(47 * SCALE)
     t = cv2.resize(icon[:, :, :3], (size, size), interpolation=cv2.INTER_AREA)
@@ -73,8 +73,8 @@ def test_gem_art_is_measured_and_never_read_as_money(tmp_path):
 
 
 def test_flat_tinted_cell_is_not_compared(tmp_path):
-    """Pedaço liso de um item grande (só o fundo azul da célula ocupada): a diferença entre os canais
-    casava com qualquer ícone azulado (Splinter of Esh com nota 0,67 nos prints reais)."""
+    """Flat part of a large item (only the occupied cell's blue background): the channel difference matched any
+    bluish icon (Splinter of Esh with a 0.67 score in real screenshots)."""
     blue = _icon(5)
     blue[:, :, 0] = np.clip(blue[:, :, 0].astype(int) + 90, 0, 255)
     blue[:, :, 1:3] //= 3
@@ -87,19 +87,19 @@ def test_flat_tinted_cell_is_not_compared(tmp_path):
 
 
 def test_empty_cell_under_a_tooltip_key_is_not_money(tmp_path, monkeypatch):
-    """Tecla bege "CTRL" do tooltip sobre uma célula vazia: a leitura monetária fraca dela (Preserved Cranium,
-    0,69 nos prints reais) não vale; a mesma leitura numa célula ocupada continua valendo."""
+    """Tooltip's beige "CTRL" key over an empty cell: reject its weak monetary match (Preserved Cranium,
+    0.69 in real screenshots). The same read in an occupied cell remains valid."""
     money = _icon(1)
     reader = _reader(tmp_path, [money], [_icon(2)])
     hit = MoneyHit(reader.arts[0], 0.68, 0.65)
     monkeypatch.setattr(reader, "_read_regions", lambda regions, coarse=None: [hit] * len(regions))
     empty = np.full((262, 630, 3), (5, 5, 5), np.uint8)
-    empty[12:24, 16:43] = (118, 160, 186)  # a tecla, na célula (0, 0)
-    occupied = np.full((262, 630, 3), (45, 16, 10), np.uint8)  # item: arte no meio, fundo tingido nos cantos
+    empty[12:24, 16:43] = (118, 160, 186)  # the key in cell (0, 0)
+    occupied = np.full((262, 630, 3), (45, 16, 10), np.uint8)  # item: artwork in the middle, tinted background at the corners
     occupied[11:41, 11:41] = money[8:38, 8:38, :3]
-    occupied[12:24, 16:43] = (118, 160, 186)  # a mesma tecla por cima do item
+    occupied[12:24, 16:43] = (118, 160, 186)  # the same key over the item
     assert reader.read(cell_region(empty, 0, 0)) is None
-    assert reader.read(cell_region(empty, 3, 3)) is hit  # célula vazia sem tecla: vale a comparação
+    assert reader.read(cell_region(empty, 3, 3)) is hit  # empty cell without a key: the comparison applies
     assert reader.read(cell_region(occupied, 0, 0)) is hit
-    hit = MoneyHit(reader.arts[0], 0.94, 0.47)  # leitura forte (gema Lineage de moldura bege): a regra não age
+    hit = MoneyHit(reader.arts[0], 0.94, 0.47)  # strong read (beige-framed Lineage gem): rule does not apply
     assert reader.read(cell_region(empty, 0, 0)) is hit

@@ -1,19 +1,19 @@
-"""Parte do `Engine` que diz se a volta pendente sem imagem ainda pode ser provada.
+"""The part of `Engine` that determines whether a pending return without an image can still be proven.
 
-A leitura tardia (a próxima leitura completa no Hideout) só vale como a chegada do mapa se o motor
-viu tudo o que aconteceu com a bolsa desde a volta. Ela deixa de provar a chegada quando:
-- a captura da volta mostrou a grade sem certificar um quadro (`capture_saw_grid`);
-- uma abertura acabou sem leitura completa (`close_unread`, `leave_hideout`);
-- o motor ficou sem ver: `BLIND_CHECKS` checagens seguidas sem screenshot (`screen_blind`), mais
-  de `UNWATCHED_SECONDS` sem checar no Hideout (`not_watching`) ou o banco (travado por outro programa) segurou o
-  laço por mais de `DB_LATE` desde a checagem anterior, com o jogo em foco (`db_late`; vale também para a captura da
-  volta que começou atrasada por isso);
-- entre a primeira vista da bolsa depois da volta (o primeiro quadro com a grade aberta, mesmo que
-  essa abertura tenha fechado sem leitura) e a leitura mudou algo além de ícone chegando: célula
-  vazia com item, ocupada que esvaziou, célula coberta que agora mostra item, ou pilha com outro
-  número (`covered_read.since_first` e `stack_changes`).
-Aí a entrada fecha como não lida (`RunTracker.inventory_moved`), nunca com loot; a troca de base à
-mão continua possível.
+A late reading (the next complete Hideout reading) represents arrival from a map only if the engine
+saw everything that happened to the inventory after returning. It stops proving arrival when:
+- Return capture showed the grid without certifying a frame (`capture_saw_grid`).
+- An opening ended without a complete reading (`close_unread`, `leave_hideout`).
+- The engine lost visibility: `BLIND_CHECKS` consecutive checks without a screenshot (`screen_blind`), more
+  than `UNWATCHED_SECONDS` without checking in the Hideout (`not_watching`), or the database (locked by another program) blocked the
+  loop for more than `DB_LATE` since the previous check while the game was focused (`db_late`, also applies to return
+  capture that started late for this reason).
+- Between the first view of the inventory after return (first frame with the grid open, even if that
+  opening ended without a reading) and the reading, anything changed beyond icons appearing: an empty cell
+  gained an item, an occupied cell became empty, a covered cell revealed an item, or a stack changed
+  count (`covered_read.since_first` and `stack_changes`).
+The late reading then becomes only the next baseline. A partial capture with icons still loading proves occupancy.
+A tooltip box cannot prove what was behind it and requires continuous observation.
 """
 
 from datetime import datetime
@@ -24,11 +24,11 @@ from truediv import capture_status as status, covered_read
 from truediv.capture_art import cell_art
 from truediv.contracts import SnapshotResult
 
-# Screenshots seguidos falhando com a volta pendente. Até dois (0,3 s entre dois quadros bons)
-# ninguém abre o baú, mexe e fecha; uma falha isolada não custa a leitura.
+# Consecutive failed screenshots with a pending return. With up to two (0.3 s between two good frames),
+# there is no time to open the stash, move something, and close it. One isolated failure does not cost the reading.
 BLIND_CHECKS = 3
-DB_LATE = 0.5  # o banco não pode esconder mais que isto: em 1 s dá para abrir o baú e tirar um item
-UNWATCHED_SECONDS = 3.0  # laço do motor parado (disco, suspensão): o que houve nesse tempo não foi visto
+DB_LATE = 0.5  # The database cannot hide more than this much time. In 1 s the player can open the stash and take an item.
+UNWATCHED_SECONDS = 3.0  # The engine loop stopped (disk or suspend). Anything that happened then was not observed.
 
 
 def _now() -> datetime:
@@ -36,32 +36,40 @@ def _now() -> datetime:
 
 
 class ReturnProofMixin:
-    """Usa `_passive`, `tracker`, `reader`, `_pieces` e `_log_attempt` do `Engine`."""
+    """Uses `_passive`, `tracker`, `reader`, `_pieces`, and `_log_attempt` from `Engine`."""
+
+    def _return_has_tooltip(self) -> bool:
+        return bool(getattr(getattr(self, "_return_image", None), "tooltip", ()))
 
     def _return_unproven(self, reason: str) -> None:
-        """A volta pendente sem imagem não dá mais para comprovar: a próxima leitura completa fecha a
-        entrada como não lida. Com a imagem da volta parcial, quem confere é `return_view`."""
+        """Invalidates the late reading when visual proof of occupancy on return is missing."""
         tracker = self.tracker
-        if tracker.return_provable and getattr(self, "_return_image", None) is None:
+        if tracker.return_provable and (getattr(self, "_return_image", None) is None or self._return_has_tooltip()):
             tracker.inventory_moved()
-            self._log_attempt(status.base_event(_now(), False, reason, tracker))
+            at = _now()
+            self._log_attempt(status.base_event(at, False, reason, tracker))
+            capture = getattr(self, "capture_status", None) or {}
+            if capture.get("reason") in status.TOOLTIP_REASONS and capture.get("return_pending"):
+                self._set_capture("pending", at, quick=True, reason=capture["reason"],
+                                  gained=capture.get("gained"), items=capture.get("items"),
+                                  uncertain=capture.get("uncertain"), base_at=tracker.entry_base_at)
 
-    _spent_polled = 0.0  # `_db_spent` (engine_screen.py) na conferência anterior do log
-    _spent_seen = 0.0  # e na última vez em que o motor olhou o jogo
+    _spent_polled = 0.0  # `_db_spent` (engine_screen.py) at the previous log check
+    _spent_seen = 0.0  # and when the engine last looked at the game.
     _db_spent = 0.0
 
     def _db_seen(self, focused: bool) -> None:
-        """O motor olhou o jogo agora. `focused`: em foco; sem ele o jogador não mexe na bolsa, e a espera não conta."""
+        """The engine just looked at the game. `focused` means the game has focus. Without focus the player cannot change the inventory, so the wait does not count."""
         unseen, self._spent_seen = self._db_spent - self._spent_seen, self._db_spent
         if focused and unseen > DB_LATE:
             self._return_unproven("db_late")
 
     def _watch(self, now: float, seen: bool) -> None:
-        """Cada checagem da passiva: `seen` False = o screenshot falhou."""
+        """Each passive check. `seen` False means the screenshot failed."""
         state = self._passive
         if not seen:
             state.blind += 1
-            if state.blind == BLIND_CHECKS:
+            if state.blind == BLIND_CHECKS or self._return_has_tooltip():
                 self._return_unproven("screen_blind")
             return
         if state.watched and now - state.watched > UNWATCHED_SECONDS:
@@ -69,11 +77,11 @@ class ReturnProofMixin:
         state.blind, state.watched = 0, now
 
     def _first_frame(self, frame: np.ndarray) -> None:
-        """Primeiro quadro de uma abertura. O primeiro desde a volta (ou desde a última leitura
-        completa) fica guardado: é o que já estava na bolsa, e a leitura que fechar a volta tem de
-        bater com ele, mesmo depois de fechar e abrir de novo. Sem leitura ainda neste estado da
-        passiva, as células ocupadas dele valem como as da última leitura: ícone ou tooltip que
-        muda uma delas não é mexida; item em célula vazia, sim."""
+        """First frame of an opening. Keep the first since the return (or last complete reading).
+        It shows what was already in the inventory, and the reading that closes the return must
+        match it even after closing and reopening. Without a reading yet in this passive state, its
+        occupied cells serve as the occupied cells of the last reading. An icon or tooltip changing one of
+        those cells is not a manual change, but a new item in an empty cell is."""
         state = self._passive
         if state.first_frame is None:
             state.first_frame = frame
@@ -81,14 +89,16 @@ class ReturnProofMixin:
             state.read_busy = frozenset(cell_art(frame))
 
     def _first_sight(self, frame: np.ndarray, result: SnapshotResult) -> None:
-        """Leitura completa. Com a volta pendente sem imagem, ela só prova a chegada se a bolsa é a
-        da primeira vista depois da volta (só ícone pode ter chegado desde então)."""
-        first, self._passive.first_frame = self._passive.first_frame, None  # a próxima vista começa desta leitura
+        """Complete reading. For a pending return without an image, the reading proves arrival only if the inventory matches
+        the first view after return (only icons may have appeared since then)."""
+        first, self._passive.first_frame = self._passive.first_frame, None  # The next view starts from this reading.
         if first is None or first is frame or not self.tracker.return_provable:
             return
+        if getattr(self, "_return_image", None) is not None:
+            return  # return_view checks the certified return image.
         reason, both = covered_read.since_first(first, frame)
         if reason is None:
-            # Pilha = item reconhecido de uma célula: o número do canto tem de ser o mesmo.
+            # Stack = recognized one-cell item. Its corner count must remain the same.
             stacks = {cell for piece in self._pieces(result) if piece.key is not None and len(piece.cells) == 1
                       for cell in piece.cells}
             quantity = getattr(self.reader, "read_quantity", None)

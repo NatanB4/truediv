@@ -1,4 +1,4 @@
-"""A troca de nome da semente espera quem ainda segura o arquivo (tools/packaging/seed_sync.py: _publish)."""
+"""Seed rename waits for whoever still holds the file (tools/packaging/seed_sync.py: _publish)."""
 import importlib.util
 import os
 from pathlib import Path
@@ -86,7 +86,7 @@ def test_existing_file_is_not_overwritten_nor_waited_for(files, slept):
 
 
 def test_denied_folder_does_not_hang_the_opening(monkeypatch, tmp_path, slept):
-    """4.054 arquivos negados de vez: a espera é do processo inteiro, não por arquivo."""
+    """4,054 files denied permanently: the wait budget is process-wide, rather than per file."""
     source = tmp_path / "a.png"
     source.write_bytes(b"novo")
     _busy(monkeypatch, "replace", 10_000)
@@ -97,10 +97,10 @@ def test_denied_folder_does_not_hang_the_opening(monkeypatch, tmp_path, slept):
 
 
 def test_the_shipped_limit_of_waiting_is_three_seconds_for_the_whole_process(monkeypatch, tmp_path):
-    """Com o valor de produção, num módulo recém-carregado: nenhum outro teste gastou nem trocou o teto."""
+    """Use the production value in a freshly loaded module. No other test has spent or changed the budget."""
     spec = importlib.util.spec_from_file_location("seed_sync_shipped", ROOT / "tools/packaging/seed_sync.py")
     shipped = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = shipped  # o dataclass procura o módulo pelo nome
+    sys.modules[spec.name] = shipped  # dataclass looks up the module by name
     try:
         spec.loader.exec_module(shipped)
     finally:
@@ -117,7 +117,7 @@ def test_the_shipped_limit_of_waiting_is_three_seconds_for_the_whole_process(mon
         with pytest.raises(PermissionError):
             shipped.atomic_copy(source, tmp_path / "data" / f"{k}.png")
         first = first or sum(pauses)
-    assert 0.3 <= first <= 1.0  # um arquivo só espera o bastante para um motor morto soltar, sem gastar o teto
+    assert 0.3 <= first <= 1.0  # a single file waits long enough for a dead engine to release it without exhausting the budget
     assert first < sum(pauses) <= 3.0
 
 
@@ -140,11 +140,11 @@ FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 @pytest.mark.skipif(os.name != "nt", reason="no Windows o arquivo aberto não troca de nome")
 def test_file_still_open_in_another_process_is_waited_for(monkeypatch, files):
-    """De verdade: outro processo (o antivírus, por exemplo) segura o `.seed-tmp` por 0,3 s na hora da troca."""
+    """Real case: another process (e.g. antivirus) holds `.seed-tmp` for 0.3 s during replacement."""
     source, destination = files
     script = "import sys,time; f=open(sys.argv[1],'rb'); print('aberto',flush=True); time.sleep(0.3)"
     monkeypatch.setattr(seed_sync, "_patience", [30.0])
-    monkeypatch.setattr(seed_sync, "_PAUSES", (0.1,) * 100)  # máquina lenta não pode decidir o teste
+    monkeypatch.setattr(seed_sync, "_PAUSES", (0.1,) * 100)  # a slow machine cannot decide the test
     holders = []
 
     def copy(src, dst):
@@ -160,10 +160,10 @@ def test_file_still_open_in_another_process_is_waited_for(monkeypatch, files):
             holder.wait()
             holder.stdout.close()
     assert destination.read_bytes() == b"novo" and list(destination.parent.iterdir()) == [destination]
-    assert seed_sync._patience[0] < 30.0  # esperou de verdade
+    assert seed_sync._patience[0] < 30.0  # really waited
 
 
-# --- dois motores ao mesmo tempo ---------------------------------------------------------------------------
+# --- two engines at the same time --------------------------------------------------------------------------
 def test_each_copy_has_its_own_temporary(monkeypatch, files):
     source, destination = files
     seen, replace = [], os.replace
@@ -182,7 +182,7 @@ def test_temporary_name_fits_whatever_the_size_of_the_name(tmp_path, size):
 
 
 def test_temporary_of_another_engine_is_never_truncated_nor_removed(monkeypatch, files):
-    """Nem com o nome repetido: o temporário é criado em modo exclusivo."""
+    """Even with a duplicate name, the temporary file is created in exclusive mode."""
     source, destination = files
     other = destination.with_name("de_outro" + seed_sync.TMP_SUFFIX)
     other.parent.mkdir()
@@ -211,8 +211,8 @@ seed_sync.atomic_copy(Path(sys.argv[1]), Path(sys.argv[2]), copy=half)
 
 
 def test_second_engine_that_dies_mid_copy_does_not_spoil_the_first(monkeypatch, tmp_path):
-    """A copia e espera a troca; B começa a copiar o mesmo arquivo e morre no meio. Com o temporário de nome comum, B
-    truncava o de A, e A publicava meio arquivo carimbado como conferido: nenhuma abertura seguinte o refazia."""
+    """A copies and awaits replacement. B begins copying the same file and dies halfway. With a shared temporary name,
+    B truncated A's file, and A published a partial file stamped verified. Subsequent startups never rebuilt it."""
     seed, target = tmp_path / "seed", tmp_path / "data"
     source, destination = seed / "models" / "m.npz", target / "models" / "m.npz"
     source.parent.mkdir(parents=True)
@@ -223,7 +223,7 @@ def test_second_engine_that_dies_mid_copy_does_not_spoil_the_first(monkeypatch, 
 
     def start_second(fd):
         fsync(fd)
-        if not second:  # A já gravou tudo e vai trocar o nome: B entra agora
+        if not second:  # A already wrote everything and is about to rename: B starts now
             second.append(subprocess.Popen([sys.executable, "-c", script, str(source), str(destination)],
                                            stdout=subprocess.PIPE, text=True, creationflags=FLAGS))
             assert second[0].stdout.readline().strip() == "meio"
@@ -240,17 +240,17 @@ def test_second_engine_that_dies_mid_copy_does_not_spoil_the_first(monkeypatch, 
     assert report.copied == ["models/m.npz"] and report.errors == []
     assert destination.read_bytes() == source.read_bytes()
     monkeypatch.setattr(seed_sync.os, "fsync", fsync)
-    for _ in range(50):  # o sistema solta o arquivo do processo morto quando quer
+    for _ in range(50):  # the system releases the dead process's file when it chooses
         report = seed_sync.sync_seed(seed, manifest, target)
         assert report.copied == [] and report.errors == [] and destination.read_bytes() == source.read_bytes()
         if not list(target.rglob("*" + seed_sync.TMP_SUFFIX)):
             break
         sleep(0.1)
-    assert [p.name for p in destination.parent.iterdir()] == ["m.npz"]  # o resto de B saiu na abertura seguinte
+    assert [p.name for p in destination.parent.iterdir()] == ["m.npz"]  # B's leftovers were removed on the next startup
 
 
 def _ended() -> int:
-    """O pid de um processo que já terminou."""
+    """PID of a process that already exited."""
     process = subprocess.Popen([sys.executable, "-c", ""], stdin=subprocess.DEVNULL, creationflags=FLAGS)
     process.wait()
     return process.pid
@@ -268,7 +268,7 @@ def test_alive_tells_a_running_process_from_one_that_ended():
 
 @pytest.mark.parametrize("pid", [7, 12345, 999_999_999, 4_294_967_295])
 def test_owner_of_any_size_of_pid_is_asked_about(monkeypatch, tmp_path, pid):
-    """De 1 a 10 dígitos: um pid que a varredura não reconhecesse contava como resto, e o motor vivo perdia o arquivo."""
+    """1 to 10 digits: a PID the scan failed to recognize counted as a leftover and the live engine lost its file."""
     asked = []
     monkeypatch.setattr(seed_sync, "_alive", lambda p: asked.append(p) or True)
     rest = tmp_path / "models" / f"m.npz.{pid}-0123456789ab.seed-tmp"
@@ -279,12 +279,12 @@ def test_owner_of_any_size_of_pid_is_asked_about(monkeypatch, tmp_path, pid):
 
 @pytest.mark.skipif(os.name != "nt", reason="OpenProcess do Windows")
 def test_process_that_cannot_be_looked_at_counts_as_alive():
-    assert seed_sync._alive(4)  # o processo System: existe e nega o acesso
+    assert seed_sync._alive(4)  # the System process: it exists and denies access
 
 
 @pytest.mark.parametrize("where", ["copying", "waiting for the swap"])
 def test_sweep_of_a_second_engine_leaves_the_temporary_of_the_first(monkeypatch, files, tmp_path, where):
-    """Apagado entre o fim da cópia e a troca, o primeiro motor ficava sem o arquivo."""
+    """If deleted between copy completion and replacement, the first engine lost the file."""
     source, target = files[0], tmp_path / "data"
     destination, swept = target / "models" / "m.npz", []
     sweep = lambda: swept.append(seed_sync.sweep_temporaries(target))  # noqa: E731
@@ -301,7 +301,7 @@ def test_sweep_of_a_second_engine_leaves_the_temporary_of_the_first(monkeypatch,
 @pytest.mark.parametrize("name", ["m.npz.seed-tmp", "m.npz.{pid}-0123456789ab.x.seed-tmp", "m.npz.{pid}-0123456789.seed-tmp",
                                   "m.npz.{pid}x-0123456789ab.seed-tmp", "m.npz.{pid}-0123456789ab.seed-tmp.seed-tmp",
                                   "m.npz.99999999999-0123456789ab.seed-tmp",
-                                  # cabe no nome mas não é pid (32 bits): o ctypes recusava e o motor não abria
+                                  # fits the name but is not a PID (32 bits): ctypes rejected it and the engine failed to open
                                   "m.npz.4294967296-0123456789ab.seed-tmp", "m.npz.9999999999-0123456789ab.seed-tmp"])
 def test_rest_without_an_owner_in_the_name_is_swept(tmp_path, name):
     rest = tmp_path / "data" / "models" / name.format(pid=os.getpid())
@@ -326,7 +326,7 @@ def test_every_kind_of_rest_is_swept_and_nothing_else(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("write", ["copy", "stamp"])
 def test_rest_that_cannot_be_removed_does_not_hide_the_error(monkeypatch, files, write):
-    """O `fill_missing` para no disco cheio pelo errno: o erro da limpeza não pode tomar o lugar."""
+    """`fill_missing` stops on full disk based on errno. Cleanup failure must not replace the error."""
     source, destination = files
 
     def full(a, b):

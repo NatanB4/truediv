@@ -1,9 +1,9 @@
 import { t } from '../i18n/index.js';
-// O que o "Conferir o lucro" (RunCheck.vue) diz do mapa.
+// What "Review profit" (RunCheck.vue) says about the map.
 import { rateWaiting, inSeal } from '../coverage.js';
 
 export const checkLevel = (run) => run.confidence?.level || 'firm';
-// Firme de verdade: o que espera a volta ainda não é (a regra do selo, com o nível já resolvido).
+// Truly firm: a map awaiting return is not firm yet (the badge rule, with the level already resolved).
 const isFirm = (run) => checkLevel(run) === 'firm' && inSeal({ state: run.state, confidence: { level: checkLevel(run) } });
 
 const TITLE = {
@@ -19,7 +19,7 @@ const TITLE = {
 };
 export const checkTitle = (run) => (checkLevel(run) === 'firm' && !isFirm(run) ? rateWaiting() : TITLE[checkLevel(run)]);
 
-// A linha do mapa sem motivo nenhum a listar e com a base escolhida pelo jogador.
+// The map line when there are no reasons to list and the player chose its baseline.
 export function checkNote(run) {
   if (!run.confidence?.manual_base) return '';
   return isFirm(run) ? t('dashboard.runCheck.confirmedProfitManuallySelectedBaseline') : t('dashboard.runCheck.manuallySelectedBaseline');

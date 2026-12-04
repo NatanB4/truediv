@@ -1,4 +1,4 @@
-// Ponte mínima: a página só recebe estado e manda comandos fechados. Sem shell.
+// Minimal bridge: the page only receives state and sends a fixed set of commands. No shell.
 const { contextBridge, ipcRenderer } = require('electron');
 
 const flag = (prefix) => process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
@@ -38,9 +38,9 @@ contextBridge.exposeInMainWorld('truediv', {
   getMode: () => ipcRenderer.invoke('get-mode'),
   displayCheck: () => ipcRenderer.invoke('display-check'),
   chooseClientLog: () => ipcRenderer.invoke('choose-client-log'),
-  // Motor que desistiu de reiniciar: "Tentar de novo" na dashboard (supervisor.restart).
+  // Engine that has given up restarting: "Try again" on the dashboard (supervisor.restart).
   restartEngine: () => ipcRenderer.send('engine-restart'),
-  // Client.txt: caminho em uso e se existe, "Procurar de novo" e o aviso quando muda (electron/client-log-setup.cjs).
+  // Client.txt: path in use and whether it exists, "Search again", and notification on change (electron/client-log-setup.cjs).
   clientLogStatus: () => ipcRenderer.invoke('client-log-status'),
   findClientLog: () => ipcRenderer.invoke('find-client-log'),
   onClientLog: (callback) => {

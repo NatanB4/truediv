@@ -1,4 +1,4 @@
-// Casos importados por tools/dashboard_interactions_test.mjs: travas até a resposta (useActionLocks.js) e Desfazer (useLootUndo.js).
+// Cases imported by tools/dashboard_interactions_test.mjs: locks until response (useActionLocks.js) and Undo (useLootUndo.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClickGuard } from '../overlay/src/dashboard/clickGuard.js';
@@ -31,7 +31,7 @@ test('item 12: excluir estratégia manda um pedido só até a estratégia sair d
   locks.deleteProfile(3);
   locks.deleteProfile(3);
   time.advance(1000);
-  locks.deleteProfile(4); // outra estratégia também espera
+  locks.deleteProfile(4); // a different strategy waits too
   assert.deepEqual(log.sent, [['profile_delete', { id: 3, confirm: true }]]);
   assert.equal(log.asked, 1);
   locks.onMessage({ type: 'state', profiles: [{ id: 3 }, { id: 4 }] });
@@ -93,7 +93,7 @@ test('item 12: restaurar cópia manda um pedido só; lista nova não destrava, r
   expire();
   assert.deepEqual(log.flashed, [[restoreNoAnswer(), 'error']], 'o prazo destrava; resultado incerto: pede para conferir');
   restore();
-  locks.reset(); // motor reiniciado
+  locks.reset(); // engine restarted
   assert.equal(locks.busy.backup, false);
   locks.backup('backup_now');
   locks.onMessage({ type: 'backups', backup_id: log.sent.at(-1)[1].backup_id, items: [] });
@@ -103,7 +103,7 @@ test('item 12: restaurar cópia manda um pedido só; lista nova não destrava, r
 test('A2: só a resposta da cópia atual destrava o botão', () => {
   const { log, locks, expire } = lockHarness();
   locks.backup('backup_now');
-  locks.onMessage({ type: 'backups', items: [] }); // consulta feita ao abrir as Configurações
+  locks.onMessage({ type: 'backups', items: [] }); // query made on opening Settings
   locks.backup('backup_now');
   locks.backup('backup_now');
   assert.equal(log.sent.length, 1);
@@ -158,7 +158,7 @@ test('Desfazer: aviso expirado (ainda saindo da tela) não aceita clique; "Come�
   const undo = useLootUndo({ api: { command: (cmd, extra) => sent.push([cmd, extra]) }, run: () => null, onExclude() {}, newSession: () => free, guard });
   undo.push({ text: 'x', undo: { cmd: 'loot_restore', item_id: 'chaos' } });
   const { undo: command } = undo.notice.value;
-  undo.clear(); // o prazo acabou
+  undo.clear(); // the deadline expired
   undo.undo(command);
   assert.deepEqual(sent, [], 'expirado: o clique no botão que está saindo não faz nada');
   undo.push({ text: 'x', undo: { cmd: 'loot_restore', item_id: 'chaos' } });
@@ -226,7 +226,7 @@ test('Desfazer: o aviso que volta embaixo do cursor não aceita o 2º clique do 
   undo.undo(undo.notice.value.undo);
   await Promise.resolve();
   time.advance(100);
-  undo.undo(undo.notice.value.undo); // 2º clique: o do Chaos acabou de voltar para o mesmo lugar
+  undo.undo(undo.notice.value.undo); // 2nd click: the Chaos one just returned to the same spot
   assert.deepEqual(sent, ['exalted']);
   time.advance(1000);
   undo.undo(undo.notice.value.undo);

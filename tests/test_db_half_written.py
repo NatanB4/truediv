@@ -1,7 +1,7 @@
-"""Recuperação com uma gravação pela metade ao lado do banco (`-journal` ou `-wal`): guardar é mover um arquivo só.
+"""Recovery with a partial write next to the database (`-journal` or `-wal`). Setting it aside moves a single file.
 
-Dois arquivos seriam movidos um de cada vez, e uma queda no meio separava o banco do que falta nele: nenhum arquivo
-do jogador se lia depois. A queda é simulada em cada operação de arquivo, uma por vez.
+Two files would have to move one at a time, and a crash between moves separated the database from the data it still
+needed. None of the player's files could be read afterward. Simulate a crash on each file operation in turn.
 """
 
 import os
@@ -20,7 +20,7 @@ from truediv.db_schema import SCHEMA_VERSION
 
 
 def killed_in_wal(path: Path) -> None:
-    """O processo morre com o que já confirmou só no `-wal`."""
+    """The process dies with committed data only in `-wal`."""
     code = f"""
 import os, sqlite3
 db = sqlite3.connect({str(path)!r}, isolation_level=None)
@@ -44,7 +44,7 @@ CUT = {"journal": (killed_while_writing, "de agora"), "wal": (killed_in_wal, "do
 
 
 def mark(path: Path) -> str:
-    """O valor da marca, lido numa cópia: com o que estiver ao lado do arquivo, como o SQLite veria ao abrir."""
+    """Read the marker value in a copy, with whatever is beside the file, as SQLite would see it on opening."""
     spot = path.parent / "olhar"
     shutil.rmtree(spot, ignore_errors=True)
     spot.mkdir()
@@ -69,7 +69,7 @@ def everything(path: Path) -> list[str]:
 
 
 class Power(BaseException):
-    """A queda: nada do que viria depois roda, nem o desfazer."""
+    """The crash: nothing that would follow runs, including rollback."""
 
 
 @pytest.mark.parametrize("kind", CUT)
@@ -111,7 +111,7 @@ def test_power_loss_at_any_file_operation_leaves_the_database_readable(db, monke
                 context.setattr(owner, name, op)
             try:
                 restore(db, now=NOW) if command == "newer_restore" else start_fresh(db, NOW)
-                break  # não há mais operações: terminou
+                break  # no more operations: finished
             except Power:
                 pass
         assert value in everything(db), (step, everything(db))
@@ -142,7 +142,7 @@ def test_write_that_stays_half_written_is_refused_and_nothing_moves(db, monkeypa
     before = files(db.parent)
     real = sqlite3.connect
     monkeypatch.setattr(db_recovery, "_known_state", lambda path: "ok")
-    monkeypatch.setattr(sqlite3, "connect", lambda *args, **kwargs: real(":memory:"))  # "abriu", mas não completou nada
+    monkeypatch.setattr(sqlite3, "connect", lambda *args, **kwargs: real(":memory:"))  # "opened", but completed nothing
     with pytest.raises(db_backup.BackupError, match="nada foi trocado"):
         start_fresh(db, NOW)
     monkeypatch.undo()
@@ -158,7 +158,7 @@ def test_whole_database_is_not_opened_to_be_set_aside(db, monkeypatch):  # noqa:
     assert (db_backup.folder_for(db) / saved).read_bytes() == content
 
 
-# Cópia guardada por uma versão anterior, com o `-wal` ou o `-journal` ao lado
+# Backup set aside by an earlier version, with `-wal` or `-journal` alongside it
 @pytest.mark.parametrize("kind", CUT)
 def test_copy_with_a_half_written_file_beside_it_is_read_with_it(db, kind):  # noqa: F811
     cut, value = CUT[kind]
@@ -170,7 +170,7 @@ def test_copy_with_a_half_written_file_beside_it_is_read_with_it(db, kind):  # n
             os.replace(side, aside.with_name(aside.name + suffix))
     before = files(aside.parent)
     assert [item.path.name for item in restorable(db)][0] == aside.name
-    assert files(aside.parent) == before  # conferir não mexe no original
+    assert files(aside.parent) == before  # checking does not touch the original
     assert diagnose(db)["state"] == "missing"
     assert restore(db, aside.name, now=NOW)["restored"] == aside.name and got(db, "marca") == value
     assert files(aside.parent) == before
