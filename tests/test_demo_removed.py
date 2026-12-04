@@ -1,4 +1,4 @@
-"""O demo diz no uso quantas capturas saíram (`removed`), como o motor: a tela mostra esse número e leva o foco até ele."""
+"""In use, the demo reports how many captures were deleted (`removed`), like the engine. The screen displays the number and focuses it."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -13,7 +13,7 @@ def _demo(tmp_path, protected=False, days=0):
     demo.captures, demo.crops, demo.days, demo.protected = tmp_path / "live", tmp_path / "crops", days, protected
     demo.captures.mkdir()
     old = datetime.now(UTC) - timedelta(days=20)
-    for hours, ext in ((0, "png"), (0, "json"), (1, "png")):  # duas capturas em três arquivos
+    for hours, ext in ((0, "png"), (0, "json"), (1, "png")):  # two captures across three files
         capture(demo.captures, old - timedelta(hours=hours), 5, ext)
     return demo
 
@@ -33,6 +33,6 @@ def test_usage_says_how_many_captures_left(tmp_path, command, fields, start):
                                                     ("capture_protect_set", {"on": True}, {"days": 7})])
 def test_nothing_leaves_when_nothing_was_shown(tmp_path, command, fields, start):
     demo = _demo(tmp_path, **start)
-    demo.handle("captures_clear", {}, {})  # prévia aberta e não confirmada: não vale para o pedido seguinte
+    demo.handle("captures_clear", {}, {})  # preview opened and unconfirmed: does not apply to the next request
     (usage,) = demo.handle(command, fields, {})
     assert (usage["removed"], usage["captures"]) == (0, 3)

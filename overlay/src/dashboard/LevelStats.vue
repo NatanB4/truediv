@@ -1,9 +1,9 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Por nível (F4): todos os mapas do período juntos, um nível por linha, para responder
-// "nível 80 compensa mais que 79?". Barras de Div/h com Hideout numa escala comum, com o
-// zero marcado; a mediana do lucro por mapa ao lado. Mapas antigos (sem nível) no fim.
+// By level (F4): all maps in the period together, one level per row, to answer
+// "Is level 80 more profitable than 79?" Div/h bars including Hideout on a shared scale with
+// zero marked, and median profit per map alongside. Old maps (no level) at the end.
 import { computed, inject } from 'vue';
 import InfoPopover from './InfoPopover.vue';
 import {
@@ -26,7 +26,7 @@ import { ENGINE_WAIT } from '../engineTexts.js';
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   rows: { type: Array, default: () => [] },
-  // stats.periods[range].level_noise: o nível só é coroado com "diferença real".
+  // stats.periods[range].level_noise: a level only wins when there is a "real difference".
   noise: { type: Object, default: null },
   waiting: Boolean,
 });
@@ -39,7 +39,7 @@ const scale = computed(() => {
   return { lo, span: spanOf(lo, hi) };
 });
 const pos = (value) => ((value - scale.value.lo) / scale.value.span) * 100;
-// Barra do zero até o valor; negativa com hachura (não depende só da cor).
+// Bar from zero to the value. Negative bars are hatched (color is not the only cue).
 const bar = (row) => {
   const value = decision(row);
   const [from, to] = value >= 0 ? [0, value] : [value, 0];

@@ -1,6 +1,6 @@
-"""Liga escolhida pelo jogador (W7/L8): nunca adivinhada em silêncio, gravada em cada mapa e na
-sessão e trocável no meio da sessão. As estatísticas por liga, o recibo e o custo sem cotação
-ficam em test_league_stats.py, com o mesmo motor de teste (`LeagueEngine`)."""
+"""Player-selected league (W7/L8): never guessed silently, saved on every map and session, and changeable
+mid-session. Per-league stats, receipts, and unpriced costs are in test_league_stats.py with the same test
+engine (`LeagueEngine`)."""
 
 from datetime import UTC, datetime, timedelta, timezone
 from hashlib import sha256
@@ -36,7 +36,7 @@ ALDUR, RITES = "Runes of Aldur", "Forbidden Rites"
 NOW = datetime.now(UTC)
 T0 = datetime(2026, 11, 27, 12, 0, tzinfo=timezone.utc)
 HIDEOUT = "HideoutRemidusMonastery_"
-CHAOS = {ALDUR: 0.07, RITES: 0.2}  # a mesma moeda vale diferente em cada economia
+CHAOS = {ALDUR: 0.07, RITES: 0.2}  # the same currency has a different value in each economy
 
 
 def snapshot(league):
@@ -48,7 +48,7 @@ def snapshot(league):
 
 
 def write_catalog(cache, league=ALDUR):
-    """Catálogo que vem com o app: de uma liga só, com cotação já vencida (como o do repositório)."""
+    """Bundled catalog: one league only, with already expired quotes (like the repository's)."""
     cache.mkdir(parents=True, exist_ok=True)
     old = (NOW - timedelta(days=30)).isoformat()
     (cache / "catalog.json").write_text(json.dumps({
@@ -74,7 +74,7 @@ class Response(io.BytesIO):
 
 
 class Server:
-    """O servidor de cotações de mentira: um snapshot por liga e o índice das que ele tem."""
+    """Fake quote server: one snapshot per league and an index of its leagues."""
 
     def __init__(self, leagues=(RITES, ALDUR)):
         self.leagues = list(leagues)
@@ -98,7 +98,7 @@ class _Costs:
 
 
 class LeagueEngine(CommandsMixin, SessionsMixin, QualityMixin, ReceiptMixin, LeagueMixin):
-    """O que a liga usa do `Engine`, com banco, catálogo em disco e os clientes do feed de verdade."""
+    """The league-related parts of `Engine`, with a database, catalog on disk, and real feed clients."""
 
     def __init__(self, tmp_path, env_league="", listed=True):
         self.store = RunStore(tmp_path / "truediv.db")
@@ -123,7 +123,7 @@ class LeagueEngine(CommandsMixin, SessionsMixin, QualityMixin, ReceiptMixin, Lea
                                  lambda text, **_: self.logs.append(text), self.book.set_feed,
                                  manual=ManualRefresh({"ninja": self.feed}, lambda: 0.0, lambda target: target()))
         self.tracker = RunTracker(self.costs.entry_cost, self._league_tag)
-        self._league_tick()  # a lista que a thread do índice baixou entra pelo laço
+        self._league_tick()  # the index thread's downloaded list arrives through the loop
         self.history = HistoryCache(self.store, lambda record: self._with_quality(self.payloads.record(record)),
                                     lambda: (self.prices.version, self.quality.version))
         self.commands = queue.Queue()
@@ -150,17 +150,17 @@ class LeagueEngine(CommandsMixin, SessionsMixin, QualityMixin, ReceiptMixin, Lea
         return self.emitted
 
     def download(self):
-        """Uma volta do laço: baixa a liga em uso e põe as cotações em uso (fora do mapa)."""
+        """One loop iteration: download the current league and activate its quotes (outside a map)."""
         self.feed.fetch()
         self.prices.tick(in_map=False)
 
     def read(self, **quantities):
-        """Leitura completa do inventário no Hideout, com os preços e a procedência de agora."""
+        """Full inventory read in the Hideout, with current prices and provenance."""
         inventory = {key: Stack(qty, self.catalog.get(key).value_divine) for key, qty in quantities.items()}
         return self.tracker.snapshot(self.community.pricing.reprice(inventory), self.clock)
 
     def play(self, seed, before, after, area="MapIceCave"):
-        """Lê a base, entra no mapa, volta e lê a volta."""
+        """Read the baseline, enter the map, return, and read the return."""
         self.read(**before)
         self.enter(seed, area)
         loot = self.leave(**after)
@@ -183,7 +183,7 @@ class LeagueEngine(CommandsMixin, SessionsMixin, QualityMixin, ReceiptMixin, Lea
 
 
 def serve(monkeypatch):
-    """Põe o servidor de mentira no lugar da rede (cada módulo de teste embrulha numa fixture)."""
+    """Replace the network with the fake server (each test module wraps it in a fixture)."""
     found = Server()
     monkeypatch.setattr(feed_http, "urlopen", found)
     return found
@@ -195,31 +195,31 @@ def server(monkeypatch):
 
 
 def seed_legacy_cache(cache, league):
-    """O snapshot que o modo automático antigo deixava: `/prices.json` sem liga, com a que o servidor escolheu."""
+    """Snapshot left by the old automatic mode: `/prices.json` with no league in the request, using the server's choice."""
     path = cache / ".cache" / f"feed-{sha256((URL + '/prices.json').encode()).hexdigest()}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"etag": None, "payload": snapshot(league)}), encoding="utf-8")
 
 
-# Escolha
+# Selection
 def test_first_open_shows_the_league_in_use_and_asks_for_confirmation(tmp_path, server):
-    """L8: quem jogava em Aldur recebia Forbidden Rites do modo automático, sem aviso. Agora a liga
-    que o app já usava fica em uso, mas à vista e marcada como não confirmada."""
+    """L8: players in Aldur received Forbidden Rites from automatic mode without any warning. Now the app
+    continues using the same league, visibly labeled as unconfirmed."""
     seed_legacy_cache(write_catalog(tmp_path / "cache"), RITES)
     engine = LeagueEngine(tmp_path)
     state = engine._league_state()
     assert (state["id"], state["name"], state["confirmed"], state["chosen_by"]) == (RITES, RITES, False, None)
     assert [row["id"] for row in state["available"]] == [RITES, ALDUR] and state["listed"] is True
     assert engine.feed.league == RITES and engine.catalog.snapshot().league == RITES
-    assert not any("prices.json?" not in url and "prices.json" in url for url in server.asked)  # nunca sem a liga
+    assert not any("prices.json?" not in url and "prices.json" in url for url in server.asked)  # always with the league
 
-    again = LeagueEngine(tmp_path)  # reabrir não muda nada: continua a mesma, ainda sem confirmação
+    again = LeagueEngine(tmp_path)  # reopening changes nothing: still the same league, still unconfirmed
     assert again.league.choice.id == RITES and not again.league.choice.confirmed
 
 
 def test_upgrade_keeps_the_quotes_the_app_was_using_until_the_first_download(tmp_path, monkeypatch):
-    """Primeira abertura depois da W7, sem rede: as cotações que o modo automático deixou em cache continuam
-    valendo (são da liga em uso), e tudo fica marcado como liga não confirmada."""
+    """First startup after W7, offline: quotes left in cache by automatic mode stay valid (they are from the active
+    league), and everything is marked as unconfirmed league."""
     def offline(request, timeout):
         raise OSError("sem rede")
 
@@ -231,8 +231,8 @@ def test_upgrade_keeps_the_quotes_the_app_was_using_until_the_first_download(tmp
     engine.play(1, {"chaos": 1}, {"chaos": 3})
     assert engine.rows("league, league_confirmed") == [(RITES, 0)]
     assert engine.tracker.runs[0].loot["chaos"].lots[0].unit == CHAOS[RITES]
-    # Se o jogador diz que joga em outra liga, as cotações de Rites saem na hora. De Aldur só há o catálogo
-    # que vem com o app, com cotação vencida: o item fica sem cotação, e a data mostrada é a desse catálogo.
+    # If the player says they play another league, Rites quotes are dropped immediately. Only the bundled Aldur
+    # catalog is available and its quotes have expired: the item is unpriced and the displayed date is the catalog's.
     engine.league.set_available([{"id": ALDUR, "name": ALDUR, "fetched_at": None}], T0)
     engine.send(cmd="league_set", league=ALDUR)
     assert engine.catalog.quote("chaos").value is None and engine.catalog.snapshot().league == ALDUR
@@ -240,7 +240,7 @@ def test_upgrade_keeps_the_quotes_the_app_was_using_until_the_first_download(tmp
 
 
 def unconfirmed(tmp_path, league=ALDUR, **options):
-    """Motor de quem já usava o app: a liga do modo automático antigo, em uso sem confirmação."""
+    """Engine for an existing user: the old automatic mode's league is active but unconfirmed."""
     seed_legacy_cache(write_catalog(tmp_path / "cache"), league)
     return LeagueEngine(tmp_path, **options)
 
@@ -262,7 +262,7 @@ def test_player_choice_is_saved_and_wins_over_the_environment(tmp_path, server):
     reopened = LeagueEngine(tmp_path, env_league=RITES)
     assert (reopened.league.choice.id, reopened.league.choice.chosen_by) == (ALDUR, BY_PLAYER)
     assert reopened.league.choice.chosen_at is not None
-    assert LeagueEngine(tmp_path / "other", env_league="auto").league.choice.chosen_by is None  # "auto" não é liga
+    assert LeagueEngine(tmp_path / "other", env_league="auto").league.choice.chosen_by is None  # "auto" is no league
 
 
 @pytest.mark.parametrize("league", ["Liga Inventada", "auto", "", None, 7, "x" * 200])
@@ -274,7 +274,7 @@ def test_only_a_listed_league_can_be_chosen(tmp_path, server, league):
 
 
 def test_without_the_server_list_nothing_can_be_chosen_nor_confirmed(tmp_path, monkeypatch):
-    """Confirmar sem a lista só tirava a marca: ninguém sabe se a liga em uso ainda existe."""
+    """Confirming without a list only cleared the badge. Nobody knows whether the current league still exists."""
     def offline(request, timeout):
         raise OSError("sem rede")
 
@@ -289,32 +289,32 @@ def test_without_the_server_list_nothing_can_be_chosen_nor_confirmed(tmp_path, m
 
 def test_league_desk_never_guesses(tmp_path):
     store = RunStore(tmp_path / "t.db")
-    desk = LeagueDesk(store)  # sem catálogo, sem cache, sem variável: nenhuma liga
+    desk = LeagueDesk(store)  # no catalog, cache, or variable: no league
     assert desk.tag() == (None, False) and desk.state()["id"] is None
     with pytest.raises(LeagueError):
         desk.choose("Qualquer", T0)
     desk.set_available([{"id": ALDUR, "name": "Aldur", "fetched_at": None}], T0)
     assert desk.choose(ALDUR, T0).confirmed and desk.state()["name"] == "Aldur"
     assert desk.scope(None) == ALDUR and desk.scope("unknown") is None and desk.scope(RITES) == RITES
-    assert desk.scope("all") == "all"  # não existe "todas as ligas": seria só uma liga com esse nome
-    # Variável de ambiente que não é nome de liga não vira liga em uso, e isso fica dito no log do motor.
+    assert desk.scope("all") == "all"  # there is no "all leagues": it would just be a league with that name
+    # An environment variable that is not a league name does not become the active league, and the engine log says so.
     assert [LeagueDesk(store, value).ignored_env for value in ("", " auto ", "x" * 200, RITES)] == [False, False, True, False]
     assert LeagueDesk(store, "x" * 200).choice.id == ALDUR
 
 
-# Mapas e sessão
+# Maps and session
 def test_each_map_and_the_session_record_the_league_and_whether_it_was_confirmed(tmp_path, server):
     engine = unconfirmed(tmp_path)
     engine.download()
     assert engine.sessions.get(engine.session_id)["league"] == ALDUR
-    engine.play(1, {"chaos": 10}, {"chaos": 14})  # antes de o jogador confirmar
-    engine.play(2, {"chaos": 14}, {"chaos": 20})  # idem; o mapa 1 fechou quando este começou
-    engine.send(cmd="league_set", league=ALDUR)  # confirma com o mapa 2 ainda aberto no Hideout
+    engine.play(1, {"chaos": 10}, {"chaos": 14})  # before the player confirms
+    engine.play(2, {"chaos": 14}, {"chaos": 20})  # same; map 1 closed when this one started
+    engine.send(cmd="league_set", league=ALDUR)  # confirm with map 2 still open in the Hideout
     engine.play(3, {"chaos": 20}, {"chaos": 21})
     assert engine.rows("league, league_confirmed") == [(ALDUR, 0), (ALDUR, 1), (ALDUR, 1)]
     first, second, _ = [engine._with_quality(engine.payloads.run(run, 0.0, False)) for run in engine.tracker.runs]
     assert (first["league"], first["league_confirmed"]) == (ALDUR, False)
-    # Lucro com liga não confirmada não aparece como firme: os preços podiam ser de outra economia.
+    # Profit in an unconfirmed league does not show as firm: prices could belong to another economy.
     assert [r["code"] for r in first["confidence"]["reasons"]] == ["league_unconfirmed"]
     assert first["confidence"]["level"] == "approx" and second["confidence"]["level"] == "firm"
     assert engine._runs_confidence(engine.tracker.runs)["reasons"] == [{"code": "league_unconfirmed", "count": 1}]
@@ -325,51 +325,51 @@ def test_confirming_covers_the_open_map_and_only_on_request_the_earlier_ones(tmp
     engine.download()
     engine.play(1, {"chaos": 10}, {"chaos": 14})
     engine.read(chaos=14)
-    engine.enter(2)  # mapa aberto, ainda sem confirmação
+    engine.enter(2)  # map open, still unconfirmed
     engine.send(cmd="league_set", league=ALDUR)
-    assert engine.rows("league_confirmed") == [(0,), (1,)]  # o fechado fica como foi gravado
-    engine.send(cmd="league_set", league=ALDUR, include_session=True)  # o jogador diz que vale para a sessão
+    assert engine.rows("league_confirmed") == [(0,), (1,)]  # closed map stays as saved
+    engine.send(cmd="league_set", league=ALDUR, include_session=True)  # the player says it applies to the session
     assert engine.rows("league_confirmed") == [(1,), (1,)]
-    assert engine.tracker.current is not None and engine.tracker.location is Location.MAP  # confirmar não fecha nada
+    assert engine.tracker.current is not None and engine.tracker.location is Location.MAP  # confirming closes nothing
 
 
 def test_league_changed_in_the_middle_of_the_session(tmp_path, server):
-    """Troca de liga = troca de economia e de personagem: o mapa aberto fecha, a grade lida antes não
-    vira base, nenhuma cotação da liga anterior fica em uso e cada mapa guarda a liga em que foi feito."""
+    """Changing league changes economy and character. The open map closes, the prior grid read cannot become
+    the baseline, no previous-league quotes remain active, and each map keeps the league it was run in."""
     engine = LeagueEngine(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
     engine.download()
-    engine.play(1, {"chaos": 10}, {"chaos": 20})  # 10 chaos a 0,07
+    engine.play(1, {"chaos": 10}, {"chaos": 20})  # 10 chaos at 0.07
     engine.read(chaos=20)
     engine.enter(2)
-    engine.leave(chaos=25)  # volta lida: 5 chaos; o mapa 2 continua aberto no Hideout
-    engine.enter(2)  # reentrada, e o jogador troca de liga com o mapa aberto
+    engine.leave(chaos=25)  # return read: 5 chaos; map 2 stays open in the Hideout
+    engine.enter(2)  # re-entry, and the player changes league while the map is open
 
     [notice] = engine.send(cmd="league_set", league=RITES)
     assert notice["type"] == "notice" and "sessão nova" in notice["message"]
     assert engine.league.tag() == (RITES, True) and engine.feed.league == RITES
-    # Nada da liga anterior fica valendo, nem por um instante: sem snapshot de Rites ainda, tudo sem cotação.
+    # Nothing from the previous league remains valid, even briefly. Without a Rites snapshot yet, everything is unpriced.
     assert engine.catalog.get("chaos").value_divine == 0.0 and engine.catalog.quote("chaos").value is None
     assert engine.prices.status()["loaded"] is False and engine.prices.status()["league"] == RITES
     assert engine.tracker.current is None and engine.tracker.last_inventory is None
     closed = engine.tracker.runs[1]
-    assert closed.ended_at is not None and closed.missing_segments == 1  # a entrada sem volta fica marcada
+    assert closed.ended_at is not None and closed.missing_segments == 1  # the entry without a return is flagged
     assert closed.loot["chaos"].quantity == 5 and closed.league == ALDUR
 
-    assert engine.leave(chaos=3) is None  # volta ao Hideout: leitura sem cotação, e vira base, não loot
+    assert engine.leave(chaos=3) is None  # return to Hideout: unpriced read becomes the baseline rather than loot
     assert engine.tracker.last_inventory["chaos"].unpriced == 3
-    engine.prices.tick(in_map=False)  # o download que a troca disparou entra fora do mapa
+    engine.prices.tick(in_map=False)  # the download triggered by the switch is applied outside the map
     assert engine.catalog.get("chaos").value_divine == CHAOS[RITES]
     engine.enter(3)
     loot = engine.leave(chaos=8)
     engine._persist()
     assert loot["chaos"].quantity == 5 and loot["chaos"].lots[0].unit == CHAOS[RITES]
-    assert loot["chaos"].lots[0].rate == 100.0  # a taxa Ex/Div é a de Rites
+    assert loot["chaos"].lots[0].rate == 100.0  # the Ex/Div rate is from Rites
 
     assert engine.rows("league, league_confirmed") == [(ALDUR, 1), (ALDUR, 1), (RITES, 1)]
     quotes = [json.loads(row[0])["chaos"][0] for row in engine.rows("quotes_json")]
     assert [(quote["u"], quote["r"]) for quote in quotes] == [(0.07, 400.0), (0.07, 400.0), (0.2, 100.0)]
-    # A sessão começou em Aldur e passou a ter mapas das duas: o estado e a lista dizem isso.
+    # The session began in Aldur and now has maps from both leagues. State and list say so.
     assert engine._league_state()["session"] == [{"league": ALDUR, "maps": 2}, {"league": RITES, "maps": 1}]
     meta = engine.sessions.get(engine.session_id)
     assert meta["league"] == ALDUR and meta["leagues"] == [{"league": ALDUR, "maps": 2}, {"league": RITES, "maps": 1}]
@@ -378,11 +378,11 @@ def test_league_changed_in_the_middle_of_the_session(tmp_path, server):
 def test_download_of_the_previous_league_never_enters_after_the_change(tmp_path, server):
     engine = LeagueEngine(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
-    engine.feed.fetch()  # download de Aldur na fila
+    engine.feed.fetch()  # Aldur download in the queue
     stale = engine.feed.take()
     engine.send(cmd="league_set", league=RITES)
-    fresh = engine.feed.take()  # o de Rites, que a troca disparou
-    engine.feed.updates.put(stale)  # uma thread entrega o de Aldur depois da troca
+    fresh = engine.feed.take()  # the Rites download triggered by switching
+    engine.feed.updates.put(stale)  # a thread delivers the Aldur download after the switch
     engine.prices.tick(in_map=False)
     assert engine.catalog.snapshot().league == RITES and engine.catalog.quote("chaos").value is None
     engine.feed.updates.put(fresh)
@@ -405,7 +405,7 @@ def test_coming_back_to_a_league_uses_its_cached_snapshot_at_once(tmp_path, serv
     engine.download()
     engine.send(cmd="league_set", league=RITES)
     engine.prices.tick(in_map=False)
-    server.leagues = []  # servidor fora do ar
+    server.leagues = []  # server down
     engine.send(cmd="league_set", league=ALDUR)
-    assert engine.catalog.get("chaos").value_divine == CHAOS[ALDUR]  # do cache em disco de Aldur
+    assert engine.catalog.get("chaos").value_divine == CHAOS[ALDUR]  # from Aldur's disk cache
     assert engine.prices.status()["loaded"]

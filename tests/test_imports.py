@@ -1,4 +1,4 @@
-"""Cada módulo deve importar sem depender de imports anteriores do TrueDiv."""
+"""Each module must import independently of previous TrueDiv imports."""
 
 from pathlib import Path
 import subprocess
@@ -35,7 +35,7 @@ def test_modules_import_in_fresh_process():
         cwd=ROOT,
         capture_output=True,
         text=True,
-        # Sem .pyc, a compilação sob carga pode demorar. O teste verifica se os imports funcionam.
+        # Without .pyc, compilation under load can take time. The test verifies that imports work.
         timeout=90,
     )
 

@@ -1,5 +1,5 @@
-// Testes do supervisor do motor: overlay/electron/engine-supervisor.cjs (motor que não sobe, que cai na hora,
-// restauração do banco e troca de Client.txt). Rodar: node --test tools/engine_supervisor_test.mjs
+// Engine supervisor tests: overlay/electron/engine-supervisor.cjs (engine failing to start or crashing immediately,
+// database restore, and switching Client.txt). Run: node --test tools/engine_supervisor_test.mjs
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
@@ -10,7 +10,7 @@ import { test } from "node:test";
 const require = createRequire(import.meta.url);
 const { DB_PROBLEM_EXIT, MAX_FAILURES, MESSAGES, createEngineSupervisor } = require("../overlay/electron/engine-supervisor.cjs");
 
-// Relógio e timers manuais: `run()` dispara o timer pendente.
+// Manual clock and timers: `run()` fires the pending timer.
 function fakeTimers() {
   const clock = { now: 0, pending: null };
   return {
@@ -60,7 +60,7 @@ function harness({ launch } = {}) {
 }
 
 function failToSpawn(proc, code = "ENOENT") {
-  // O que o Node faz com um exe ausente ou bloqueado: 'error' e 'close', sem 'spawn' nem 'exit'.
+  // What Node does with a missing or blocked exe: 'error' and 'close' without 'spawn' or 'exit'.
   proc.emit("error", Object.assign(new Error(`spawn ${code}`), { code }));
   proc.emit("close", -4058);
 }

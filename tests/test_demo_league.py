@@ -1,4 +1,4 @@
-"""Liga no modo demo (W7): trocar de liga se comporta como no motor, para o demo não enganar quem testa por ele."""
+"""League in demo mode (W7): switching league behaves as in the engine so the demo does not mislead testers."""
 
 from test_league import ALDUR, RITES, T0, write_catalog
 from truediv.catalog import LocalCatalog
@@ -27,11 +27,11 @@ def test_switching_league_closes_the_open_map_and_leaves_the_map(tmp_path):
     run = tracker.runs[0]
     assert tracker.current is None and run.ended_at is not None and run.missing_segments == 1
     assert (tracker.location, tracker.area, tracker.since) == (Location.UNKNOWN, None, None)
-    assert tracker.version > version  # a dashboard recarrega os mapas
-    assert (run.league, run.league_confirmed) == (ALDUR, False)  # o mapa feito continua na liga em que foi gravado
+    assert tracker.version > version  # the dashboard reloads the maps
+    assert (run.league, run.league_confirmed) == (ALDUR, False)  # the completed map stays in the league where it was saved
     assert league.state(tracker.runs)["session"] == [{"league": ALDUR, "maps": 1}]
 
-    tracker.feed(AreaGenerated(T0, "MapIceCave", 8))  # o próximo mapa já é da liga nova
+    tracker.feed(AreaGenerated(T0, "MapIceCave", 8))  # the next map belongs to the new league
     tracker.feed(AreaLoaded(T0, "MapIceCave", 8))
     assert (tracker.current.league, tracker.current.league_confirmed) == (RITES, True)
 
@@ -45,8 +45,8 @@ def test_statistics_keep_the_simulated_maps_in_their_league(tmp_path):
 
     league.handle({"league": RITES}, tracker)
 
-    assert league.buckets() == shown  # não viram da liga nova
-    assert league.periods(None, periods) == {"all": EMPTY_PERIOD, "today": EMPTY_PERIOD}  # liga nova: sem mapas
+    assert league.buckets() == shown  # they do not become part of the new league
+    assert league.periods(None, periods) == {"all": EMPTY_PERIOD, "today": EMPTY_PERIOD}  # new league: no maps
     assert league.periods(ALDUR, periods) is periods and league.periods("unknown", periods) is periods
 
 

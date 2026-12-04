@@ -1,5 +1,5 @@
-// Testes da lógica das falas (overlay/src/mascot.js) e das reações sem fala
-// (overlay/src/mascot-reactions.js) do Breu. Rodar: node --test tools/mascot_test.mjs
+// Tests for the logic of Breu's speech (overlay/src/mascot.js) and silent reactions
+// (overlay/src/mascot-reactions.js). Run: node --test tools/mascot_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -11,6 +11,7 @@ import { setLanguage, t } from '../overlay/src/i18n/index.js';
 import ptBR from '../overlay/src/i18n/pt-BR/mascot.js';
 import en from '../overlay/src/i18n/en/mascot.js';
 import ja from '../overlay/src/i18n/ja/mascot.js';
+import { languageRegistry } from '../overlay/src/i18n/languages.js';
 
 const T0 = 1_000_000;
 const GAP = DEFAULT_CONFIG.minGapMs;
@@ -18,7 +19,7 @@ const base = (extra = {}) => ({
   alive: true, location: 'hideout', runs: [], current: null, session_info: { id: 1, name: 'Sessão 1' }, ...extra,
 });
 const run = (extra = {}) => ({ active: true, number: 1, started_at: 'r1', entries: 1, stale_entries: [], incomplete: false, ...extra });
-// Run ativa com o jogador de volta ao Hideout (no mapa nenhum balão sai).
+// Active run with the player back in the Hideout (no bubble appears on the map).
 const inMap = (runExtra = {}, extra = {}) => base({ location: 'hideout', runs: [{}], current: run(runExtra), ...extra });
 
 test('primeiro estado: não anuncia a sessão que já estava aberta; base do loot sim', () => {
@@ -41,7 +42,7 @@ test('cada fala do Breu vem da chave do gatilho no idioma ativo', (context) => {
     jackpot: [base({ runs: [{}] }), { mapResult: { key: 'r1', outcome: 'jackpot' } }],
     loss: [base({ runs: [{}] }), { mapResult: { key: 'r1', outcome: 'loss' } }],
   };
-  for (const [locale, catalog] of [['pt-BR', ptBR], ['en', en], ['ja', ja]]) {
+  for (const { code: locale, catalog } of languageRegistry.filter(({ complete }) => complete)) {
     setLanguage(locale);
     for (const [kind, keys] of Object.entries(TIP_LINE_KEYS)) {
       const [state, options] = inputs[kind];
@@ -128,7 +129,7 @@ test('não repete a última variação do gatilho', () => {
   let memory = emptyMemory();
   let last = null;
   for (let i = 0; i < 6; i += 1) {
-    // random fixo em 0: sem a regra, sairia sempre a primeira fala.
+    // random fixed at 0: without the rule, the first line would always play.
     const result = nextTip(inMap({ started_at: `s${i}`, stale_entries: [1] }), memory, { now: T0 + i * GAP, random: () => 0, mode: 'minimal' });
     memory = result.memory;
     assert.notEqual(result.tip.text, last);
@@ -155,7 +156,7 @@ test('aviso ignorado 2 vezes seguidas fica calado até o fim da sessão', () => 
   assert.equal(silent.tip.silent, true);
   assert.equal(silent.tip.text, '');
   assert.equal(silent.tip.pose, 'alert', 'a pose ainda aparece');
-  // Fechar o balão zera; sessão nova também.
+  // Closing the bubble resets it; so does a new session.
   assert.equal(markRead(memory, 'inventory-unread').ignored['inventory-unread'], 0);
   const newSession = nextTip(inMap({ started_at: 'd', incomplete: true }, { session_info: { id: 9 } }), silent.memory, { now: T0 + 20 * GAP });
   assert.equal(newSession.tip.silent, false);
@@ -283,11 +284,11 @@ test('intervalo de 10 min; o jackpot não conta nele', () => {
   assert.equal(DEFAULT_CONFIG.minGapMs, 600_000);
   const jackpot = nextTip(base({ runs: [{}] }), emptyMemory(), { now: T0, mapResult: { key: 'a', outcome: 'jackpot' } });
   assert.equal(jackpot.memory.lastAt, null);
-  // Mas o balão dele pede um respiro: a dica não emenda em fala; depois de 1 min, sim.
+  // But the bubble needs a pause: a tip does not immediately follow speech, but can appear after 1 min.
   const soon = nextTip(inMap({ started_at: 'a', entries: 2 }), jackpot.memory, { now: T0 + 6_000 });
   assert.equal(soon.tip, null, 'dica 6 s depois do jackpot: descartada');
   assert.equal(nextTip(inMap({ started_at: 'b', entries: 2 }), soon.memory, { now: T0 + DEFAULT_CONFIG.afterSpeechMs }).tip.kind, 'multi-entry');
-  // Aviso não espera o respiro.
+  // A warning does not wait for the pause.
   assert.equal(nextTip(inMap({ started_at: 'c', incomplete: true }), jackpot.memory, { now: T0 + 6_000 }).tip.silent, false);
 });
 
@@ -327,9 +328,9 @@ test('dica recente não cala aviso: barrado pelo intervalo, ele aparece como pos
   assert.equal(unread.tip.silent, true);
   assert.equal(unread.tip.pose, 'alert');
   assert.equal(unread.memory.lastAt, T0, 'a pose não ocupa o intervalo');
-  // Passado o intervalo, o mesmo aviso em outro mapa volta a falar.
+  // After the interval, the same warning speaks again on another map.
   assert.equal(nextTip(inMap({ started_at: 'c', incomplete: true }), unread.memory, { now: T0 + GAP }).tip.silent, false);
-  // O inventário quase cheio não tem texto no overlay: um "!" mudo confundiria, então é descartado.
+  // A nearly full inventory has no overlay text: a silent "!" would be confusing, so it is discarded.
   const full = base({ runs: [{}], free_cells: 2, free_cells_at: 'r1' });
   assert.equal(nextTip(full, tip.memory, { now: T0 + 60_000 }).tip, null);
 });
@@ -347,7 +348,7 @@ test('teto por sessão: várias entradas fala no máximo 2 vezes; sessão nova z
   assert.equal(other.tip.kind, 'multi-entry');
 });
 
-// ---- Reações sem fala (mascot-reactions.js) ----
+// ---- Silent reactions (mascot-reactions.js) ----
 const hideout = (capture, runExtra = {}, extra = {}) => base({ runs: [{}], current: run(runExtra), capture, ...extra });
 const primed = () => nextReaction(base({ runs: [{}] }), emptyReactionMemory(), { now: T0 }).memory;
 
@@ -364,7 +365,7 @@ test('loot bom: o mapa ficou no lucro, uma vez por mapa, depois que a revelaçã
   const free = nextReaction(done, busy.memory, { now: T0 + 3_000 });
   assert.equal(free.reaction.gesture, 'pleased');
   assert.equal(nextReaction(hideout({ phase: 'done', at: 't2', gained: 1 }, { profit_divine: 0.9 }), free.memory, { now: T0 + GAP }).reaction, null, 'mesmo mapa: não repete');
-  // Mapa no vermelho, ou jackpot (que já comemorou): sem reação.
+  // Map at a loss or jackpot (already celebrated): no reaction.
   assert.equal(nextReaction(hideout({ phase: 'done', at: 't1' }, { profit_divine: -0.2 }), primed(), { now: T0 }).reaction, null);
   assert.equal(nextReaction(done, primed(), { now: T0, celebrated: ['r1'] }).reaction, null);
 });
@@ -386,7 +387,7 @@ test('captura pendente e base incompleta: volta sem leitura assusta; base suja s
   for (const reason of ['mouse_over_items', 'unread_items', 'blank_cells']) {
     assert.equal(nextReaction(hideout({ phase: 'pending', reason, at: 't1' }), primed(), { now: T0 }).reaction.gesture, 'puzzled', reason);
   }
-  // Sem base antes do mapa: já é a fala "inventário não lido"; aqui não há reação.
+  // No baseline before the map: the "inventário não lido" line already covers this; no reaction here.
   assert.equal(nextReaction(hideout({ phase: 'pending', reason: 'no_base' }), primed(), { now: T0 }).reaction, null);
 });
 
@@ -410,7 +411,7 @@ test('uma reação por vez e 20 s entre elas; a volta sem leitura fura; olhar a 
   assert.equal(soon.reaction, null, 'descartada, sem fila');
   const urgent = nextReaction(hideout({ phase: 'failed', reason: 'no_icons', at: 't3' }), soon.memory, { now: T0 + REACTION_GAP_MS - 1 });
   assert.equal(urgent.reaction.gesture, 'concern');
-  // Lendo a volta com a revelação anterior ainda na tela: não olha depois.
+  // Reading the return while the previous reveal is still on screen: do not look afterward.
   const late = nextReaction(hideout({ phase: 'reading' }, { entries: 2 }), primed(), { now: T0, busy: true });
   assert.equal(nextReaction(hideout({ phase: 'reading' }, { entries: 2 }), late.memory, { now: T0 + 1 }).reaction, null);
 });

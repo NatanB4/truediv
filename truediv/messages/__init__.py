@@ -1,4 +1,4 @@
-"""Textos pt-BR e campos de mensagem do protocolo do motor."""
+"""pt-BR text and message fields for the engine protocol."""
 
 from datetime import datetime
 from functools import cache
@@ -27,12 +27,12 @@ _FEEDS = {"ninja": "poe.ninja", "community": "comunitário"}
 
 @cache
 def parameters(code: str) -> tuple[str, ...]:
-    """Nomes dos parâmetros, na ordem em que aparecem no texto."""
+    """Parameter names in the order in which they appear in the text."""
     return tuple(dict.fromkeys(field for _, field, _, _ in _FORMATTER.parse(MESSAGES[code]) if field is not None))
 
 
 def _portuguese(name: str, value: JsonScalar) -> JsonScalar:
-    """Formata a cópia pt-BR da mensagem sem mudar os parâmetros do protocolo."""
+    """Formats the pt-BR version of the message without changing protocol parameters."""
     if isinstance(value, str):
         if name == "field":
             return _COST_FIELDS.get(value, value)
@@ -48,7 +48,7 @@ def _portuguese(name: str, value: JsonScalar) -> JsonScalar:
 
 
 def say(code: str, **params: JsonScalar) -> dict:
-    """Campos para mesclar ao evento JSON, mantendo o texto pt-BR dos clientes antigos."""
+    """Fields to merge into a JSON event, keeping pt-BR text for older clients."""
     if params.keys() != set(parameters(code)):
         raise TypeError(f"Parâmetros inválidos para {code}: esperados {parameters(code)}.")
     for name, value in params.items():
@@ -61,7 +61,7 @@ def say(code: str, **params: JsonScalar) -> dict:
 
 
 class MessageText(str):
-    """Texto para interfaces que também o usam em logs, exceções ou comparações."""
+    """Text for interfaces that also use it in logs, exceptions, or comparisons."""
 
     fields: dict
 

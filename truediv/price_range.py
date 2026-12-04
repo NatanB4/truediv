@@ -1,27 +1,27 @@
-"""Faixa baixa/média/alta de cada cotação.
+"""Low, average, and high range for each quote.
 
-A média é sempre o valor do poe.ninja. A faixa vem de duas formas:
+The average is always the poe.ninja value. The range comes from two sources:
 
-- **Confiança do poe.ninja** (`confidence_range`), para todo item:
-  meia-largura ``d = min(MAX_WIDTH, base + volatilidade)``, com
-  ``baixa = média * (1 - d)`` e ``alta = média * (1 + d)``.
-  - ``base`` por listagens (únicos e tábuas, rota stash): >= 20 -> 10%,
-    5 a 19 -> 25%, < 5 -> 40%.
-  - ``base`` por volume negociado em divine (rota exchange): >= 50 -> 5%,
-    5 a 50 -> 10%, 0,5 a 5 -> 20%, < 0,5 -> 35%.
-  - Sem listagens nem volume: 25%.
-  - ``volatilidade``: o sparkline do poe.ninja é a variação acumulada em % nos
-    últimos 7 dias. Com ``r = [1] + [1 + p/100]``, a volatilidade é
-    ``(max(r) - min(r)) / (2 * r_último)``, limitada a 50%.
-- **Currency Exchange oficial da GGG** (`exchange_ranges`), só para moedas: a
-  menor e a maior razão de cada hora contra divine ou exalted, convertidas em
-  divine e com média ponderada pelo valor negociado (em divine) nas últimas
-  horas. `widen` junta as duas: ``baixa = min(baixa GGG, baixa confiança)`` e
-  ``alta = max(alta GGG, alta confiança)``. A GGG é descartada quando o meio da
-  faixa dela fica fora de [média/2, média*2] e, quando vale, é limitada a esse
-  intervalo.
+  - **poe.ninja confidence** (`confidence_range`), for every item:
+    half-width ``d = min(MAX_WIDTH, base + volatility)``, with
+    ``low = average * (1 - d)`` and ``high = average * (1 + d)``.
+    - ``base`` by listings (uniques and tablets, stash route): >= 20 -> 10%,
+      5 to 19 -> 25%, < 5 -> 40%.
+    - ``base`` by volume traded in divine (exchange route): >= 50 -> 5%,
+      5 to 50 -> 10%, 0.5 to 5 -> 20%, < 0.5 -> 35%.
+    - With neither listings nor volume: 25%.
+    - ``volatility``: the poe.ninja sparkline is cumulative percentage change over
+      the last 7 days. With ``r = [1] + [1 + p/100]``, volatility is
+      ``(max(r) - min(r)) / (2 * r_last)``, capped at 50%.
+  - **Official GGG Currency Exchange** (`exchange_ranges`), for currencies only:
+    the lowest and highest hourly ratios against divine or exalted, converted to
+    divine and averaged over the most recent
+    hours, weighted by traded value (in divine). `widen` combines both:
+    ``low = min(GGG low, confidence low)`` and ``high = max(GGG high, confidence high)``.
+    Discard the GGG range when its midpoint falls outside [average/2, average*2] and,
+    when accepted, cap it to that interval.
 
-Só biblioteca padrão: o servidor (requirements-feed.txt) importa este módulo.
+Standard library only because the server (requirements-feed.txt) imports this module.
 """
 
 from dataclasses import dataclass
@@ -34,7 +34,7 @@ EXALTED_ID = "Metadata/Items/Currency/CurrencyAddModToRare"
 MAX_WIDTH = 0.75
 MAX_VOLATILITY = 0.5
 UNKNOWN_WIDTH = 0.25
-EXCHANGE_LIMIT = 2.0  # faixa da GGG aceita entre média/2 e média*2
+EXCHANGE_LIMIT = 2.0  # GGG range accepted between average/2 and average*2.
 _LISTING_STEPS = ((20, 0.10), (5, 0.25), (0, 0.40))
 _VOLUME_STEPS = ((50.0, 0.05), (5.0, 0.10), (0.5, 0.20), (0.0, 0.35))
 
@@ -47,7 +47,7 @@ def _positive(value: object) -> float | None:
 
 
 def base_width(listing_count: object = None, volume_divine: object = None) -> float:
-    """Meia-largura pela quantidade de dados: listagens vencem o volume."""
+    """Half-width based on data quantity. Listings take precedence over volume."""
     if isinstance(listing_count, int) and not isinstance(listing_count, bool) and listing_count >= 0:
         return next(width for minimum, width in _LISTING_STEPS if listing_count >= minimum)
     if _positive(volume_divine) is not None or (type(volume_divine) in (int, float) and volume_divine == 0):
@@ -56,7 +56,7 @@ def base_width(listing_count: object = None, volume_divine: object = None) -> fl
 
 
 def volatility(sparkline: object) -> float:
-    """Metade da oscilação de 7 dias, relativa ao último ponto (0 sem dados)."""
+    """Half the 7-day fluctuation, relative to the last point (0 without data)."""
     data = sparkline.get("data") if isinstance(sparkline, dict) else None
     if not isinstance(data, list):
         return 0.0
@@ -85,7 +85,7 @@ class ExchangeRange:
 
 
 def market_prices(market: dict, exalted_per_divine: float) -> list[tuple[str, float, float, float]]:
-    """(item, menor, maior, volume em divine) de um mercado contra divine ou exalted."""
+    """(item, low, high, volume in divine) for a market against divine or exalted."""
     pair = market.get("pair") or market.get("market_pair")
     if not isinstance(pair, list) or len(pair) != 2:
         return []
@@ -94,7 +94,7 @@ def market_prices(market: dict, exalted_per_divine: float) -> list[tuple[str, fl
         if reference not in pair:
             continue
         item = pair[1] if pair[0] == reference else pair[0]
-        if item in (reference, DIVINE_ID):  # a divine é a unidade: não tem faixa
+        if item in (reference, DIVINE_ID):  # Divine is the unit of account and has no range.
             continue
         try:
             low_ratio, high_ratio = market["lowest_ratio"], market["highest_ratio"]
@@ -109,11 +109,11 @@ def market_prices(market: dict, exalted_per_divine: float) -> list[tuple[str, fl
 
 
 def exchange_ranges(hours: list[list[dict]], exalted_per_divine: float) -> dict[str, ExchangeRange]:
-    """Faixa por item (BaseItemTypeId), ponderada pelo valor negociado em cada hora."""
+    """Range by item (BaseItemTypeId), weighted by each hour's traded value."""
     rate = _positive(exalted_per_divine)
     if rate is None:
         return {}
-    totals: dict[str, list[float]] = {}  # item -> [peso, soma baixa, soma alta, horas]
+    totals: dict[str, list[float]] = {}  # item -> [weight, low sum, high sum, hours]
     for markets in hours:
         seen = set()
         for market in markets:
@@ -130,7 +130,7 @@ def exchange_ranges(hours: list[list[dict]], exalted_per_divine: float) -> dict[
 
 
 def widen(mid: float, confidence: tuple[float, float], exchange: ExchangeRange | None) -> tuple[float, float, str]:
-    """Junta a faixa da confiança com a da GGG (que só alarga e nunca vai além de 2x)."""
+    """Combines the confidence range with the GGG range, which only widens it and never goes beyond 2x."""
     low, high = confidence
     if exchange is None:
         return low, high, SOURCE_CONFIDENCE
@@ -143,5 +143,5 @@ def widen(mid: float, confidence: tuple[float, float], exchange: ExchangeRange |
 
 
 def by_name(ranges: dict[str, ExchangeRange], names: dict[str, str]) -> dict[str, ExchangeRange]:
-    """BaseItemTypeId -> nome (RePoE) vira nome -> faixa, para casar com o poe.ninja."""
+    """BaseItemTypeId -> name (RePoE) becomes name -> range, for matching poe.ninja."""
     return {names[item]: found for item, found in ranges.items() if item in names}

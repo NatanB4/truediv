@@ -1,7 +1,7 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Cards do topo na vista Mapas, na ordem de leitura: Lucro | Div/h em mapa | Tempo e mapas | Inventário.
+// Cards at the top of Maps, in reading order: Profit | Div/h in map | Time and maps | Inventory.
 import { computed, ref } from 'vue';
 import { PauseIcon } from '@heroicons/vue/16/solid';
 import { div, durationWords, signed } from '../format.js';
@@ -20,26 +20,26 @@ const props = defineProps({
   inventory: { type: Number, default: null },
   inventoryUnpriced: Boolean,
   pauseHideout: Boolean,
-  // Abaixo de 1100 px: cards mais baixos, número de 24 px e sparkline de 32 px.
+  // Below 1100 px: shorter cards, 24 px number, and 32 px sparkline.
   compact: Boolean,
-  // Tempo de sessão e Div/h com Hideout só existem na sessão ativa com o período "Tudo".
+  // Session time and Div/h including Hideout only exist for the active session with the "All" period.
   inSession: Boolean,
-  // Inventário de agora: só faz sentido ao lado dos números da sessão ativa.
+  // Current inventory only makes sense alongside the active session's numbers.
   showInventory: Boolean,
-  // Dados do período ainda a caminho: os números ficam apagados, sem fingir que são zero.
+  // Period data is still on its way: numbers stay blank so they do not appear to be zero.
   waiting: Boolean,
-  // Confiança do lucro dos mapas mostrados (null sem mapas).
+  // Profit confidence for the maps shown (null with no maps).
   confidence: { type: Object, default: null },
-  // Mapas de ligas diferentes somados (league.js mixedNote: { text, short, warn }) ou null.
+  // Maps from different leagues combined (league.js mixedNote: { text, short, warn }) or null.
   mixed: { type: Object, default: null },
 });
 const sessionOnly = () => t('dashboard.kpiCards.shownActiveSessionAllPeriod');
-// Carregando: nenhum número aparece, para não passar por dado real.
+// Loading: show no numbers so they do not pass for real data.
 const shown = (waiting, text) => (waiting ? '—' : text);
-// Taxa com pouco tempo é extrapolação (régua v2, item 16): "—" < 5 min, "~" até 10 min. O tempo e a marca são os dos mapas que
-// estão na conta (nunca a confiança da sessão).
+// Rate over a short time is extrapolation (criteria v2, item 16): "—" < 5 min, "~" up to 10 min. The time and marker come from maps
+// included in the calculation (never the session confidence).
 const mapRate = computed(() => markedRate(props.totals.perHour, props.totals.rateSeconds, props.totals.rateLevel, props.totals.leftOut));
-// Mapas fora do Div/h (lucro parcial ou aguardando a leitura): o card diz quantos sustentam a taxa.
+// Maps excluded from Div/h (partial profit or awaiting the reading): the card says how many maps the rate is based on.
 const coverage = computed(() => coverageNote(props.totals.coverage));
 const realRate = computed(() => markedRate(props.totals.realPerHour, props.totals.realRateSeconds, props.totals.realRateLevel, props.totals.leftOut));
 const inventoryNote = computed(() => {
@@ -47,12 +47,12 @@ const inventoryNote = computed(() => {
   return props.inventory == null ? t('dashboard.kpiCards.pricedItems') : t('dashboard.kpiCards.subtotalPricedItems');
 });
 
-// A legenda abre sem tapar este cartão, se couber na janela.
+// The legend opens without covering this card if it fits in the window.
 const profitCard = ref(null);
 
 const card = (compact) => ['min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] px-4 flex flex-col', compact ? 'pt-3 pb-2' : 'min-h-28 pt-3 pb-3'];
 const big = (compact) => ['num-display leading-none', compact ? 'text-[24px]' : 'text-[28px]'];
-// Valor nunca quebra ("5 min 34 s" a 200% de zoom); o rótulo é que encurta, com reticências.
+// The value never wraps ("5 min 34 s" at 200% zoom). The label is shortened with an ellipsis instead.
 const row = 'flex items-baseline justify-between gap-2 whitespace-nowrap [&>:first-child]:min-w-0 [&>:first-child]:truncate';
 </script>
 
@@ -81,14 +81,14 @@ const row = 'flex items-baseline justify-between gap-2 whitespace-nowrap [&>:fir
           ><Uncertain :confidence="waiting ? null : confidence" mark-size="0.6em">{{ shown(waiting, signed(totals.loot)) }}</Uncertain></span
         >
         <span class="text-[12px] text-slate-300">div</span>
-        <!-- Card estreito (< 300 px): o selo desce para uma linha própria, sem passar do card. -->
+        <!-- Narrow card (< 300 px): the badge moves down to its own line without extending past the card. -->
         <ConfidenceBadge
           v-if="!waiting && confidence"
           class="ml-auto self-center max-w-full @max-[300px]:ml-0 @max-[300px]:basis-full"
           :confidence="confidence"
         />
       </div>
-      <!-- Ligas somadas: uma linha aqui, junto do lucro que ela qualifica (antes era uma faixa a mais no topo). -->
+      <!-- Combined leagues: one line here, alongside the profit it qualifies (previously an extra banner at the top). -->
       <p
         v-if="!waiting && mixed"
         role="status"

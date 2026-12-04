@@ -1,14 +1,14 @@
-// Tocador dos sons do Breu sem os arquivos (mascot-sound.js passa as URLs): testado em tools/mascot_sound_test.mjs.
+// Breu sound player without the files (mascot-sound.js passes the URLs): tested in tools/mascot_sound_test.mjs.
 import { watch } from 'vue';
 import { canPlay, pickVariant } from './mascot-sound-rules.js';
 
-// Sem dispositivo ou bloqueado: ignora em silêncio, só no log.
+// No device or playback blocked: skip silently, with a log entry only.
 const quiet = (name) => (error) => console.warn('[breu] som não tocou:', name, error?.name || error);
 
 /**
- * @param urls       { arquivo: url } dos sons.
- * @param getContext () => contexto de canPlay sem `now` (lido na hora de tocar).
- * @param getVolume  () => 0..1 (Sons do Breu, padrão 30%).
+ * @param urls       { file: url } for the sounds.
+ * @param getContext () => canPlay context without `now` (read at playback).
+ * @param getVolume  () => 0..1 (Breu sounds, 30% by default).
  */
 export function createPlayer(urls, getContext, getVolume, { makeAudio = (url) => new Audio(url) } = {}) {
   const lastAt = {};
@@ -41,7 +41,7 @@ export function createPlayer(urls, getContext, getVolume, { makeAudio = (url) =>
     return true;
   }
 
-  // A preferência mudou: o que está tocando segue o volume novo; desligado ou em zero, para na hora.
+  // Preference changed: current playback follows the new volume; turning it off or setting it to zero stops it immediately.
   function sync() {
     if (!current) return;
     const level = volume();
@@ -56,7 +56,7 @@ export function createPlayer(urls, getContext, getVolume, { makeAudio = (url) =>
   return { play, sync };
 }
 
-// Liga o tocador às preferências do Breu (as mesmas que o `getContext` e o `getVolume` leem).
+// Connect the player to Breu's preferences (the same ones read by `getContext` and `getVolume`).
 export function bindMascotSound(sound, settings, visible) {
   return watch([() => settings.value.mascotSound, () => settings.value.mascotVolume, visible], () => sound.sync(), { flush: 'sync' });
 }

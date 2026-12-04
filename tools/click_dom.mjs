@@ -1,5 +1,5 @@
-// Monta um componente .vue de verdade (compilado) num DOM de mentira e clica nele com o relógio na mão. Usado por
-// tools/capture_confirm_cases.mjs e tools/session_delete_cases.mjs.
+// Mounts a real .vue component (compiled) in a fake DOM and clicks it with a controlled clock. Used by
+// tools/capture_confirm_cases.mjs and tools/session_delete_cases.mjs.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -9,13 +9,13 @@ const require = createRequire(new URL('../package.json', src));
 const resolve = (name) => pathToFileURL(require.resolve(name)).href;
 export const vue = await import(resolve('vue'));
 
-// O relógio das travas (`performance.now`); o do sistema (`Date.now`) fica como está.
+// The lock clock (`performance.now`); the system clock (`Date.now`) stays as is.
 export const time = { now: 10000 };
 const realNow = performance.now;
 export const holdClock = () => (performance.now = () => time.now);
 export const freeClock = () => (performance.now = realNow);
 
-// `path`: a partir de overlay/src.
+// `path`: relative to overlay/src.
 export async function component(path) {
   return (await import(await componentUrl(new URL(path, src)))).default;
 }
@@ -91,7 +91,7 @@ export async function settle() {
   for (let i = 0; i < 5; i += 1) await vue.nextTick();
 }
 
-// `render`: a função de desenho. Depois de `ms`, `click` aciona o elemento como o navegador: desabilitado não responde.
+// `render`: the render function. After `ms`, `click` activates the element like the browser does: disabled elements do not respond.
 export function mount(render, runtime = vue) {
   const root = node('root');
   const app = runtime.createRenderer({ ...ops, querySelector: (selector) => (selector === 'body' ? root : null) }).createApp({ render });

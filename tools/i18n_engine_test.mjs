@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import ptBR from '../overlay/src/i18n/pt-BR.js';
+import { LEGACY_LANGUAGE, languageRegistry } from '../overlay/src/i18n/languages.js';
 import en from '../overlay/src/i18n/en.js';
-import ja from '../overlay/src/i18n/ja.js';
 import { useUnreadableRuns } from '../overlay/src/dashboard/unreadableRuns.js';
 import { engineMessageText, sessionPromptView } from '../overlay/src/engineTexts.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
@@ -13,7 +12,6 @@ import { component, mount, settle, text, vue } from './click_dom.mjs';
 const fixture = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const codes = fixture('../overlay/src/i18n/engine-codes.json');
 const legacy = fixture('../tests/fixtures/engine_messages_legacy.json');
-const locales = ['pt-BR', 'en', 'ja'];
 
 test('loot exclusion and restoration notices localize both the stable item ID and the legacy name', () => {
   setLanguage('en');
@@ -31,22 +29,23 @@ test('loot exclusion and restoration notices localize both the stable item ID an
 test('the overlay registers each exported engine code with the same fields and the exact Portuguese template', () => {
   const expected = Object.keys(codes).sort();
   assert.equal(expected.length, 239);
-  for (const [index, catalog] of [ptBR, en, ja].entries()) {
+  for (const { code: locale, complete, catalog } of languageRegistry) {
     const actual = Object.keys(catalog)
       .filter((key) => key.startsWith('engine.'))
       .sort();
     assert.deepEqual(
       actual.filter((key) => !Object.hasOwn(codes, key)),
       [],
-      locales[index],
+      locale,
     );
-    assert.deepEqual(actual, expected, locales[index]);
+    if (complete) assert.deepEqual(actual, expected, locale);
     for (const code of actual) {
       const message = catalog[code];
+      if (!complete && typeof message === 'string' && !message.trim()) continue;
       assert.ok(typeof message === 'string' && message.trim(), code);
       const placeholders = new Set([...message.matchAll(/\{(\w+)\}/g)].map(([, name]) => name));
       assert.deepEqual([...placeholders].sort(), [...codes[code].params].sort(), code);
-      if (index === 0) assert.equal(message, codes[code]['pt-BR'], code);
+      if (locale === LEGACY_LANGUAGE) assert.equal(message, codes[code][LEGACY_LANGUAGE], code);
     }
   }
 });
@@ -56,10 +55,24 @@ function event(type, suffix, params) {
   return { type, code, params: params ?? legacy[code].params, message: legacy[code].message };
 }
 
-for (const [language, field, quantity, uses, limit, feeds] of [
-  ['pt-BR', 'Preço', 'Quantidade', 'Usos', '1.234', 'poe.ninja, comunitário'],
-  ['en', 'Price', 'Quantity', 'Uses', '1,234', 'poe.ninja, community'],
-  ['ja', '価格', '数量', '使用回数', '1,234', 'poe.ninja、コミュニティ'],
+test('feed lists keep their exact punctuation for current languages and legacy feed names', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, expected] of [
+    ['pt-BR', 'Preços atualizados. Falhou: poe.ninja, comunitário.'],
+    ['en', 'Prices updated. Failed: poe.ninja, community.'],
+    ['ja', '価格を更新しました。失敗した取得元：poe.ninja、コミュニティ。'],
+  ]) {
+    setLanguage(locale);
+    for (const feeds of ['ninja,community', 'poe.ninja, comunitário']) {
+      assert.equal(engineMessageText(event('price_refresh', 'price.updated_partial', { feeds })), expected);
+    }
+  }
+});
+
+for (const [language, field, quantity, uses, limit] of [
+  ['pt-BR', 'Preço', 'Quantidade', 'Usos', '1.234'],
+  ['en', 'Price', 'Quantity', 'Uses', '1,234'],
+  ['ja', '価格', '数量', '使用回数', '1,234'],
 ]) {
   test(`engine parameters are displayed in ${language}`, (context) => {
     context.after(() => setLanguage('pt-BR'));
@@ -77,12 +90,6 @@ for (const [language, field, quantity, uses, limit, feeds] of [
     assert.ok(engineMessageText(event('error', 'cost.number_negative', { field: 'uses' })).startsWith(uses));
     const community = engineMessageText(event('error', 'community.price_invalid', { limit: 1234 }));
     assert.ok(community.includes(limit), community);
-    const partial = engineMessageText(
-      event('price_refresh', 'price.updated_partial', {
-        feeds: 'ninja,community',
-      }),
-    );
-    assert.ok(partial.includes(feeds), partial);
   });
 
   test(`backup timestamps are shown in ${language}`, (context) => {
@@ -137,13 +144,13 @@ test('five real engine messages render in the dashboard and stay translated when
         '別のプログラムがデータベースをロックしています。変更はありません。再試行してください。',
       ],
     ],
-    [event('notice', 'stats.hideout_paused'), ['Tempo no Hideout pausado.', 'Time in the Hideout is paused.', 'Hideout での時間計測を一時停止しました。']],
+    [event('notice', 'stats.hideout_paused'), ['Tempo no Refúgio pausado.', 'Time in the Hideout is paused.', '隠れ家での時間計測を一時停止しました。']],
   ];
   for (const [message, expected] of cases) {
     await screen.setLanguage('pt-BR');
     await screen.receive(message);
     assert.ok(footer().includes(expected[0]), footer());
-    for (const [index, language] of locales.entries()) {
+    for (const [index, language] of ['pt-BR', 'en', 'ja'].entries()) {
       await screen.setLanguage(language);
       assert.ok(footer().includes(expected[index]), footer());
     }

@@ -1,4 +1,4 @@
-"""L17: a conferência rotula também o que só o leitor integrado conhece (únicos e monetários extras)."""
+"""L17: review can also label what only the integrated reader knows (uniques and extra monetary items)."""
 
 from dataclasses import replace
 from datetime import timedelta
@@ -18,7 +18,7 @@ from tests.test_quality import HIDEOUT, T0, FakeEngine, _frame, _key
 
 
 class FakeUniques:
-    """UniqueCatalog mínimo: itens por id e o caminho do ícone (que não existe no teste)."""
+    """Minimal UniqueCatalog: items by ID and the icon path (absent in the test)."""
 
     def __init__(self, names):
         self.items = {f"id-{i}": SimpleNamespace(name=name) for i, name in enumerate(names)}
@@ -28,7 +28,7 @@ class FakeUniques:
 
 
 class Reader(MoneyCells):
-    """O mixin dos monetários do UniqueReader, sem modelo: só o que a conferência usa."""
+    """The UniqueReader monetary mixin without a model: only what review uses."""
 
     def __init__(self, arts, unique_names, unique_prices, money_prices):
         self.catalog = FakeUniques(unique_names)
@@ -40,10 +40,10 @@ class Reader(MoneyCells):
 
 
 ARTS = [
-    Art("Chaos Orb", True, "Currency", Path("chaos.png"), "chaos"),  # do catálogo de moedas: fica de fora
+    Art("Chaos Orb", True, "Currency", Path("chaos.png"), "chaos"),  # from the currency catalog: excluded
     Art("Breach Precursor Tablet", True, "Tablet", Path("t.png")),
     Art("Waystone (Tier 15)", True, "Waystone", Path("w.png")),
-    Art("Gold Ring", False, "Ring", Path("r.png")),  # não monetário: nunca é rótulo
+    Art("Gold Ring", False, "Ring", Path("r.png")),  # non-monetary: never a label
 ]
 
 
@@ -54,7 +54,7 @@ def _reader():
 
 def test_reader_lists_uniques_and_extra_money_but_not_base_currency():
     rows = {key: (name, category, value, stack) for key, name, category, _icon, value, stack in _reader().label_items()}
-    assert rows == {  # sem cotação: None ("sem cotação" na tela), não 0
+    assert rows == {  # unpriced: None ("sem cotação" on screen), not 0
         "unique:Headhunter": ("Headhunter", "Uniques", 42.0, False),
         "unique:Astramentis": ("Astramentis", "Uniques", None, False),
         "tablet:Breach Precursor Tablet": ("Breach Precursor Tablet", "Tablets", 0.12, False),
@@ -65,10 +65,10 @@ def test_reader_lists_uniques_and_extra_money_but_not_base_currency():
 def test_label_item_resolves_known_keys_and_describe_works_without_a_read():
     reader = _reader()
     assert reader.label_item("unique:Headhunter") == ("Headhunter", 42.0, False)
-    assert reader.label_item("unique:Mageblood") is None  # fora do catálogo de únicos
-    assert reader.label_item("chaos") is None  # moeda do app: rotula pelo catálogo de moedas
+    assert reader.label_item("unique:Mageblood") is None  # outside the unique catalog
+    assert reader.label_item("chaos") is None  # app currency: label through the currency catalog
     assert reader.label_item("money:Gold Ring") is None
-    # Depois de reabrir o app (nada lido ainda), o histórico com o rótulo ainda mostra nome e categoria.
+    # After reopening the app (nothing read yet), history with the label still shows name and category.
     fresh = _reader()
     assert fresh.describe("tablet:Breach Precursor Tablet") == ("Breach Precursor Tablet", "Tablets", None)
     assert fresh.describe("chaos") is None
@@ -80,7 +80,7 @@ def test_label_catalog_merges_extras_once():
     payloads.label_items = _reader().label_items
     rows = payloads.catalog_items(label=True)
     assert [row["name"] for row in rows] == ["Astramentis", "Breach Precursor Tablet", "Headhunter", "Waystone (Tier 15)"]
-    assert payloads.catalog_items() == []  # o catálogo das estratégias continua só o de moedas
+    assert payloads.catalog_items() == []  # the strategy catalog still contains only currencies
     assert {row["name"]: row["stackable"] for row in rows}["Headhunter"] is False
 
 
@@ -108,7 +108,7 @@ def test_cell_label_accepts_a_unique_from_the_integrated_reader_and_undo_works(t
 
 
 def test_non_stackable_label_is_always_one(tmp_path):
-    """A pilha 3 do recorte não pode virar 3 × Headhunter: único, tábua e waystone não empilham."""
+    """The crop's stack of 3 cannot become 3 × Headhunter: uniques, tablets, and waystones do not stack."""
     engine = FakeEngine(tmp_path)
     engine.unique_reader = _reader()
     run, cell = _map_with_unknown(engine)
@@ -129,7 +129,7 @@ def test_cell_label_rejects_keys_outside_both_catalogs(tmp_path):
     run, cell = _map_with_unknown(engine)
     engine.send("cell_label", id=cell, item_id="unique:Mageblood", quantity=1)
     assert engine.emitted[-1]["type"] == "error" and run.loot == {}
-    engine.unique_reader = None  # sem leitor integrado (modelos ausentes): só o catálogo de moedas
+    engine.unique_reader = None  # without integrated reader (missing models): currency catalog only
     engine.send("cell_label", id=cell, item_id="unique:Headhunter", quantity=1)
     assert engine.emitted[-1]["type"] == "error" and run.loot == {}
 
@@ -146,7 +146,7 @@ def test_waystone_level_is_confirmed_with_its_own_quote(tmp_path, quote):
     piece = Piece(Footprint(3, 1, 1, 1), (), -1.0)
     hit = MoneyHit(Art(WAYSTONE_LEVEL_PENDING, True, "Waystone", tmp_path / "w.png"), 0.98, 0.2)
     inventory = reader._inventory([(piece, False, hit)])
-    assert inventory == {}  # sem pilha, sem preço e fora do total
+    assert inventory == {}  # no stack, no price, and excluded from the total
     assert reader.last_pending_items == (DetectedItem(1, 3, None, WAYSTONE_LEVEL_PENDING, 1, 0.98, None, None, None),)
 
     engine.read({})
@@ -161,8 +161,8 @@ def test_waystone_level_is_confirmed_with_its_own_quote(tmp_path, quote):
     check = lambda: engine.send("run_check", **_key(run))["cells"][0]  # noqa: E731
     pending = check()
     cell = pending["id"]
-    assert (pending["name"], pending["unit"], pending["waystone"], pending["status"]) == (
-        WAYSTONE_LEVEL_PENDING, None, True, "pending")
+    assert (pending["unit"], pending["waystone"], pending["status"]) == (None, True, "pending")
+    assert "name" not in pending
     assert engine.send("cell_dismiss", id=cell, confirm=1)["type"] == "error"
     assert engine.send("cell_label", id=cell, item_id="unique:Headhunter", quantity=1)["type"] == "error"
     assert engine.send("cell_label", id=cell, item_id=key, quantity=2)["type"] == "error"

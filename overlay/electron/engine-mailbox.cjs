@@ -1,11 +1,11 @@
 const { t } = require('./i18n.cjs');
-// O que as janelas mandam ao motor, quando ele não está lá para receber (parado, subindo ou trocando o Client.txt):
-// - comando que muda dado e não pôde ser escrito: quem mandou recebe um aviso, uma vez;
-// - comando que muda dado, escrito num motor que saiu sem falar mais nada: avisa que pode não ter sido feito. O protocolo não
-//   confirma comando: se o motor falou qualquer coisa depois, vale como recebido, e aí um que se perdeu não é avisado;
-// - escolha da sessão: vale só depois que o motor manda um `state` sem a pergunta. Se ele sair antes, avisa;
-// - pedido de catálogo: fica guardado até a resposta e vai de novo ao motor seguinte (senão a tela carregaria para sempre).
-// Sem Electron aqui: `engine` devolve o processo que aceita comandos agora, ou null.
+// What windows send to the engine when it is unavailable (stopped, starting, or switching Client.txt):
+// - a command that changes data and could not be written: the sender receives one notice;
+// - a command that changes data, written to an engine that exited without saying anything else: warn it might not have run. The protocol
+//   does not acknowledge commands: any subsequent message counts as receipt, so a lost command then gets no notice;
+// - session selection: only takes effect after the engine sends a `state` without the prompt. If it exits first, warn the sender;
+// - catalog request: keep until the response and resend to the next engine (otherwise the screen would load forever).
+// No Electron here: `engine` returns the process that accepts commands now, or null.
 const CHOICE = 'session_open_choice';
 
 const MESSAGES = {
@@ -21,13 +21,13 @@ const MESSAGES = {
 };
 
 function createEngineMailbox({ engine, log = () => {} }) {
-  const catalogs = new Map(); // escopo -> linha do pedido ainda sem resposta
-  let choice = null; // { sender, cmd }: quem escolheu a sessão e ainda não teve confirmação
-  let unheard = []; // { sender, cmd }: mudanças escritas depois da última linha do motor
+  const catalogs = new Map(); // scope -> request line still awaiting a response
+  let choice = null; // { sender, cmd }: who selected the session and has yet to receive confirmation
+  let unheard = []; // { sender, cmd }: changes written since the engine's last line
 
   const scopeOf = (message) => (message.scope === 'label' ? 'label' : 'default');
 
-  // `undelivered`: o comando que não chegou, para a tela poder voltar o que mostrou. Um aviso só por comando.
+  // `undelivered`: the command that never arrived, so the page can revert what it showed. One notice per command.
   function warn(sent, message) {
     if (sent.told) return;
     sent.told = true;
@@ -40,13 +40,13 @@ function createEngineMailbox({ engine, log = () => {} }) {
   function deliver(line, onLost = () => {}) {
     const target = engine();
     if (!target) return false;
-    // O motor pode morrer entre a conferência e a escrita: o erro do pipe também conta como não entregue.
+    // The engine can die between the check and the write: a pipe error also counts as undelivered.
     target.stdin.write(line, (error) => error && onLost());
     return true;
   }
 
   return {
-    // Comando já conferido (engine-commands.cjs) de uma página (`sender`: o webContents dela). Devolve se foi entregue.
+    // Command from a page, already validated (engine-commands.cjs). `sender` is its webContents. Returns whether it was delivered.
     send({ message, line, changes }, sender) {
       const { cmd, backup_id, cell_request_id } = message;
       const sent = {
@@ -65,19 +65,19 @@ function createEngineMailbox({ engine, log = () => {} }) {
       if (!delivered) lost();
       return delivered;
     },
-    // Comando do próprio processo principal (sair, salvar o relatório). Devolve se foi entregue.
+    // Command from the main process itself (quit, save the report). Returns whether it was delivered.
     command: (message) => deliver(`${JSON.stringify(message)}\n`),
-    // Cada mensagem que o motor manda.
+    // Each message the engine sends.
     onMessage(message) {
       unheard = [];
       if (message.type === 'catalog') catalogs.delete(scopeOf(message));
       if (message.type === 'state' && !message.session_prompt) choice = null;
     },
-    // Motor novo no ar.
+    // A new engine is running.
     onStart() {
       for (const line of catalogs.values()) deliver(line);
     },
-    // Fim de um motor (queda, reinício planejado ou banco restaurado).
+    // End of an engine process (crash, planned restart, or database restored).
     onEnd() {
       for (const sent of unheard.splice(0)) warn(sent, MESSAGES.unsure);
       const chosen = choice;

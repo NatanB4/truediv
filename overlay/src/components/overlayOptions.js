@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
-// Opções e rótulos dos ajustes visuais do overlay: uma fonte só para o painel do próprio overlay (OverlayControls.vue) e
-// para as Configurações da dashboard (settings/OverlayControlsV12.vue, VisualSection.vue e MascotSection.vue).
+// Options and labels for the overlay's visual settings: one source for the overlay panel (OverlayControls.vue) and
+// for the dashboard Settings (settings/OverlayControlsV12.vue, VisualSection.vue, and MascotSection.vue).
 import { OUTLINE_BELOW } from '../settings.js';
 
 export const THEMES = [

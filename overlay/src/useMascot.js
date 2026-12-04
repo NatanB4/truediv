@@ -1,5 +1,5 @@
-// Liga a lógica pura (mascot.js e mascot-reactions.js) ao Vue: guarda a memória, decide a fala
-// e a reação sem fala a cada mudança do estado, fecha o balão no tempo e calcula a pose. Usado em App.vue.
+// Wire pure logic (mascot.js and mascot-reactions.js) to Vue: keep memory, decide which line and
+// silent reaction to show on each state change, close the bubble on time, and compute the pose. Used in App.vue.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { cueGesture } from './mascot-gestures.js';
 import { FREE_CELLS_MAX } from './settings.js';
@@ -10,31 +10,31 @@ import { mascotVisible } from './mascot-visibility.js';
 const TICK_MS = 1_000;
 
 /**
- * @param getState  () => estado do motor (o `state` reativo do App.vue).
- * @param settings  ref das configurações do Breu.
- * @param context   () => ({ mode, busy }) do overlay agora.
- * @param options   { config (parcial de DEFAULT_CONFIG), clock: () => ms }.
+ * @param getState  () => engine state (App.vue's reactive `state`).
+ * @param settings  ref for Breu's settings.
+ * @param context   () => current overlay ({ mode, busy }).
+ * @param options   { config (partial DEFAULT_CONFIG), clock: () => ms }.
  */
 export function useMascot(getState, settings, context = () => ({}), options = {}) {
   const config = { ...DEFAULT_CONFIG, ...options.config };
   const clock = options.clock || (() => Date.now());
   const tip = shallowRef(null);
-  // Gesto da fala ou reação: { gesture, key, at }.
+  // Speech or reaction gesture: { gesture, key, at }.
   const cue = shallowRef(null);
   const happyUntil = ref(0);
   const now = ref(clock());
   let memory = emptyMemory();
   let lastActivity = clock();
-  // Resultado do mapa chega quando a revelação assenta, ainda com ela na tela: espera ela sair.
+  // The map result arrives when the reveal settles, while it is still on screen: wait until it disappears.
   let pendingResult = null;
-  // Reações sem fala (loot bom, run ruim, captura pendente, base incompleta).
+  // Silent reactions (good loot, bad run, pending capture, incomplete baseline).
   let reactions = emptyReactionMemory();
-  let unspokenLoss = null; // mapa no prejuízo que ficou sem a fala de consolo
-  const celebrated = new Set(); // mapas com jackpot: já comemoraram
-  let held = false; // mouse sobre o balão: o tempo da fala não vence
+  let unspokenLoss = null; // map at a loss that did not get the consolation line
+  const celebrated = new Set(); // jackpot maps: they already celebrated
+  let held = false; // mouse over bubble: the line does not expire
   const enabled = computed(() => mascotVisible(settings.value, getState().session_info?.id));
 
-  // Limiar do inventário quase cheio (configurações da dashboard), dentro de 0 a FREE_CELLS_MAX.
+  // Near-full inventory threshold (dashboard settings), from 0 to FREE_CELLS_MAX.
   const freeCellsLimit = () => {
     const value = Number(settings.value.freeCellsLimit);
     return Number.isFinite(value) && settings.value.freeCellsLimit !== '' ? Math.min(FREE_CELLS_MAX, Math.max(0, Math.round(value))) : config.freeCellsLimit;
@@ -43,8 +43,8 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
   function decide() {
     now.value = clock();
     const { mode = 'extended', busy = false } = context();
-    // Jackpot sai junto com a revelação fora do mínimo; o resto espera a revelação sair.
-    // Resultado do mapa espera o Hideout (nada fala no mapa).
+    // Jackpot plays with the reveal outside minimal mode; the rest waits for the reveal to leave.
+    // Map result waits for Hideout (no speech in a map).
     const ready = pendingResult && getState().location !== 'map' && (!busy || (pendingResult.outcome === 'jackpot' && mode !== 'minimal'));
     const mapResult = ready ? pendingResult : null;
     if (mapResult) pendingResult = null;
@@ -59,19 +59,19 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
       mapResult,
     });
     memory = result.memory;
-    // Fala calada (só a pose) não tira da tela um balão aberto.
+    // A muted line (pose only) does not remove an open bubble from the screen.
     if (result.tip?.silent && tip.value?.text) return;
     if (mapResult?.outcome === 'loss' && result.tip?.kind !== 'loss') unspokenLoss = mapResult.key;
     if (result.tip) {
       tip.value = result.tip;
-      held = false; // balão novo: o mouse ainda não está nele
+      held = false; // new bubble: mouse is not over it yet
       cue.value = { gesture: cueGesture(result.tip.kind), key: result.tip.key, at: now.value };
       lastActivity = now.value;
     }
     react();
   }
 
-  // Reação sem fala: só no Hideout, sem balão nem revelação na tela, nunca com o Breu silenciado.
+  // Silent reaction: Hideout only, with no bubble or reveal on screen, never with Breu muted.
   function react() {
     const result = nextReaction(getState(), reactions, {
       now: now.value,
@@ -86,26 +86,26 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
     if (result.reaction) cue.value = { gesture: result.reaction.gesture, key: `react:${result.reaction.key}`, at: now.value };
   }
 
-  // Relógio: fecha o balão vencido (sumir sozinho conta como "ignorado") e atualiza o sono.
-  // Com o mouse sobre o balão o tempo não vence: quem está lendo não perde a fala. Vale por
-  // até 20 s e nunca no mapa (um `mouseleave` perdido não pode deixar o balão preso na tela).
+  // Clock: close the expired bubble (disappearing on its own counts as "ignored") and update sleep state.
+  // While the mouse is over the bubble, time does not expire: the reader does not lose the line. This lasts
+  // up to 20 s and never applies in a map (a missed `mouseleave` cannot leave the bubble stuck on screen).
   function tick() {
     now.value = clock();
     if (tip.value) {
       const holding = held && tip.value.text && getState().location !== 'map' && now.value - tip.value.shownAt < config.holdMaxMs;
       const at = holding ? Math.min(now.value, tip.value.expiresAt - 1) : now.value;
       if (!tipStillValid(tip.value, getState(), at)) {
-        // Só conta como ignorada a fala que o jogador viu (com balão).
+        // Only lines the player saw (with a bubble) count as ignored.
         if (at >= tip.value.expiresAt && !tip.value.silent) memory = markIgnored(memory, tip.value.kind);
         tip.value = null;
       }
     }
-    react(); // a reação que esperava o balão ou a revelação sair
+    react(); // the reaction that was waiting for the bubble or reveal to disappear
   }
 
-  // Atividade do motor (local, mapa, entradas, sessão) acorda o mascote e pode gerar fala.
-  // Fontes separadas: o Vue compara item a item. Um getter que devolve array novo dispararia a
-  // cada `state` do motor (~1 s), zerando o relógio do sono.
+  // Engine activity (location, map, entries, session) wakes the mascot and can trigger speech.
+  // Separate sources: Vue compares items individually. A getter that returned a new array would fire on
+  // every engine `state` (~1 s), resetting the sleep clock.
   watch(
     [
       () => getState().alive,
@@ -118,7 +118,7 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
       () => getState().runs?.length,
       () => getState().baseline_read_at,
       () => getState().free_cells_at,
-      // Captura do inventário: lendo, lida, pendente ou falha (reações sem fala).
+      // Inventory capture: reading, read, pending, or failed (silent reactions).
       () => getState().capture?.phase,
       () => getState().capture?.reason,
       () => getState().capture?.return_pending,
@@ -165,11 +165,11 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
       : 'idle',
   );
 
-  // Prejuízo: só quando o jogador troca de mapa, com o lucro final do mapa que acabou.
+  // Loss: only when the player switches maps, with the final profit of the map that just ended.
   function detectLoss(before) {
     const state = getState();
     if (!before || before[6] !== state.session_info?.id) {
-      pendingResult = null; // sessão trocada: o resultado anterior não fala mais
+      pendingResult = null; // session changed: the previous result no longer speaks
       return;
     }
     const previous = before[2];
@@ -179,7 +179,7 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
     if (finished && finished.profit_divine < 0) pendingResult = { key: previous, outcome: 'loss' };
   }
 
-  // Jackpot na revelação do loot (o prejuízo vem de detectLoss).
+  // Jackpot at the loot reveal (loss comes from detectLoss).
   function reportMapResult(key, outcome) {
     if (!enabled.value) return;
     lastActivity = clock();
@@ -190,7 +190,7 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
     pendingResult = { key, outcome };
     decide();
   }
-  // "Silenciar o Breu nesta sessão" (balão): vale até a sessão mudar.
+  // "Mute Breu for this session" (bubble): applies until the session changes.
   function silence() {
     settings.value.mascotSilencedSession = getState().session_info?.id ?? null;
     tip.value = null;
@@ -199,14 +199,14 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
     if (tip.value) memory = markRead(memory, tip.value.kind);
     tip.value = null;
   }
-  // Mouse sobre o balão (MascotTip, `@hold`): a fala espera; ao sair, fica mais um instante.
+  // Mouse over bubble (MascotTip, `@hold`): the line waits; when the mouse leaves, it stays for a little longer.
   function hold(on) {
     held = Boolean(on);
     if (!held && tip.value?.text) tip.value = { ...tip.value, expiresAt: Math.max(tip.value.expiresAt, clock() + config.holdGraceMs) };
   }
   function mute(kind) {
     settings.value.mascotMuted = { ...settings.value.mascotMuted, [kind]: true };
-    // A base do loot já tem preferência própria (a dashboard mostra a mesma dica).
+    // The loot baseline has its own preference already (the dashboard shows the same tip).
     if (kind === 'loot-base') settings.value.lootTipDismissed = true;
     tip.value = null;
   }

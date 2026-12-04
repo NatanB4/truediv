@@ -1,6 +1,6 @@
-// Mapas do período que não cabem na lista do `history` (`history.older` do motor, truediv/period_totals.py): o loot por
-// item e as ligas deles. O painel de loot (quotes.js) e a nota de ligas (league.js) somam a lista de mapas mapa a mapa;
-// a lista leva junto, aqui, o que falta nela para a soma ser a do período inteiro.
+// Maps in the period that do not fit in the `history` list (engine `history.older`, truediv/period_totals.py): their loot by
+// item and their leagues. The loot panel (quotes.js) and league note (league.js) aggregate the map list map by map;
+// here the list carries what it is missing so the sum covers the entire period.
 const OLDER = new WeakMap();
 const NONE = { maps: 0, loot: [], leagues: [] };
 

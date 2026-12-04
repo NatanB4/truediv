@@ -1,6 +1,6 @@
-"""Client.txt em cada idioma do cliente do PoE 2: a morte vem traduzida, o resto é fixo em inglês.
+"""Client.txt in each PoE 2 client language: death is localized, and the rest stays in English.
 
-Linhas sintéticas no formato do jogo, com nomes de personagem e de área inventados em cada alfabeto.
+Synthetic lines in the game's format, with invented character and area names in each alphabet.
 """
 
 from datetime import datetime, timedelta
@@ -14,7 +14,7 @@ from truediv.runs import RunTracker, Stack
 NAMES = {"English": "Exile_One", "Portuguese": "Exilada", "French": "Exilé", "German": "Verbannte",
          "Spanish": "Exiliado", "Russian": "Изгнанник", "Thai": "ผู้ถูกเนรเทศ", "Japanese": "追放者",
          "Korean": "유배자", "Traditional Chinese": "流亡者"}
-# Nomes de área traduzidos (inventados) para a cena e o loading da mesma área, como o cliente grava.
+# Translated (invented) area names for the scene and loading of the same area, as the client writes them.
 SCENES = {"English": ("Old Pit", "Quiet Hideout"), "Portuguese": ("Fosso Antigo (Abismo)", "Refúgio Calmo"),
           "Russian": ("Старая яма", "Тихое убежище"), "Thai": ("หลุมเก่า", "ที่หลบภัยเงียบ"),
           "Japanese": ("古い穴", "静かな隠れ家"), "Korean": ("오래된 구덩이", "조용한 은신처"),
@@ -23,7 +23,7 @@ START = datetime(2026, 11, 28, 10, 0).astimezone()
 
 
 def _line(seconds, text, level="INFO"):
-    return f"{START + timedelta(seconds=seconds):%Y/%m/%d %H:%M:%S} 1000 abc [{level} Client 4242] {text}"  # hora local
+    return f"{START + timedelta(seconds=seconds):%Y/%m/%d %H:%M:%S} 1000 abc [{level} Client 4242] {text}"  # local time
 
 
 CASES = [(language, phrase) for language, phrases in DEATH_PHRASES.items() for phrase in phrases]
@@ -37,10 +37,10 @@ def test_death_and_suicide_in_every_client_language(language, phrase):
 
 
 @pytest.mark.parametrize("message,name", [
-    (": Exilada morreu.", "Exilada"),  # português desde 2026
-    (": Exilada foi morto.", "Exilada"),  # português até 2026
-    (": 유배자님이 사망했습니다.", "유배자"),  # coreano sem o espaço antes de "님이"
-    (": ผู้ถูกเนรเทศ ถูกสังหาร.", "ผู้ถูกเนรเทศ"),  # tailandês com ponto final
+    (": Exilada morreu.", "Exilada"),  # Portuguese since 2026
+    (": Exilada foi morto.", "Exilada"),  # Portuguese through 2026
+    (": 유배자님이 사망했습니다.", "유배자"),  # Korean with no space before "님이"
+    (": ผู้ถูกเนรเทศ ถูกสังหาร.", "ผู้ถูกเนรเทศ"),  # Thai with a final period
     (": Изгнанник покончил с собой.", "Изгнанник"),
 ])
 def test_small_variations_of_the_phrases_still_count(message, name):
@@ -48,10 +48,10 @@ def test_small_variations_of_the_phrases_still_count(message, name):
 
 
 @pytest.mark.parametrize("message", [
-    "#Exilada: morreu.",  # chat: o texto do jogador nunca começa com ": "
+    "#Exilada: morreu.",  # chat: the player's text never starts with ": "
     "#Exilada: o boss morreu e nao abriu",
-    "Jacob, o Anunciador: O imediato morreu!",  # fala de NPC
-    ": Você morreu 331 vezes.",  # resposta do /deaths
+    "Jacob, o Anunciador: O imediato morreu!",  # NPC dialogue
+    ": Você morreu 331 vezes.",  # /deaths response
     ": Você nunca morreu.",
     ": Exilada entrou na área.",
     ": Exilada (Monge) chegou ao nível 12",
@@ -72,8 +72,8 @@ def _area(seconds, area, seed, scene, level=80):
 
 @pytest.mark.parametrize("language", sorted(SCENES))
 def test_area_lines_are_fixed_and_scene_names_follow_the_client_language(language, tmp_path):
-    """Com nomes de área traduzidos (iguais na cena e no loading), o mapa, a morte e a volta ao Hideout
-    chegam ao tracker; a captura da volta dispara com o seed do mapa."""
+    """With translated area names (the same in scene and loading), map, death, and Hideout return reach the tracker.
+    Return capture triggers with the map seed."""
     pit, hideout = SCENES[language]
     log = tmp_path / "Client.txt"
     log.write_text("\n".join(_area(-60, "HideoutSummit", 1, hideout, 65)) + "\n", encoding="utf-8")
@@ -91,4 +91,4 @@ def test_area_lines_are_fixed_and_scene_names_follow_the_client_language(languag
                                          AreaGenerated, AreaLoaded]
     assert arrival is not None and (arrival.map_area, arrival.map_seed) == ("MapPit", 7)
     run = tracker.runs[0]
-    assert (run.entries, run.deaths, run.death_seconds) == (1, 1, 2.5)  # renasceu no mapa: o loading conta
+    assert (run.entries, run.deaths, run.death_seconds) == (1, 1, 2.5)  # respawned in the map: loading counts

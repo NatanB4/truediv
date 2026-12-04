@@ -1,5 +1,5 @@
-"""Semente do motor empacotado (tools/packaging/seed_sync.py e engine_entry.py): cópia atômica, manifesto com
-sha256, carimbo do que foi copiado, arquivo do motor preservado e "Reparar dados"."""
+"""Packaged engine seed (tools/packaging/seed_sync.py and engine_entry.py): atomic copy, SHA-256 manifest, copied-files
+stamp, preserved engine file, and "Reparar dados"."""
 
 import json
 import os
@@ -25,7 +25,7 @@ def _seed(root: Path) -> Path:
     (seed / "models").mkdir()
     (seed / "models" / "head.npz").write_bytes(b"PK" + bytes(range(256)) * 64)
     (seed / "outra").mkdir()
-    (seed / "outra" / "x.json").write_text("{}", encoding="utf-8")  # fora de cache/ e models/: nunca copiado
+    (seed / "outra" / "x.json").write_text("{}", encoding="utf-8")  # outside cache/ and models/: never copied
     return seed
 
 
@@ -34,7 +34,7 @@ def _sync(seed: Path, target: Path, repair: bool = False) -> seed_sync.SyncRepor
 
 
 def _corrupt_keeping_size(path: Path) -> None:
-    """Como o CopyFile2 interrompido: tamanho cheio, conteúdo errado e data nova."""
+    """Like interrupted CopyFile2: full size, wrong content, and a new timestamp."""
     size = path.stat().st_size
     path.write_bytes(b"\0" * size)
     later = time.time() + 3600
@@ -55,9 +55,9 @@ def test_first_sync_copies_everything_and_the_next_one_only_stats(tmp_path):
     assert (target / "models" / "head.npz").read_bytes() == (seed / "models" / "head.npz").read_bytes()
     assert not (target / "outra").exists()
     stamps = json.loads((target / seed_sync.STATE_NAME).read_text(encoding="utf-8"))["files"]
-    assert all(stamp["verified"] for stamp in stamps.values())  # fsync em todos: tudo confirmado na cópia
+    assert all(stamp["verified"] for stamp in stamps.values())  # fsync on all: everything committed in the copy
     second = _sync(seed, target)
-    assert second.copied == [] and second.hashed == 0  # carimbo bate: nenhum arquivo lido
+    assert second.copied == [] and second.hashed == 0  # stamp matches: no files read
 
 
 def test_copy_interrupted_by_an_exception_leaves_no_partial_file(tmp_path):
@@ -73,7 +73,7 @@ def test_copy_interrupted_by_an_exception_leaves_no_partial_file(tmp_path):
     with pytest.raises(OSError):
         seed_sync.atomic_copy(source, destination, copy=half_then_fail)
     assert destination.read_bytes() == b"certo"
-    assert list(destination.parent.iterdir()) == [destination]  # nem .seed-tmp sobra
+    assert list(destination.parent.iterdir()) == [destination]  # no .seed-tmp left behind
 
 
 
@@ -128,10 +128,10 @@ def test_process_killed_mid_copy_never_leaves_a_partial_file_and_the_next_open_f
     try:
         assert child.stdout.readline().strip() == "meio"
     finally:
-        child.kill()  # TerminateProcess no Windows: sem finally nem limpeza no filho
+        child.kill()  # TerminateProcess on Windows: no finally or cleanup in the child
         child.wait()
         child.stdout.close()
-    assert not destination.exists()  # só o .seed-tmp ficou
+    assert not destination.exists()  # only .seed-tmp remained
     report = _sync(seed, target)
     assert "models/big.onnx" in report.copied
     assert destination.read_bytes() == big.read_bytes()
@@ -139,7 +139,7 @@ def test_process_killed_mid_copy_never_leaves_a_partial_file_and_the_next_open_f
 
 
 def test_legacy_install_with_a_truncated_copy_and_newer_date_is_redone(tmp_path):
-    """Instalação feita pela versão antiga (sem carimbo) com o arquivo da F1: tamanho cheio, data nova."""
+    """Installation by the old version (no stamp) with the F1 file: full size, new timestamp."""
     seed, target = _seed(tmp_path), tmp_path / "data"
     _sync(seed, target)
     (target / seed_sync.STATE_NAME).unlink()
@@ -154,7 +154,7 @@ def test_corrupted_file_is_redone_on_the_next_open(tmp_path):
     seed, target = _seed(tmp_path), tmp_path / "data"
     _sync(seed, target)
     _corrupt_keeping_size(target / "cache" / "icons" / "a.png")
-    (target / "cache" / "catalog.json").write_text('{"items": [1, 2', encoding="utf-8")  # JSON truncado
+    (target / "cache" / "catalog.json").write_text('{"items": [1, 2', encoding="utf-8")  # truncated JSON
     report = _sync(seed, target)
     assert sorted(report.copied) == ["cache/catalog.json", "cache/icons/a.png"]
     assert (target / "cache" / "catalog.json").read_text(encoding="utf-8") == '{"items": [1, 2]}'
@@ -167,7 +167,7 @@ def test_catalog_updated_by_the_engine_is_never_overwritten(tmp_path):
     (target / "cache" / "catalog.json").write_text(updated, encoding="utf-8")
     report = _sync(seed, target)
     assert report.kept == ["cache/catalog.json"] and report.copied == []
-    # Versão nova do pacote com outro catalog.json: o do motor continua, e sem reler o arquivo.
+    # New package version with a different catalog.json: the engine's stays, with no file reread.
     (seed / "cache" / "catalog.json").write_text('{"items": [9]}', encoding="utf-8")
     again = _sync(seed, target)
     assert again.copied == [] and again.hashed == 0
@@ -187,12 +187,12 @@ def test_new_package_replaces_files_that_still_match_the_previous_seed(tmp_path)
 def test_repair_finds_damage_that_kept_size_and_date(tmp_path):
     seed, target = _seed(tmp_path), tmp_path / "data"
     _sync(seed, target)
-    _sync(seed, target)  # daqui em diante, a abertura só faz stat
+    _sync(seed, target)  # from now on, startup only calls stat
     model = target / "models" / "head.npz"
     stat = model.stat()
     model.write_bytes(b"X" * stat.st_size)
-    os.utime(model, ns=(stat.st_atime_ns, stat.st_mtime_ns))  # tamanho e data iguais ao carimbo
-    assert _sync(seed, target).copied == []  # a abertura barata não lê o arquivo
+    os.utime(model, ns=(stat.st_atime_ns, stat.st_mtime_ns))  # size and timestamp match the stamp
+    assert _sync(seed, target).copied == []  # the fast startup does not read the file
     report = _sync(seed, target, repair=True)
     assert report.copied == ["models/head.npz"] and report.hashed == 3
     assert model.read_bytes() == (seed / "models" / "head.npz").read_bytes()
@@ -216,26 +216,26 @@ def test_entry_without_manifest_copies_nothing(tmp_path, monkeypatch, capsys):
 
 
 def _zero_keeping_size_and_date(path: Path) -> None:
-    """Queda de energia depois do os.replace sem fsync: arquivo zerado com o tamanho e a data do carimbo."""
+    """Power loss after os.replace without fsync: a zeroed file with the stamped size and date."""
     stat = path.stat()
     path.write_bytes(bytes(stat.st_size))
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
 
 
 def test_small_files_copied_without_fsync_are_hashed_once_on_the_next_open(tmp_path, monkeypatch):
-    """O mecanismo do `verified: false` continua valendo para quem configurar um limite de fsync."""
+    """The `verified: false` mechanism still works for callers who configure an fsync threshold."""
     monkeypatch.setattr(seed_sync, "FSYNC_MIN_BYTES", 1 << 20)
     seed, target = _seed(tmp_path), tmp_path / "data"
     (seed / "models" / "big.onnx").write_bytes(b"m" * seed_sync.FSYNC_MIN_BYTES)
     _sync(seed, target)
     stamps = json.loads((target / seed_sync.STATE_NAME).read_text(encoding="utf-8"))["files"]
     assert stamps["cache/icons/a.png"]["verified"] is False
-    assert stamps["models/big.onnx"]["verified"] is True  # 1 MB ou mais: fsync na cópia
+    assert stamps["models/big.onnx"]["verified"] is True  # 1 MB or larger: fsync during copy
     _zero_keeping_size_and_date(target / "cache" / "icons" / "a.png")
     report = _sync(seed, target)
-    assert report.copied == ["cache/icons/a.png"] and report.hashed == 3  # os 3 pequenos, o grande não
+    assert report.copied == ["cache/icons/a.png"] and report.hashed == 3  # the 3 small ones, excluding the large one
     assert (target / "cache" / "icons" / "a.png").read_bytes() == (seed / "cache" / "icons" / "a.png").read_bytes()
-    _sync(seed, target)  # confere a cópia refeita
+    _sync(seed, target)  # check the rebuilt copy
     stamps = json.loads((target / seed_sync.STATE_NAME).read_text(encoding="utf-8"))["files"]
     assert all(stamp["verified"] for stamp in stamps.values())
     assert _sync(seed, target).hashed == 0
@@ -280,7 +280,7 @@ def test_state_is_not_rewritten_when_nothing_changed_and_drops_old_entries(tmp_p
     time.sleep(0.05)
     _sync(seed, target)
     assert state.stat().st_mtime_ns == before
-    (seed / "cache" / "icons" / "a.png").unlink()  # versão nova do pacote sem este ícone
+    (seed / "cache" / "icons" / "a.png").unlink()  # new package version without this icon
     _sync(seed, target)
     stamps = json.loads(state.read_text(encoding="utf-8"))["files"]
     assert "cache/icons/a.png" not in stamps and len(stamps) == 2

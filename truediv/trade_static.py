@@ -1,13 +1,13 @@
-"""Catálogo oficial de itens monetários do PoE 2 (api/trade2/data/static da GGG).
+"""Official PoE 2 currency item catalog (GGG's api/trade2/data/static).
 
-O servidor do feed baixa a rota uma vez por dia e na troca de liga, valida o esquema
-e publica no /catalog.json a seção `money_arts` ({id, name, category, icon_url}).
-Os clientes só baixam os ícones novos do poecdn. Não é uma API documentada para
-terceiros: é o mesmo dado que o site de trade usa. Por isso:
-- User-Agent com a versão do app, sem e-mail ou nome do usuário;
-- respeita Retry-After e os cabeçalhos X-Rate-Limit-* (adia até liberar);
-- If-None-Match quando há ETag;
-- se falhar ou mudar de formato, fica o último catálogo válido (salvo no volume).
+The feed server downloads the route once a day and on league switches, validates its schema,
+and publishes `money_arts` ({id, name, category, icon_url}) in /catalog.json.
+Clients download only new icons from poecdn. The API is undocumented for third
+parties and serves the same data used by the trade site. Therefore:
+- User-Agent includes the app version without the user's email or name.
+- Honors Retry-After and X-Rate-Limit-* headers (defers until allowed).
+- Sends If-None-Match when there is an ETag.
+- On failure or format change, keeps the last valid catalog on the volume.
 """
 
 from dataclasses import dataclass
@@ -27,16 +27,16 @@ from .atomic_file import write_atomic
 URL = "https://www.pathofexile.com/api/trade2/data/static"
 CDN = "https://web.poecdn.com"
 REFRESH_SECONDS = 24 * 3600
-FAILURE_BACKOFF_SECONDS = 3 * 3600  # erro sem Retry-After (ex.: 403 do Cloudflare): não insistir a cada ciclo
+FAILURE_BACKOFF_SECONDS = 3 * 3600  # Error without Retry-After (e.g. Cloudflare 403). Do not retry every cycle.
 MAX_BYTES = 4 * 1024 * 1024
-MIN_ENTRIES = 100  # a rota tem ~770; bem menos que isso é resposta quebrada
+MIN_ENTRIES = 100  # The endpoint contains ~770 entries. Far fewer indicates a broken response.
 STATE_FILE = "trade_static.json"
 _ERRORS = (OSError, IncompleteRead, ValueError, KeyError, TypeError)
 _LOG = logging.getLogger(__name__)
 
 
 class HttpStatusError(OSError):
-    """Resposta HTTP inesperada (o código fica em last_result)."""
+    """Unexpected HTTP response (code stored in last_result)."""
 
 
 class RateLimited(Exception):
@@ -66,10 +66,10 @@ def http_get(url: str, headers: dict[str, str]) -> Response:
 
 
 def rate_limit_wait(headers: dict[str, str]) -> float:
-    """Segundos a esperar segundo Retry-After e X-Rate-Limit-*-State (0 se liberado).
+    """Seconds to wait based on Retry-After and X-Rate-Limit-*-State (0 if allowed).
 
-    Formato da GGG: X-Rate-Limit-Ip: "max:janela:castigo,..." e
-    X-Rate-Limit-Ip-State: "usados:janela:castigo_restante,...".
+    GGG format: X-Rate-Limit-Ip: "max:window:penalty,..." and
+    X-Rate-Limit-Ip-State: "used:window:remaining_penalty,...".
     """
     lower = {k.lower(): v for k, v in headers.items()}
     wait = 0.0
@@ -94,7 +94,7 @@ def rate_limit_wait(headers: dict[str, str]) -> float:
 
 
 def money_arts(static: dict) -> list[dict]:
-    """Valida o esquema e devolve as entradas monetárias. ValueError se estiver estranho."""
+    """Validates the schema and returns currency entries. Raises ValueError for unexpected data."""
     groups = static.get("result") if isinstance(static, dict) else None
     if not isinstance(groups, list) or not groups:
         raise ValueError("trade2 static sem 'result'")
@@ -108,9 +108,9 @@ def money_arts(static: dict) -> list[dict]:
             if not (isinstance(item_id, str) and isinstance(name, str)):
                 raise ValueError("entrada do trade2 static sem id/text")
             if name.startswith("[DNT") or item_id in seen:
-                continue  # item interno não lançado; ids repetidos ficam com o primeiro
+                continue  # Unreleased internal item. For duplicate IDs, keep the first.
             if not (isinstance(image, str) and image.startswith("/gen/image/") and image.endswith(".png")):
-                continue  # sem ícone utilizável (ou fora do poecdn): não serve para reconhecer
+                continue  # Without a usable icon (or outside poecdn), cannot be used for recognition.
             seen.add(item_id)
             rows.append({"id": item_id, "name": name, "category": category, "icon_url": CDN + image})
     if len(rows) < MIN_ENTRIES or not any(r["category"] == "Currency" for r in rows):
@@ -119,7 +119,7 @@ def money_arts(static: dict) -> list[dict]:
 
 
 class TradeStatic:
-    """Último catálogo válido do trade2 static, atualizado 1x/dia e na troca de liga."""
+    """Last valid trade2 static catalog, updated once a day and on league switches."""
 
     def __init__(self, directory: Path, get: Callable[[str, dict], Response] = http_get,
                  clock: Callable[[], float] = time.time) -> None:
@@ -138,11 +138,11 @@ class TradeStatic:
         try:
             state = json.loads(self.path.read_bytes())
             if state.get("rows"):
-                state["rows"] = money_arts({"result": _regroup(state["rows"])})  # revalida o que veio do disco
+                state["rows"] = money_arts({"result": _regroup(state["rows"])})  # Revalidates what came from disk.
             return state
         except FileNotFoundError:
             return {}
-        except _ERRORS as error:  # estado corrompido: começa do zero e baixa de novo
+        except _ERRORS as error:  # Corrupt state. Start over and download again.
             _LOG.warning("trade_static.json inválido (%s); será baixado de novo", type(error).__name__)
             return {}
 
@@ -154,7 +154,7 @@ class TradeStatic:
         write_atomic(self.path, json.dumps(state, ensure_ascii=False).encode("utf-8"))
 
     def status(self) -> dict:
-        """Diagnóstico público (sem as entradas): permite ver de fora por que a seção falta."""
+        """Public diagnostics without the entries, to see from outside why the section is missing."""
         def iso(epoch):
             return datetime.fromtimestamp(epoch, UTC).isoformat(timespec="seconds") if epoch else None
         return {"entries": len(self.rows), "league": self.league, "last_result": self.last_result,
@@ -168,7 +168,7 @@ class TradeStatic:
         return not self.rows or league != self.league or now - self.fetched_at >= REFRESH_SECONDS
 
     def __call__(self, league: str) -> list[dict]:
-        """Entradas a publicar; tenta atualizar quando é hora (falha mantém as anteriores)."""
+        """Entries to publish. Tries to refresh when due and keeps the previous entries on failure."""
         if self.due(league):
             try:
                 self._refresh(league)
@@ -203,13 +203,13 @@ class TradeStatic:
             self.league, self.fetched_at = league, self.clock()
         else:
             raise HttpStatusError(f"trade2 static respondeu {response.status}")
-        # mesmo com sucesso, a GGG pode pedir para segurar a próxima chamada
+        # Even on success, GGG may request a delay before the next call.
         self.blocked_until = self.clock() + wait if wait else 0.0
         self._save()
 
 
 def _regroup(rows: list[dict]) -> list[dict]:
-    """Linhas salvas -> formato do trade2 static (para reaproveitar a validação ao carregar)."""
+    """Saved rows -> trade2 static format, to reuse validation when loading."""
     groups: dict[str, list[dict]] = {}
     for r in rows:
         groups.setdefault(r["category"], []).append(

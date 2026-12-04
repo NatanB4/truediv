@@ -1,7 +1,7 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Cabeçalho da dashboard: estado do motor, abas, sessão, período, estratégias, avisos e janela.
+// Dashboard header: engine state, tabs, session, period, strategies, notices, and window.
 import { onMounted, ref } from 'vue';
 import { BanknotesIcon, Cog6ToothIcon, MinusIcon, Square2StackIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import CaptureStatus from '../components/CaptureStatus.vue';
@@ -29,7 +29,7 @@ const emit = defineEmits(['costs', 'settings', 'league', 'open-run', 'gear']);
 const api = window.truediv;
 const overlayVisible = useOverlayVisibility(api);
 const gearButton = ref(null);
-// O botão de engrenagem é para onde o foco volta ao fechar as Configurações.
+// Focus returns to the gear button when Settings closes.
 onMounted(() => emit('gear', gearButton.value));
 const winButton = 'w-8 h-8 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors';
 </script>

@@ -1,13 +1,13 @@
-// O pacote pronto, antes de virar instalador: licenças e o que entra no app.asar (overlay/installer/check-package.cjs).
-// Importado por engine_runtime_test.mjs (não roda sozinho).
+// Check the pre-installer package and app.asar. Also included by engine_runtime_test.mjs.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-const { LICENSES, knownNames, packageProblems, writeFilesList } = createRequire(import.meta.url)("../overlay/installer/check-package.cjs");
+const { LICENSES, asarProblems, knownNames, packageProblems, writeFilesList } = createRequire(import.meta.url)("../overlay/installer/check-package.cjs");
 
 const overlay = (name) => fs.readFileSync(new URL(`../overlay/${name}`, import.meta.url), "utf-8").replace(/\r\n/g, "\n");
 const { build } = JSON.parse(overlay("package.json"));
@@ -27,7 +27,7 @@ test("licenças: o build leva a GPL, o THIRD_PARTY.md, a licença da fonte e a d
   assert.equal(copied["../build/licenses/engine"], "licenses/engine");
   assert.match(overlay("src/assets/fonts/GEIST-OFL.txt"), /SIL OPEN FONT LICENSE Version 1\.1/);
   assert.match(overlay("src/assets/icons/pixel/LICENSE.txt"), /MIT License[\s\S]*Gerrit Halfmann/);
-  // Todo texto de licença local que o THIRD_PARTY.md aponta vai junto.
+  // Every local license text referenced by THIRD_PARTY.md is included.
   const links = [...overlay("THIRD_PARTY.md").matchAll(/\]\(([^)]+\.txt)\)/g)].map(([, target]) => target);
   const notes = new URL("../overlay/THIRD_PARTY.md", import.meta.url);
   for (const target of links) {
@@ -39,10 +39,22 @@ test("licenças: o build leva a GPL, o THIRD_PARTY.md, a licença da fonte e a d
   assert.equal(build.afterPack, "installer/check-package.cjs", "o build confere o pacote pronto");
 });
 
-const I18N_FILES = ["src/i18n/core.js", "src/i18n/pt-BR.js", "src/i18n/en.js", "src/i18n/ja.js"];
+const OVERLAY_ROOT = fileURLToPath(new URL("../overlay/", import.meta.url));
+const BUILD_GLOBS = build.files.filter((entry) => typeof entry === "string");
+const I18N_FILES = fs.readdirSync(path.join(OVERLAY_ROOT, "src/i18n"), { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => path.relative(OVERLAY_ROOT, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+  .filter((name) => BUILD_GLOBS.some((glob) => !glob.startsWith("!") && path.posix.matchesGlob(name, glob)))
+  .filter((name) => !BUILD_GLOBS.some((glob) => glob.startsWith("!") && path.posix.matchesGlob(name, glob.slice(1))));
 const ASAR_FILES = ["electron/main.cjs", "electron/preload.cjs", "electron/icon.png", "dist/index.html", "package.json", ...I18N_FILES];
 
-// Um pacote de mentira: as mesmas pastas do win-unpacked, com um app.asar que só tem o cabeçalho.
+test("app.asar accepts the real i18n files selected by the build globs", () => {
+  assert.ok(I18N_FILES.includes("src/i18n/index.js"));
+  const files = ASAR_FILES.map((name) => ({ name, entry: {} }));
+  assert.deepEqual(asarProblems(files), []);
+});
+
+// A fake package: the same folders as win-unpacked, with an app.asar containing only the header.
 function unpacked(t, { asar = [...ASAR_FILES, "dist/assets/a.js"], flags = {} } = {}) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "truediv-pacote-"));
   t.after(() => fs.rmSync(out, { recursive: true, force: true }));
@@ -108,14 +120,14 @@ test("pacote pronto: dependência, código fora do ASAR, fonte do repositório o
 });
 
 test("pacote pronto: aceita módulos de idiomas e recusa outros arquivos de src", (t) => {
-  const asar = [...ASAR_FILES, "src/i18n/en/common.js"];
+  const asar = ASAR_FILES;
   assert.deepEqual(unpacked(t, { asar }).problems(), []);
   const extras = ["src/App.vue", "src/other.js", "src/i18n/engine-codes.json"];
   assert.deepEqual(unpacked(t, { asar: [...asar, ...extras] }).problems().sort(), extras.sort().map((name) => `sobra no app.asar: ${name}`));
 });
 
-test("pacote pronto: o núcleo e os três idiomas precisam estar dentro do ASAR", (t) => {
-  for (const missing of I18N_FILES) {
+test("app.asar requires the root i18n modules and each language entry", (t) => {
+  for (const missing of I18N_FILES.filter((name) => path.posix.dirname(name) === "src/i18n")) {
     const asar = ASAR_FILES.filter((name) => name !== missing);
     assert.deepEqual(unpacked(t, { asar }).problems(), [`falta no app.asar: ${missing}`]);
   }

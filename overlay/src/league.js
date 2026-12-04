@@ -1,20 +1,20 @@
 import { isSingular, t } from './i18n/index.js';
-// Liga em uso (W7): a que o jogador escolheu, nunca uma adivinhada. O motor manda em `state.league`
+// League in use (W7): the one the player picked, never a guess. The engine sends in `state.league`
 // { id, name, confirmed, chosen_by, listed, available: [{ id, name, fetched_at }], session: [{ league, maps }] }
-// e, em cada mapa, `league` (null = mapa de antes do registro) e `league_confirmed`.
-// Só funções puras: os textos são os mesmos no cabeçalho, nos avisos e nos filtros.
+// and on each map, `league` (null = map predating league tracking) and `league_confirmed`.
+// Pure functions only: same wording in the header, notices, and filters.
 import { list } from './format.js';
 import { olderOf } from './olderMaps.js';
 
 export const noLeague = () => t('dashboard.league.recordedLeague');
-// No protocolo: o grupo dos mapas sem liga registrada e "a liga em uso".
+// In the protocol: the group of maps with no recorded league and "the league in use".
 export const UNKNOWN = 'unknown';
 export const CURRENT = 'current';
 
 export const leagueLabel = (league) => league || noLeague();
 const nameOf = (league) => league?.name || league?.id || '';
 
-// Chip do cabeçalho: { text, tone: 'ok' | 'warn', title }; null com motor anterior à W7.
+// Header chip: { text, tone: 'ok' | 'warn', title }; null with an engine predating W7.
 export function leagueChip(league) {
   if (!league) return null;
   const name = nameOf(league);
@@ -34,8 +34,8 @@ export function leagueChip(league) {
   return { text: name, tone: 'ok', title: t('dashboard.league.currentLeagueClickSwitch', { name }) };
 }
 
-// Avisos de faixa inteira: liga sem confirmação, liga que saiu da lista do servidor e sessão com mapas
-// de mais de uma liga.
+// Full-width banner warnings: unconfirmed league, league removed from the server list, and session with maps
+// from more than one league.
 export function leagueWarnings(league) {
   if (!league) return [];
   const name = nameOf(league);
@@ -66,9 +66,9 @@ export function leagueWarnings(league) {
   return warnings;
 }
 
-// Como as ligas de um conjunto de mapas se misturam: 'none' (uma só), 'mixed' (duas ou mais ligas
-// conhecidas: economias diferentes) ou 'legacy' (uma liga conhecida junto com mapas de antes do
-// registro da liga, que podem ser da mesma economia ou não).
+// How leagues are mixed in a set of maps: 'none' (just one), 'mixed' (two or more known leagues:
+// different economies), or 'legacy' (one known league alongside maps from before
+// league tracking, which may or may not be from the same economy).
 export function mixKind(leagues) {
   const distinct = [...new Set((leagues || []).map((league) => league ?? null))];
   const known = distinct.filter((league) => league !== null).length;
@@ -76,11 +76,11 @@ export function mixKind(leagues) {
   return known === 1 && distinct.length > 1 ? 'legacy' : 'none';
 }
 
-// "A", "A e B", "A, B e C".
+// "A", "A and B", "A, B and C".
 export { list as listText } from './format.js';
 
-// Marca ao lado de um mapa cuja liga pede atenção: não registrada, não confirmada ou outra que a em uso.
-// { text, title, warn } ou null (mapa da liga em uso, confirmada, ou payload anterior à W7).
+// Marker next to a map whose league needs attention: unrecorded, unconfirmed, or different from the league in use.
+// { text, title, warn } or null (map in the confirmed league in use, or payload predating W7).
 export function runLeagueMark(run, league) {
   if (!run || !('league' in run)) return null;
   if (!run.league)
@@ -91,7 +91,7 @@ export function runLeagueMark(run, league) {
     };
   if (!run.league_confirmed) {
     return {
-      // Na liga em uso o nome já está no rodapé e na faixa: a marca fica curta.
+      // For the league in use, the name is already in the footer and banner, so the marker is short.
       text: league?.id && run.league === league.id ? t('dashboard.league.unconfirmedLeague') : t('dashboard.league.unconfirmed', { league: run.league }),
       title: t('dashboard.league.mapSPricesWhichHadnT', { league: run.league }),
       warn: true,
@@ -102,7 +102,7 @@ export function runLeagueMark(run, league) {
   return null;
 }
 
-// Ligas dos mapas de uma lista, na ordem em que aparecem (null = não registrada). Lista de motor antigo: [].
+// Leagues for maps in a list, in order of appearance (null = unrecorded). List from an old engine: [].
 export function leaguesOf(runs) {
   const found = [];
   for (const run of runs || []) {
@@ -112,12 +112,12 @@ export function leaguesOf(runs) {
   return found;
 }
 
-// Nota da lista de mapas quando ela junta ligas: { text, short, warn }; null se é de uma liga só.
-// `short`: a versão de uma linha que vai dentro do card Lucro (o `text` inteiro fica no title).
-// `warn`: o total soma economias diferentes com certeza (com mapas antigos, só pode somar: é informação).
+// Map list note when it combines leagues: { text, short, warn }; null for a single league.
+// `short`: one-line version inside the Profit card (full `text` goes in title).
+// `warn`: the total definitely combines different economies (with old maps, it only might: informational).
 export function mixedNote(runs) {
   const leagues = leaguesOf(runs);
-  // O total conta também os mapas que não couberam na lista (olderMaps.js).
+  // The total also counts maps that did not fit in the list (olderMaps.js).
   for (const { league } of olderOf(runs).leagues) if (!leagues.includes(league ?? null)) leagues.push(league ?? null);
   const kind = mixKind(leagues);
   if (kind === 'mixed')
@@ -135,9 +135,9 @@ export function mixedNote(runs) {
   return null;
 }
 
-// Abas de liga das estatísticas: uma por liga com mapas no escopo, a em uso primeiro (mesmo sem mapas).
-// `buckets`: stats.leagues ([{ league, runs }]); `shown`: stats.league ('unknown' = sem liga registrada);
-// `inUse`: id da liga em uso. Devolve [{ key, label, runs, active, current }]; key vai no comando `stats`.
+// Stats league tabs: one per league with maps in scope, with the one in use first (even without maps).
+// `buckets`: stats.leagues ([{ league, runs }]); `shown`: stats.league ('unknown' = no recorded league);
+// `inUse`: id of the league in use. Returns [{ key, label, runs, active, current }]; key goes in the `stats` command.
 export function leagueTabs(buckets, shown, inUse) {
   const rows = (buckets || []).map((row) => ({ id: row.league ?? null, runs: row.runs, out: row.left_out }));
   if (inUse && !rows.some((row) => row.id === inUse)) rows.unshift({ id: inUse, runs: 0 });
@@ -147,20 +147,20 @@ export function leagueTabs(buckets, shown, inUse) {
     key: row.id === null ? UNKNOWN : row.id === inUse ? CURRENT : row.id,
     label: leagueLabel(row.id),
     runs: row.runs,
-    ...(row.out > 0 && { left_out: row.out }), // só de mapas "?": a liga tem mapas, e a conta é 0
+    ...(row.out > 0 && { left_out: row.out }), // only "?" maps: the league has maps, and the count is 0
     current: row.id === inUse,
     active: row.id === (shownId ?? null),
   }));
 }
 
-// Texto do recibo: "Liga: A" ou "Ligas: A (3 mapas) e B (2 mapas)"; '' sem dado.
+// Receipt text: "League: A" or "Leagues: A (3 maps) and B (2 maps)"; '' if no data.
 export function receiptLeagues(leagues) {
   if (!leagues?.length) return '';
   if (leagues.length === 1) return leagueLabel(leagues[0].league);
   return list(leagues.map((row) => `${leagueLabel(row.league)} (${row.maps} ${isSingular(row.maps) ? t('common.map') : t('common.maps')})`));
 }
 
-// Opções do seletor: as ligas do servidor e, se ficou de fora, a que está em uso.
+// Selector options: leagues from the server and, if omitted, the league in use.
 export function leagueOptions(league) {
   const options = (league?.available || []).map((row) => ({ id: row.id, name: row.name || row.id, fetched_at: row.fetched_at ?? null, listed: true }));
   if (league?.id && !options.some((row) => row.id === league.id)) {

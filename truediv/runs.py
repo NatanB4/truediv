@@ -1,50 +1,51 @@
-"""Transforma eventos do log e grades do inventário em runs com lucro e tempo.
+"""Turns log events and inventory grids into runs with profit and time.
 
-Uma run é um mapa (área + seed). Voltar ao mesmo seed depois do Hideout é
-reentrada na mesma run; outro seed fecha a run e abre uma nova.
+A run is a map (area + seed). Returning to the same seed after the Hideout reenters
+the same run. A different seed closes the run and opens a new one.
 
-Sem passar pelo Hideout, a entrada continua dentro da instância do mapa: na subárea aberta de dentro dele
-(Abismo, Delírio, Incursão: `log_watcher.is_subarea`), na volta dela e no mapa recarregado depois de morrer.
-O loot dessa entrada vai da base de antes do mapa até a volta ao Hideout. Cidade não é subárea (baú e
-vendedor): continua sujando a volta, como outra área qualquer.
+Without passing through the Hideout, the entry continues in the map instance, in a subarea opened from inside
+(Abyss, Delirium, Incursion: `log_watcher.is_subarea`), on return from it, or on reloading the map after death.
+Loot for that entry spans the pre-map baseline through the return to the Hideout. A town is not a subarea (stash
+and vendor), so it still invalidates the return like any other area.
 
-Mapa fechado com a sessão (app fechado pelo X) e encontrado de novo na mesma instância (mesma área e seed)
-até `REENTRY_WINDOW` depois continua a run: sem cobrar a estratégia de novo nem gastar outro uso de tablet.
-As entradas que o Client.txt mostra feitas com o app fechado ficam sem leitura (`replayed`).
+A map closed with the session (app closed using X) and seen again in the same instance (same area and seed)
+within `REENTRY_WINDOW` continues the run without charging the strategy again or using another tablet use.
+Entries Client.txt shows while the app was closed are left unread (`replayed`).
 
-Loot de cada entrada = grade na volta − grade de base antes de entrar. A base é a última leitura
-completa no Hideout, então guardar itens no baú entre mapas não conta como perda nem esconde loot.
+Loot per entry = return grid − baseline grid before entry. The baseline is the last complete reading
+in the Hideout, so stashing items between maps neither counts as a loss nor hides loot.
 
-Só leitura completa (selo em `truediv/read_quality.py`) vira base ou conta loot. A base precisa
-ser fresca: lida depois da saída do mapa anterior (a captura da volta vale), sem visita a outra
-área e sem mudança no inventário vista e não lida depois dela. Sem base fresca, a entrada fica sem
-loot e marcada em `missing_segments` (lucro "?"): nunca há diff contra uma grade de antes de outro mapa.
+Only a complete reading (status in `truediv/read_quality.py`) becomes a baseline. It must be
+fresh: read after leaving the last map (return capture qualifies), with no visit to another area
+and no observed, unread inventory change since the reading. An entry without a fresh baseline has no
+loot and is flagged in `missing_segments` (profit "?"). Never diff against a grid from before a different map.
 
-A volta lida parcial ou falha deixa a entrada pendente. A próxima leitura completa no Hideout antes
-do próximo mapa vale como a volta dela, desde que o motor tenha visto tudo o que houve com a bolsa
-(`inventory_moved` e engine_proof.py). Se o usuário entrar no próximo mapa (ou fechar a sessão) sem
-essa leitura, a entrada fica marcada e não recebe loot de ninguém.
+A partial or failed return reading leaves the entry pending. If capture contains a tooltip, the readable part
+counts immediately and the segment is flagged until covered cells are reviewed. The next complete Hideout reading before
+the next map qualifies as the return only if the engine saw everything that happened to the inventory
+(`inventory_moved` and engine_proof.py). If the player enters the next map or closes the session
+without that reading, the flag and the loot already read remain.
 
-`stale_baseline_entries` vem das runs gravadas antes desta regra; runs novas não o usam.
+`stale_baseline_entries` comes from runs saved before this rule. New runs do not use it.
 """
 
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Callable
 
-from truediv import consumption_review, coverage
+from truediv import consumption_review, coverage, return_view as view
 from truediv.costs import RunCost
 from truediv.league_return import without_quotes
-from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, LogEvent, is_hideout, is_map, stays_inside
-# As contas de inventário moram em loot_diff.py e Stack e Inventory em quotes.py: importe daqui ou de lá.
+from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, GameExited, LogEvent, is_hideout, is_map, stays_inside
+# Inventory calculations live in loot_diff.py and Stack and Inventory live in quotes.py. Import from here or there.
 from truediv.loot_diff import Spot, counted, gained, held, inventory_from, lost, merge, value_of  # noqa: F401
 from truediv.quotes import Inventory, Stack, combined, resized  # noqa: F401
 from truediv.run_level import LiveLevels
-from truediv.run_model import ReturnRead, Run  # noqa: F401 - os dados da run moram em run_model.py
+from truediv.run_model import ReturnRead, Run  # noqa: F401 - Run data lives in run_model.py.
 
 
-# Mapa que fecha com o motor (app fechado, ou queda) e volta a ser encontrado até este prazo continua aberto:
-# a instância ainda existe. Vale também para o mapa que ficou aberto numa queda (engine_quality.OPEN_RUN_KEPT).
+# A map that closes with the engine (app closed or crashed) and is seen again within this window stays open
+# because its instance still exists. Also applies to a map left open by a crash (engine_quality.OPEN_RUN_KEPT).
 REENTRY_WINDOW = timedelta(minutes=30)
 
 
@@ -60,7 +61,7 @@ class RunTracker:
     def __init__(self, pricing: Callable[[], RunCost | None] | None = None,
                  league: Callable[[], tuple[str | None, bool]] | None = None) -> None:
         self.pricing = pricing or (lambda: None)
-        self.league = league or (lambda: (None, False))  # (liga em uso, confirmada?) na entrada do mapa
+        self.league = league or (lambda: (None, False))  # (current league, confirmed?) on map entry.
         self.runs: list[Run] = []
         self.location = Location.UNKNOWN
         self.area: str | None = None
@@ -69,42 +70,46 @@ class RunTracker:
         self.last_inventory: Inventory | None = None
         self._baseline: Inventory | None = None
         self._entry_baseline: Inventory | None = None
-        # A última leitura completa ainda vale como base (fresca)? Idem para a base congelada.
+        # Is the last complete reading still a fresh baseline? Same for the frozen baseline.
         self.last_inventory_fresh = False
         self.last_inventory_at: datetime | None = None
-        # Primeira grade lida nesta sessão (a base do loot): o mascote avisa uma vez.
-        # Sem filtro de local: no início o log ainda pode não ter dito que é o Hideout.
+        # First grid read this session (loot baseline). The mascot announces it once.
+        # No location filter because the log may not have identified the Hideout at startup.
         self.first_inventory_at: datetime | None = None
-        # Células livres da última leitura (aviso de inventário quase cheio) e quando foi.
+        # Free cells in the last reading (nearly-full inventory notice) and when it happened.
         self.free_cells: int | None = None
         self.free_cells_at: datetime | None = None
         self.baseline_fresh = False
         self.baseline_at: datetime | None = None
-        self._awaiting_return = False  # entrada que saiu do mapa e ainda não teve a volta lida
-        self._return_clean = True  # sem outra área nem inventário mexido à vista desde a saída do mapa
-        self.last_failure: tuple[datetime, str] | None = None  # última volta não lida e o motivo
-        self.carried: Run | None = None  # mapa sem liga cuja volta veio da primeira escolha (league_return.py)
-        # Grade de referência para o consumo: a da volta do mapa anterior.
+        self._awaiting_return = False  # Entry that left the map and has not had its return read.
+        self._return_clean = True  # No other area visit or visible inventory change since leaving the map.
+        self._partial_loot: Inventory | None = None  # Visible loot from a return already flagged in missing_segments.
+        self.last_failure: tuple[datetime, str] | None = None  # Last unread return and the reason.
+        self.carried: Run | None = None  # Map without a league whose return carried over from the first choice (league_return.py).
+        # Reference grid for consumption: the previous map's return grid.
         self._consumption_ref: Inventory | None = None
         self._consumption_read_ref: object | None = None
         self._pending_consumed: Inventory = {}
         self._pending_reviews: tuple[consumption_review.QuantityReview, ...] = ()
-        # Referência opaca (ex.: id da leitura gravada) da última grade e da base congelada.
+        # Opaque reference (e.g. stored reading ID) for the last grid and the frozen baseline.
         self._last_ref: object | None = None
         self._baseline_ref: object | None = None
         self._entry_baseline_ref: object | None = None
-        self.entry_base_at: datetime | None = None  # quando foi lida a base da entrada em andamento
-        self.last_return: ReturnRead | None = None  # só depois da leitura que fechou uma entrada
+        self.entry_base_at: datetime | None = None  # When the current entry's baseline was read.
+        self.last_return: ReturnRead | None = None  # Only after the reading that closed an entry.
         self._entered_at: datetime | None = None
-        self._pending_level: int | None = None  # nível do mapa que está carregando
-        self._died = False  # morte no mapa desde o último loading: o próximo loading conta como morte
-        self._heading: tuple[str, int] | None = None  # área (e seed) do último loading começado
-        self._instance_loading = False  # loading dentro da instância do mapa (subárea, volta dela, renascer)
-        # Únicos com contorno (loot_diff.Spot) da última grade, da base congelada, da base da entrada e da
-        # referência do consumo: casam a mesma peça lida com outra chave. Vazio = sem contornos (só pela chave).
+        self._pending_level: int | None = None  # Level of the map that is loading.
+        self._died = False  # Death on the map since the last load. The next load counts as a death load.
+        self._heading: tuple[str, int] | None = None  # Area (and seed) of the latest load to begin.
+        self._instance_loading = False  # Loading inside the map instance (subarea, return from it, or respawn).
+        # Uniques with outlines (loot_diff.Spot) from the last grid, frozen baseline, entry baseline, and
+        # consumption reference. They match the same piece read under another key. Empty = no outlines (key-only matching).
         self._last_spots: tuple[Spot, ...] = ()
         self._baseline_spots: tuple[Spot, ...] = ()
         self._entry_spots: tuple[Spot, ...] = ()
+        self._last_pieces: tuple[view.Piece, ...] | None = None
+        self._baseline_pieces: tuple[view.Piece, ...] | None = None
+        self._entry_pieces: tuple[view.Piece, ...] | None = None
         self._consumption_spots: tuple[Spot, ...] = ()
         self._last_pending_quantities: dict[str, str] = {}
         self._baseline_pending_quantities: dict[str, str] = {}
@@ -112,15 +117,15 @@ class RunTracker:
         self._consumption_pending_quantities: dict[str, str] = {}
         self._last_pending_cells: consumption_review.PendingCells = {}
         self._consumption_pending_cells: consumption_review.PendingCells = {}
-        # Com o app fechado, o Client.txt viu quantas entradas no último mapa (None: outro mapa veio depois) e
-        # se o histórico lido na abertura alcança o fechamento (`replayed`).
+        # With the app closed, Client.txt saw this many entries in the last map (None if another map followed).
+        # Also records whether the history read on startup reaches the closing time (`replayed`).
         self._closed_entries: int | None = 0
         self._closed_known = False
-        # O nível do lucro de cada mapa ("firme", "~" ou "?"), para as taxas; o motor liga as células a conferir.
+        # Profit level for each map ("firm", "~", or "?"), for rates. The engine links cells to review.
         self.levels = LiveLevels()
-        self.unreadable = 0  # mapas gravados da sessão que não dá para somar: nem vieram para `runs`
-        self.version = 0  # muda a cada alteração visível
-        self.clock_shift = timedelta(0)  # salto do relógio com o mapa aberto (log_clock.py): os `now` são do Windows
+        self.unreadable = 0  # Recorded session maps that cannot be summed and never reached `runs`.
+        self.version = 0  # Changes on every visible update.
+        self.clock_shift = timedelta(0)  # Clock jump with the map open (log_clock.py). The `now` values are Windows time.
 
     @property
     def current(self) -> Run | None:
@@ -128,7 +133,7 @@ class RunTracker:
         return last if last is not None and last.ended_at is None and not last.historical_open else None
 
     def restore_record(self, run: Run) -> None:
-        """Devolve às somas um mapa que faltava, sem assumir a continuidade da instância dele."""
+        """Restores a missing map to the sums without assuming its instance continued."""
         current = self.current
         previous_last = self.runs[-1] if self.runs else None
         run.historical_open = run.ended_at is None
@@ -138,7 +143,7 @@ class RunTracker:
         self._renumber_records(previous_last)
 
     def forget_record(self, run: Run) -> None:
-        """O registro já foi excluído. Larga referências a ele antes que outra leitura o grave."""
+        """The record was already deleted. Drop references before another reading saves it again."""
         previous_last = self.runs[-1]
         if run is self.current:
             self.lost_track()
@@ -157,23 +162,32 @@ class RunTracker:
             self._closed_entries, self._closed_known = None, False
 
     def feed(self, event: LogEvent) -> None:
+        if isinstance(event, GameExited):
+            at = max(self.since or event.at, event.at)
+            self.close_session(at + self.clock_shift)
+            self.lost_track()
+            self.area, self.since = None, at
+            self._heading, self._died = None, False
+            self._closed_entries, self._closed_known = None, False
+            return
         if isinstance(event, AreaGenerated):
             inside = self._inside(event.area, event.seed)
             self._leave(event.at, inside)
             self._heading, self._pending_level = (event.area, event.seed), event.level if is_map(event.area) else None
             if is_map(event.area) and not inside:
                 self._abandon_pending()
-                # A base é congelada ao sair do Hideout rumo ao mapa; só leitura completa e fresca.
+                # Freeze the baseline upon leaving the Hideout for a map, using only a complete, fresh reading.
                 fresh = self.last_inventory_fresh and self.last_inventory is not None
                 self._baseline = self.last_inventory if fresh else None
                 self.baseline_fresh, self.baseline_at = fresh, self.last_inventory_at if fresh else None
                 self._baseline_ref = self._last_ref if fresh else None
                 self._baseline_spots = self._last_spots if fresh else ()
+                self._baseline_pieces = self._last_pieces if fresh else None
                 self._baseline_pending_quantities = self._last_pending_quantities if fresh else {}
                 ref, now = self._consumption_ref, self._baseline
                 pending = self._consumption_pending_quantities.keys() | self._baseline_pending_quantities.keys()
                 self._pending_consumed, self._pending_reviews = {}, ()
-                # Sem outra leitura entre a referência e a entrada, é a mesma grade dos dois lados.
+                # Without another reading between reference and entry, the grid is the same on both sides.
                 same_read = ref is now and self._consumption_read_ref is self._baseline_ref and (
                     self._consumption_pending_quantities == self._baseline_pending_quantities)
                 if ref is not None and now is not None and not same_read:
@@ -195,11 +209,11 @@ class RunTracker:
 
     @property
     def _in_map(self) -> bool:
-        """Dentro da instância do mapa: nele, numa subárea dele ou no loading entre os dois."""
+        """Inside the map instance: in the map, a subarea, or the loading screen between them."""
         return self.location is Location.MAP or self._instance_loading
 
     def _inside(self, area: str, seed: int) -> bool:
-        """Ir para `area` continua a entrada em andamento (subárea do mapa aberto, volta dela ou renascer)."""
+        """Moving to `area` continues the current entry (subarea of the open map, return from it, or respawn)."""
         run = self.current
         return self._in_map and run is not None and stays_inside((run.area, run.seed), area, seed)
 
@@ -209,37 +223,38 @@ class RunTracker:
             run.map_seconds += max(0.0, (at - self.since).total_seconds())
         if self.location is Location.HIDEOUT and run and self.since:
             run.hideout_seconds += max(0.0, (at - self.since).total_seconds())
-        if self._in_map and not inside:  # saiu da instância do mapa: a entrada espera a volta
+        if self._in_map and not inside:  # Left the map instance. The entry waits for the return.
             self._awaiting_return, self._return_clean = True, True
-            self.last_inventory_fresh = False  # leituras de antes do mapa ficaram velhas
+            self.last_inventory_fresh = False  # Readings from before the map are now stale.
         self._instance_loading = self._in_map and inside
         self.location, self.since = Location.LOADING, at
 
     def _abandon_pending(self) -> None:
-        """Entrada sem volta lida até o próximo mapa (ou o fim da sessão): fica marcada, sem loot."""
-        if self._awaiting_return and self.current:
+        """When moving to the next map or leaving the session, keep the flag and loot already read."""
+        if self._awaiting_return and self.current and self._partial_loot is None:
             self.current.missing_segments += 1
+        self._partial_loot = None
         self._awaiting_return = False
 
     def _enter(self, event: AreaLoaded) -> None:
         self.area, self.since = event.area, event.at
-        # O loading cai na janela da run aberta (que vai até o próximo mapa carregar).
+        # Loading counts within the open run's window (until the next map loads).
         owner, died, self._died = self.current, self._died, False
         if owner and event.loading_seconds and owner.loading_seconds is not None:
             owner.loading_seconds += event.loading_seconds
             if died:
                 owner.death_seconds = (owner.death_seconds or 0.0) + event.loading_seconds
-        if self._instance_loading:  # subárea, volta dela ou o mapa recarregado: a mesma entrada segue
+        if self._instance_loading:  # Subarea, return from it, or reloaded map. The same entry continues.
             self._instance_loading = False
             self.location = Location.MAP
         elif is_map(event.area):
             self.location = Location.MAP
             run = self.current
-            self._awaiting_return = False  # pendência já resolvida no AreaGenerated
+            self._awaiting_return = False  # Pending issue already resolved in AreaGenerated.
             if run and (run.area, run.seed) == (event.area, event.seed):
                 run.entries += 1
             elif run is None and (closed := self._closed_map(event.area, event.seed, event.at)) is not None:
-                run = self._reopen(closed)  # app fechado e reaberto entre reentradas: o mesmo mapa
+                run = self._reopen(closed)  # App closed and reopened between reentries. Same map.
                 run.entries += 1
             else:
                 if run:
@@ -257,14 +272,39 @@ class RunTracker:
             self._pending_reviews = ()
             self._entry_baseline, self._entry_baseline_ref = self._baseline, self._baseline_ref
             self._entry_pending_quantities = self._baseline_pending_quantities
+            self._entry_pieces = self._baseline_pieces
             self.entry_base_at, self._entry_spots = self.baseline_at, self._baseline_spots
             self._entered_at = event.at
         elif is_hideout(event.area):
             self.location = Location.HIDEOUT
         else:
-            # Cidade, outra área: o inventário pode mudar sem o TrueDiv ver (compra, troca).
+            # Town or another area: inventory can change without TrueDiv seeing it (purchase or trade).
             self.location = Location.OTHER
             self.last_inventory_fresh, self._return_clean = False, False
+
+    def credit_visible_return(self, inventory: Inventory, pieces: list[view.Piece],
+                              covered: view.Cells, spots: tuple[Spot, ...]) -> Inventory | None:
+        """Saves the diff for readable cells. A complete reading can still correct the same entry."""
+        run = self.current
+        if not self._awaiting_return or run is None or self._partial_loot is not None:
+            return None
+        loot = {}
+        if self._return_clean and self._entry_baseline is not None and self._entry_pieces is not None:
+            covered = view.expand_cover(covered, self._entry_pieces, pieces)
+            before = view.without_covered(self._entry_baseline, self._entry_pieces, covered)
+            after = view.without_covered(inventory, pieces, covered)
+            before_spots = tuple(spot for spot in self._entry_spots if not spot.cells & covered)
+            after_spots = tuple(spot for spot in spots if not spot.cells & covered)
+            pending_before = view.pending_quantities(piece for piece in self._entry_pieces if not piece.cells & covered)
+            pending_after = view.pending_quantities(piece for piece in pieces if not piece.cells & covered)
+            pending = pending_before | pending_after
+            loot = gained(*held(before, before_spots, after, after_spots), pending=pending)
+        self._partial_loot = without_quotes(loot) if run is self.carried else loot
+        run.add_loot(self._partial_loot)
+        run.missing_segments += 1
+        run.tooltip_partial_segments += int(bool(self._partial_loot))
+        self.version += 1
+        return self._partial_loot
 
     def snapshot(self, inventory: Inventory, at: datetime | None = None, ref: object | None = None,
                  complete: bool = True, return_view: Inventory | None = None,
@@ -272,24 +312,25 @@ class RunTracker:
                  return_spots: tuple[Spot, ...] = (), *, pending_quantities: dict[str, str] | None = None,
                  return_quantities: dict[str, str] | None = None,
                  pending_cells: consumption_review.PendingCells | None = None,
-                 return_pending_cells: consumption_review.PendingCells | None = None) -> Inventory | None:
-        """Grade lida no Hideout (captura da volta ou inventário aberto pelo usuário).
+                 return_pending_cells: consumption_review.PendingCells | None = None,
+                 pieces: tuple[view.Piece, ...] | None = None) -> Inventory | None:
+        """Grid read in the Hideout (return capture or inventory opened by the player).
 
-        `complete=False` (leitura parcial): não vira base nem conta loot; a entrada que
-        espera a volta continua pendente e a base atual deixa de valer (o inventário à
-        vista não é o da última leitura completa).
+        `complete=False` (partial reading): does not become a baseline. The entry
+        waiting for return stays pending, and the current baseline becomes invalid because the visible
+        inventory differs from the last complete reading.
 
-        Volta parcial pendente: `return_view` (truediv/return_view.py) vale no lugar de `inventory`
-        para o loot; `return_lost` marca a entrada como não lida.
+        Pending partial return: use `return_view` (truediv/return_view.py) in place of `inventory`
+        for loot. `return_lost` flags the entry as unread.
 
-        `spots`: os únicos de `inventory` com o contorno (`return_spots`, os de `return_view`). Único no
-        mesmo lugar na base e na volta é a mesma peça, mesmo lido com outra chave (`loot_diff.held`)."""
+        `spots`: uniques from `inventory` with outlines (`return_spots` is the equivalent for `return_view`). A unique
+        in the same spot on baseline and return is the same piece even if read under another key (`loot_diff.held`)."""
         self.last_return = None
         if not complete:
             self.last_inventory_fresh = False
             self.version += 1
             return None
-        loot = None
+        loot = entry_loot = None
         quantities = pending_quantities or {}
         if self._awaiting_return and self.current:
             run = self.current
@@ -298,16 +339,23 @@ class RunTracker:
             seen_quantities = (return_quantities or {}) if return_view is not None else quantities
             pending = {}
             if base is None:
-                run.missing_segments += 1
+                if self._partial_loot is None:
+                    run.missing_segments += 1
             else:
                 pending = self._entry_pending_quantities | seen_quantities
                 loot = gained(*held(base, self._entry_spots, seen, seen_spots), pending=pending)
-                if pending and ref is None:  # sem leitura gravável para manter a conferência
+                if pending and ref is None:  # No reading that can be saved to retain review.
                     run.missing_segments += 1
                 loot = without_quotes(loot) if run is self.carried else loot
-                run.add_loot(loot)
+                if self._partial_loot is None:
+                    run.add_loot(loot)
+                    entry_loot = loot
+                else:
+                    run.loot, entry_loot, loot = view.reconcile_loot(run.loot, self._partial_loot, loot)
+                    run.missing_segments -= 1
+                    run.tooltip_partial_segments -= int(bool(self._partial_loot))
             self.last_return = ReturnRead(run, run.entries, self._entry_baseline_ref if base is not None else None,
-                                          base is not None, loot or {}, self._entered_at,
+                                          base is not None, entry_loot or {}, self._entered_at,
                                           self.entry_base_at if base is not None else None, pending)
             self._consumption_ref = seen if self._return_clean and not return_lost else None
             self._consumption_spots = seen_spots
@@ -315,38 +363,40 @@ class RunTracker:
             self._consumption_pending_cells = (return_pending_cells if return_view is not None else pending_cells) or {}
             self._consumption_read_ref = ref if return_view is None else None
         elif self._consumption_ref is None and not self.runs:
-            self._consumption_ref, self._consumption_spots = inventory, spots  # primeira grade da sessão
+            self._consumption_ref, self._consumption_spots = inventory, spots  # First grid in the session.
             self._consumption_pending_quantities = quantities
             self._consumption_pending_cells = pending_cells or {}
             self._consumption_read_ref = ref
         self._awaiting_return = False
+        self._partial_loot = None
         self.last_failure = None
         self.last_inventory, self._last_ref, self._last_spots = inventory, ref, spots
         self._last_pending_quantities = quantities
+        self._last_pieces = pieces
         self._last_pending_cells = pending_cells or {}
         self.last_inventory_fresh, self.last_inventory_at = True, at
         if self.first_inventory_at is None:
             self.first_inventory_at = at or datetime.now(UTC)
         self.version += 1
-        if self.last_return is not None and self.last_return.run is self.carried:  # lida a volta, o mapa sem liga fecha
+        if self.last_return is not None and self.last_return.run is self.carried:  # After reading the return, close the map without a league.
             self.carried = None
             self.close_session(at or datetime.now(UTC))
         return loot
 
     def return_failed(self, at: datetime, reason: str) -> None:
-        """A captura da volta falhou: a entrada fica pendente até uma leitura completa no Hideout."""
+        """Return capture failed. The entry stays pending until a complete Hideout reading."""
         self.last_failure = (at, reason)
         self.version += 1
 
     def inventory_changed(self) -> None:
-        """A passiva viu o inventário diferente da última leitura e não leu: a base deixa de valer."""
+        """Passive reading saw an inventory different from the last reading and did not read it. The baseline is no longer valid."""
         if self.last_inventory_fresh:
             self.last_inventory_fresh = False
             self.version += 1
 
     def inventory_moved(self) -> None:
-        """Grade mexeu à vista (ou ficou à vista sem leitura completa): a base não vale e a volta
-        pendente não se resolve mais (fica marcada)."""
+        """Grid changed while visible (or stayed visible without a complete reading). The baseline is invalid and the pending
+        return can no longer be resolved. It remains flagged."""
         if self._awaiting_return:
             self._return_clean = False
         self.inventory_changed()
@@ -354,30 +404,34 @@ class RunTracker:
 
     @property
     def entry_base_ref(self) -> object | None:
-        """`ref` da base da entrada em andamento (ou da pendente); None se ela não tem base."""
+        """Baseline `ref` of the current or pending entry. None if it has no baseline."""
         return self._entry_baseline_ref
 
     @property
     def pending(self) -> bool:
-        """Há uma entrada que saiu do mapa e ainda espera a volta lida."""
+        """An entry left the map and still awaits a return reading."""
         return self._awaiting_return and self.current is not None
 
     @property
     def return_provable(self) -> bool:
-        """A volta pendente ainda pode ser fechada com loot por uma leitura completa no Hideout."""
+        """A complete Hideout reading can still close the pending return with loot."""
         return self.pending and self._return_clean
 
     @property
+    def return_has_visible_loot(self) -> bool:
+        return self.pending and bool(self._partial_loot)
+
+    @property
     def waiting(self) -> bool:
-        """A entrada em andamento do mapa aberto ainda não tem a volta lida: no mapa, no loading de
-        volta para ele (reentrada) ou com a volta pendente."""
-        run, there = self.current, self._in_map or self._awaiting_return
+        """The current entry of the open map has not had its return read yet. The player is in the map, loading
+        back into it (reentry), or has a pending return."""
+        run, there = self.current, self._in_map or (self._awaiting_return and not self.return_has_visible_loot)
         return run is not None and (there or self.location is Location.LOADING and self._heading == (run.area, run.seed))
 
     def replayed(self, entries, since: datetime | None) -> None:
-        """Entradas em mapa (hora, área, seed) do Client.txt lido na abertura (`AreaWatcher.entries`), que
-        alcança até `since`: as feitas no último mapa da sessão depois que ele fechou com o app ficam sem
-        leitura se ele for reaberto; uma entrada em outro mapa impede reabrir."""
+        """Map entries (time, area, seed) from Client.txt read on startup (`AreaWatcher.entries`), reaching back to
+        `since`. Entries into the session's last map after it closed with the app remain unread
+        if it reopens. Entering another map prevents reopening."""
         run = self.runs[-1] if self.runs and self.current is None else None
         if run is None or run.ended_at is None:
             return
@@ -387,38 +441,65 @@ class RunTracker:
         self._closed_known = since is not None and since <= run.ended_at
 
     def _closed_map(self, area: str, seed: int, at: datetime) -> Run | None:
-        """O último mapa da sessão, se fechou com o app (ou na troca de sessão) e `area`/`seed` é a mesma
-        instância vista de novo até `REENTRY_WINDOW` depois do fechamento, sem outro mapa no meio. O prazo
-        conta do fechamento: o tempo com o app fechado que entra na janela do mapa fica nesse limite."""
+        """The session's last map, if it closed with the app (or during a session switch) and the same `area`/`seed`
+        instance is seen again within `REENTRY_WINDOW` of closing, without another map in between. The deadline starts
+        at closure, so time with the app closed that counts in the map window is bounded by it."""
         run = self.runs[-1] if self.runs and self.current is None else None
         if run is None or run.ended_at is None or (run.area, run.seed) != (area, seed) or self._closed_entries is None:
             return None
-        if run.league is not None and run.league != self.league()[0]:  # trocou de liga: outro personagem, mapa novo
+        if run.league is not None and run.league != self.league()[0]:  # League switched. Another character means a new map.
             return None
         return run if timedelta(0) <= at - run.ended_at <= REENTRY_WINDOW else None
 
     def _reopen(self, run: Run) -> Run:
-        """O mapa fechado volta a ser o aberto, com o custo já cobrado. As entradas feitas com o app fechado
-        entram sem leitura (o loot delas acabou na base da reabertura)."""
+        """The closed map becomes the open one again, with cost already charged. Entries made while the app was closed
+        are marked unread (their loot ended up in the baseline on reopening)."""
         run.ended_at = None
         run.entries += self._closed_entries or 0
         run.missing_segments += self._closed_entries or 0
         self._closed_entries, self._closed_known = 0, False
         return run
 
-    def resume(self, area: str, seed: int, at: datetime, instance: tuple[str, int] | None = None) -> None:
-        """Motor reiniciado já numa área: no mapa da run aberta (ou numa subárea dele, `instance` é o mapa),
-        a entrada segue sem base e fica marcada na volta. O mapa que fechou com o app continua se o jogador
-        está nele: a entrada de antes do fechamento (já marcada ao fechar) segue a mesma, e a feita com o
-        app fechado é a em andamento."""
+    def _replayed_at(self, run: Run | None, at: datetime) -> datetime:
+        return at if run is not None and at == run.started_at else at - self.clock_shift
+
+    def _replayed_since(self, run: Run, at: datetime, loaded_at: datetime | None) -> datetime:
+        """Arrival at the current segment separates time in progress from already recorded segments."""
+        if loaded_at is not None:
+            loaded = self._replayed_at(run, loaded_at)
+            recorded = run.map_seconds + run.hideout_seconds
+            if loaded <= at and (loaded - run.started_at).total_seconds() >= recorded:
+                return loaded
+        return at
+
+    def finish_replayed_map(self, now: datetime, last_at: datetime, instance: tuple[str, int] | None,
+                            loaded_at: datetime | None) -> None:
+        """Closes the entry for the exited process using only the segment observed in log history."""
+        run = self.current
+        at = min(now, self._replayed_at(run, last_at))
+        if run:
+            at = max(run.started_at, at)
+            if instance == (run.area, run.seed):
+                self.location = Location.MAP
+                self.since = self._replayed_since(run, at, loaded_at)
+        self.feed(GameExited(at))
+
+    def resume(self, area: str, seed: int, at: datetime, instance: tuple[str, int] | None = None,
+               *, loaded_at: datetime | None = None) -> None:
+        """Engine restarted with the player already in an area. On the open run's map or its subarea (`instance` is the map),
+        the entry continues without a baseline and is flagged on return. If the player is in the map that closed with the app, it
+        continues. The pre-closure entry (flagged at closing) stays the same, and the entry made while the app
+        was closed is the current one."""
         self.area, self.since = area, at
         here = instance or ((area, seed) if is_map(area) else None)
         run = self.current
+        if run and here == (run.area, run.seed):
+            self.since = self._replayed_since(run, at, loaded_at)
         if run is None and here is not None and (closed := self._closed_map(*here, at)) is not None:
             known, run = self._closed_known or bool(self._closed_entries), self._reopen(closed)
-            if known:  # a marca da entrada em andamento sai agora e volta quando ela fechar sem base
+            if known:  # Remove the current entry flag now and restore it when the entry closes without a baseline.
                 run.missing_segments = max(0, run.missing_segments - 1)
-            else:  # sem o histórico do fechamento: conta como entrada nova
+            else:  # No closure history. Count it as a new entry.
                 run.entries += 1
         if run and here == (run.area, run.seed):
             self.location = Location.MAP
@@ -430,16 +511,17 @@ class RunTracker:
         self.version += 1
 
     def lost_track(self) -> None:
-        """Um evento do log falhou no meio (F8) e o estado pode ter ficado pela metade (local trocado sem a
-        base congelada, por exemplo). Lado seguro, como no fechamento ou na queda: a entrada em andamento ou à
-        espera da volta fica marcada como não lida, uma vez só, e a base, a base da entrada e a volta pendente
-        são descartadas. O local fica desconhecido até o próximo evento, para a volta não marcar de novo. A
-        próxima leitura completa no Hideout vira a base: nenhum loot sai de uma grade de antes do erro."""
+        """A log event failed partway through (F8), so state may be only partially updated (e.g. location changed without freezing
+        the baseline). As on close or crash, take the conservative path. Mark the current or return-pending entry as
+        unread once and discard the baseline, the entry baseline, and the pending return. The
+        location stays unknown until the next event so return will not flag it again. The
+        next complete Hideout reading becomes the baseline. No loot comes from a grid predating the error."""
         run = self.current
-        if run is not None and self.waiting:
+        if run is not None and self.waiting and self._partial_loot is None:
             run.missing_segments += 1
         self.location, self._instance_loading = Location.UNKNOWN, False
         self._awaiting_return, self._return_clean = False, False
+        self._partial_loot = None
         self.last_inventory_fresh = self.baseline_fresh = False
         self._baseline = self._entry_baseline = self._baseline_ref = self._entry_baseline_ref = None
         self.baseline_at = self.entry_base_at = self._entered_at = None
@@ -451,9 +533,9 @@ class RunTracker:
     def close_session(self, at: datetime) -> None:
         if self.current:
             self._abandon_pending()
-            if self._in_map:  # sessão fechada no meio do mapa: a entrada não terá volta
+            if self._in_map:  # Session closed mid-map. The entry will not have a return.
                 self.current.missing_segments += 1
-            # O trecho em curso (no mapa ou no Hideout) fica gravado: a janela fechada bate com a de ao vivo.
+            # Save the current segment (map or Hideout) so the closed window matches the live one.
             self.current.map_seconds, hideout = self.map_seconds_now(at), self.hideout_stretch(at)
             self.current.hideout_seconds += hideout
             self.current.ended_at = at - self.clock_shift
@@ -467,11 +549,11 @@ class RunTracker:
         return run.map_seconds + max(0.0, live)
 
     def hideout_stretch(self, now: datetime) -> float:
-        """Trecho atual no Hideout com um mapa aberto (ainda fora do `hideout_seconds` dele)."""
+        """Current Hideout segment with an open map (not yet included in its `hideout_seconds`)."""
         if self.current and self.location is Location.HIDEOUT and self.since:
             return max(0.0, (now - self.clock_shift - self.since).total_seconds())
         return 0.0
 
     def session_stats(self, now: datetime) -> dict:
-        """Totais, taxas e cobertura da sessão pela regra única de `truediv/coverage.py`."""
+        """Session totals, rates, and coverage following the single rule in `truediv/coverage.py`."""
         return coverage.totals([*coverage.tracker_figures(self, now), *[coverage.UNREADABLE] * self.unreadable])

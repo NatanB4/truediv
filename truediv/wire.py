@@ -1,8 +1,8 @@
-"""Mensagem do motor para a tela: uma linha JSON sempre válida (C2 do QA de 28/11).
+"""Engine message to the UI: one JSON line that is always valid (C2 from the 28/11 QA).
 
-O `json.dumps` padrão escreve `Infinity` e `NaN`, que o `JSON.parse` do Electron recusa. A linha some, e a tela
-fica em "Motor sem resposta" com números velhos. Aqui, um valor não finito vira `null`, o caminho dele vai para o
-log (uma vez para cada conjunto de caminhos, porque o estado sai a cada segundo) e a linha sai válida.
+Default `json.dumps` writes `Infinity` and `NaN`, which Electron's `JSON.parse` rejects. The line disappears and the UI
+stays on "Engine not responding" with stale numbers. Here a non-finite value becomes `null`, its path is
+logged (once per set of paths because state is published every second), and the line is valid.
 """
 
 import json
@@ -25,12 +25,12 @@ def _finite(value, path: str, found: list[str]):
 
 
 def dumps(message) -> str:
-    """`message` em JSON numa linha, sem `Infinity` nem `NaN`."""
+    """`message` as one JSON line with no `Infinity` or `NaN`."""
     try:
         return json.dumps(message, ensure_ascii=False, allow_nan=False)
     except ValueError as error:
         if "Out of range float" not in str(error):
-            raise  # outro defeito (referência circular): não é caso de trocar por null
+            raise  # Different defect (circular reference). Replacing it with null does not apply.
     found: list[str] = []
     clean = _finite(message, "", found)
     key = tuple(found[:20])

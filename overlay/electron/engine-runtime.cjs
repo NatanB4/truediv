@@ -1,6 +1,6 @@
-// Onde ficam o motor e os dados. No desenvolvimento, o Python da .venv do repositório, rodando na raiz.
-// No app empacotado (instalador), o motor de dentro do pacote (resources/engine, PyInstaller), rodando na
-// pasta de dados do usuário (%APPDATA%\TrueDiv): banco, logs e cache nunca ficam na pasta do programa.
+// Where the engine and data live. In development, use Python from the repository's .venv, running at the root.
+// In the packaged app (installer), use the bundled engine (resources/engine, PyInstaller), running in the
+// user's data folder (%APPDATA%\TrueDiv): the database, logs, and cache never go in the program folder.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -8,19 +8,19 @@ const DATA_FOLDER = 'TrueDiv';
 const LOG_MAX_BYTES = 2 * 1024 * 1024;
 const LOG_LINE_MAX = 16 * 1024;
 
-// Chamar antes de qualquer uso do userData. Só no app empacotado: o desenvolvimento continua na pasta de
-// sempre, e um --user-data-dir explícito (teste, demo) continua valendo.
+// Call before any use of userData. Only in the packaged app: development stays in its usual folder, and an explicit
+// --user-data-dir (test, demo) still takes precedence.
 function useDataFolder(app) {
   if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
     app.setPath('userData', path.join(app.getPath('appData'), DATA_FOLDER));
   }
 }
 
-// Identidade da pasta no disco, escrita de qualquer jeito (curta, junção, rede, ponto no fim). A que ainda não existe leva a da pasta
-// de cima mais próxima que existe, e o resto do caminho.
+// Identity of the folder on disk regardless of how it is written (short name, junction, network path, trailing dot). A folder that does
+// not yet exist uses the nearest existing ancestor's identity plus the remainder of the path.
 function placeKey(folder) {
   let at = path.resolve(folder);
-  // O Windows ignora o ponto e o espaço no fim de cada nome; o `stat` do Node, não.
+  // Windows ignores trailing dots and spaces in each name, but Node's `stat` does not.
   const { root } = path.parse(at);
   if (process.platform === 'win32') at = root + at.slice(root.length).replace(/[. ]+(?=\\|$)/g, '');
   for (let rest = ''; ; rest = path.sep + path.basename(at) + rest, at = path.dirname(at)) {
@@ -30,7 +30,7 @@ function placeKey(folder) {
   }
 }
 
-// Sem poder conferir (pasta negada, rede fora), conta como a mesma: o depurador fica fechado.
+// If the path cannot be checked (folder denied, network unavailable), treat it as the same folder and leave debugging disabled.
 function samePlace(a, b) {
   try {
     return placeKey(a) === placeKey(b);
@@ -39,9 +39,9 @@ function samePlace(a, b) {
   }
 }
 
-// O depurador do Chromium daria a outro programa local o controle das páginas, com os dados do jogador. No app instalado
-// ele só vale com outra pasta de dados (a QA), como o Chrome faz desde a versão 136: um --user-data-dir que aponta para a
-// pasta do jogador não conta. Os do Node são fuses.
+// The Chromium debugger would let another local program control the pages and access the player's data. In the installed app it only
+// works with a separate data folder (the QA one), as Chrome has done since version 136: a --user-data-dir pointing to the player's
+// folder does not count. The Node debuggers are controlled by fuses.
 function ignoreRemoteDebugging(app) {
   if (!app.isPackaged) return;
   const given = app.commandLine.hasSwitch('user-data-dir') && app.commandLine.getSwitchValue('user-data-dir');
@@ -49,7 +49,7 @@ function ignoreRemoteDebugging(app) {
   for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name);
 }
 
-// Junção ou nome curto não escondem que é a mesma pasta; a que ainda não existe fica como veio.
+// A junction or short name does not hide that it is the same folder; a folder that does not exist yet is kept as supplied.
 function realPath(folder) {
   try {
     return fs.realpathSync.native(folder);
@@ -58,14 +58,14 @@ function realPath(folder) {
   }
 }
 
-// Pasta onde o motor roda e grava (`data`, com os ícones): no desenvolvimento, a raiz do repositório. Também na forma real:
-// o Python resolve a unidade mapeada (Z:) para o compartilhamento, e o ícone chega com esse caminho.
+// Folder where the engine runs and writes (`data`, including icons): in development, the repository root. Also in its resolved form:
+// Python resolves the mapped drive (Z:) to the network share, and the icon comes with that path.
 function dataFolders(app, root) {
   const folder = app.isPackaged ? app.getPath('userData') : root;
   return [...new Set([folder, realPath(folder)])].map((base) => path.join(base, 'data'));
 }
 
-// Mesmo protocolo nos dois casos (JSON por linha no stdin/stdout); só muda o executável e a pasta.
+// The protocol is the same in both cases (one JSON object per line on stdin/stdout); only the executable and folder differ.
 function engineLaunch(app, { root, demo, clientLog }) {
   if (!app.isPackaged) {
     const args = demo ? ['-u', '-m', 'truediv.demo'] : ['-u', '-m', 'truediv.engine', clientLog, '--json'];
@@ -77,13 +77,13 @@ function engineLaunch(app, { root, demo, clientLog }) {
   return { command: path.join(process.resourcesPath, 'engine', 'truediv-engine.exe'), args, cwd };
 }
 
-// O app empacotado não tem console: o stderr do motor vai para logs\engine.log na pasta de dados
-// (rotação em .1 a cada escrita que passaria de 2 MB, F13). No desenvolvimento, continua no console.
+// The packaged app has no console: engine stderr goes to logs\engine.log in the data folder
+// (rotate to .1 before each write that would exceed 2 MB, F13). In development, it still goes to the console.
 function engineLogger(app) {
   if (!app.isPackaged) return (line) => console.error('[engine]', line);
   const file = path.join(app.getPath('userData'), 'logs', 'engine.log');
-  let size = null; // null: ainda não se sabe
-  // Escrita síncrona: as linhas ficam na ordem em que aconteceram (são poucas: stderr e saídas do motor).
+  let size = null; // null: still unknown
+  // Synchronous writes keep lines in the order they occurred (there are few: stderr and engine exits).
   return (line) => {
     const entry = `${new Date().toISOString()} ${clip(String(line))}\n`;
     const bytes = Buffer.byteLength(entry);
@@ -96,17 +96,17 @@ function engineLogger(app) {
       fs.appendFileSync(file, entry);
       size += bytes;
     } catch {
-      size = null; // disco cheio ou pasta bloqueada: segue sem o log e confere o tamanho de novo na próxima
+      size = null; // full disk or blocked folder: proceed without logging and recheck the size next time
     }
   };
 }
 
-// Uma linha sozinha (pilha enorme, binário no stderr) não enche o arquivo.
+// A single line (huge stack trace or binary data on stderr) cannot fill the file.
 function clip(line) {
   return line.length <= LOG_LINE_MAX ? line : `${line.slice(0, LOG_LINE_MAX)}… (cortada: ${line.length} caracteres)`;
 }
 
-// O `.1` em uso por outro programa não pode deixar o log crescer sem fim: aí o atual recomeça vazio.
+// If another program has `.1` open, the log must still be bounded: start the current log again from empty.
 function rotate(file) {
   try {
     fs.renameSync(file, `${file}.1`);
@@ -116,8 +116,8 @@ function rotate(file) {
   return 0;
 }
 
-// Linha do stdout do motor -> mensagem do protocolo, ou null. Linha que não faz parse vai para o log sem o conteúdo
-// (só o tamanho e se tinha Infinity/NaN), no máximo uma vez por minuto e com a contagem: nunca some calada (C2 do QA).
+// Engine stdout line -> protocol message, or null. Log a line that fails to parse without its contents
+// (just its size and whether it contained Infinity/NaN), at most once per minute and with a count: never drop it silently (QA C2).
 function createLineParser(log, now = Date.now) {
   let refused = 0;
   let loggedAt = -Infinity;

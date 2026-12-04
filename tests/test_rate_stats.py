@@ -1,5 +1,5 @@
-"""G2 e G3 nas estatísticas (por mapa, estratégia, nível e liga), na mediana da revelação e no CSV, e o teste diferencial:
-mundos aleatórios de semente fixa contra a régua independente de rate_oracle.py."""
+"""G2 and G3 in stats (by map, strategy, level, and league), reveal median, and CSV, plus differential testing:
+fixed-seed random worlds against the independent rate_oracle.py."""
 
 from datetime import timedelta
 from fractions import Fraction
@@ -31,22 +31,22 @@ def world(tmp_path, monkeypatch):
     built.engine.store.close()
 
 
-# Estatísticas, por liga, e a mediana da revelação
+# Stats, by league, and reveal median
 def test_each_league_has_its_own_count(world):
     session = world.session("A")
     add(world, session, {"a": priced()})
     add(world, session, {"a": free()})
     add(world, session, {"a": free()}, league="Forbidden Rites")
-    damaged = add(world, session, {"a": priced()}, league="Estragada")  # ilegível: fora das listas, como em todas as somas
+    damaged = add(world, session, {"a": priced()}, league="Estragada")  # unreadable: excluded from lists, as in all sums
     world.engine.store.db.execute("UPDATE runs SET map_seconds = 9e999 WHERE seed = ?", (damaged.seed,))
     world.engine.store.db.commit()
     world.activate(session)
-    add(world, session, {"a": priced()}, league="Aberta").ended_at = None  # não fechou: ainda não é mapa da liga
+    add(world, session, {"a": priced()}, league="Aberta").ended_at = None  # still open: it is not a league map yet
     world.engine.store.save(world.maps[-1][1], session)
     desk, tracker = world.engine.stats, world.engine.tracker
     found = {league: desk.periods(session, tracker, NOW, True, False, league)["all"]["overall"] for league in (LEAGUE, "Forbidden Rites")}
     assert [(row["runs"], row["left_out"]) for row in found.values()] == [(1, 1), (0, 1)]
-    # a liga que só tem mapa "?" continua na lista (a mais recente primeiro), com a contagem de fora
+    # a league with only "?" maps stays in the list (newest first), with its excluded count
     assert desk.leagues(session, tracker) == [{"league": "Forbidden Rites", "runs": 0, "left_out": 1},
                                               {"league": LEAGUE, "runs": 1, "left_out": 1}]
 
@@ -55,9 +55,9 @@ def test_percentiles_and_jackpots_ignore_the_unknown_maps(world):
     session = world.session("A")
     for value in (1.0, 1.2, 0.8, 1.1, 0.9, 1.0):
         add(world, session, {"a": priced(1, value)})
-    for _ in range(6):  # fora de tudo: antes cada um era um "lucro 0" na mediana
+    for _ in range(6):  # excluded from everything: each used to be "0 profit" in the median
         add(world, session, {"a": free()})
-    add(world, session, {"a": free(), "b": free(), "c": priced(1, 500.0)})  # nem vira jackpot
+    add(world, session, {"a": free(), "b": free(), "c": priced(1, 500.0)})  # it does not become a jackpot either
     stats = world.engine.stats.periods(session, world.engine.tracker, NOW, False, False, ANY_LEAGUE)["all"]
     row, = stats["by_map"]
     assert (row["runs"], row["left_out"], row["jackpots"]) == (6, 7, 0)
@@ -110,12 +110,12 @@ def test_maps_of_a_level_are_the_ones_that_count(world):
 
 @pytest.mark.parametrize("pause", [False, True])
 def test_time_split_of_the_maps_that_count_with_its_mark_and_the_gain_of_the_same_base(world, pause):
-    """O ganho sai da mesma base da taxa: com a pausa, o Hideout não está nela."""
+    """Gain uses the same basis as the rate. With the pause, Hideout time is excluded."""
     session = world.session("A")
-    for league_confirmed in (True, False):  # um firme e um "~": a taxa e os ganhos saem marcados
+    for league_confirmed in (True, False):  # one firm and one "~": rate and gains get a badge
         add(world, session, {"a": priced(3)}, hideout_seconds=60.0, loading_seconds=30.0, league_confirmed=league_confirmed)
-    add(world, session, {"a": free()}, hideout_seconds=60.0, loading_seconds=300.0)  # "?": fora de tudo
-    add(world, session, {"a": priced(9)}, loading_seconds=None)  # de antes da medida: fora da divisão, mas não é "?"
+    add(world, session, {"a": free()}, hideout_seconds=60.0, loading_seconds=300.0)  # "?": excluded from everything
+    add(world, session, {"a": priced(9)}, loading_seconds=None)  # predates measurement: excluded from the division, but not "?"
     add(world, session, {"a": priced(9)}, missing_segments=1)
     time = world.engine.stats.periods(session, world.engine.tracker, NOW, False, pause, ANY_LEAGUE)["all"]["time"]
     assert (time["runs"], time["runs_measured"], time["left_out"], time["closed"]) == (3, 2, 2, 5)
@@ -131,7 +131,7 @@ def test_time_split_without_any_map_is_not_the_same_as_only_unknown_ones(world):
     empty = desk.periods(session, tracker, NOW, False, False, ANY_LEAGUE)["all"]["time"]
     assert (empty["runs"], empty["closed"], empty["left_out"], empty["rate_level"]) == (0, 0, 0, None)
     add(world, session, {"a": free()})
-    add(world, session, {"a": priced()}).ended_at = None  # sem fim: é "?", e não é um mapa fechado
+    add(world, session, {"a": priced()}).ended_at = None  # no end: "?" and not a closed map
     world.engine.store.save(world.maps[-1][1], session)
     desk.invalidate()
     found = desk.periods(session, tracker, NOW, False, False, ANY_LEAGUE)["all"]["time"]
@@ -141,12 +141,12 @@ def test_time_split_without_any_map_is_not_the_same_as_only_unknown_ones(world):
 def test_time_split_mark_is_of_the_measured_maps(world):
     session = world.session("A")
     add(world, session, {"a": priced(3)}, loading_seconds=30.0)
-    add(world, session, {"a": priced(3)}, loading_seconds=None, league_confirmed=False)  # "~", mas fora da divisão
+    add(world, session, {"a": priced(3)}, loading_seconds=None, league_confirmed=False)  # "~", but excluded from the division
     time = world.engine.stats.periods(session, world.engine.tracker, NOW, False, False, ANY_LEAGUE)["all"]["time"]
     assert (time["runs"], time["runs_measured"], time["rate_level"]) == (2, 1, "firm")
 
 
-# A célula que não se lê vale nas taxas o mesmo que no selo da lista
+# the unreadable cell counts in rates as it does for the list badge
 @pytest.mark.parametrize("column,how", [
     ("status", END), ("status", "'xyz'"), ("status", "CAST('labeled' AS BLOB)"), ("run_started_at", END), ("run_seed", "'x'")])
 @pytest.mark.parametrize("active", [True, False])
@@ -179,7 +179,7 @@ def test_cell_that_does_not_read_takes_the_map_out_of_the_rates(world, column, h
 
 
 def test_stored_level_is_redone_when_a_column_changes_to_a_value_of_the_same_hash(world):
-    """hash(0) == hash(b""): as entradas sem leitura que não se leem deixam o mapa "?", e ele sai das taxas."""
+    """hash(0) == hash(b""): unreadable missed entries leave the map at "?" and exclude it from rates."""
     session = world.session("A")
     add(world, session, {"a": priced()})
     run = add(world, session, {"a": priced()})
@@ -194,7 +194,7 @@ def test_stored_level_is_redone_when_a_column_changes_to_a_value_of_the_same_has
     assert counted() == (1, 1)
 
 
-# O demo usa a mesma regra
+# The demo uses the same rule
 def test_demo_session_rate_and_level_follow_the_same_rule(tmp_path):
     from truediv.demo_quality import DemoQuality
     from truediv.demo_sessions import EMPTY_PERIOD
@@ -210,7 +210,7 @@ def test_demo_session_rate_and_level_follow_the_same_rule(tmp_path):
     quality.quality.add_unknowns(1, (tracker.runs[2].started_at.isoformat(), tracker.runs[2].seed), 1, [(0, 0, 1, "x.png")])
     session = tracker.session_stats(NOW)
     assert (session["coverage"]["counted"], session["coverage"]["left_out"]) == (1, 2), "as células a conferir estão ligadas"
-    for pause, real in ((False, 10.0), (True, 2 * 3600 / 660)):  # 2 div em 12 min de janela, ou em 10 min × 1,1 com a pausa
+    for pause, real in ((False, 10.0), (True, 2 * 3600 / 660)):  # 2 div in a 12 min window, or in 10 min × 1.1 with the pause
         shown = demo_stats(NOW, session, pause)["session"]
         assert shown["div_per_hour_real"] == pytest.approx(real) and shown["div_per_hour_map"] == pytest.approx(12.0)
         assert shown["div_per_hour_real"] * shown["rate_real_seconds"] / 3600 == pytest.approx(session["rate_divine"])
@@ -242,8 +242,8 @@ def test_median_of_the_revelation_uses_only_the_maps_that_count(world):
         add(world, session, {"a": free()})
     found = median_comparison(store, _current(world, session, {"a": priced(1, 8.0)}))
     assert (found["median"], found["runs"], found["confidence"], found["median_confidence"]) == (4.0, 5, "firm", "firm")
-    assert store.loot_revelation_reference(_current(world, session, {"a": priced()})) == 1.0  # sem estratégia
-    add(world, session, {"a": priced(1, 4.0)}, league_confirmed=False)  # "~": entra e marca
+    assert store.loot_revelation_reference(_current(world, session, {"a": priced()})) == 1.0  # no strategy
+    add(world, session, {"a": priced(1, 4.0)}, league_confirmed=False)  # "~": include it and flag it
     found = median_comparison(store, _current(world, session, {"a": priced(1, 8.0), "b": free()}))
     assert (found["median"], found["runs"], found["confidence"], found["median_confidence"]) == (4.0, 6, "approx", "approx")
 
@@ -252,7 +252,7 @@ def test_median_mark_is_of_the_maps_of_the_level_that_was_compared(world):
     session, store = world.session("A"), world.engine.store
     for value in (2.0, 3.0, 4.0, 5.0, 6.0):
         add(world, session, {"a": priced(1, value)}, area_level=79)
-    add(world, session, {"a": priced(1, 4.0)}, area_level=80, league_confirmed=False)  # "~", mas de outro nível
+    add(world, session, {"a": priced(1, 4.0)}, area_level=80, league_confirmed=False)  # "~", but at another level
     found = median_comparison(store, _current(world, session, {"a": priced(1, 8.0)}, area_level=79))
     assert (found["level"], found["runs"], found["median_confidence"]) == (79, 5, "firm")
     found = median_comparison(store, _current(world, session, {"a": priced(1, 8.0)}, area_level=80))
@@ -281,7 +281,7 @@ def test_revelation_reference_ignores_the_unknown_maps(world):
     assert store.loot_revelation_reference(_current(world, session, {}, cost=cost)) == 4.0
 
 
-# Teste diferencial: mundos aleatórios de semente fixa contra a régua independente
+# Differential test: fixed-seed random worlds against the independent criteria
 def _groups(runs, key):
     found: dict = {}
     for run in runs:
@@ -290,7 +290,7 @@ def _groups(runs, key):
 
 
 def assert_same_stats(world: World, session, pause: bool) -> None:
-    """Por mapa, por estratégia, por nível e no geral: quantos, quantos de fora, taxas, percentis e custo médio."""
+    """Per map, strategy, level, and overall: count, excluded count, rates, percentiles, and average cost."""
     engine, current = world.engine, world.engine.tracker.current
     stats = engine.stats.periods(session, engine.tracker, NOW, session == engine.session_id, pause, ANY_LEAGUE)["all"]
     runs = [run for run in world.chosen(session) if run is not current]
@@ -309,7 +309,7 @@ def assert_same_stats(world: World, session, pause: bool) -> None:
             counted = [run for run in group if level(world, run) != "unknown"]
             profits = [float(naive(run)["profit"]) for run in counted]
             assert (row["runs"], row["left_out"], row["rate_level"]) == (expected["counted"], expected["left_out"], expected["level"])
-            # o tempo de cada linha é o que divide a taxa dela, e sai mesmo quando a taxa ainda não existe
+            # each row's time divides its rate, and is emitted even when the rate does not exist yet
             assert row["map_seconds"] == pytest.approx(expected["seconds"]), rows
             assert row["real_seconds"] == pytest.approx(expected["real_seconds"]), rows
             for rate_field, seconds_field in (("div_per_hour_map", "map_seconds"), ("div_per_hour_real", "real_seconds")):
@@ -334,7 +334,7 @@ def assert_same_stats(world: World, session, pause: bool) -> None:
 
 
 def assert_same_csv(world: World, session) -> None:
-    """As colunas do CSV dão o Div/h da tela: a soma do lucro e dos minutos das linhas que contam."""
+    """CSV columns give the UI's Div/h: sum the profit and minutes of eligible rows."""
     rows = [row for row in csv_rows(world.send(cmd="session_csv", session=session)) if row["Conta no Div/h"] == "sim"]
     expected = rate(world, world.chosen(session))
     profit = sum(float(row["Lucro (div)"].replace(",", ".")) for row in rows)
@@ -350,7 +350,7 @@ def assert_same_csv(world: World, session) -> None:
 def test_random_worlds_match_the_oracle_everywhere(world, seed):
     rng = random.Random(seed)
     sessions = _random_world(world, rng)
-    if seed % 2:  # em metade dos mundos, parte dos mapas sem liga é de quando já se jogava sem escolher uma
+    if seed % 2:  # in half the worlds, some league-less maps are from when the player already played without choosing one
         world.without_league_since(rng.choice(world.maps)[1].started_at)
     for step in range(3):
         for session in sessions:
@@ -379,6 +379,6 @@ def test_random_worlds_match_the_oracle_everywhere(world, seed):
 
 
 def test_random_costs_are_the_ones_of_the_shared_world():
-    """O mundo aleatório tem custo com linha sem cotação e mapa sem custo: senão a régua não provaria o "~" do custo."""
+    """The random world has a cost with an unpriced line and a map without cost, so the oracle verifies "~" for cost."""
     costs = [random_cost(random.Random(seed)) for seed in range(40)]
     assert any(cost is None for cost in costs) and any(cost and cost.unpriced for cost in costs)

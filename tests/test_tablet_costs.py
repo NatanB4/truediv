@@ -55,7 +55,7 @@ def test_cache_quote_replaces_the_typed_price_and_shows_its_source():
     lines = {line.label: line for line in price_profile(profile, Catalog(), QUOTES.get).lines}
     assert lines["Exalted Orb"].source == "catalog"
     assert lines["Breach Tablet"].source == "cache" and lines["Breach Tablet"].unit_divine == pytest.approx(0.5 / 3)
-    # Waystone sem cotação no cache (0): vale o preço informado, e a linha diz isso.
+    # Waystone without a cached quote (0): the entered price applies, and the line says so.
     assert lines["Waystone T15"].source == "manual" and lines["Waystone T15"].unit_divine == pytest.approx(100 / 500)
     without = {line.label: line for line in price_profile(profile, Catalog()).lines}
     assert without["Breach Tablet"].source == "manual" and without["Breach Tablet"].unit_divine == pytest.approx(2 / 3)
@@ -74,7 +74,7 @@ def test_each_new_map_spends_one_use_and_the_fourth_starts_a_new_tablet(tmp_path
     assert uses == [1, 2, 3, 1]
     tablet = next(c for c in desk.profiles()[0]["components"] if c["kind"] == "tablet")
     assert tablet["uses_spent"] == 1
-    assert desk.active_cost().lines[1].use is None  # só a entrada gasta uso
+    assert desk.active_cost().lines[1].use is None  # only entry uses a charge
 
 
 def test_new_tablet_restarts_the_count(tmp_path):
@@ -100,7 +100,7 @@ def test_reentering_the_same_map_does_not_spend_another_use(tmp_path):
 
 def test_seal_ignores_tablets_that_do_not_vanish_each_map():
     cost = price_profile(validate_profile(PROFILE, Catalog()), Catalog(), QUOTES.get)
-    assert check_cost(cost, {"exalted": 4}) is CostCheck.CONFIRMED  # o tablet com usos não precisa sumir
+    assert check_cost(cost, {"exalted": 4}) is CostCheck.CONFIRMED  # the tablet with uses remaining does not have to disappear
 
 
 def test_old_cost_lines_without_source_still_load():
@@ -119,13 +119,13 @@ def test_new_tablet_can_be_undone(tmp_path):
     assert desk.undo == {"cmd": "tablet_restore", "id": profile_id, "key": key, "spent": 2}
     undo = dict(desk.undo)
     desk.handle(undo.pop("cmd"), undo, RunTracker())
-    assert next(line.use for line in desk.entry_cost().lines if line.label == "Breach Tablet") == 3  # voltou ao 2
+    assert next(line.use for line in desk.entry_cost().lines if line.label == "Breach Tablet") == 3  # back to 2
     with pytest.raises(InvalidProfile):
         desk.handle("tablet_restore", {"id": profile_id, "key": key, "spent": 99}, RunTracker())
 
 
-# F16: usos são inteiros. O contador já contava em ciclos inteiros; o preço dividia pelo valor decimal (10 div
-# e 2,5 usos cobravam 4,0 por mapa em ciclos de 2: 8 de 10).
+# F16: uses are integers. The counter already used integer cycles, but pricing divided by the decimal value
+# (10 div and 2.5 uses charged 4.0 per map in cycles of 2: 8 out of 10).
 def _tablet(uses, **extra):
     return {"kind": "tablet", "label": "Breach Tablet", "price": 10, "unit": "div", "quantity": 1, "uses": uses, **extra}
 
@@ -163,7 +163,7 @@ def test_refused_uses_leave_the_saved_strategy_as_it_was(tmp_path):
 
 
 def _stored_desk(tmp_path, uses, **extra):
-    """Estratégia gravada antes da correção: o valor entra direto no banco, sem passar pela validação."""
+    """Strategy saved before the fix: the value goes directly into the database without validation."""
     desk = CostDesk(RunStore(tmp_path / "runs.db"), Catalog())
     desk.store.db.execute("INSERT INTO cost_profiles (name, profile_json) VALUES (?, ?)",
                           ("antiga", json.dumps({"name": "antiga", "components": [_tablet(uses, **extra)]})))
@@ -178,7 +178,7 @@ def test_a_whole_cycle_of_maps_costs_exactly_one_tablet(tmp_path, uses, cycle):
     lines = [desk.entry_cost().lines[0] for _ in range(2 * cycle)]
     assert [line.use for line in lines] == 2 * list(range(1, cycle + 1)), "o ciclo do contador não mudou"
     assert {line.uses for line in lines} == {cycle}
-    for turn in (lines[:cycle], lines[cycle:]):  # a soma dos mapas de um tablet é o preço dele
+    for turn in (lines[:cycle], lines[cycle:]):  # the sum of the tablet's maps is its price
         assert sum(line.total for line in turn) == pytest.approx(10.0, abs=1e-12)
     assert desk.profiles()[0]["cost"] == pytest.approx(10.0 / cycle) == desk.active_cost().total
 
@@ -209,7 +209,7 @@ def test_whole_uses_are_not_warned_about(tmp_path, monkeypatch, caplog, uses):
 def test_decimal_uses_stay_until_the_player_fixes_them(tmp_path):
     desk, profile_id = _stored_desk(tmp_path, 2.5)
     broken = desk.store.profiles()[0]
-    with pytest.raises(InvalidProfile, match="só número inteiro"):  # salvar sem corrigir: o editor diz o que falta
+    with pytest.raises(InvalidProfile, match="só número inteiro"):  # save without correcting: the editor reports what is missing
         desk.handle("profile_save", {"id": profile_id, "profile": broken}, RunTracker())
     assert desk.profiles()[0]["components"][0]["uses"] == 2.5
     fixed = {**broken, "components": [{**broken["components"][0], "uses": 3}]}

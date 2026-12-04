@@ -1,21 +1,21 @@
-"""O que cada mapa dá (F6): tabela pessoal de drops por mapa e por item.
+"""What each map drops (F6): personal drop table by map and item.
 
-Base: runs fechadas e completas (sem `missing_segments`), com o "não foi drop"
-respeitado, filtradas no banco pela sessão e pelo início do período. Por mapa:
+Basis: closed, complete runs (no `missing_segments`), honoring "not a drop"
+flags, filtered in the database by session and period start. Per map:
 
-- `frequency`: em quantos mapas o item apareceu ÷ mapas;
-- `avg_quantity`: quantidade média quando aparece;
-- `value_per_map`: valor total do item ÷ mapas (valor congelado na leitura);
-- `share`: valor cotado do item ÷ valor cotado de todo o loot do mapa.
+- `frequency`: maps where the item appeared ÷ maps.
+- `avg_quantity`: average quantity when it appears.
+- `value_per_map`: total item value ÷ maps (value frozen when read).
+- `share`: quoted item value ÷ quoted value of all loot for the map.
 
-Só itens com pelo menos `MIN_APPEARANCES` aparições entram na lista: um item
-mal lido uma vez não vira "drop do mapa". O resto vai somado em `others`, para
-as fatias fecharem 100% do valor cotado.
+Only items with at least `MIN_APPEARANCES` appearances enter the list, so one
+misread item does not become a "map drop". Sum the rest under `others` so
+the shares add to 100% of the quoted value.
 
-Os mapas que ficam de fora da tabela são contados por motivo (`left_out`): sem isso,
-uma sessão só de mapas parciais parecia não ter mapa fechado nenhum. Item sem cotação
-fica fora dos valores. `quantity` e `unpriced` contam as unidades totais e as sem cotação,
-inclusive em `others`.
+Count excluded maps by reason (`left_out`). Without this, a session of only partial
+maps looked like it had no closed maps. Unquoted items are excluded from values.
+`quantity` and `unpriced` count total units and unquoted units, including
+those under `others`.
 """
 
 import json
@@ -42,7 +42,7 @@ def _rows(store: RunStore, since: str | None, session_id: int | None, league: ob
 
 
 def aggregate(rows: list[tuple]) -> list[dict]:
-    """Por mapa: mapas, loot médio e os itens (sem nome nem ícone; o `Payloads` completa)."""
+    """Per map: maps, average loot, and items (without names or icons, which `Payloads` fills in)."""
     maps: dict[str, dict] = {}
     for area, loot_json, excluded_json, *rest in rows:
         entry = maps.setdefault(area, {"runs": 0, "loot": 0.0, "items": {}, "levels": set(), "unpriced_runs": 0})
@@ -99,8 +99,8 @@ def aggregate(rows: list[tuple]) -> list[dict]:
 
 def map_drops(store: RunStore, describe, since: str | None, session_id: int | None,
               league: object = ANY_LEAGUE) -> list[dict]:
-    """`describe(inventory)` = `Payloads.items`: nome, ícone e categoria de cada item.
-    `league`: só os mapas daquela liga (valores de ligas diferentes não se somam)."""
+    """`describe(inventory)` = `Payloads.items`: name, icon, and category for each item.
+    `league`: only maps from that league, since values from different leagues are not summed."""
     maps = aggregate([drop_row(*row) for row in _rows(store, since, session_id, league)])
     for entry in maps:
         named = {row["id"]: row for row in describe({item["id"]: Stack(1, item["unit"]) for item in entry["items"]})}
@@ -112,15 +112,15 @@ def map_drops(store: RunStore, describe, since: str | None, session_id: int | No
 
 def left_out(store: RunStore, since: str | None, session_id: int | None, league: object = ANY_LEAGUE,
              current: tuple[str, int] | None = None) -> dict:
-    """Quantos mapas da sessão e do período entram na tabela (`counted`) e quantos ficam de fora, por motivo:
+    """How many maps from the session and period enter the table (`counted`) and how many are excluded, by reason:
 
-    - `partial`: fechados com alguma entrada sem leitura (o loot é um piso);
-    - `open`: o mapa em andamento (`current`: início e seed), que entra quando fechar;
-    - `unfinished`: ficou aberto sem ser o mapa em andamento (o motor fechou sem encerrá-lo);
-    - `other_league`: de outra liga; `no_league`: sem liga registrada. Valem para qualquer estado do mapa;
-    - `unreadable`: registro fora das somas pela mesma regra da lista de mapas ilegíveis.
+    - `partial`: closed with an unread entry (loot is a lower bound).
+    - `open`: the current map (`current`: start and seed), included when it closes.
+    - `unfinished`: left open but no longer current (engine closed without ending it).
+    - `other_league`: another league. `no_league`: no league recorded. Both apply in any map state.
+    - `unreadable`: record excluded from sums by the same rule as the unreadable maps list.
 
-    `areas`: os parciais e inacabados por mapa, para dizer qual mapa tem dado que não entrou."""
+    `areas`: partial and unfinished runs per map, to show which maps have excluded data."""
     found = dict.fromkeys(("counted", "partial", "open", "unfinished", "unreadable", "other_league", "no_league"), 0)
     areas: dict[str, dict] = {}
     for area, started, seed, ended, complete, run_league, readable in store.db.execute(
@@ -136,7 +136,7 @@ def left_out(store: RunStore, since: str | None, session_id: int | None, league:
         else:
             reason = "open" if (started, seed) == current else "unfinished"
         found[reason] += 1
-        area = area if isinstance(area, str) else as_text(area)  # nome ilegível: o que dá para mostrar
+        area = area if isinstance(area, str) else as_text(area)  # Unreadable name. Use what can be displayed.
         if reason in ("partial", "unfinished"):
             entry = areas.setdefault(area, {"area": area, "area_name": display_area(area), "partial": 0, "unfinished": 0})
             entry[reason] += 1

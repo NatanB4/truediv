@@ -1,7 +1,7 @@
-"""A tela com o banco travado nunca mostra um mapa, um selo ou uma taxa mais firme que o banco quando ele libera.
+"""With a locked database, the UI never shows a firmer map, badge, or rate than the database after it unlocks.
 
-O oráculo é o que está no banco depois de soltar a trava: cada cena roda com a trava, guarda o estado que a memória
-mostra, solta, e compara com o estado que o banco dá. Comparam-se a lista, o selo, as taxas da sessão e as dos períodos.
+The oracle is what the database holds after unlocking. Run each scene with the lock, capture the state served
+from memory, unlock, and compare with the database state. Compare the list, badge, session rates, and period rates.
 """
 
 import copy
@@ -24,15 +24,15 @@ from truediv.runs import Run, Stack
 RANK = {"firm": 2, "approx": 1, "unknown": 0, None: 0}
 SPOTS = [(2, 3), (2, 5), (3, 7)]
 COMPLETE = Assessment(Quality.COMPLETE)
-# quando o banco trava; "saved": entre gravar a volta e calcular a revelação; "blink": trava e solta antes da volta,
-# e trava de novo na tela
+# when the database locks; "saved": between saving the return and calculating the reveal; "blink": lock and unlock
+# before the return, then lock again on the UI read
 WHEN = ["entry", "return", "saved", "screen", "blink"]
-KEPT = ["fresh", "old", "other", "absent"]  # o último estado completo que a tela tem
+KEPT = ["fresh", "old", "other", "absent"]  # the last full state available to the UI
 LABEL = ["none", "dismissed", "undone"]
 
 
 def seen_frame(cells):
-    """A grade da volta com `cells` células ocupadas que o leitor não reconhece."""
+    """Return grid with `cells` occupied cells the reader cannot recognize."""
     frame, items = np.full((GH, GW, 3), 20, np.uint8), []
     for row, col in SPOTS[:cells]:
         y, x = round(row * GH / 5), round(col * GW / 12)
@@ -48,14 +48,14 @@ def events(at):
 
 
 class Scene:
-    """O motor com a base lida, um mapa e a volta, e a trava que entra no momento pedido."""
+    """The engine with baseline read, one map and return, and the lock entering at the requested moment."""
 
     def __init__(self, folder, when, cells, kept, label="none"):
         self.folder, self.when, self.cells = folder, when, cells
         self.engine, self.lock = watched(open_engine(folder)), None
         self.engine.league.choice = Choice("Standard", BY_PLAYER)
         self.engine.publish(force=True)
-        self.kept, self.before = kept, self.engine._last_state  # o estado de antes do mapa
+        self.kept, self.before = kept, self.engine._last_state  # state from before the map
         at = T0 + timedelta(minutes=10)
         if when == "entry":
             self.hold()
@@ -89,11 +89,11 @@ class Scene:
             self.engine.now += 60
 
     def hold_at(self, name):
-        """O banco trava na primeira chamada de `name` (a volta já gravada)."""
+        """Database locks on the first `name` call (return already saved)."""
         real = getattr(self.engine, name)
 
         def held(*args, **kw):
-            delattr(self.engine, name)  # só a primeira
+            delattr(self.engine, name)  # only the first
             self.hold()
             return real(*args, **kw)
 
@@ -107,13 +107,13 @@ class Scene:
         self.engine._snapshot(result, source, {}, 1.0, frame, COMPLETE, inventory={"divine": Stack(count, 1.0)})
 
     def label(self, how):
-        """Depois de a volta gravar: o jogador descarta a célula (e, em "undone", desfaz) e o banco trava em seguida."""
+        """After the return is saved, the player discards the cell (and in "undone", undoes it), then the database locks."""
         store = self.engine.quality
         self.release()
         for cell in store.cells(self.key):
             store.dismiss_cell(cell["id"], T0)
             if how == "undone":
-                store.counts()  # a tela leu o descarte antes do desfazer
+                store.counts()  # the UI read the discard before undo
                 store.restore_cell(cell["id"], CellStatus.DISMISSED.value, T0)
         self.hold()
 
@@ -127,8 +127,8 @@ class Scene:
         return states(self.engine)[-1]
 
     def keep(self):
-        """O último estado completo que a tela tem quando o banco trava: o de agora, o de antes do mapa, o de outra
-        sessão ou nenhum (o banco nunca respondeu)."""
+        """Last full state available to the UI when the database locks: current, pre-map, from another session,
+        or none (the database never answered)."""
         firm = {**(self.before["confidence"] or {"reasons": [], "maps": {}}), "level": "firm"}
         stats = self.before["stats"]
         other = {**stats, "session": {**stats["session"], "rate_level": "firm",
@@ -140,7 +140,7 @@ class Scene:
         }[self.kept]
 
     def both(self):
-        """O que a memória mostra com a trava, e o que o banco dá depois dela."""
+        """What memory shows with the lock and what the database returns afterward."""
         self.hold()
         self.keep()
         self.engine._db_quiet_until = self.engine.now + 5
@@ -151,7 +151,7 @@ class Scene:
 
 
 def firmer(memory, free):
-    """O que a memória mostrou mais firme que o banco livre."""
+    """What memory showed as firmer than the unlocked database."""
     found = []
     banked = {(r["started_at"], r["seed"]): r for r in free["runs"]}
     for run in memory["runs"]:
@@ -184,14 +184,14 @@ def rates_firmer(name, ours, real):
 
 
 def firmest(node):
-    """O mesmo período com toda taxa como firme."""
+    """The same period with all rates marked firm."""
     if isinstance(node, dict):
         return {key: "firm" if key == "rate_level" and value is not None else firmest(value) for key, value in node.items()}
     return [firmest(value) for value in node] if isinstance(node, (list, tuple)) else node
 
 
 def levels_in(node):
-    """Toda marca de taxa dentro de um período, na ordem."""
+    """Every rate badge in a period, in order."""
     if isinstance(node, dict):
         for key, value in node.items():
             if key == "rate_level":
@@ -225,7 +225,7 @@ def test_memory_is_never_firmer_than_the_database(tmp_path, when, cells, kept, l
 @pytest.mark.parametrize("stage", ["base", "waiting", "read"])
 @pytest.mark.parametrize("cells", [0, 1, 3])
 def test_free_database_and_memory_show_the_same_levels(tmp_path, cells, stage):
-    """Com o banco livre e nada por ler, a memória (antes da captura da volta) mostra o mesmo que a tela do banco."""
+    """With the database unlocked and nothing to read, memory (before return capture) matches the database-backed UI."""
     engine = watched(open_engine(tmp_path))
     engine.league.choice = Choice("Standard", BY_PLAYER)
     at = T0 + timedelta(minutes=10)
@@ -261,7 +261,7 @@ def test_what_the_memory_knows_is_not_trusted_after_a_write_it_has_not_read(tmp_
     engine = watched(open_engine(tmp_path))
     engine.publish(force=True)
     assert engine._known()[2] is True
-    engine.quality._changed()  # alguma gravação mudou o banco e nada o releu
+    engine.quality._changed()  # a write changed the database and nothing reread it
     assert engine._known()[2] is False
     engine.quality.counts()
     engine.quality.manual_bases()
@@ -272,7 +272,7 @@ def test_what_the_memory_knows_is_not_trusted_after_a_write_it_has_not_read(tmp_
 
 
 class Watched(set):
-    """Conta as consultas e as cópias por operador: um conjunto posto no lugar dele deixa de ser consultado."""
+    """Count queries and copies per operator. A set used in its place receives no further queries."""
 
     asked = copied = 0
 
@@ -295,7 +295,7 @@ def many_maps(engine, count):
 @pytest.mark.parametrize("blind", [False, True])
 @pytest.mark.parametrize("count", [40, 160])
 def test_memory_totals_do_not_copy_the_firm_maps_for_each_map(tmp_path, count, blind):
-    """Antes de toda captura: um conjunto só, consultado uma vez por mapa, sem copiá-lo a cada um."""
+    """Before any capture: one set, queried once per map without copying it for each map."""
     engine = watched(open_engine(tmp_path))
     engine.league.choice = Choice("Standard", BY_PLAYER)
     many_maps(engine, count)
@@ -308,7 +308,7 @@ def test_memory_totals_do_not_copy_the_firm_maps_for_each_map(tmp_path, count, b
 
 @pytest.mark.parametrize("blind", [False, True])
 def test_memory_totals_keep_their_inputs_and_cache_only_trusted_marks(tmp_path, blind):
-    """A memória preserva os dados que recebeu e só guarda as marcas refeitas com contagens atuais."""
+    """Memory preserves data it received and stores only badges recomputed from current counts."""
     engine = watched(open_engine(tmp_path))
     engine.league.choice = Choice("Standard", BY_PLAYER)
     many_maps(engine, 40)

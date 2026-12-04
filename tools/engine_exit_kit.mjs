@@ -1,4 +1,4 @@
-// Motor, supervisor e tela de mentira dos testes engine_exit, engine_recovery, engine_order e engine_window.
+// Fake engine, supervisor, and UI for the engine_exit, engine_recovery, engine_order, and engine_window tests.
 import { createRequire } from 'node:module';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
@@ -6,7 +6,7 @@ import { ENGINE_UNKNOWN, engineMessageStep, engineProblem } from '../overlay/src
 import { problemText, sessionPromptView } from '../overlay/src/engineTexts.js';
 
 const overlay = createRequire(new URL('../overlay/package.json', import.meta.url));
-// O mesmo vue que os composables usam: o node_modules fica em overlay/.
+// The same Vue that the composables use: node_modules lives in overlay/.
 const { createRenderer, reactive, ref } = overlay('vue');
 const require = createRequire(import.meta.url);
 const { DB_BUSY_EXIT, DB_PROBLEM_EXIT, MAX_FAILURES, MESSAGES, createEngineSupervisor } = require('../overlay/electron/engine-supervisor.cjs');
@@ -15,7 +15,7 @@ const { createEngineRelay } = require('../overlay/electron/engine-relay.cjs');
 const DB_MESSAGE = 'O banco do TrueDiv está corrompido e não abre. Feche o TrueDiv e rode "truediv-engine.exe restore".';
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-// O que uma tela mostra depois de receber as mensagens, pelas mesmas funções do useEngineHealth e da Dashboard.
+// What a screen shows after receiving messages, using the same functions as useEngineHealth and Dashboard.
 function screen(messages, now = Date.now()) {
   let engine = ENGINE_UNKNOWN;
   let recovered = 0;
@@ -48,7 +48,7 @@ function fakeProcess() {
   return proc;
 }
 
-// Supervisor com relógio manual; `sent` é o que as janelas recebem (supervisor e linhas do motor).
+// Supervisor with a manual clock; `sent` is what the windows receive (supervisor messages and engine lines).
 function supervised({ launch = () => ({ command: 'motor', args: [], cwd: '.' }), spawn = null } = {}) {
   const clock = { now: 0, fn: null, delay: 0 };
   const sent = [];
@@ -87,7 +87,7 @@ const crashes = (proc) => {
   proc.die(1);
 };
 
-// Monta um componente sem tela, para o onMounted e o onBeforeUnmount valerem.
+// Mounts a component without a display so onMounted and onBeforeUnmount run.
 function mount(setup) {
   const node = () => ({});
   const nothing = () => {};

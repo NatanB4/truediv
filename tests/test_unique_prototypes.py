@@ -50,7 +50,7 @@ def test_pending_finds_new_arts_new_names_and_waits_for_missing_icons(tmp_path):
     arts, renamed = pending([_relative(catalog, old)], [["Old"]], catalog, tmp_path)
     assert renamed == {0: ["Alias"]}
     assert sorted((a.names, a.size) for a in arts) == [(["Thunderstep"], (2, 2)), (["Twin One", "Twin Two"], (1, 1))]
-    assert not any("Not Yet" in a.names for a in arts)  # sem ícone ainda: próxima rodada
+    assert not any("Not Yet" in a.names for a in arts)  # no icon yet: next round
     skip = {a.icon for a in arts}
     assert pending([_relative(catalog, old)], [["Old"]], catalog, tmp_path, skip)[0] == []
 
@@ -102,7 +102,7 @@ def test_ensemble_extend_maps_the_new_art_to_the_app_index(tmp_path):
     ensemble.trained = 1
     ensemble.extend([np.array([[0, 1, 0]], np.float32)] * 3, ["New"], np.array([[1, 1]]), [tmp_path], [5])
     sims = ensemble.similarities(np.array([[0.0, 1.0, 0.0]]))
-    # o protótipo (mais parecido) entra junto, sem tirar a arte do treino da lista
+    # the most similar prototype is added without removing trained artwork from the list
     assert sims.shape == (1, 2) and ensemble.recall_candidates(sims[0], (1, 1), top=1) == [0, 5]
 
 
@@ -112,11 +112,11 @@ def test_prototypes_only_add_to_the_shortlist_never_push_trained_arts_out():
     art = object.__new__(UniqueArt)
     art.trained = 5
     ok = np.ones(7, bool)
-    row = np.array([0.5, 0.4, 0.3, 0.2, 0.1, 0.9, 0.35])  # protótipos: 5 (1º no geral) e 6 (4º)
+    row = np.array([0.5, 0.4, 0.3, 0.2, 0.1, 0.9, 0.35])  # prototypes: 5 (first overall) and 6 (fourth)
     ranked, first = art._rank(row, ok)
-    assert ranked == [0, 1, 2, 5, 3, 4, 6] and first == TOP + 1  # 5 no 1º NCC; 6 só na cascata
+    assert ranked == [0, 1, 2, 5, 3, 4, 6] and first == TOP + 1  # 5 at first NCC; 6 only in the cascade
     ok[5:] = False
-    assert art._rank(row, ok) == ([0, 1, 2, 3, 4], TOP)  # sem protótipo do tamanho: igual a antes
+    assert art._rank(row, ok) == ([0, 1, 2, 3, 4], TOP)  # no prototype of that size: as before
 
 
 def test_reader_prepares_each_art_once_and_applies_between_captures(tmp_path):
@@ -130,16 +130,16 @@ def test_reader_prepares_each_art_once_and_applies_between_captures(tmp_path):
     reader.catalog, reader._cache, reader.embedder = catalog, tmp_path, _Embedder()
     reader._arts_lock, reader._prepare_lock, reader._queued = Lock(), Lock(), set()
     assert reader.prepare_new_arts() == 1
-    assert reader.prepare_new_arts() == 0  # lote anterior pendente
+    assert reader.prepare_new_arts() == 0  # previous batch pending
     reader._apply_new_arts()
     reader._apply_new_arts()
     assert len(applied) == 1 and applied[0].arts[0].names == ["Thunderstep"]
-    assert reader.prepare_new_arts() == 0  # já na fila: não entra de novo
+    assert reader.prepare_new_arts() == 0  # already queued: do not add again
 
 
 def test_icon_under_a_linked_cache_subfolder_still_counts_as_inside_the_cache(tmp_path):
-    """Worktree com `data/cache/.cache` ligada (junção) à pasta real: `resolve()` punha o ícone fora da pasta de
-    cache, nenhuma arte nova ganhava protótipo e os únicos novos sumiam sem aviso (nas amostras de medição, 2026-11-27)."""
+    """Worktree with `data/cache/.cache` linked (junction) to the real folder. `resolve()` put the icon outside the cache
+    folder, so no new artwork got a prototype and new uniques silently disappeared (measurement samples, 2026-11-27)."""
     import os
     import sys
 
@@ -164,12 +164,12 @@ def test_icon_under_a_linked_cache_subfolder_still_counts_as_inside_the_cache(tm
 
 
 def test_catalog_size_fix_adds_the_art_in_the_frame_the_game_draws(tmp_path, monkeypatch):
-    """Threaded Light (amostra de medição): o catálogo traz 2x2 e o jogo ocupa 2x3. A correção versionada
-    (unique_catalog_fixes.json) monta o quadro certo com o ícone na mesma escala e entra como arte nova."""
+    """Threaded Light (measurement sample): catalog says 2x2 and game occupies 2x3. The versioned correction
+    (unique_catalog_fixes.json) creates the right frame with the icon at the same scale and enters as new artwork."""
     from truediv import unique_catalog_fixes as fixes
     from truediv import unique_prototypes
 
-    assert all(fix.name and fix.size for fix in fixes.size_fixes())  # o arquivo versionado carrega e tem motivo
+    assert all(fix.name and fix.size for fix in fixes.size_fixes())  # the versioned file loads and includes a reason
     icons = tmp_path / "uniques" / "icons"
     icons.mkdir(parents=True)
     rgba = np.zeros((94, 94, 4), np.uint8)
@@ -183,5 +183,5 @@ def test_catalog_size_fix_adds_the_art_in_the_frame_the_game_draws(tmp_path, mon
     assert len(fixed) == 1 and fixed[0].names == ["Tall Focus"]
     out = cv2.imread(str(fixed[0].path), cv2.IMREAD_UNCHANGED)
     assert out.shape == (141, 94, 4) and (out[18:112] == rgba).all() and not out[:18].any() and not out[112:].any()
-    assert fixes.refit(np.zeros((150, 94, 4), np.uint8), (2, 3)) is None  # não cabe: a correção estaria errada
-    assert any(a.size == (2, 2) and a.names == ["Tall Focus"] for a in arts)  # a arte do catálogo continua
+    assert fixes.refit(np.zeros((150, 94, 4), np.uint8), (2, 3)) is None  # does not fit: the correction would be wrong
+    assert any(a.size == (2, 2) and a.names == ["Tall Focus"] for a in arts)  # the catalog artwork remains

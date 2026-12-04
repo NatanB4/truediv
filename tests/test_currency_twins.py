@@ -1,4 +1,4 @@
-"""Desempate entre ícones gêmeos do catálogo (truediv/currency_twins.py)."""
+"""Break ties between twin catalog icons (truediv/currency_twins.py)."""
 
 import cv2
 import numpy as np
@@ -10,7 +10,7 @@ BACKGROUND = np.array([29, 1, 1], np.float32)
 
 
 def _icon(detail: str | None = None, corner: bool = False) -> np.ndarray:
-    """Ícone RGBA 64x64: disco texturizado; `detail` acrescenta um glifo colorido no miolo."""
+    """64x64 RGBA icon: textured disk. `detail` adds a colored glyph in the center."""
     rng = np.random.default_rng(3)
     rgba = np.zeros((64, 64, 4), np.uint8)
     cv2.circle(rgba, (32, 34), 26, (120, 110, 100, 255), -1)
@@ -20,7 +20,7 @@ def _icon(detail: str | None = None, corner: bool = False) -> np.ndarray:
         cv2.line(rgba, (20, 30), (44, 46), (40, 120, 255, 255), 4)
     elif detail == "cross":
         cv2.line(rgba, (20, 46), (44, 30), (40, 120, 255, 255), 4)
-    if corner:  # só no canto da pilha (superior esquerdo)
+    if corner:  # only in the stack corner (top left)
         rgba[2:16, 2:24] = (255, 255, 255, 255)
     return rgba
 
@@ -40,7 +40,7 @@ def test_detail_picks_the_twin_that_matches_the_cell() -> None:
 
 
 def test_text_corners_are_ignored() -> None:
-    # Ícones que só diferem no canto da pilha são a mesma arte: o desempate não troca.
+    # Icons that differ only in the stack corner have the same artwork: the tie-break does not switch.
     twins = TwinResolver([_icon("bar"), _icon("bar", corner=True)], BACKGROUND)
     assert twins.resolve(_cell(_icon("bar", corner=True)), [0, 1]) == 0
     assert twins.resolve(_cell(_icon("bar")), [1, 0]) == 1
@@ -55,7 +55,7 @@ def test_twins_never_create_a_reading_in_a_rejected_cell() -> None:
     reader = InventoryReader(_EmptyCatalog())
 
     def rejected(cell, multicell):
-        return None, 0.5, 1, [0, 1]  # havia gêmeos perto, mas a célula não foi aceita
+        return None, 0.5, 1, [0, 1]  # there were close twins, but the cell was rejected
 
     def resolve(cell, ranked):
         raise AssertionError("o desempate não pode rodar numa célula rejeitada")
@@ -74,7 +74,7 @@ def _rune(name: str):
 
 
 def _reader_with(linear_pick: int, similarity: dict[tuple[int, int], float]) -> InventoryReader:
-    """Leitor com o casamento simulado: silhueta escolhe o 0 (0,86, sem pilha); o linear escolhe `linear_pick`."""
+    """Reader with mocked matching: silhouette selects 0 (0.86, no stack), and linear matching selects `linear_pick`."""
     reader = InventoryReader(_EmptyCatalog())
     reader._tmpl_items = [_rune("Body"), _rune("Mind"), _rune("Omen")]
 
@@ -97,27 +97,27 @@ def test_disagreeing_only_between_true_twins_still_accepts_the_cell() -> None:
 
 
 def test_disagreeing_with_a_merely_similar_icon_rejects_the_cell() -> None:
-    # Silhueta abaixo de 0,95 (essência × omen) não é gêmeo: a discordância continua rejeitando.
+    # Silhouette below 0.95 (essence × omen) is no twin: disagreement still causes rejection.
     cell = np.full((52, 52, 3), 200, np.uint8)
     reader = _reader_with(2, {(0, 1): 0.99, (0, 2): 0.80})
     assert reader._read_occupied_cell(cell, False)[0] is None
 
 
 def test_twin_ranking_belongs_to_the_cell_even_with_two_threads_reading_at_once() -> None:
-    """O leitor de moedas roda em duas threads (UniqueReader._read_coins_split). A lista de gêmeos de cada célula
-    não pode vir da outra: a barreira força as duas threads a casar antes de qualquer uma desempatar (a ordem que
-    trocava as listas quando elas ficavam guardadas no leitor)."""
+    """The currency reader runs on two threads (UniqueReader._read_coins_split). Each cell must use its own list
+    of twins. The barrier forces both threads to match before either breaks a tie (the order that swapped
+    the lists when they were stored on the reader)."""
     import threading
 
     reader = InventoryReader(_EmptyCatalog())
     reader._tmpl_items = [_rune("Body"), _rune("Mind"), _rune("Soul"), _rune("Omen")]
-    ranked_of = {10: [0, 1], 200: [2, 3]}  # célula escura (10): Body x Mind; clara (200): Soul x Omen
+    ranked_of = {10: [0, 1], 200: [2, 3]}  # dark cell (10): Body x Mind; bright (200): Soul x Omen
     barrier = threading.Barrier(2, timeout=5)
 
     def match(cell, linear=False, dimmed_tier=False):
         ranked = ranked_of[int(cell[0, 0, 0])]
-        reader._twin_ranked = ranked  # o que o leitor antigo guardava na instância
-        barrier.wait()  # as duas threads casam antes de qualquer uma desempatar
+        reader._twin_ranked = ranked  # what the old reader stored on the instance
+        barrier.wait()  # both threads match before either breaks a tie
         return reader._tmpl_items[ranked[0]], 0.97, ranked
 
     seen = {}
@@ -128,7 +128,7 @@ def test_twin_ranking_belongs_to_the_cell_even_with_two_threads_reading_at_once(
 
     reader._match_ranked = match
     reader._match_cell = lambda cell, linear=False, dimmed_tier=False: match(cell, linear, dimmed_tier)[:2]
-    reader._read_stack = lambda cell, **kw: (5, True, 0.9) if kw.get("scored") else (5, True)  # pilha lida: sem o 2º casamento (linear)
+    reader._read_stack = lambda cell, **kw: (5, True, 0.9) if kw.get("scored") else (5, True)  # stack read: no second match (linear)
     reader._twins.resolve = resolve
     cells = [np.full((52, 52, 3), v, np.uint8) for v in ranked_of]
     out = [None, None]
@@ -138,13 +138,13 @@ def test_twin_ranking_belongs_to_the_cell_even_with_two_threads_reading_at_once(
         t.start()
     for t in threads:
         t.join(10)
-    assert seen == ranked_of  # cada célula desempatou com os próprios gêmeos
+    assert seen == ranked_of  # each cell broke the tie with its own twins
     assert [o[0].name for o in out] == ["Body", "Soul"]
 
 
 def _reader_with_weak_one(weak: float, wide: bool, narrowed: float) -> tuple[InventoryReader, list]:
-    """Item reconhecido (0,97, sem depender da pilha); a leitura normal da pilha dá "1" com a nota `weak`; a
-    leitura da fonte larga daria 4 com a nota `narrowed`; `wide`: há glifo largo no canto?"""
+    """Item recognized (0.97, independently of the stack). The normal stack read gives "1" with score `weak`.
+    Reading the wide font would give 4 with score `narrowed`. `wide`: is there a wide glyph in the corner?"""
     reader = InventoryReader(_EmptyCatalog())
     reader._tmpl_items = [_rune("Body"), _rune("Mind")]
     reader._match_ranked = lambda cell, linear=False, dimmed_tier=False: (reader._tmpl_items[0], 0.97, [0, 1])
@@ -165,21 +165,21 @@ def _reader_with_weak_one(weak: float, wide: bool, narrowed: float) -> tuple[Inv
 
 
 def test_weak_one_on_a_recognised_item_becomes_the_wide_font_number() -> None:
-    """Fonte larga: o "4" da fonte larga saía 1 porque a haste era lida sozinha (0,586,
-    abaixo do piso do número fantasma). Com o item já decidido, o "1" fraco tenta a leitura da fonte larga."""
+    """Wide font: the wide-font "4" came out as 1 because the stem was read alone (0.586, below the phantom
+    digit floor). With the item already decided, a weak "1" triggers a wide-font read."""
     cell = np.full((52, 52, 3), 200, np.uint8)
     floor = InventoryReader(_EmptyCatalog()).config.quantity_min_score
     reader, calls = _reader_with_weak_one(floor - 0.01, wide=True, narrowed=0.82)
     item, _, quantity = reader._read_occupied_cell(cell, False)
     assert item.name == "Body" and quantity == 4
-    assert len(calls) == 1 and calls[0]["min_score"] == floor  # a leitura estreitada usa o mesmo piso
+    assert len(calls) == 1 and calls[0]["min_score"] == floor  # the narrowed read uses the same floor
 
 
 def test_weak_one_without_a_wide_glyph_stays_pending_without_retry() -> None:
     cell = np.full((52, 52, 3), 200, np.uint8)
     floor = InventoryReader(_EmptyCatalog()).config.quantity_min_score
     reader, calls = _reader_with_weak_one(floor - 0.01, wide=False, narrowed=0.82)
-    assert reader._read_occupied_cell(cell, False)[2] is None and calls == []  # o filtro barato nem deixa reler
+    assert reader._read_occupied_cell(cell, False)[2] is None and calls == []  # the cheap filter prevents the reread from even running
 
 
 def test_narrowed_reading_below_the_phantom_floor_stays_pending() -> None:
@@ -187,11 +187,11 @@ def test_narrowed_reading_below_the_phantom_floor_stays_pending() -> None:
     floor = InventoryReader(_EmptyCatalog()).config.quantity_min_score
     reader, calls = _reader_with_weak_one(floor - 0.01, wide=True, narrowed=floor - 0.01)
     item, _, quantity = reader._read_occupied_cell(cell, False)
-    assert item.name == "Body" and quantity is None and len(calls) == 1  # releu, mas a nota não passa do piso
+    assert item.name == "Body" and quantity is None and len(calls) == 1  # reread, but the score does not clear the floor
 
 
 def test_confident_one_never_tries_the_wide_font() -> None:
     cell = np.full((52, 52, 3), 200, np.uint8)
     floor = InventoryReader(_EmptyCatalog()).config.quantity_min_score
     reader, calls = _reader_with_weak_one(floor + 0.01, wide=True, narrowed=0.95)
-    assert reader._read_occupied_cell(cell, False)[2] == 1 and calls == []  # "1" de verdade: fica como está
+    assert reader._read_occupied_cell(cell, False)[2] == 1 and calls == []  # genuine "1": leave it as is

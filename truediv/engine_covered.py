@@ -1,5 +1,5 @@
-"""Parte do `Engine` para o mouse parado sobre um item: leitura com o tooltip por cima
-(truediv/covered_read.py) e a linha de espera no capture_log quando a base suja não é relida."""
+"""Part of `Engine` for when the mouse rests on an item: reading through a tooltip
+(truediv/covered_read.py), and the wait line in capture_log when the dirty baseline is not reread."""
 
 from datetime import datetime
 
@@ -18,14 +18,14 @@ def _now() -> datetime:
 
 
 class CoveredReadMixin:
-    """Usa `_passive`, `tracker`, `_read_grid`, `_assess`, `_snapshot`, `_set_capture` e `_log_attempt`."""
+    """Uses `_passive`, `tracker`, `_read_grid`, `_assess`, `_snapshot`, `_set_capture`, and `_log_attempt`."""
 
-    def _pieces(self, result: SnapshotResult | None) -> list:  # leitores falsos dos testes devolvem None
+    def _pieces(self, result: SnapshotResult | None) -> list:  # Fake readers in tests return None.
         result = result if result is not None else SnapshotResult()
         return return_view.pieces(result, getattr(self, "_last_value_items", ()), getattr(self, "_last_others", None))
 
     def _hidden_at_jump_start(self) -> frozenset:
-        """O quadro anterior também pode ter tooltip, mesmo sem ter ficado parado ou ilegível."""
+        """The previous frame can also contain a tooltip even if it never settled or became unreadable."""
         state = self._passive
         if state.unready is not None and not differs(state.previous, state.unready):
             return frozenset(state.unready_hidden)
@@ -34,7 +34,7 @@ class CoveredReadMixin:
 
     def _opening_changes(self, frame: np.ndarray, current: np.ndarray, changed: frozenset,
                          missing: tuple, art: dict) -> tuple[frozenset, frozenset]:
-        """Diferenças visíveis e evidências que invalidam a leitura já no primeiro quadro."""
+        """Visible differences and evidence that invalidate the reading as early as the first frame."""
         state = self._passive
         covered = covered_read.covered_cells(frame, state.read_busy, missing=missing, changed=changed)
         loading = changed.intersection(missing, state.read_busy, art)
@@ -50,15 +50,15 @@ class CoveredReadMixin:
         return (visible - hover) | confirmed, confirmed
 
     def _covered_read(self, frame: np.ndarray, current: np.ndarray, covered: frozenset, now: float) -> bool:
-        """Mouse sobre um item (truediv/covered_read.py): True se leu compondo ou se recusou (mexida
-        real sob o tooltip: anota o quadro e pede para tirar o mouse); False segue o caminho comum."""
+        """Mouse over an item (truediv/covered_read.py): True on a composite reading or rejection (actual
+        change under the tooltip, so record the frame and ask the player to move the mouse). False follows the normal path."""
         state, last = self._passive, self._passive.read_pieces
         if (last is None or state.read_signature is None or self.tracker.last_inventory is None
                 or (not last and self.tracker.last_inventory)):
-            return False  # sem as posições da última leitura não dá para reaproveitar as cobertas
+            return False  # Cannot reuse covered pieces without positions from the last reading.
         if self.tracker.pending:
-            return False  # a volta pendente não tem posições: nunca é resolvida por composição
-        if state.touched & covered:  # mexida real (inclusive no último salto) sob o tooltip
+            return False  # The pending return has no positions, so compositing never resolves it.
+        if state.touched & covered:  # Actual change under the tooltip, including in the last jump.
             state.last_frame, state.last_stable, state.last_sig = frame, False, current
             state.unready, state.unready_hidden, state.jump_from = current, tuple(sorted(covered)), None
             if (self.capture_status or {}).get("reason") != status.MOUSE_OVER_ITEMS:
@@ -71,7 +71,7 @@ class CoveredReadMixin:
             self._wait(now, "unreadable" if unreadable - covered else "piece_on_border", unreadable - covered)
             return False
         inventory = covered_read.inventory_of(pieces, merge(inventory_from(result), extras), self.tracker.last_inventory)
-        # Nas células ocultas, a referência visual é da mesma leitura que forneceu a peça.
+        # In hidden cells, the visual reference comes from the same reading as the piece.
         shape = (covered_read.ROWS, 4, covered_read.COLS, 4)
         before, composed = state.read_signature.reshape(shape), current.copy().reshape(shape)
         for row, col in covered:
@@ -89,8 +89,8 @@ class CoveredReadMixin:
         return True
 
     def _wait(self, now: float, reason: str, cells=()) -> None:
-        """Base suja e inventário aberto sem leitura: linha quando o motivo ou as células mudam (até
-        1 por segundo) e no máximo 1 a cada 10 s com o mesmo motivo (~360 por hora parado)."""
+        """Dirty baseline and open inventory without a reading. Write a line when the reason or cells change (up to
+        one per second), and at most once every 10 s for the same reason (~360 per hour while still)."""
         state = self._passive
         key = (reason, tuple(sorted(cells)))
         if self.tracker.last_inventory_fresh or now - state.last_wait < 10.0 and key == state.wait_reason:

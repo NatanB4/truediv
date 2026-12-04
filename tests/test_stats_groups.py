@@ -1,4 +1,4 @@
-"""F5, F6, F9, F10 e o agrupamento por nível (F4) nas estatísticas."""
+"""F5, F6, F9, F10, and grouping by level (F4) in stats."""
 
 from datetime import datetime, timedelta, timezone
 import random
@@ -33,25 +33,25 @@ def record(n, loot_value, *, area="MapPit", level=None, profile=None, total=600.
             "loading_seconds": loading, "death_seconds": death, "deaths": deaths}
 
 
-# F4: mapa × nível × estratégia e o painel por nível.
+# F4: map × level × strategy and the level panel.
 def test_groups_split_by_level_and_by_level_rows():
     records = [record(i, 1.0 + i, level=79) for i in range(5)] + [record(10 + i, 5.0, level=80) for i in range(5)]
-    records += [record(20, 9.0)]  # run antiga, sem nível
+    records += [record(20, 9.0)]  # old run, no level
     stats = group_stats(records, [], False)
     assert [(row["area_level"], row["runs"]) for row in stats["by_map"]] == [(None, 1), (79, 5), (80, 5)]
     levels = stats["by_level"]
     assert [row["level"] for row in levels] == [79, 80, None]
     assert levels[0]["p50"] == pytest.approx(3.0) and levels[1]["p50"] == pytest.approx(5.0)
-    assert levels[2]["p50"] is None  # 1 run: sem faixa
+    assert levels[2]["p50"] is None  # 1 run: no range
 
 
-# F5: comparação com a mediana na revelação.
+# F5: compare with the median in the reveal.
 def test_compare_kinds():
     assert compare(3.2, 1.6)["kind"] == "multiple" and compare(3.2, 1.6)["ratio"] == pytest.approx(2.0)
     assert compare(1.9, 1.6)["kind"] == "above"
     assert compare(1.62, 1.6)["kind"] == "even"
     assert compare(-0.4, 1.6)["kind"] == "below" and compare(-0.4, 1.6)["ratio"] is None
-    assert compare(0.5, -0.2)["kind"] == "above"  # mediana negativa: sem "×"
+    assert compare(0.5, -0.2)["kind"] == "above"  # negative median: no "×"
 
 
 def _saved(store, n, area, profit, profile_id=1, level=79, missing=0):
@@ -65,20 +65,20 @@ def test_median_comparison_needs_five_maps_of_the_same_map_and_strategy(tmp_path
     store = RunStore(tmp_path / "t.db")
     for n, profit in enumerate([1.0, 1.2, 1.6, 2.0], start=1):
         _saved(store, n, "MapPit", profit)
-    _saved(store, 10, "MapIceCave", 9.0)  # outro mapa
-    _saved(store, 11, "MapPit", 9.0, profile_id=2)  # outra estratégia
-    _saved(store, 12, "MapPit", 9.0, missing=1)  # incompleta
+    _saved(store, 10, "MapIceCave", 9.0)  # another map
+    _saved(store, 11, "MapPit", 9.0, profile_id=2)  # another strategy
+    _saved(store, 12, "MapPit", 9.0, missing=1)  # incomplete
     current = Run(99, "MapPit", 99, at(99000), cost=cost(1, 0.0), loot={"chaos": Stack(1, 3.2)}, area_level=79)
-    assert median_comparison(store, current) is None  # só 4 mapas
+    assert median_comparison(store, current) is None  # only 4 maps
     _saved(store, 5, "MapPit", 1.6, level=80)
     result = median_comparison(store, current)
-    assert result["runs"] == 5 and result["level"] is None  # nível 79 tem 4: compara com o mapa inteiro
+    assert result["runs"] == 5 and result["level"] is None  # level 79 has 4: compare with the full map group
     assert result["median"] == pytest.approx(1.6) and result["kind"] == "multiple"
     assert result["ratio"] == pytest.approx(2.0) and result["area_name"] == "Pit"
     store.close()
 
 
-# F9: intervalo do p50 e "ainda é ruído?".
+# F9: p50 interval and "is it still noise?".
 def _strategy(profile_id, profits, rate):
     return {"profile_id": profile_id, "profile_name": f"P{profile_id}", "runs": len(profits),
             "p50": sorted(profits)[len(profits) // 2], "div_per_hour_real": rate, "div_per_hour_map": rate,
@@ -88,7 +88,7 @@ def _strategy(profile_id, profits, rate):
 def test_interval_is_fixed_and_needs_five_runs():
     assert p50_interval([1.0, 2.0]) == {"p50_low": None, "p50_high": None}
     profits = [0.5, 1.0, 1.2, 1.4, 2.0, 9.0]
-    assert p50_interval(profits) == p50_interval(profits)  # seed fixa
+    assert p50_interval(profits) == p50_interval(profits)  # fixed seed
     interval = p50_interval(profits)
     assert interval["p50_low"] <= 1.2 <= interval["p50_high"]
 
@@ -112,18 +112,18 @@ def test_equal_distributions_are_noise_and_big_gap_is_real():
 def test_maps_needed_estimate():
     first = {"runs": 6, "p50": 2.0, "p50_low": 1.0, "p50_high": 3.0}
     second = {"runs": 6, "p50": 1.0, "p50_low": 0.0, "p50_high": 2.0}
-    # Meias-larguras somam 2 e a distância é 1: cada uma precisa de 4× os mapas (6 → 24), 18 + 18.
+    # Half-widths sum to 2 and their distance is 1: each needs 4× the maps (6 → 24), 18 + 18.
     assert maps_needed(first, second) == 36
-    assert maps_needed(first, {**second, "p50": 2.0}) is None  # empate: não dá para estimar
-    assert verdict([_strategy(1, [1.0] * 6, 5.0)]) is None  # uma estratégia só
+    assert maps_needed(first, {**second, "p50": 2.0}) is None  # tie: cannot estimate
+    assert verdict([_strategy(1, [1.0] * 6, 5.0)]) is None  # one strategy only
 
 
-# F10: para onde vai o tempo.
+# F10: where the time goes.
 def test_time_split_sums_to_the_run_windows_and_skips_unmeasured():
     records = [
         record(1, 2.0, total=600, map_seconds=300, hideout=200, loading=60, death=20, deaths=1, cost_value=0.0),
         record(2, 2.0, total=600, map_seconds=400, hideout=100, loading=40, death=0, cost_value=0.0),
-        record(3, 2.0, total=600, map_seconds=500, hideout=100),  # antiga: sem loading medido
+        record(3, 2.0, total=600, map_seconds=500, hideout=100),  # old run: loading not measured
     ]
     split = time_split(records, pause_hideout=False)
     assert split["runs"] == 3 and split["runs_measured"] == 2
@@ -141,7 +141,7 @@ def test_time_split_in_period_stats():
     assert stats["time"]["runs_measured"] == 1 and stats["time"]["seconds"]["loading"] == 30.0
 
 
-# F6: o que cada mapa dá.
+# F6: what each map yields.
 def test_map_drops_frequency_share_and_min_appearances():
     import json
     rows = []
@@ -152,12 +152,12 @@ def test_map_drops_frequency_share_and_min_appearances():
     (pit,) = aggregate(rows)
     assert pit["runs"] == 5
     items = {item["id"]: item for item in pit["items"]}
-    assert set(items) == {"chaos", "breach"}  # "rare" apareceu 1 vez; "fake" foi marcado como não foi drop
+    assert set(items) == {"chaos", "breach"}  # "rare" appeared once; "fake" was marked "não foi drop"
     assert items["breach"]["frequency"] == pytest.approx(3 / 5)
     assert items["chaos"]["avg_quantity"] == pytest.approx((2 * 3 + 4 + 9) / 5)
     assert items["breach"]["value_per_map"] == pytest.approx(3.0 / 5)
     total_share = sum(item["share"] for item in pit["items"]) + pit["others"]["share"]
-    assert total_share == pytest.approx(1.0)  # as fatias fecham o loot do mapa
+    assert total_share == pytest.approx(1.0)  # the slices add up to the map's loot
     loot = sum(item["value_per_map"] for item in pit["items"]) + pit["others"]["value_per_map"]
     assert loot == pytest.approx(pit["loot_per_map"])
 
@@ -167,8 +167,8 @@ def test_map_and_level_verdicts_use_the_same_interval_test():
     records = [record(i, 1 + rng.random(), level=79, area="MapPit") for i in range(8)]
     records += [record(20 + i, 1 + rng.random(), level=80, area="MapPit", map_seconds=200) for i in range(6)]
     stats = group_stats(records, [], False)
-    assert stats["map_noise"]["status"] == "noise"  # mesmos lucros: o "melhor mapa" ainda é ruído
-    assert stats["map_noise"]["first"]["area_level"] == 80  # menos tempo de mapa: maior Div/h
+    assert stats["map_noise"]["status"] == "noise"  # equal profits: "best map" is still noise
+    assert stats["map_noise"]["first"]["area_level"] == 80  # less map time: higher Div/h
     assert stats["level_noise"]["status"] == "noise" and stats["level_noise"]["first"] == 80
     records += [record(40 + i, 9 + rng.random(), level=81, area="MapIceCave") for i in range(10)]
     stats = group_stats(records, [], False)

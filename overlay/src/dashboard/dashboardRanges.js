@@ -1,21 +1,21 @@
 import { t } from '../i18n/index.js';
-// Vista (mapas, estatísticas, drops) e período da dashboard, lembrados enquanto a janela estiver aberta.
+// Dashboard view (maps, stats, drops) and period, remembered while the window is open.
 import { computed, ref, watch } from 'vue';
 
-// Os períodos filtram dentro da sessão escolhida (seletor ao lado).
+// Periods filter within the selected session (selector alongside).
 export const ranges = () => [
   ['today', t('dashboard.ranges.today')],
   ['week', t('dashboard.ranges.week')],
   ['month', t('dashboard.ranges.month')],
   ['all', t('dashboard.ranges.all')],
 ];
-// Abaixo de 1100 px o cabeçalho tem três controles e as abas: rótulos curtos (com title).
+// Below 1100 px the header has three controls and the tabs: use short labels (with title).
 export const SHORT_RANGES = { week: '7d', month: '30d' };
 
-// Área de baixo: histórico de mapas ou estatísticas. Vale enquanto a janela estiver aberta.
+// Lower area: map history or stats. Applies while the window is open.
 const VIEW_KEY = 'truediv.dashboardView';
-// Um período por vista, lembrado enquanto a janela estiver aberta: trocar de vista não
-// muda o período da outra. O seletor do cabeçalho controla o da vista ativa.
+// One period per view, remembered while the window is open: switching views does not
+// change the other view's period. The header selector controls the active view's period.
 const RANGE_IDS = ranges().map(([key]) => key);
 const MAPS_RANGE = 'truediv.mapsRange';
 const STATS_RANGE = 'truediv.statsRange';

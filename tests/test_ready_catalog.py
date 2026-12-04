@@ -1,4 +1,4 @@
-"""Os moldes prontos dos testes (ready_catalog) não mudam o leitor: só deixam de montar de novo o que já está montado."""
+"""Prebuilt test templates (ready_catalog) do not change the reader. They only avoid rebuilding what is already built."""
 
 from dataclasses import replace
 from types import SimpleNamespace
@@ -23,14 +23,14 @@ OPENERS = {"late_read": test_late_read.open_engine, "resilience": test_engine_re
 
 @pytest.fixture
 def opened(monkeypatch):
-    """Os ícones abertos do disco, um por um (os moldes dos dígitos não são do catálogo)."""
+    """Icons opened from disk one by one (digit templates are not from the catalog)."""
     seen, real = [], vision.Image.open
     monkeypatch.setattr(vision.Image, "open", lambda path, *args: (seen.append(path) if "digits" not in str(path) else None, real(path, *args))[1])
     return seen
 
 
 def parts(value, name=""):
-    """Tudo o que um leitor guarda, aberto até os vetores e os valores simples."""
+    """Everything a reader stores, expanded down to vectors and primitive values."""
     if isinstance(value, np.ndarray):
         yield name, (value.dtype.str, value.shape, value.tobytes())
     elif isinstance(value, dict):

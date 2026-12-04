@@ -1,9 +1,9 @@
-"""Restaurar uma cópia do banco não reativa uma autorização velha de apagar capturas da volta.
+"""Restoring a database backup does not revive old authorization to delete return captures.
 
-A proteção da prova cega e a retenção ficam no banco, mas as capturas ficam na pasta, que a restauração não troca.
-Antes, restaurar uma cópia feita com a proteção desligada e retenção de 7 dias fazia a abertura seguinte apagar, sem
-confirmação, as capturas que o banco atual protegia. Depois de restaurar, a abertura só apaga o que apagaria com as
-chaves do banco atual e também com as da cópia (na dúvida, o dado fica)."""
+Blind evaluation protection and retention live in the database, but captures live in the folder, untouched by restore.
+Previously, restoring a backup made with protection off and 7-day retention made the next startup delete captures
+protected by the current database, without confirmation. After restore, startup deletes only what both the current
+database's settings and the backup's would allow (keep data when in doubt)."""
 
 from datetime import UTC, datetime, timedelta
 import json
@@ -23,7 +23,7 @@ KEYS = (retention.PROTECT_SETTING, retention.RETENTION_SETTING)
 
 
 class Opening(DataMixin):
-    """A abertura do motor: só a retenção das capturas (engine.run → `_prune_captures`)."""
+    """Engine startup: capture retention only (engine.run → `_prune_captures`)."""
 
     def __init__(self, db, out):
         self.store, self.out = RunStore(db), out
@@ -38,7 +38,7 @@ def _keys(store, protect, days):
 
 
 def _setup(tmp_path, current, copy, copy_at):
-    """Banco atual com as chaves `current`, cópia com as chaves `copy` e capturas de 20 e 40 dias na pasta."""
+    """Current database with `current` settings, backup with `copy` settings, and captures aged 20 and 40 days in the folder."""
     db, out = tmp_path / "data" / "truediv.db", tmp_path / "live"
     out.mkdir()
     store = RunStore(db)
@@ -65,7 +65,7 @@ def _restore(route, db, made, monkeypatch):
 
 
 def _open(db, out, times=2):
-    for _ in range(times):  # abertura repetida
+    for _ in range(times):  # repeated startup
         opening = Opening(db, out)
         try:
             opening._prune_captures()
@@ -74,14 +74,14 @@ def _open(db, out, times=2):
 
 
 NOW = datetime.now()
-# (atual, cópia) -> idades que ficam depois de restaurar e abrir
+# (current, backup) -> ages remaining after restore and startup
 CASES = [
-    ((None, None), ("0", "7"), {20, 40}),  # o defeito: atual protegido, cópia sem proteção
+    ((None, None), ("0", "7"), {20, 40}),  # the defect: current protected, backup unprotected
     (("1", "7"), ("0", "7"), {20, 40}),
-    (("0", "0"), ("0", "7"), {20, 40}),  # atual guarda tudo
-    (("0", "30"), ("0", "7"), {20}),  # o maior prazo
-    (("0", "7"), (None, None), {20, 40}),  # cópia protegida
-    (("0", "7"), ("0", "7"), set()),  # controle: as mesmas chaves dos dois lados apagam como antes
+    (("0", "0"), ("0", "7"), {20, 40}),  # current keeps everything
+    (("0", "30"), ("0", "7"), {20}),  # the longer retention
+    (("0", "7"), (None, None), {20, 40}),  # protected backup
+    (("0", "7"), ("0", "7"), set()),  # control: identical settings on both sides delete as before
 ]
 
 
@@ -144,7 +144,7 @@ def test_locked_db_at_the_opening_deletes_nothing(tmp_path):
     holder.execute("BEGIN EXCLUSIVE")
     try:
         with pytest.raises(sqlite3.OperationalError):
-            opening._prune_captures()  # o motor cerca a fase (guard.run): o erro vai para o log e nada sai
+            opening._prune_captures()  # the engine guards the phase (guard.run): the error goes to the log and nothing is removed
     finally:
         holder.rollback()
         holder.close()
@@ -163,7 +163,7 @@ def test_a_failure_while_preparing_the_copy_leaves_the_current_db_as_it_was(tmp_
         db_backup.restore(db, made)
     assert isinstance(error.value.__cause__, sqlite3.OperationalError)
     with sqlite3.connect(db) as con:
-        assert retention.capture_keys(con) == {}  # o banco atual não recebeu as chaves da cópia
+        assert retention.capture_keys(con) == {}  # current database did not receive the backup's settings
     con.close()
     _open(db, out)
     assert all(path.exists() for path in files.values())
@@ -179,8 +179,8 @@ class FakeLock:
 
 
 def test_cli_holds_the_engine_lock_until_the_swap_and_refuses_a_db_that_changed_meanwhile(tmp_path, monkeypatch):
-    """Revisão: a linha de comando soltava a trava antes de restaurar; uma recuperação no meio gravava a proteção e
-    a troca a desligava de novo. Agora a trava fica até o fim, e o banco que mudou depois do preparo não é trocado."""
+    """Review: the CLI released the lock before restore, so a recovery in between saved protection and replacement
+    disabled it again. Now hold the lock to the end and do not replace a database changed since preparation."""
     db, out, made, files = _setup(tmp_path, ("0", "7"), ("0", "7"), NOW)
     lock = FakeLock()
     monkeypatch.setattr(engine_lock, "hold", lambda: lock)
@@ -189,7 +189,7 @@ def test_cli_holds_the_engine_lock_until_the_swap_and_refuses_a_db_that_changed_
     def meanwhile(chosen, staged, current):
         prepare(chosen, staged, current)
         seen.append(lock.held)
-        with sqlite3.connect(db) as other:  # outro programa grava a proteção entre o preparo e a troca
+        with sqlite3.connect(db) as other:  # another program saves protection between preparation and replacement
             other.execute("UPDATE settings SET value = '1' WHERE key = ?", (retention.PROTECT_SETTING,))
         other.close()
 
@@ -241,12 +241,12 @@ def test_rotation_removes_only_its_own_old_leftovers(tmp_path):
     folder.mkdir()
     old = (datetime.now() - timedelta(days=2)).timestamp()
     names = {
-        "truediv-20261101-100000-pre_restore.staged.partial": (old, False),  # sobra velha da troca
-        "truediv-20261101-100000-daily.partial": (old, False),  # sobra velha da cópia
+        "truediv-20261101-100000-pre_restore.staged.partial": (old, False),  # old replacement leftover
+        "truediv-20261101-100000-daily.partial": (old, False),  # old backup leftover
         "truediv-20261101-100000-daily.partial-journal": (old, False),
-        "truediv-20261201-100000-pre_restore.staged.partial": (None, True),  # a troca em andamento
-        "user-notes.partial.keep": (old, True),  # de outra pessoa
-        "truediv-notas.partial": (old, True),  # fora do padrão exato
+        "truediv-20261201-100000-pre_restore.staged.partial": (None, True),  # replacement in progress
+        "user-notes.partial.keep": (old, True),  # belongs to someone else
+        "truediv-notas.partial": (old, True),  # outside the exact pattern
     }
     for name, (mtime, _) in names.items():
         path = folder / name
@@ -270,8 +270,8 @@ def test_a_temporary_file_is_never_a_copy_to_restore(tmp_path, monkeypatch):
 
 
 def test_a_protection_committed_after_the_last_check_is_never_overwritten(tmp_path, monkeypatch, capsys):
-    """Revisão 2: outro programa confirmava a proteção depois da última conferência e a troca a sobrescrevia. Agora a
-    conferência final e a troca acontecem com o banco atual travado, sem janela entre elas."""
+    """Review 2: another program committed protection after the last check and replacement overwrote it. Now the final
+    check and replacement happen while the current database is locked, with no gap."""
     db, out, made, files = _setup(tmp_path, ("0", "7"), ("0", "7"), NOW)
     monkeypatch.setattr(engine_lock, "hold", lambda: SimpleNamespace(release=lambda: None))
     writer = sqlite3.connect(db, timeout=0, isolation_level=None)
@@ -284,7 +284,7 @@ def test_a_protection_committed_after_the_last_check_is_never_overwritten(tmp_pa
 
     def opening(path):
         if path.name.endswith(".staged.partial") and writer.in_transaction:
-            writer.execute("COMMIT")  # confirma depois de todas as conferências de antes da troca
+            writer.execute("COMMIT")  # commit after all pre-replacement checks
         return open_copy(path)
 
     monkeypatch.setattr(db_backup, "_stage", meanwhile)
@@ -338,14 +338,14 @@ def test_a_reader_blocking_the_swap_does_not_leave_the_prepared_file(tmp_path, m
     def checked(path, *args, **kwargs):
         check(path, *args, **kwargs)
         if path == target:
-            readers.append(path.open("rb"))  # um leitor (antivírus, indexador) segura o arquivo preparado
+            readers.append(path.open("rb"))  # a reader (antivirus, indexer) holds the prepared file
 
     def remove(path, *args, **kwargs):
         try:
             return unlink(path, *args, **kwargs)
         except PermissionError:
             if path == target and readers and not readers[-1].closed:
-                readers[-1].close()  # o leitor solta logo depois
+                readers[-1].close()  # the reader releases shortly afterward
             raise
 
     monkeypatch.setattr(db_backup, "_check", checked)

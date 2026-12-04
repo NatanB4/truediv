@@ -1,4 +1,4 @@
-// Navegação por setas e Home/End compartilhada pelos grupos role="radiogroup".
+// Arrow and Home/End navigation shared by role="radiogroup" groups.
 export function handleRadioKey(event, keys, current, select, container) {
   if (!keys.length) return;
   const isPrev = event.key === 'ArrowLeft' || event.key === 'ArrowUp';

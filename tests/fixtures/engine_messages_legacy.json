@@ -186,7 +186,11 @@
       "engine_focus.py:60"
     ],
     "params": {},
-    "message": "Espera pelo foco cancelada: você saiu do Hideout."
+    "message": "Espera pelo foco cancelada: você saiu do Hideout.",
+    "revision": {
+      "reason": "Alinha o aviso à terminologia do jogo e à concordância em pt-BR.",
+      "message": "Espera pelo foco cancelada: você saiu do Refúgio."
+    }
   },
   "engine.capture.focus_wait": {
     "sources": [
@@ -215,7 +219,11 @@
     "params": {
       "area": "Mapa {A}"
     },
-    "message": "Retorno de Mapa {A} ao Hideout detectado."
+    "message": "Retorno de Mapa {A} ao Hideout detectado.",
+    "revision": {
+      "reason": "Alinha o aviso à terminologia do jogo e à concordância em pt-BR.",
+      "message": "Retorno de Mapa {A} ao Refúgio detectado."
+    }
   },
   "engine.capture.image_disk_full": {
     "sources": [
@@ -324,8 +332,8 @@
     "params": {},
     "message": "Leitor de únicos desligado: o modelo não abriu. Únicos, tábuas, waystones, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale.",
     "revision": {
-      "message": "Leitor de únicos desligado: o modelo não abriu. Únicos, Tablets, Waystones, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale.",
-      "reason": "Padroniza os nomes Tablets e Waystones."
+      "message": "Leitor de únicos desligado: o modelo não abriu. Únicos, Tábuas, Pedras-guia, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale.",
+      "reason": "Padroniza os nomes Tablets e Waystones. Alinha o aviso à terminologia do jogo e à concordância em pt-BR."
     }
   },
   "engine.capture.waiting_return": {
@@ -398,7 +406,11 @@
       "community.py:287"
     ],
     "params": {},
-    "message": "A Divine é a unidade de preço e não recebe sugestão."
+    "message": "A Divine é a unidade de preço e não recebe sugestão.",
+    "revision": {
+      "reason": "Adota o nome do catálogo para o item e div para a unidade de preço.",
+      "message": "O Divine Orb é a unidade de preço e não recebe sugestão."
+    }
   },
   "engine.community.item_not_votable": {
     "sources": [
@@ -424,6 +436,10 @@
     "message": "Informe um preço em divine maior que zero e até 1.234.",
     "protocol_params": {
       "limit": 1234
+    },
+    "revision": {
+      "reason": "Adota o nome do catálogo para o item e div para a unidade de preço.",
+      "message": "Informe um preço em div maior que zero e até 1.234."
     }
   },
   "engine.community.rate_limited": {
@@ -526,8 +542,8 @@
     "params": {},
     "message": "cotação do cache só para tablets e waystones",
     "revision": {
-      "message": "Cotação do cache só para Tablets e Waystones.",
-      "reason": "Usa maiúsculas nos nomes dos tipos de item."
+      "message": "Cotação do cache só para Tábuas e Pedras-guia.",
+      "reason": "Usa maiúsculas nos nomes dos tipos de item. Alinha o aviso à terminologia do jogo e à concordância em pt-BR."
     }
   },
   "engine.cost.choose_item": {
@@ -810,8 +826,8 @@
     "params": {},
     "message": "tablet não encontrado",
     "revision": {
-      "message": "Tablet não encontrado.",
-      "reason": "Apresenta o erro como frase independente."
+      "message": "Tábua não encontrada.",
+      "reason": "Apresenta o erro como frase independente. Alinha o aviso à terminologia do jogo e à concordância em pt-BR."
     }
   },
   "engine.cost.tablet_needs_use": {
@@ -821,8 +837,8 @@
     "params": {},
     "message": "o tablet precisa de pelo menos 1 uso",
     "revision": {
-      "message": "O Tablet precisa de pelo menos 1 uso.",
-      "reason": "Usa maiúscula no nome do tipo de item."
+      "message": "A tábua precisa de pelo menos 1 uso.",
+      "reason": "Usa o termo tábua e o artigo feminino em pt-BR."
     }
   },
   "engine.cost.tablet_reset": {
@@ -832,7 +848,11 @@
     "params": {
       "label": "Barra"
     },
-    "message": "Contagem do Barra zerada."
+    "message": "Contagem do Barra zerada.",
+    "revision": {
+      "reason": "Alinha o aviso à terminologia do jogo e à concordância em pt-BR.",
+      "message": "Contagem de usos zerada para Barra."
+    }
   },
   "engine.cost.tablet_restored": {
     "sources": [
@@ -841,7 +861,11 @@
     "params": {
       "label": "Barra"
     },
-    "message": "Contagem do Barra restaurada."
+    "message": "Contagem do Barra restaurada.",
+    "revision": {
+      "reason": "Alinha o aviso à terminologia do jogo e à concordância em pt-BR.",
+      "message": "Contagem de usos restaurada para Barra."
+    }
   },
   "engine.cost.uses_integer": {
     "sources": [
@@ -1264,8 +1288,8 @@
     "params": {},
     "message": "Escolha um nível de Waystone na lista do catálogo.",
     "revision": {
-      "message": "Escolha um tier de Waystone na lista do catálogo.",
-      "reason": "Usa tier, o termo exibido para Waystones."
+      "message": "Escolha um nível da Pedra-guia na lista do catálogo.",
+      "reason": "Usa nível da Pedra-guia, conforme a terminologia do jogo em pt-BR."
     }
   },
   "engine.quality.confirm_consumed_item": {
@@ -1774,14 +1798,22 @@
       "stats.py:303"
     ],
     "params": {},
-    "message": "Tempo no Hideout volta a contar."
+    "message": "Tempo no Hideout volta a contar.",
+    "revision": {
+      "reason": "Alinha o aviso à terminologia do jogo e à concordância em pt-BR.",
+      "message": "Tempo no Refúgio volta a contar."
+    }
   },
   "engine.stats.hideout_paused": {
     "sources": [
       "stats.py:303"
     ],
     "params": {},
-    "message": "Tempo no Hideout pausado."
+    "message": "Tempo no Hideout pausado.",
+    "revision": {
+      "reason": "Alinha o aviso à terminologia do jogo e à concordância em pt-BR.",
+      "message": "Tempo no Refúgio pausado."
+    }
   },
   "engine.stats.pause_failed": {
     "sources": [
@@ -1799,8 +1831,8 @@
     "params": {},
     "message": "pausa do Hideout precisa ser verdadeiro ou falso",
     "revision": {
-      "message": "Pausa do Hideout precisa ser verdadeiro ou falso.",
-      "reason": "Apresenta o erro como frase independente."
+      "message": "O valor da opção de pausa no Refúgio precisa ser verdadeiro ou falso.",
+      "reason": "Apresenta o erro como frase independente. Alinha o aviso à terminologia do jogo e à concordância em pt-BR."
     }
   },
   "engine.support.disk_full": {

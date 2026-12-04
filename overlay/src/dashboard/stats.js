@@ -1,17 +1,17 @@
 import { isSingular, t } from '../i18n/index.js';
-// Regras de exibição das estatísticas da Sprint 5 (o cálculo é do motor, campo `stats`).
+// Sprint 5 stats display rules (the engine computes them, in the `stats` field).
 import { signed, signedRate, writable } from '../format.js';
 import { RATE_MIN_SECONDS, markedRate, outText } from '../rates.js';
 
-// Abaixo disso o motor manda os campos null: a faixa e a comparação ainda não dizem nada.
+// Below this, the engine sends null fields: the range and comparison do not mean anything yet.
 export const MIN_RUNS = 5;
-// Estratégia vencedora com menos mapas que isso ganha o aviso "amostra pequena".
+// A winning strategy with fewer maps gets the "small sample" warning.
 export const SMALL_SAMPLE = 10;
 export const jackpotTitle = () => t('dashboard.stats.jackpotExceptionalMap');
 export const pauseTitle = () => t('dashboard.stats.hideoutPauseEnabledTimeHideoutDoes');
 export const noStrategy = () => t('dashboard.stats.strategy');
 
-// Glossário único (dashboard, overlay e configurações usam os mesmos termos).
+// Single glossary (dashboard, overlay, and settings use the same terms).
 export const glossary = () => [
   ['~', t('dashboard.stats.estimatedSomeValueUncertainExcludedDiv')],
   [t('common.median'), t('dashboard.stats.profitMiddleMapHalfMapsEarned')],
@@ -30,37 +30,37 @@ export function missingText(runs) {
   const left = Math.max(0, MIN_RUNS - done);
   return isSingular(left) ? t('dashboard.stats.missingOneMap', { done, MIN_RUNS }) : t('dashboard.stats.missingMaps', { left, done, MIN_RUNS });
 }
-// Mapas "?" que o motor deixou fora das contas da linha (`left_out`); vazio quando não há. Sem dizer isso, "faltam 5" com
-// mapas feitos pareceria perda de mapas.
+// "?" maps the engine excluded from the row's calculations (`left_out`); empty if none. Without saying this, "5 more needed" when
+// maps were already played would look as if maps had been lost.
 export const leftOutShort = (row) => (row?.left_out > 0 ? t('dashboard.stats.excludedCount', { left_out: row.left_out }) : '');
 export const leftOutText = (row) => outText(row?.left_out);
 
-// Os percentis e o Div/h vêm do mesmo conjunto de mapas. A marca do lucro independe da duração da taxa.
+// Percentiles and Div/h use the same set of maps. The profit marker is independent of the duration underlying the rate.
 export const markEstimate = (text, level) => (level === 'approx' ? `~${text}` : text);
 export const profitText = (row, key) => (writable(row?.[key]) ? markEstimate(signed(row[key]), row.rate_level) : '—');
 export const profitTitle = (row, key) =>
   row?.rate_level === 'approx' && writable(row[key]) ? t('dashboard.stats.estimatedProfitLeastOneCountedMap') : undefined;
 
-// Métrica de decisão: Div/h com Hideout; sem ela, Div/h em mapa.
+// Decision metric: Div/h with Hideout, or in-map Div/h if unavailable.
 const MIN_SPAN = 1e-5;
 const REAL = 'div_per_hour_real';
 const SECONDS = { [REAL]: 'real_seconds', div_per_hour_map: 'map_seconds' };
-// O Div/h de uma linha como a tela o escreve ({ text, title, state }): "—" com menos de 5 min na conta e "~" até 10 min ou com
-// mapa estimado, como nos cards. Motor que não manda o tempo da linha: a taxa vale como veio.
+// A row's Div/h as displayed ({ text, title, state }): "—" with less than 5 min counted and "~" up to 10 min or with
+// an estimated map, as on the cards. If the engine does not send the row time, use the rate as received.
 export function rowRate(row, key) {
   const rate = markedRate(row?.[key], row?.[SECONDS[key]] ?? Infinity, row?.rate_level, row?.left_out);
   return row?.[key] == null && !(row?.[SECONDS[key]] < RATE_MIN_SECONDS) ? { ...rate, title: '' } : rate;
 }
-// Só a taxa que a tabela mostra decide: ordem, barras, vencedor e veredito não usam uma que ela esconde.
+// Only the displayed rate informs decisions: ordering, bars, winner, and verdict never use a rate hidden by the table.
 const usable = (row, key) => (writable(row?.[key]) && rowRate(row, key).state !== 'none' ? row[key] : null);
 export const decision = (row) => usable(row, REAL) ?? usable(row, 'div_per_hour_map');
 const decisionKey = (row) => (usable(row, REAL) == null && usable(row, 'div_per_hour_map') != null ? 'div_per_hour_map' : REAL);
 export const decisionRate = (row) => rowRate(row, decisionKey(row));
-// Linha com amostra cuja taxa existe no motor e fica escondida por falta de tempo.
+// A row with a sample whose rate exists in the engine but is hidden for insufficient time.
 const tooShort = (row) => enough(row) && decision(row) == null && Object.keys(SECONDS).some((key) => writable(row[key]));
 export const someTooShort = (rows) => Boolean(rows?.some(tooShort));
-// O teste do motor ("diferença real" ou "ainda é ruído") é entre as duas primeiras pela taxa dele. Se uma delas está escondida,
-// ele fala de outra dupla: não vale. `rows`: as linhas do mesmo grupo; `id`: o que o motor manda em `first` e `second`.
+// The engine's test ("real difference" or "still noise") compares the top two by its rate. If either is hidden,
+// it refers to another pair and is inapplicable. `rows`: rows in the same group; `id`: what the engine sends in `first` and `second`.
 const ident = (x) => (x && typeof x === 'object' ? JSON.stringify([x.area, x.area_level ?? null, x.profile_id ?? null]) : String(x ?? null));
 function pairNoise(noise, rows, id) {
   const hidden = (rows || []).filter(tooShort).map((row) => ident(id(row)));
@@ -69,17 +69,17 @@ function pairNoise(noise, rows, id) {
 export const strategyNoise = (stats) => pairNoise(stats?.noise, stats?.strategies, (row) => row.profile_id);
 export const mapNoise = (stats) => pairNoise(stats?.map_noise, stats?.by_map, (row) => row);
 export const levelNoise = (stats) => pairNoise(stats?.level_noise, stats?.by_level, (row) => row.level);
-// Taxa que aparece como 0.00 (resto de soma) vale zero numa comparação: dividir por ela daria "9009009009009008000% acima".
+// A rate displayed as 0.00 (rounding residue) counts as zero in comparisons: dividing by it could yield "9009009009009008000% higher".
 const RATE_FLOOR = 0.005;
 export function leadPercent(first, second) {
   if (!(first >= RATE_FLOOR) || !(second >= RATE_FLOOR)) return null;
   const percent = Math.round((first / second - 1) * 100);
   return writable(percent) ? percent : null;
 }
-// Largura de escala para barras e faixas: resto de soma não vira a escala inteira.
+// Scale width for bars and ranges: a rounding residue does not become the entire scale.
 export const spanOf = (lo, hi) => (hi - lo >= MIN_SPAN ? hi - lo : 1);
 
-// Momento das runs jackpot em ms: o histórico compara pelo instante, não pelo texto do ISO.
+// Jackpot run times in ms: history compares the instant, rather than the ISO text.
 export function jackpotMoments(stats) {
   const moments = new Set();
   for (const group of stats?.by_map || []) {
@@ -101,12 +101,12 @@ const byDecision = (a, b) => {
   return y - x;
 };
 
-// Agrupa por mapa (e nível) e ordena pelo rendimento: grupos pela maior Div/h, linhas pela Div/h,
-// e as linhas sem amostra no fim do grupo.
+// Group by map (and level) and sort by yield: groups by highest Div/h, rows by Div/h,
+// with rows lacking a sample at the end of the group.
 export function groupByMap(rows) {
   const groups = new Map();
   for (const row of rows || []) {
-    // Mapa × nível: o mesmo mapa em níveis diferentes vira grupos separados.
+    // Map × level: the same map at different levels forms separate groups.
     const key = `${row.area || row.area_name || '?'}|${row.area_level ?? ''}`;
     if (!groups.has(key)) groups.set(key, { area: key, name: row.area_name || row.area || t('common.mapTitle'), level: row.area_level ?? null, rows: [] });
     groups.get(key).rows.push(row);
@@ -118,8 +118,8 @@ export function groupByMap(rows) {
 
 export const rankStrategies = (rows) => [...(rows || [])].sort(byDecision);
 
-// Os três vereditos do topo da vista.
-// "ainda é ruído (faltam ~14 mapas)": o mesmo texto no card, no painel e no "Por nível".
+// The three verdicts at the top of the view.
+// "still noise (~14 more maps needed)": same text on the card, the panel, and "By level".
 export function noiseText(noise) {
   if (noise?.maps_needed == null) return t('dashboard.stats.stillInconclusiveTiedMedians');
   if (noise.over_limit) return t('dashboard.stats.stillInconclusiveMoreThanMapsNeeded');
@@ -128,11 +128,11 @@ export function noiseText(noise) {
     value2: isSingular(noise.maps_needed) ? t('common.map') : t('common.maps'),
   });
 }
-// Com os intervalos de 95% das duas primeiras se cruzando, ninguém é coroado.
+// If the 95% intervals of the first two overlap, neither is crowned.
 export const isNoise = (noise) => noise?.status === 'noise';
 
-// A linha embaixo da melhor estratégia. Nunca um número que a tabela logo abaixo desminta: fala só das que têm amostra, com
-// o valor de verdade da segunda e o nome da taxa (quem tem menos de 5 mapas não entra na conta).
+// The line under the best strategy. Never show a number contradicted by the table below: discuss only those with a sample, using
+// the actual value of the runner-up and the rate name (fewer than 5 maps are excluded).
 function verdictNote(strategies, ranked) {
   const [first, second] = ranked;
   if (!first) return null;
@@ -146,7 +146,7 @@ function verdictNote(strategies, ranked) {
     const level = [first, second].some((row) => decisionRate(row).state !== 'firm') ? 'approx' : 'firm';
     return t('dashboard.stats.above', { value1: markEstimate(`${lead}%`, level), value2: strategyName(second) });
   }
-  // Só as com amostra e taxa na tela: de uma escondida por falta de tempo não se sabe se passa, e a de menos de 5 mapas pode passar.
+  // Only rows with a sample and a visible rate: a rate hidden for insufficient time might rank higher, as might one with fewer than 5 maps.
   const which = ranked.length === 2 ? t('dashboard.stats.otherStrategySampleDivHDoesn') : t('dashboard.stats.otherStrategiesSamplesDivHDon');
   return `${which} ${rateLabel(decision(second), decisionRate(second).text)} ${decisionKey(second) === REAL ? t('dashboard.stats.hideout') : t('dashboard.stats.maps')}`;
 }
@@ -155,7 +155,7 @@ export function verdicts(stats) {
   const ranked = rankStrategies(stats?.strategies).filter((row) => enough(row) && decision(row) != null);
   const [first] = ranked;
   const [noise, mapTest] = [strategyNoise(stats), mapNoise(stats)];
-  // Sem o teste da dupla que está na tela, a primeira é só a provável.
+  // Without a test for the displayed pair, the first is only the likely winner.
   const unsure = (test, sent) => isNoise(test) || Boolean(sent && !test);
   const best = first && {
     uncertain: unsure(noise, stats?.noise),
@@ -181,8 +181,8 @@ export function verdicts(stats) {
   return { best, map, typical };
 }
 
-// Marcas "redondas" do eixo (3 a 5) cobrindo [lo, hi], sempre com o zero. Faixa que não é finita, ou menor que a menor
-// casa da marca (resto de soma, como 5,55e-17), fica só com o zero.
+// Round axis marks (3 to 5) spanning [lo, hi], always including zero. A non-finite range or one smaller than the smallest
+// tick increment (rounding residue, such as 5.55e-17) shows only zero.
 export function axisTicks(lo, hi) {
   const span = hi - lo;
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(span) || span < MIN_SPAN) return [0];
@@ -195,8 +195,8 @@ export function axisTicks(lo, hi) {
 }
 
 export const percent = (rate) => (rate == null || !writable(Number(rate)) ? '—' : `${Math.round(rate * 100)}%`);
-// `text`: a taxa já escrita com a marca dela (rowRate).
+// `text`: the rate already formatted with its marker (rowRate).
 export const rateLabel = (value, text = signedRate(value)) => (value == null || !writable(Number(value)) ? '—' : `${text} div/h`);
 
-// Nível da área: "nível 79". Runs antigas não têm (null).
+// Area level: "level 79". Old runs do not have it (null).
 export const levelText = (level) => (level == null ? t('dashboard.stats.level') : t('dashboard.stats.level2', { level }));

@@ -14,8 +14,8 @@ MESSAGES = {
     "engine.session.open_preference_saved": "Preferência de abertura salva.",
     "engine.session.renamed": "Sessão renomeada.",
     "engine.session.started": "Sessão nova começada. A próxima leitura do inventário vira a base.",
-    "engine.stats.hideout_counted": "Tempo no Hideout volta a contar.",
-    "engine.stats.hideout_paused": "Tempo no Hideout pausado.",
+    "engine.stats.hideout_counted": "Tempo no Refúgio volta a contar.",
+    "engine.stats.hideout_paused": "Tempo no Refúgio pausado.",
     "engine.stats.pause_failed": "Não foi possível concluir isso agora. O detalhe ficou no truediv.log.",
-    "engine.stats.pause_invalid": "Pausa do Hideout precisa ser verdadeiro ou falso.",
+    "engine.stats.pause_invalid": "O valor da opção de pausa no Refúgio precisa ser verdadeiro ou falso.",
 }

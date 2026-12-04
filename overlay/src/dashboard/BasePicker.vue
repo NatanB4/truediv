@@ -5,11 +5,11 @@ import { ref } from 'vue';
 import { BASE_LABEL } from '../capture.js';
 import { div, date, clock } from '../format.js';
 
-// Base de cada entrada do mapa: a leitura do inventário de antes de entrar. Quando faltou
-// ou ficou velha, o jogador escolhe outra leitura e o loot daquela entrada é refeito.
+// Baseline for each map entry: the inventory reading taken before entering. If it was missing
+// or stale, the player chooses another reading and the loot for that entry is recalculated.
 defineProps({
   entries: { type: Array, default: () => [] },
-  // Entradas do mapa (mesmo seed): com mais de uma, cada linha diz qual é.
+  // Map entries (same seed): when there is more than one, each row says which entry it is.
   total: { type: Number, default: 1 },
 });
 const emit = defineEmits(['choose', 'reset']);
@@ -22,7 +22,7 @@ const SOURCE = {
     return t('dashboard.maps.baseline.returnMap');
   },
 };
-const open = ref(null); // entrada com a lista aberta
+const open = ref(null); // Entry with the list open.
 const when = (iso) => {
   return `${date(iso, { day: '2-digit', month: '2-digit' })} ${clock(iso)}`;
 };

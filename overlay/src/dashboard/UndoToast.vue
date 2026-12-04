@@ -2,15 +2,15 @@
 import { t } from '../i18n/index.js';
 import { engineMessageText } from '../engineTexts.js';
 
-// Aviso com "Desfazer" por alguns segundos (ex.: item marcado como "não foi drop").
-// Fica no canto inferior direito, fora da tabela de mapas e da paginação (perto do loot), anuncia por leitor de tela e não rouba o foco; o mouse em cima pausa o tempo.
+// Notice with "Undo" for a few seconds (e.g. an item marked "not a drop").
+// It sits in the lower-right corner, outside the map table and pagination (near loot), announces via screen reader, and does not steal focus. Hovering pauses the timer.
 import { onBeforeUnmount, onMounted, watch } from 'vue';
 
 const SECONDS = 8;
 const props = defineProps({
-  // { text, undo, action? }: `undo` é o comando mandado de volta pelo evento; `action`, o rótulo do botão.
+  // { text, undo, action? }: `undo` is the command sent back by the event. `action` is the button label.
   notice: { type: Object, required: true },
-  // Desfazer anteriores na fila (A1): desfeito este, o anterior volta para o aviso.
+  // Earlier undo actions are queued (A1): after undoing this one, the previous one returns to the notice.
   more: { type: Number, default: 0 },
 });
 const emit = defineEmits(['undo', 'close']);
@@ -19,7 +19,7 @@ let timer = null;
 let hovering = false;
 const start = () => {
   clearTimeout(timer);
-  if (hovering) return; // com o mouse ou o foco em cima, o prazo não corre (nem quando o aviso troca)
+  if (hovering) return; // The timer pauses on hover or focus (even when the notice changes).
   timer = setTimeout(() => emit('close'), SECONDS * 1000);
 };
 const pause = () => {

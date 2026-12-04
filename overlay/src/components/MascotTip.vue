@@ -1,27 +1,27 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Balão da dica do mascote. Não pega foco: nada de autofocus, e os botões não
-// guardam o foco ao clicar (o overlay nunca tira o foco do PoE 2; a janela do
-// Electron já é focusable: false).
+// Mascot tip bubble. It takes no focus: no autofocus, and buttons do not
+// retain focus on click (the overlay never takes focus away from PoE 2. The
+// Electron window already has focusable: false).
 import { BellSlashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { MASCOT_NAME, TIP_LABEL_KEYS } from '../mascot-texts.js';
 
 const tipName = (kind) => t(Object.hasOwn(TIP_LABEL_KEYS, kind) ? TIP_LABEL_KEYS[kind] : 'overlay.mascot.thisTip');
 
 defineProps({
-  // Fala de nextTip() ({ kind, level, text, silent }) ou null. Fala calada (silent) não abre balão.
+  // Speech from nextTip() ({ kind, level, text, silent }) or null. Silent speech does not open a bubble.
   tip: { type: Object, default: null },
-  // Lado em que fica o mascote: a ponta do balão aponta para ele.
+  // Side the mascot is on: the bubble's tip points toward him.
   pointer: { type: String, default: 'left' },
 });
-// `hold`: o mouse entrou (true) ou saiu (false) do balão. Quem conta o tempo da fala
-// (useMascot.hold) não deixa ela vencer debaixo do mouse.
+// `hold`: the mouse entered (true) or left (false) the bubble. The speech timer
+// (useMascot.hold) keeps the speech from expiring under the mouse.
 defineEmits(['close', 'mute', 'silence', 'hold']);
 </script>
 
 <template>
-  <!-- A região viva existe sempre; só o conteúdo entra e sai (o leitor anuncia a troca). -->
+  <!-- The live region always exists. Only its content comes and goes (the screen reader announces the change). -->
   <div class="min-w-0" role="status" aria-live="polite" aria-atomic="true">
     <Transition name="tip">
       <div
@@ -61,7 +61,7 @@ defineEmits(['close', 'mute', 'silence', 'hold']);
             <XMarkIcon class="w-3.5 h-3.5" />
           </button>
         </div>
-        <!-- O balão tem fundo próprio (95%): o texto não depende da opacidade escolhida para o overlay. -->
+        <!-- The bubble has its own background (95%): its text is independent of the chosen overlay opacity. -->
         <button
           class="mt-0.5 min-h-6 text-[1em] text-slate-300 underline-offset-2 hover:text-slate-100 hover:underline"
           :title="t('overlay.mascot.hideTipTitle', { tip: tipName(tip.kind) })"
@@ -76,13 +76,13 @@ defineEmits(['close', 'mute', 'silence', 'hold']);
 </template>
 
 <style scoped>
-/* Texto de 12 px × a escala do usuário, como os rótulos do overlay (`--ov-scale` vem da raiz
-   do overlay; fora dele, 12 px). */
+/* Text at 12 px × the user's scale, like the overlay labels (`--ov-scale` comes from the root
+   of the overlay. Outside the overlay, use 12 px). */
 .tip-bubble {
   font-size: calc(12px * var(--ov-scale, 1));
 }
 
-/* Ponta do balão (6 px), na mesma cor do fundo, apontando para o mascote. */
+/* Tip of the bubble (6 px), the same color as the background, pointing toward the mascot. */
 .tip-bubble::before {
   content: '';
   position: absolute;
@@ -107,8 +107,8 @@ defineEmits(['close', 'mute', 'silence', 'hold']);
   box-shadow: 1px 1px 0 rgb(255 255 255 / 0.15);
 }
 
-/* O balão brota do lado do Breu: entra desacelerando em 250 ms e sai acelerando em 167 ms
-   (os mesmos tempos do resto do app). */
+/* The bubble grows from Breu's side: it eases out on entry over 250 ms and eases in on exit over 167 ms
+   (the same durations as the rest of the app). */
 .tip-bubble--left {
   transform-origin: left 16px;
 }

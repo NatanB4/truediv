@@ -1,4 +1,4 @@
-"""Espaço livre no inventário 12x5 (aviso de inventário quase cheio, F7)."""
+"""Free space in the 12x5 inventory (nearly-full inventory notice, F7)."""
 
 from collections.abc import Iterable
 
@@ -9,7 +9,7 @@ CELLS = ROWS * COLS
 
 
 def covered(footprints: Iterable) -> int:
-    """Células da grade cobertas pelas peças (`row`, `col`, `width`, `height`); sobreposição conta uma vez."""
+    """Grid cells covered by pieces (`row`, `col`, `width`, `height`). Overlap counts once."""
     cells = set()
     for f in footprints:
         for row in range(max(0, f.row), min(ROWS, f.row + f.height)):
@@ -19,7 +19,7 @@ def covered(footprints: Iterable) -> int:
 
 
 def free_cells(result: SnapshotResult) -> int:
-    """Células livres da leitura: pelo contorno (leitor de únicos) ou pelas vazias do leitor de moedas."""
+    """Free cells in the reading: from the outlines (unique reader) or empty cells reported by the currency reader."""
     if result.occupied_cells is not None:
         return max(0, CELLS - result.occupied_cells)
     return max(0, min(CELLS, result.empty_cells))

@@ -1,63 +1,63 @@
-"""2º passo do contorno: hipóteses vizinhas das peças que não deram único (1x1 colado ao
-vizinho, item grande partido), confirmadas pela arte de um único (separado de footprint.py)."""
+"""Second segmentation step: nearby outlines for pieces not classified as unique (1x1 joined to
+a neighbor, or a broken-up large item), confirmed by a unique's art (split out from footprint.py)."""
 
 from .footprint import UNIQUE_MIN, Piece, UniqueArt, Verdict
 from .segmenter import ART_BONUS, SPLIT_GAP, SPLIT_MAX, SPLIT_PIECES, Footprint, neighbor_details, solve
 
 __all__ = ["hypothesis_bonus", "hypothesis_pools", "neighbor_hypotheses"]
 
-# Hipótese vizinha de contorno: refazer uma peça pede mais evidência que juntar peças (união):
-# NCC >= 0.75 e margem positiva sobre as artes comuns. Sintéticos da metade A: certas 0.78-0.97
-# com margem 0.08-0.27; o falso (fundo de um martelo) 0.68 com margem −0.05.
+# Neighboring outline hypothesis: rebuilding a piece needs more evidence than merging pieces.
+# NCC >= 0.75 and a positive margin over common art. Synthetics in half A: correct matches score 0.78–0.97
+# with a 0.08–0.27 margin. The false match (hammer background) scores 0.68 with a −0.05 margin.
 HYPOTHESIS_MIN, HYPOTHESIS_MARGIN = 0.75, 0.0
-# Peça-mãe que a cabeça reconhece como comum (margem < −0.1) não é refeita: nos dados de
-# desenvolvimento, as aceitas vêm de peças com margem >= −0.02, e o filtro corta metade da CNN.
+# Skip rebuilding a parent piece that the head recognizes as common (margin < −0.1). In development
+# data, accepted hypotheses come from pieces with a margin >= −0.02, and this filter halves the CNN work.
 PARENT_MARGIN = -0.1
-# Arte forte (S3c2): hipótese cuja arte de único confirma com folga (NCC >= STRONG_MIN) dispensa
-# a margem da peça-mãe (até STRONG_PARENT) e a margem própria (até STRONG_MARGIN: a CNN ainda
-# precisa pôr a arte na lista curta). Limiar medido numa amostra rotulada e numa avaliação de contorno 80/tipo
-# (exp_contour/strong_calib.py): das 2.811 hipóteses que só a arte forte aprovaria, nenhuma
-# errada passa de 0,704; certas do bench 0,80–0,98. A medição de verificação só confere.
+# Strong art (S3c2): a hypothesis with clear confirmation from unique art (NCC >= STRONG_MIN) can relax
+# the parent margin (down to STRONG_PARENT) and its own margin (down to STRONG_MARGIN, since the CNN must still
+# shortlist the art). The threshold was measured on a labeled sample and a segmentation evaluation with 80 per type
+# (exp_contour/strong_calib.py). Of the 2,811 hypotheses that only strong art would approve, no false
+# one exceeds 0.704. Correct bench hypotheses score 0.80–0.98. The verification measurement only checks this.
 STRONG_MIN, STRONG_MARGIN, STRONG_PARENT = 0.80, -0.1, -0.2
-# A folga das divisas (SPLIT_GAP) só cai para uma peça menos uma faixa inteira coberta por texto
-# ou tooltip (STRIP_COVER): o solver juntou o item com a faixa por cima. Nos casos perdidos da amostra a
-# faixa tem 0,03–0,60 de cobertura; nos nativos, 0. Todos os recortes de cada peça grande
-# custavam ~16 ms de CNN no inventário nativo.
+# The boundary margin (SPLIT_GAP) drops only for a piece minus a full strip covered by text
+# or a tooltip (STRIP_COVER), where the solver joined the item to the overlaid strip. In missed cases in the sample, the
+# strip has 0.03–0.60 coverage, versus 0 in native captures. Running every crop for every large piece
+# cost ~16 ms of CNN time per native inventory.
 STRIP_COVER = 0.01
-# Texto ou tooltip por cima da própria hipótese (S3/únicos): a caixa "ALT Inspect" faz o
-# classificador de divisas ver a borda do item como interna (Dusk Vigil na amostra de medição: 6,9 e 9,9,
-# acima de SPLIT_MAX). A hipótese de arte forte coberta em OCCLUDED_MIN do retângulo dispensa o
-# limite de divisa cortada e a folga; o NCC de STRONG_MIN continua valendo (sem o texto, na
-# máscara do NCC). Origem do piso: o mesmo STRIP_COVER; a calibração (strong_calib.py) confere
-# que nenhuma hipótese errada nova passa de STRONG_MIN na amostra de medição e no contour_bench.
+# Text or tooltip over the hypothesis itself (S3/uniques): the "ALT Inspect" box makes
+# the boundary classifier see the item edge as interior (Dusk Vigil in the measurement sample: 6.9 and 9.9,
+# above SPLIT_MAX). A strong-art hypothesis covered over at least OCCLUDED_MIN of the rectangle bypasses the
+# cut-boundary limit and margin. The STRONG_MIN NCC still applies (with text excluded from the
+# NCC mask). The lower bound comes from STRIP_COVER. Calibration (strong_calib.py) verifies that
+# no new incorrect hypothesis exceeds STRONG_MIN in the measurement sample and contour_bench.
 OCCLUDED_MIN = STRIP_COVER
-# Item grande partido em 3 peças (S3/únicos: Geofri's Sanctuary e Trephina na amostra de medição, uma peça
-# atravessa a borda de baixo): a hipótese de arte forte pode recortar até STRONG_PIECES peças,
-# só com a folga das divisas (SPLIT_GAP e SPLIT_MAX). Refazer um item partido em 3 é o caso da
-# união (merge_candidates): vale o limiar da união, UNIQUE_MIN, não STRONG_MIN. Na amostra de medição e no
-# contour_bench (exp_contour/strong_calib.py, 80/tipo), nenhuma das 162 hipóteses erradas de 3
-# peças passa de 0,436; as de 1 e 2 peças chegam a 0,695 (fora 3 retângulos de rótulo em dúvida,
-# 0,92–0,96), por isso elas ficam com STRONG_MIN.
+# Large item split into 3 pieces (S3/uniques: Geofri's Sanctuary and Trephina in the measurement sample, with one
+# piece crossing the bottom edge). A strong-art hypothesis can crop up to STRONG_PIECES pieces,
+# using only the boundary margin (SPLIT_GAP and SPLIT_MAX). Rebuilding an item split into 3 is a
+# merge case (merge_candidates), so it uses the merge threshold UNIQUE_MIN rather than STRONG_MIN. In the measurement sample and
+# contour_bench (exp_contour/strong_calib.py, 80 per type), none of the 162 false 3-piece
+# hypotheses exceeds 0.436. One- and two-piece hypotheses reach 0.695 (apart from 3 rectangles with disputed labels,
+# 0.92–0.96), so they keep STRONG_MIN.
 STRONG_PIECES = 3
-# Peça menos uma faixa coberta por texto, quando a CNN descarta o único (margem própria <= STRONG_MARGIN): com o
-# tooltip por cima do vizinho, a cabeça erra a pré-seleção (amostra de medição: Kalandra's Touch, margem −0,356, abaixo até do
-# portão SKIP_MARGIN; NCC 0,829 e a arte seguinte em 0,254). Exceção estreita: só nessa hipótese o NCC roda sem o
-# portão, e só vale com a arte forte de sempre (STRONG_MIN) e COVERED_LEAD de folga sobre a melhor arte de outro
-# nome (o mesmo valor da folga do NCC em cinza, unique_art.GREY_LEAD).
+# Piece minus a text-covered strip when the CNN rejects the unique (its own margin <= STRONG_MARGIN). With a
+# tooltip over the neighboring cell, the head gets shortlisting wrong (measurement sample: Kalandra's Touch, margin −0.356, below even
+# SKIP_MARGIN, NCC 0.829 and next-best art 0.254). Narrow exception: run NCC without the
+# gate only for this hypothesis, and require the usual strong art (STRONG_MIN) and a COVERED_LEAD margin over the best art of a different
+# name (the same as the grayscale NCC margin, unique_art.GREY_LEAD).
 COVERED_LEAD = 0.15
 
 
 def neighbor_hypotheses(grid, art: UniqueArt, busy, logits, found: list[Footprint], bonus: dict,
                         pieces: list[Piece], coins, cnn=None) -> list[Footprint] | None:
-    """As hipóteses vizinhas (neighbor_candidates) de peças que a cabeça não dá como comuns, e que
-    a arte de um único confirma (HYPOTHESIS_MIN e margem), ganham o bônus e o solver refaz; as de
-    arte forte (STRONG_*) passam sem as margens. Peça com veredito de único ou moeda lida nunca é
-    desfeita. `cnn(retângulos)`: prepara a lista curta (o leitor divide entre as duas sessões).
-    None: nada mudou."""
+    """Neighboring hypotheses (neighbor_candidates) for pieces the head does not classify as common and
+    that unique art confirms (HYPOTHESIS_MIN and margin) get a bonus and are rebuilt by the solver. Those with
+    strong art (STRONG_*) pass without margins. Never split up a piece already classified as unique or read as currency.
+    `cnn(rectangles)`: prepares the shortlist (the reader splits the work between the two sessions).
+    None: nothing changed."""
     extra = hypothesis_bonus(grid, art, logits, found, pieces, coins, cnn)
     if not extra:
         return None
-    keep = {p.footprint: ART_BONUS for p in pieces  # únicos decididos ficam como estão
+    keep = {p.footprint: ART_BONUS for p in pieces  # Keep already identified uniques as they are.
             if p.verdict is Verdict.UNIQUE and p.footprint.width * p.footprint.height > 1}
     refined = solve(busy, logits, {**keep, **bonus, **extra})
     return refined if set(refined) != set(found) else None
@@ -65,12 +65,12 @@ def neighbor_hypotheses(grid, art: UniqueArt, busy, logits, found: list[Footprin
 
 def hypothesis_pools(grid, art: UniqueArt, logits, found: list[Footprint], pieces: list[Piece],
                      coins) -> tuple[list[Footprint], list[Footprint]]:
-    """(hipóteses comuns, as que só a arte forte pode aprovar). As comuns passam pela folga das
-    divisas (SPLIT_GAP; dispensada na peça menos uma faixa coberta por texto, _covered_strip: na amostra de medição, Ingenuity
-    2x1 unido à faixa do tooltip, folga 2,26, NCC 0,795 e margem própria 0,30; a célula da faixa que sobra não
-    é lida, unique_reader._overlay_leftover), pelo limite de divisa cortada (SPLIT_MAX), por SPLIT_PIECES e
-    pela margem da peça-mãe; as fortes, pelo piso STRONG_PARENT e por uma de: folga das divisas, faixa coberta
-    (_covered_strip) ou texto sobre a própria hipótese (OCCLUDED_MIN, sem limite de divisa)."""
+    """(ordinary hypotheses, hypotheses only strong art can approve). Ordinary hypotheses pass the boundary
+    margin (SPLIT_GAP, waived for a piece minus a text-covered strip, _covered_strip: in the measurement sample, Ingenuity
+    2x1 joined to the tooltip strip, margin 2.26, NCC 0.795, own margin 0.30, with the remaining strip cell not
+    read, unique_reader._overlay_leftover), the cut-boundary limit (SPLIT_MAX), SPLIT_PIECES, and
+    the parent margin. Strong hypotheses pass the STRONG_PARENT floor and one of: boundary margin, covered strip
+    (_covered_strip), or text covering the hypothesis itself (OCCLUDED_MIN, with no boundary limit)."""
     unique = {p.footprint for p in pieces if p.verdict is Verdict.UNIQUE}
     open_pieces = {i for i, f in enumerate(found) if f not in unique
                    and not (f.width * f.height == 1 and (f.row, f.col) in coins)}
@@ -82,20 +82,20 @@ def hypothesis_pools(grid, art: UniqueArt, logits, found: list[Footprint], piece
     for h, (n, top, worst) in details.items():
         narrow = top < SPLIT_MAX and worst <= SPLIT_GAP
         if not narrow and (n > SPLIT_PIECES or (top >= SPLIT_MAX and art.occluded(grid, h) < OCCLUDED_MIN)):
-            continue  # sem folga, só com texto por cima (o teste barato vem antes da margem)
+            continue  # Without a margin, only with overlaid text (cheap test before the margin).
         parent = max(art.margin(owner[(r, c)]) for r in range(h.row, h.row + h.height)
                      for c in range(h.col, h.col + h.width))
         strip = not narrow and parent >= STRONG_PARENT and _covered_strip(grid, art, h, owner)
         if (narrow or (strip and top < SPLIT_MAX)) and parent >= PARENT_MARGIN and n <= SPLIT_PIECES:
-            common.append(h)  # a faixa coberta explica a folga: o painel por cima deixa as divisas da peça fortes
+            common.append(h)  # The covered strip explains the margin because the overlaid panel makes the piece's boundaries strong.
         elif parent >= STRONG_PARENT and (narrow or strip or art.occluded(grid, h) >= OCCLUDED_MIN):
             strong.append(h)
     return common, strong
 
 
 def _covered_strip(grid, art: UniqueArt, h: Footprint, owner: dict) -> bool:
-    """A hipótese é uma peça só menos uma faixa inteira (1 linha ou 1 coluna) com texto ou caixa
-    de tooltip por cima."""
+    """The hypothesis is one piece minus a whole strip (1 row or 1 column) covered by text or a tooltip
+    box."""
     p = owner[(h.row, h.col)]
     if any(owner[(r, c)] != p for r in range(h.row, h.row + h.height) for c in range(h.col, h.col + h.width)):
         return False
@@ -109,11 +109,11 @@ def _covered_strip(grid, art: UniqueArt, h: Footprint, owner: dict) -> bool:
 
 
 def hypothesis_bonus(grid, art: UniqueArt, logits, found, pieces, coins, cnn=None) -> dict[Footprint, float]:
-    """Bônus de arte para as hipóteses vizinhas confirmadas (comuns ou de arte forte)."""
+    """Art bonus for confirmed neighboring hypotheses, ordinary or strong-art."""
     common, strong = hypothesis_pools(grid, art, logits, found, pieces, coins)
     if not common and not strong:
         return {}
-    (cnn or (lambda fs: art.shortlists(grid, fs)))(common + strong)  # 1º só a CNN; o NCC só para quem passa da margem
+    (cnn or (lambda fs: art.shortlists(grid, fs)))(common + strong)  # CNN first. NCC only for candidates that pass the margin.
     pool = common + strong
     common_ok = [f for f in common if art.margin(f) > HYPOTHESIS_MARGIN]
     strong = [f for f in common + strong if f not in common_ok and art.margin(f) > STRONG_MARGIN]
@@ -126,7 +126,7 @@ def hypothesis_bonus(grid, art: UniqueArt, logits, found, pieces, coins, cnn=Non
         cut = {owner[(r, c)] for r in range(f.row, f.row + f.height) for c in range(f.col, f.col + f.width)}
         return UNIQUE_MIN if len(cut) > SPLIT_PIECES else STRONG_MIN
     out = {f: ART_BONUS for f, v in zip(common_ok + strong, scores) if v >= floor(f)}
-    for f in pool:  # a CNN descarta, mas a peça só juntou o item com a faixa do tooltip: a arte decide sozinha
+    for f in pool:  # The CNN rejects it, but the piece only joined the item to the tooltip strip. Art decides on its own.
         if art.margin(f) <= STRONG_MARGIN and _covered_strip(grid, art, f, owner) and art.confirm_covered(
                 grid, f, STRONG_MIN, COVERED_LEAD):
             out[f] = ART_BONUS

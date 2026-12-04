@@ -1,12 +1,12 @@
-// O overlay que sobe para caber e volta, o solto fora da borda, o Esc, a reabertura e a altura mínima (overlay-placement.cjs), em
-// 100%, 125% e 150%. Importado por overlay_placement_checks.mjs (não roda sozinho).
+// Overlay moves up to fit and comes back, a drop outside the edge, Esc, reopening, and minimum height (overlay-placement.cjs), at
+// 100%, 125%, and 150%. Imported by overlay_placement_checks.mjs (does not run on its own).
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MAIN, MARGIN, MODES, asked, boot, display, inside, newFolder, position } from './overlay_placement_kit.mjs';
 
-// ---------- Sobe para caber e volta (achado da barra mínima, que ganha linhas embaixo) ----------
+// ---------- Moves up to fit and comes back (found on the minimal bar, which gains lines below) ----------
 
 const SCALES = { '100%': [display(1, 0, 0, 1920, 1080), 0, 0], '125%': [display(1, 0, 0, 1536, 864, 1.25), 2, 1], '150%': [display(1, 0, 0, 1280, 720, 1.5), 2, -1] };
 
@@ -21,9 +21,9 @@ for (const [name, [screen, rounding, shift]] of Object.entries(SCALES)) {
       const height = [57, 60, 97, 300, 900][i % 5];
       main.fit(280, height);
       assert.equal(main.overlay.bounds.y + main.overlay.bounds.height, floor, `cresce ${i}: encosta embaixo e cabe`);
-      if (i % 3 === 0) main.overlay.emit('restore'); // clique devolvido no meio da subida
+      if (i % 3 === 0) main.overlay.emit('restore'); // click handling restored during the upward move
       if (i % 4 === 0) main.electron.screen.emit('display-metrics-changed');
-      if (i % 7 === 0) main.fit(280, 45); // encolhe em duas etapas
+      if (i % 7 === 0) main.fit(280, 45); // shrinks in two steps
       main.fit(280, 40);
       assert.deepEqual(main.overlay.bounds, { x: 400, y: floor - 40, width: 280, height: 40 }, `volta ${i}`);
     }
@@ -77,7 +77,7 @@ test('subida no meio: arrastar ou escolher um canto descarta o lugar de antes', 
 
   main.drag(400, 1000);
   main.fit(280, 300);
-  main.drag(400, 741); // 1 px de arrasto no meio da subida já é uma escolha (e não cabe: volta 1 px)
+  main.drag(400, 741); // a 1 px drag during the upward move already counts as a choice (and does not fit: move back 1 px)
   main.fit(280, 40);
   assert.deepEqual(position(main.overlay.bounds), [400, 740]);
 });
@@ -102,7 +102,7 @@ test('sem nunca ter arrastado: a posição inicial também vai e volta', async (
   assert.deepEqual(position(main.overlay.bounds), start);
 });
 
-// ---------- Solto fora da borda, Esc em escala fracionada e reabertura ----------
+// ---------- Dropped outside the edge, Esc at fractional scale, and reopening ----------
 
 for (const [name, [screen, rounding, shift]] of Object.entries({ ...SCALES, '100% lido 1 px errado': [display(1, 0, 0, 1920, 1080), 0, 1] })) {
   test(`solto fora da borda em ${name}: o lugar é onde coube, e encolher não o tira de lá`, async () => {
@@ -145,7 +145,7 @@ for (const [name, [screen, rounding, shift]] of Object.entries({ ...SCALES, '100
       Object.assign(main.overlay.bounds, { x: 500, y: 300 });
       main.overlay.emit('will-move', {});
       if (grows) main.fit(325, 240);
-      Object.assign(main.overlay.bounds, { x: before.x, y: before.y }); // o Windows devolve a janela ao lugar
+      Object.assign(main.overlay.bounds, { x: before.x, y: before.y }); // Windows restores the window to its location
       main.overlay.emit('moved');
       main.fit(325, 300);
       assert.deepEqual(
@@ -199,7 +199,7 @@ test('reabrir: o overlay menor que o tamanho inicial do modo, encostado embaixo 
   }
 });
 
-// ---------- Altura mínima da janela ----------
+// ---------- Minimum window height ----------
 
 test('a janela é do tamanho do conteúdo em todo modo e fonte (70% a 160%): nunca menor, e sem sobra que segure clique do jogo', async () => {
   const main = await boot({ displays: [MAIN] });
@@ -217,7 +217,7 @@ test('a janela é do tamanho do conteúdo em todo modo e fonte (70% a 160%): nun
 
 test('arquivo salvo pela versão de 40 px de altura mínima abre no mesmo lugar', async () => {
   for (const [x, y] of [
-    [400, 1000], // barra encostada embaixo: 1040 − 40
+    [400, 1000], // bar flush with the bottom: 1040 − 40
     [1640, 1000],
     [24, 160],
     [0, 0],
@@ -233,7 +233,7 @@ test('arquivo salvo pela versão de 40 px de altura mínima abre no mesmo lugar'
   }
 });
 
-// ---------- Tolerância e canto em outro monitor ----------
+// ---------- Tolerance and corner on another monitor ----------
 
 test('o Windows moveu 5 px quem arrastou: já é movimento (a tolerância é só o arredondamento)', async () => {
   const main = await boot({ displays: [MAIN] });
@@ -275,7 +275,7 @@ test('canto no monitor em que o overlay está agora: é esse que fica salvo', as
   const main = await boot({ displays: [MAIN, right] });
   main.fit(325, 185);
   main.drag(700, 300);
-  Object.assign(main.overlay.bounds, { x: 2500, y: 300 }); // o Windows o passou para o outro
+  Object.assign(main.overlay.bounds, { x: 2500, y: 300 }); // Windows moved it to the other monitor
   main.overlay.ask('overlay-corner', 'top-left');
   assert.deepEqual(position(main.overlay.bounds), [1920 + MARGIN, MARGIN]);
   const { display: saved, dx, dy } = JSON.parse(readFileSync(join(main.folder, 'window.json'), 'utf8'));
@@ -299,7 +299,7 @@ test('canto escolhido com o overlay minimizado: vale o monitor em que ele estava
   assert.deepEqual(position(main.overlay.bounds), [1920 + 1920 - 325 - MARGIN, MARGIN]);
 });
 
-// ---------- Minimizado enquanto o conteúdo muda ----------
+// ---------- Minimized while the content changes ----------
 
 for (const [name, place] of [
   ['no meio da tela', (main) => main.drag(700, 300)],
@@ -323,7 +323,7 @@ for (const [name, place] of [
   });
 }
 
-// ---------- Esticado pela borda ----------
+// ---------- Resized by the edge ----------
 
 for (const rounding of [0, 1, 2]) {
   test(`esticado pela borda (o Windows devolve ${rounding} px a mais): volta ao tamanho da página, no lugar de antes`, async () => {

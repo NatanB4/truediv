@@ -1,10 +1,10 @@
-"""Versão do app compartilhada pelo HTTP e pelo pacote de suporte."""
+"""App version shared by HTTP and the support bundle."""
 
 import json
 from pathlib import Path
 import re
 
-# O PyInstaller inclui o mesmo manifesto junto aos módulos, no mesmo caminho relativo.
+# PyInstaller bundles the same manifest alongside the modules at the same relative path.
 APP_PACKAGE = Path(__file__).resolve().parents[1] / "overlay" / "package.json"
 _VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 

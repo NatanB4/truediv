@@ -45,12 +45,12 @@ def test_sync_downloads_once_and_arts_use_poe_ninja_ids(tmp_path, monkeypatch):
 
     monkeypatch.setattr(money_catalog, "get_bytes", fake_bytes)
     catalog = OfficialMoneyCatalog(tmp_path)
-    assert catalog.sync() == 2  # 2 ícones distintos (Regal e Greater Regal dividem o arquivo)
-    arts = OfficialMoneyCatalog(tmp_path).arts()  # relido do cache em disco, sem rede
+    assert catalog.sync() == 2  # 2 distinct icons (Regal and Greater Regal share a file)
+    arts = OfficialMoneyCatalog(tmp_path).arts()  # reread from disk cache without networking
     assert {(a.name, a.kind, a.item_id) for a in arts} == {
         ("Regal Orb", "Currency", "exchange:regal"), ("Greater Regal Orb", "Currency", "exchange:greater-regal-orb"),
         ("Waystone (Tier 15)", "Waystone", "exchange:waystone-15")}
-    assert catalog.sync() == 0 and len(calls) == 2  # não baixa de novo o que já está em cache
+    assert catalog.sync() == 0 and len(calls) == 2  # does not download cached icons again
     assert json.loads(catalog.path.read_text(encoding="utf-8"))["etag"] == '"e1"'
 
 
@@ -62,7 +62,7 @@ def test_official_icon_wins_and_shadows_same_name_gem(tmp_path):
             self.name, self.id, self.category, self.icon_path = name, item_id, "Currency", path
 
     official_icon, gem_icon, new_art = (_png(tmp_path / f"{n}.png", i) for i, n in enumerate(("o", "g", "n")))
-    app_icon = shutil.copy(official_icon, tmp_path / "a.png")  # a mesma arte vinda de outra fonte
+    app_icon = shutil.copy(official_icon, tmp_path / "a.png")  # the same artwork from a different source
     official = [Art("Regal Orb", True, "Currency", official_icon, "exchange:regal"),
                 Art("Einhar's Beastrite", True, "LineageSupportGems", official_icon, "exchange:einhars-beastrite"),
                 Art("Zarokh's Reliquary Key: Blackflame", True, "Fragments", official_icon, "exchange:zk"),
@@ -72,9 +72,9 @@ def test_official_icon_wins_and_shadows_same_name_gem(tmp_path):
     arts = money_arts([Item("Regal Orb", "regal", app_icon)], extra=extra, official=official)
     regal = [a for a in arts if a.name == "Regal Orb"]
     assert len(regal) == 1 and regal[0].path == official_icon and regal[0].item_id == "regal"
-    assert not any(a.name == "Einhar's Beastrite" and not a.money for a in arts)  # Lineage nunca vira gema que veta
+    assert not any(a.name == "Einhar's Beastrite" and not a.money for a in arts)  # Lineage never becomes a veto gem
     assert not any(a.name == "Zarokh's Reliquary Key" for a in arts) and not any(a.name.startswith("[DNT") for a in arts)
-    # waystone de arte nova: 2ª arte do MESMO item (compete com a antiga)
+    # waystone with new artwork: second artwork of the SAME item (competes with the old one)
     assert {a.path for a in arts if a.name == "Waystone (Tier 15)"} == {gem_icon, new_art}
 
 
@@ -92,9 +92,9 @@ def test_variant_resolver_only_joins_same_art(tmp_path, monkeypatch):
     cell = np.zeros((52, 52, 3), np.uint8)
     monkeypatch.setattr(money_variants, "read_level", lambda c: 3)
     assert resolver.resolve("Regal Orb", cell) == "Perfect Regal Orb"
-    assert resolver.resolve("Rune of Nobility", cell) == "Rune of Nobility"  # arte própria: o algarismo não manda
+    assert resolver.resolve("Rune of Nobility", cell) == "Rune of Nobility"  # distinct artwork: the numeral does not decide
     monkeypatch.setattr(money_variants, "read_level", lambda c: None)
-    # sem algarismo legível nunca sobe: fica o membro mais baixo (o NCC escolhia qualquer um entre artes iguais)
+    # without a legible numeral, never move up: keep the lowest member (NCC picked arbitrarily among identical artwork)
     assert resolver.resolve("Perfect Regal Orb", cell) == "Regal Orb"
     assert resolver.resolve("Regal Orb", cell) == "Regal Orb"
 
@@ -110,7 +110,7 @@ def test_unreadable_uncut_level_falls_to_the_lowest_level(tmp_path, monkeypatch)
 
 
 def test_unreadable_uncut_level_takes_the_cheapest_level_when_prices_are_known(tmp_path, monkeypatch):
-    # nível 1 da Uncut Skill cotava 0,78 div e o mais barato 0,0016: sem romano, o menor nível errava para mais
+    # Uncut Skill level 1 was quoted at 0.78 div and the cheapest at 0.0016: without a numeral, lowest level overestimated
     art, shared = _png(tmp_path / "u.png", 3), _png(tmp_path / "s.png", 1)
     resolver = VariantResolver([(f"Uncut Skill Gem (Level {n})", art) for n in (1, 7, 14)]
                                + [("Regal Orb", shared), ("Perfect Regal Orb", shared)])
@@ -119,12 +119,12 @@ def test_unreadable_uncut_level_takes_the_cheapest_level_when_prices_are_known(t
     cell = np.zeros((52, 52, 3), np.uint8)
     monkeypatch.setattr(money_variants, "read_level", lambda c: None)
     assert resolver.resolve("Uncut Skill Gem (Level 14)", cell) == "Uncut Skill Gem (Level 7)"
-    assert resolver.resolve("Perfect Regal Orb", cell) == "Regal Orb"  # Greater/Perfect: sem algarismo é a base
-    monkeypatch.setattr(money_variants, "read_level", lambda c: 20)  # nível que a família não tem
+    assert resolver.resolve("Perfect Regal Orb", cell) == "Regal Orb"  # Greater/Perfect: no numeral means the base
+    monkeypatch.setattr(money_variants, "read_level", lambda c: 20)  # level the family does not have
     assert resolver.resolve("Uncut Skill Gem (Level 14)", cell) == "Uncut Skill Gem (Level 7)"
     monkeypatch.setattr(money_variants, "read_level", lambda c: 14)
     assert resolver.resolve("Uncut Skill Gem (Level 1)", cell) == "Uncut Skill Gem (Level 14)"
-    resolver.price = lambda name: 0.0  # sem cotação (as medidas): empate, o menor nível
+    resolver.price = lambda name: 0.0  # unpriced (measurements): tie, take the lowest level
     monkeypatch.setattr(money_variants, "read_level", lambda c: None)
     assert resolver.resolve("Uncut Skill Gem (Level 14)", cell) == "Uncut Skill Gem (Level 1)"
 
@@ -137,13 +137,13 @@ def test_twins_with_identical_art_keep_the_original(tmp_path):
 
 
 def test_twins_compare_by_name_with_the_best_art_of_each(tmp_path):
-    # cada chave tem 2 artes (oficial e alternativa); a célula é a "B" alternativa
+    # each key has 2 artworks (official and alternate); the cell is alternate "B"
     yy, xx = np.mgrid[0:47, 0:47]
-    base = np.dstack([xx * 5, yy * 5, (xx + yy) * 2]).clip(0, 255).astype(np.uint8)  # arte com estrutura
+    base = np.dstack([xx * 5, yy * 5, (xx + yy) * 2]).clip(0, 255).astype(np.uint8)  # structured artwork
 
     def icon(path, emblem):
         img = base.copy()
-        img[41:, 41:] = emblem  # só o emblema do canto (pequeno) muda entre as chaves
+        img[41:, 41:] = emblem  # only the small corner emblem changes between keys
         cv2.imwrite(str(path), np.dstack([img, np.full((47, 47), 255, np.uint8)]))
         return path
 
@@ -167,8 +167,8 @@ def test_gem_veto_rejects_a_catalog_read_only_when_a_gem_matches_clearly_better(
         return cv2.copyMakeBorder(cv2.resize(cv2.imread(str(path)), (reader.size, reader.size)), 2, 2, 2, 2,
                                   cv2.BORDER_REPLICATE)
 
-    assert reader.gem_beats(region(gem), "Warding Rune")  # a célula é a gema: a leitura "runa" cai
-    assert not reader.gem_beats(region(rune), "Warding Rune")  # a célula é a runa: fica
+    assert reader.gem_beats(region(gem), "Warding Rune")  # the cell is the gem: reject the "rune" read
+    assert not reader.gem_beats(region(rune), "Warding Rune")  # the cell is the rune: keep it
     assert not reader.gem_beats(region(gem), "Nome fora do catálogo")
 
 
@@ -207,10 +207,10 @@ def test_waystone_second_chance_needs_tier_numeral_and_beating_non_money(tmp_pat
     assert got.score == 0.52 and reader.is_money_hit(got)
     near_tie = MoneyHit(reader.arts[0], 0.50, 0.49, -1.0)
     assert reader._waystone_second_chance(near_tie, region, region[2:-2, 2:-2]) is near_tie
-    monkeypatch.setattr(money_reader, "read_level", lambda cell: 3)  # tier sem arte: nada muda
+    monkeypatch.setattr(money_reader, "read_level", lambda cell: 3)  # tier without artwork: nothing changes
     assert reader._waystone_second_chance(miss, region, region[2:-2, 2:-2]) is miss
     monkeypatch.setattr(money_reader, "read_level", lambda cell: 11)
-    gem = MoneyHit(reader.arts[0], 0.30, 0.999, -1.0)  # arte não monetária bate melhor: fica de fora
+    gem = MoneyHit(reader.arts[0], 0.30, 0.999, -1.0)  # non-monetary artwork matches better: exclude it
     assert reader._waystone_second_chance(gem, region, region[2:-2, 2:-2]) is gem
 
 
@@ -218,10 +218,10 @@ def test_flat_cell_never_reads_as_money(tmp_path):
     from truediv.money_reader import MoneyReader
 
     reader = MoneyReader([Art("Cobalt Watchstone", True, "Currency", _png(tmp_path / "w.png", 31))], refine=False)
-    flat = np.full((reader.size + 4, reader.size + 4, 3), (40, 14, 8), np.uint8)  # célula vazia lisa
-    assert reader.read(flat) is None  # célula ocupada sem arte: nem é comparada (cell_cover.py)
+    flat = np.full((reader.size + 4, reader.size + 4, 3), (40, 14, 8), np.uint8)  # flat empty cell
+    assert reader.read(flat) is None  # occupied cell without artwork: skip comparison (cell_cover.py)
     hit = reader._read_regions([flat])[0]
-    assert hit.score <= 1.0 and not reader.is_money_hit(hit)  # antes: NCC ~48 pela divisão por ~0
+    assert hit.score <= 1.0 and not reader.is_money_hit(hit)  # previously: NCC ~48 from dividing by ~0
 
 
 def test_poe1_legacy_bases_are_skipped():
@@ -273,4 +273,4 @@ def test_twin_plan_is_built_once_per_name_and_size(tmp_path, monkeypatch):
     region = cv2.copyMakeBorder(cv2.resize(cv2.imread(str(paths[1])), (51, 51)), 2, 2, 2, 2, cv2.BORDER_REPLICATE)
     assert [tb.resolve(arts[0], region, 51).name for _ in range(3)] == ["Key B"] * 3
     assert tb.resolve(arts[1], region, 51).name == "Key B"
-    assert built == [("Key A", 51), ("Key B", 51)]  # rivais e máscara do emblema: uma vez por nome e tamanho
+    assert built == [("Key A", 51), ("Key B", 51)]  # rivals and emblem mask: once per name and size

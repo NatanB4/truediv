@@ -50,37 +50,37 @@ import './motion.css';
 const api = window.truediv;
 const cellReply = ref(null);
 provide(CELL_REPLY, cellReply);
-// Chave de movimento do app (Configurações › Overlay, compartilhada pelo localStorage): vale também aqui.
+// The app's motion toggle (Settings › Overlay, shared through localStorage) also applies here.
 const uiSettings = useSettings();
 bindUiSound(uiSettings);
 const reducedMotion = computed(() => uiSettings.value.motion === 'reduced');
 const live = reactive(initialLive());
 const sessions = useSessions(api, live);
-// Refs no topo para o template: sessão escolhida, lista e se é a ativa.
+// Refs at the top for the template: selected session, list, and whether the selection is active.
 const { choice: sessionChoice, list: sessionList, isActive: sessionActive, others: otherSessions } = sessions;
 const sessionCommand = (cmd, extra) => api.command(cmd, extra);
-// Drops (F6) usa o mesmo período das Estatísticas.
+// Drops (F6) uses the same period as Statistics.
 const drops = useMapDrops(api);
 const { view, mapsRange, statsRange, range } = useDashboardRanges();
 watch(view, (value) => {
-  if (value !== 'maps') detail.value = null; // o loot some nessas vistas; o painel do item iria junto
+  if (value !== 'maps') detail.value = null; // Loot disappears in these views, and the item panel would disappear with it.
   if (value === 'stats') sessions.requestStats();
 });
-// Drops e estatísticas são sempre de uma liga só (W7): a em uso ou a escolhida nas abas de liga.
+// Drops and statistics always cover one league (W7): the current league or the one chosen in the league tabs.
 const dropsKey = computed(() => (view.value === 'drops' ? `${sessions.scope.value}|${statsRange.value}|${sessions.leagueAsked.value ?? ''}` : null));
 watch(dropsKey, (key) => key && drops.request(sessions.scope.value, statsRange.value, { league: sessions.leagueAsked.value }), { immediate: true });
 const pauseHideout = computed(() => !!live.stats?.pause_hideout);
-// Estatísticas da sessão escolhida no período escolhido; null até o motor mandar.
+// Statistics for the selected session and period. Null until the engine sends them.
 const period = computed(() => sessions.periods.value?.[statsRange.value] ?? null);
-// Jackpots marcados no histórico: os do período que a vista Mapas mostra.
+// Marked jackpots in history: those in the period shown by Maps.
 const jackpots = computed(() => jackpotMoments(sessions.periods.value?.[mapsRange.value]));
-// Tempo de sessão e Div/h com Hideout: só a sessão ativa inteira tem esses números ao vivo.
+// Session time and Div/h including Hideout: only the entire active session has these live numbers.
 const wholeActive = computed(() => sessions.isActive.value && mapsRange.value === 'all');
-// Abaixo de 1100 px: cards compactos e histórico sem as colunas Entradas e Mortes.
+// Below 1100 px: compact cards and a history without the Entries and Deaths columns.
 const COMPACT = window.matchMedia('(max-width: 1099px)');
 const compact = ref(COMPACT.matches);
 const onCompact = (event) => (compact.value = event.matches);
-// Respostas do motor que só viram dado na tela (catálogos, conferência, recibo, cópias...).
+// Engine responses that only become data on screen (catalogs, review, receipt, backups...).
 const { catalog, labelCatalog, runCheck, captureHealth, dataInfo, receipt, exported, exporting, voteResult, priceResult, backups, ...replies } =
   useEngineReplies(api);
 const openNoticeRun = (run, action) => openNoticeRunIn(run, action, { view, sessions, mapsRange, selected });
@@ -88,11 +88,11 @@ const showCosts = ref(false);
 const notice = ref(null);
 const footerEvent = ref(null);
 let noticeTimer = null;
-let restoredPending = false; // banco restaurado: recarrega tudo no primeiro estado do motor novo
+let restoredPending = false; // Database restored: reload everything on the first state from the new engine.
 const detail = ref(null);
 const showSettings = ref(false);
 const gear = ref(null);
-// Janela larga: o painel do item empurra a área principal; estreita: sobrepõe com fundo escuro.
+// Wide window: the item panel pushes the main area aside. Narrow: it overlays it with a dark backdrop.
 const WIDE = window.matchMedia('(min-width: 1440px)');
 const wide = ref(WIDE.matches);
 const onWide = (event) => (wide.value = event.matches);
@@ -107,7 +107,7 @@ const unreadable = useUnreadableRuns(api, () => {
   if (receipt.value) api.command('session_receipt', { session: receipt.value.session.id });
 });
 provide(SHOW_UNREADABLE, (scope = { session: sessions.scope.value, range: mapsRange.value }) => unreadable.open(scope));
-// Travas de clique até a resposta do motor: excluir estratégia, começar sessão, cópia e restauração do banco.
+// Block clicks until the engine responds: delete strategy, start session, back up and restore the database.
 const locks = useActionLocks({ api, flash, ask: (text) => confirm(text), current: () => live.session_info?.id });
 const {
   notice: undoNotice,
@@ -127,11 +127,11 @@ const {
 watchResumedSession(live, undoNotice);
 const captureStale = computed(() => Boolean(live.current?.stale_entries?.length));
 
-// Um mapa: as linhas dele. Vários: a soma por item, cada parte com a cotação do seu mapa (quotes.js).
+// One map: its rows. Multiple maps: sum by item, each part at its map's price (quotes.js).
 const lootItems = computed(() => (selectedRun.value ? selectedRun.value.loot || [] : mergeLoot(runs.value)));
-// O item aberto acompanha o loot (valor e votos mudam); se sumir da lista, fica a última foto.
+// The open item tracks the loot (value and votes change). If it disappears from the list, keep its last snapshot.
 const detailItem = computed(() => (detail.value ? lootItems.value.find((item) => item.id === detail.value.id) || detail.value : null));
-// Abrir um item (outro ou o mesmo de novo) não mostra o resultado de um envio anterior.
+// Opening an item (a different one or the same one again) does not show the result of a previous submission.
 function openDetail(item) {
   showSettings.value = false;
   voteResult.value = null;
@@ -141,7 +141,7 @@ function openSettings() {
   if (!showSettings.value) playUiSound('open');
   detail.value = null;
   showSettings.value = true;
-  sessions.refresh(); // mapas e lucro de cada sessão mudam enquanto se joga
+  sessions.refresh(); // Each session's maps and profit change during play.
   backups.value = null;
   api.command('backups');
 }
@@ -152,9 +152,9 @@ function closeSettings() {
 function onCaptureClick(event) {
   if (event.target?.closest?.('[role="tab"]')) playUiSound('tab');
 }
-// Liga em uso (W7): seletor, confirmação e a nota da lista de mapas que junta ligas.
+// Current league (W7): selector, confirmation, and the note on the map list that combines leagues.
 const { show: showLeague, choose: chooseLeague, confirm: confirmLeague, note: mixedNote } = useLeagueView(api, live, sessions, runs);
-// A faixa de cima já pede a liga: a verificação ao abrir não repete a mesma linha (uma faixa a menos no topo).
+// The top banner already asks for the league. The startup check skips that line (one fewer banner at the top).
 const leagueInBanner = computed(() => leagueWarnings(live.league).length > 0);
 const setPriceSource = (value) => api.command('price_source', { value });
 const setPauseHideout = (on) => api.command('set_pause_hideout', { on });
@@ -162,7 +162,7 @@ function refreshPrices() {
   priceResult.value = null;
   api.command('refresh_prices');
 }
-// Sessão nova: a tela passa a mostrar a sessão ativa (vazia); as anteriores ficam no seletor.
+// New session: the screen shows the active (empty) session. Previous sessions stay in the selector.
 function newSession() {
   if (!locks.newSession()) return;
   showSettings.value = false;
@@ -182,7 +182,7 @@ const lootTitle = computed(() => {
   return sessions.scope.value === ALL_SESSIONS ? t('dashboard.allSessions', { label }) : label;
 });
 
-// L16: motor parado, mudo ou sem log aparece no lugar dos números velhos.
+// L16: a stopped, silent, or logless engine is shown in place of stale numbers.
 const requestDrops = () => dropsKey.value && drops.request(sessions.scope.value, statsRange.value, { keep: true, league: sessions.leagueAsked.value });
 const engine = useEngineHealth(live, {
   onRecovered: () => {
@@ -198,7 +198,7 @@ function retryEngine() {
   setTimeout(() => (restarting.value = false), 3000);
 }
 const checkBlocking = ref(false);
-// Passo do Client.txt à vista: o guia do Breu espera mesmo em andamento (continua quando o log se resolve).
+// Client.txt step visible: Breu's guide waits even if already in progress (it resumes once the log issue is solved).
 const logBlocking = ref(false);
 const closeRequested = ref(false);
 let stopCloseRequests;
@@ -221,7 +221,7 @@ const guideOn = computed(() =>
 );
 const statusText = computed(() => trackingStatus(live, engine.problem.value));
 
-// Mapa novo, fechado ou com loot na sessão ativa: o histórico do banco muda junto.
+// New map, closed map, or map with loot in the active session: the database history changes with it.
 const liveSignature = computed(() =>
   live.runs
     .map(
@@ -248,7 +248,7 @@ function flash(value, kind) {
 function openCosts() {
   showCosts.value = true;
   if (!catalog.value.length) api.command('catalog');
-  // Cotações do cache de tablets e waystones (catálogo ampliado), para o custo por uso (N2).
+  // Cached prices for tablets and waystones (expanded catalog) for cost per use (N2).
   if (!labelCatalog.value.length) api.command('catalog', { scope: 'label' });
 }
 const saveProfile = ({ id, profile }) => api.command('profile_save', { id, profile });
@@ -268,7 +268,7 @@ onMounted(() => {
       Object.assign(live, message, { alive: true });
       if (Object.hasOwn(message, 'message') || typeof message.code === 'string') footerEvent.value = message;
       if (restoredPending) {
-        // Primeiro estado do motor novo, com o banco restaurado: histórico, sessões e estatísticas de novo.
+        // First state from the new engine with the restored database: reload history, sessions, and statistics.
         restoredPending = false;
         load();
         sessions.refresh();
@@ -284,7 +284,7 @@ onMounted(() => {
         requestDrops();
       }
     } else if (message.type === 'backup_restored') {
-      // O motor reinicia com o banco restaurado: o aviso fica no rodapé e as Configurações fecham.
+      // The engine restarts with the restored database. The notice stays in the footer and Settings closes.
       showSettings.value = false;
       backups.value = null;
       flash(message, 'notice');
@@ -327,9 +327,9 @@ onBeforeUnmount(() => {
       @open-run="openNoticeRun"
       @gear="gear = $event"
     />
-    <!-- Falha, pendência e base antiga da captura: faixa inteira, com o motivo e o que fazer. -->
+    <!-- Capture failure, pending return, and stale baseline: full-width banner with the reason and what to do. -->
     <CaptureStatus class="shrink-0" :capture="live.capture" :stale="captureStale" variant="banner" />
-    <!-- Liga em uso sem confirmação do jogador, ou sessão com mapas de mais de uma liga. -->
+    <!-- Current league without player confirmation, or session with maps from more than one league. -->
     <LeagueBanner
       :league="live.league"
       :session-busy="locks.busy.session !== false"
@@ -343,7 +343,7 @@ onBeforeUnmount(() => {
       role="tabpanel"
       :aria-labelledby="`view-tab-${view}`"
       :class="[
-        // M7 (QA de abuso da interface): com pouca altura (150%, janela mínima, cartão do Client.txt) a área rola, em vez de espremer as tabelas.
+        // M7 (UI abuse QA): at low height (150%, minimum window size, Client.txt card) the area scrolls instead of squeezing the tables.
         'flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 p-4 transition-[padding] duration-200 motion-reduce:transition-none',
         detailItem && wide && 'pr-[356px]',
       ]"
@@ -421,13 +421,13 @@ onBeforeUnmount(() => {
         <span v-if="notice" :class="notice.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'">{{ notice.text }}</span>
         <span v-else class="text-slate-300">{{ footerText(engine.status.value, footerEvent) }}</span>
       </span>
-      <!-- A liga em uso por extenso, sempre à vista (o cabeçalho só tem espaço para o botão). -->
+      <!-- Full name of the current league, always visible (the header only has room for the button). -->
       <LeagueChip variant="line" :league="live.league" @open="showLeague = true" />
     </footer>
 
     <DashboardMascot :location="live.location" :session-id="live.session_info?.id" />
-    <!-- Uma pergunta por vez na abertura (caso 4 de abertura da sessão): o guia do Breu espera a pergunta da sessão, o recibo, o aviso de sessão
-         continuada, os problemas da verificação ao abrir (W6) e o motor parado de vez (o balão cobriria a mensagem). -->
+    <!-- One question at a time on startup (session startup case 4): Breu's guide waits for the session prompt, the receipt, the continued
+         session notice, startup check problems (W6), and a permanently stopped engine (the speech bubble would cover the message). -->
     <MascotGuide v-if="guideOn && guideSessionReady(uiSettings, live.session_info?.id)" :location="live.location" :session-id="live.session_info?.id" />
     <DashboardCloseDialog v-if="closeRequested" @shown="api.dashboardCloseShown()" @choose="chooseDashboardClose" />
     <Transition name="t-toast">

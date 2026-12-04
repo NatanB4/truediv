@@ -5,10 +5,10 @@ MESSAGES = {
     "engine.capture.dark_screen": "Captura ignorada: a tela continuou escura. ({elapsed} ms)",
     "engine.capture.failed": "Não foi possível ler o inventário nesta volta. O detalhe ficou no truediv.log.",
     "engine.capture.focus_closed": "Espera pelo foco cancelada: o jogo foi fechado.",
-    "engine.capture.focus_left": "Espera pelo foco cancelada: você saiu do Hideout.",
+    "engine.capture.focus_left": "Espera pelo foco cancelada: você saiu do Refúgio.",
     "engine.capture.focus_wait": "Jogo sem foco: a volta será lida quando o jogo voltar ao foco.",
     "engine.capture.grid_timeout": "Captura ignorada: a grade do inventário não estava disponível para a captura. ({elapsed} ms)",
-    "engine.capture.hideout_return": "Retorno de {area} ao Hideout detectado.",
+    "engine.capture.hideout_return": "Retorno de {area} ao Refúgio detectado.",
     "engine.capture.image_disk_full": (
         "Disco cheio: a volta foi lida e o loot entrou, mas a imagem da captura não foi salva. Libere espaço no "
         "disco."
@@ -31,7 +31,7 @@ MESSAGES = {
         "Captura ignorada: a tecla do inventário não foi confirmada (nada foi enviado). ({elapsed} ms)"
     ),
     "engine.capture.unique_reader_off": (
-        "Leitor de únicos desligado: o modelo não abriu. Únicos, Tablets, Waystones, gemas e chaves não estão "
+        "Leitor de únicos desligado: o modelo não abriu. Únicos, Tábuas, Pedras-guia, gemas e chaves não estão "
         "sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, "
         "reinstale."
     ),

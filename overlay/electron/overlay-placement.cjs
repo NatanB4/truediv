@@ -1,18 +1,18 @@
-// Tamanho e posição do overlay. O jogador escolhe o lugar (arrastando ou pelo canto) e a página pede o tamanho; toda mudança
-// sai desses dois valores, nunca do tamanho do `getBounds()`. Dois motivos:
-// - em 125% e 150% o `getBounds()` devolve 1 ou 2 px a mais do que foi pedido: cada ida e volta engordava a janela;
-// - o overlay que cresce perto da borda sobe para caber, e ao encolher tem de voltar ao lugar escolhido.
-// Quem arrastou nunca vê o overlay sair do lugar sozinho: só se ele não couber na tela.
+// Overlay size and position. The player chooses the location (by dragging or selecting a corner) and the page requests the size; every change
+// comes from these two values, never from the `getBounds()` size. Two reasons:
+// - at 125% and 150% `getBounds()` returns 1 or 2 px more than requested: each round trip used to make the window bigger;
+// - when the overlay grows near the edge it moves up to fit, and when it shrinks it must return to the selected location.
+// The overlay never moves on its own after the player drags it unless it cannot fit on the screen.
 const { screen } = require('electron');
 const { CORNERS, ROUNDING, fitted, onScreen, relativePosition, startBounds } = require('./screen-fit.cjs');
 
-// Tamanho inicial de cada modo com a fonte em 100%; a página ajusta em seguida (fit).
+// Initial size of each mode at 100% font size; the page then adjusts it (fit).
 const SIZES = { extended: { width: 325, height: 185 }, compact: { width: 286, height: 90 }, minimal: { width: 280, height: 40 } };
 const MODES = Object.keys(SIZES);
-// Menor que a barra mínima com a fonte em 70%. O Windows ainda não deixa janela nenhuma com menos de 39 pixels reais de altura.
+// Smaller than the minimal bar at 70% font size. Windows still allows no window less than 39 physical pixels high.
 const MIN = { width: 160, height: 24 };
 const MAX = { width: 600, height: 900 };
-// O arrasto acaba no 'moved'. Se ele não vier, o arrasto deixa de valer sozinho.
+// The drag ends on 'moved'. If it never arrives, the drag expires on its own.
 const DRAG_MS = 60_000;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Math.ceil(value)));
@@ -20,11 +20,11 @@ const close = (a, b, keys) => Boolean(a && b) && keys.every((key) => Math.abs(a[
 const sized = (a, b) => a.width === b.width && a.height === b.height;
 
 function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
-  let asked = null; // o tamanho pedido; null: o inicial do modo salvo
-  let last = null; // o último retângulo pedido
-  let dragged = -Infinity; // hora do último passo do arrasto
-  let grabbed = null; // onde a janela estava quando o arrasto começou
-  let home = null; // o lugar escolhido nesta sessão: { x, y, corner, display }
+  let asked = null; // requested size; null: initial size of the saved mode
+  let last = null; // last requested rectangle
+  let dragged = -Infinity; // time of the last drag step
+  let grabbed = null; // where the window was when the drag began
+  let home = null; // location selected in this session: { x, y, corner, display }
 
   function window() {
     const win = getWindow();
@@ -43,7 +43,7 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
     if (home) return home;
     const saved = load();
     const corner = CORNERS.includes(saved.corner) ? saved.corner : null;
-    // Sem canto, com o tamanho mínimo: o inicial do modo, maior que o conteúdo, empurraria para cima quem estava embaixo.
+    // Without a corner, use the minimum size: the mode's initial size, larger than the content, would push up an overlay placed at the bottom.
     const bounds = startBounds(saved, corner ? size() : MIN);
     home = { x: bounds.x, y: bounds.y, corner, display: relativePosition(bounds).display };
     return home;
@@ -54,15 +54,15 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
     return { x, y };
   };
 
-  // Onde a janela deve estar agora. No meio do arrasto, onde o jogador a pôs: ela não foge da mão dele.
+  // Where the window should be now. While dragging, it stays where the player puts it instead of moving out from under the cursor.
   function current() {
     const win = window();
     if (win && dragging()) return { ...position(win), ...size() };
     return startBounds(place(), size());
   }
 
-  // O lugar é onde a janela está: se o Windows ou outro programa a moveu (escala trocada, por exemplo), a que não está num
-  // canto fica onde a puseram. No meio do arrasto, ainda não: o Esc pode desfazê-lo.
+  // The location is wherever the window is: if Windows or another program moved it (a scale change, for example), a window that is not in
+  // a corner stays where it was put. Wait while dragging because Esc can undo the drag.
   function follow(win) {
     if (dragging() || !last) return;
     const at = position(win);
@@ -72,7 +72,7 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
   function apply() {
     const win = window();
     if (!win) return;
-    // Minimizada, o Windows gravaria isto como a posição restaurada: aplica quando ela voltar.
+    // While minimized, Windows would save this as the restored position: apply it when the window returns.
     if (win.isMinimized()) return;
     follow(win);
     const next = current();
@@ -81,7 +81,7 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
     if (!still) win.setBounds(next);
   }
 
-  // Monitor ou escala mudou, ou o jogador pediu o overlay de volta. Se o lugar escolhido não existe mais, o novo é onde coube.
+  // Monitor or scale changed, or the player asked for the overlay back. If the selected location no longer exists, the new location is where it fit.
   function settle() {
     const win = window();
     if (!win) return;
@@ -94,9 +94,9 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
 
   return {
     mode,
-    start: () => (last = current()), // a janela nasce aqui
+    start: () => (last = current()), // the window is created here
     screenChanged: settle,
-    // Retângulo que o overlay-visibility.cjs vai pôr para devolver o clique, sem tirar a janela do lugar.
+    // Rectangle that overlay-visibility.cjs applies to restore clicks without displacing the window.
     resting() {
       const win = window();
       if (win) follow(win);
@@ -109,7 +109,7 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
       apply();
       return true;
     },
-    // Tamanho que o conteúdo pede (a página mede).
+    // Size requested by the content (measured by the page).
     fit(width, height) {
       if (!Number.isFinite(width) || !Number.isFinite(height)) return;
       asked = { width: clamp(width, MIN.width, MAX.width), height: clamp(height, MIN.height, MAX.height) };
@@ -119,8 +119,8 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
       const win = window();
       if (!win || !CORNERS.includes(corner)) return;
       dragged = -Infinity;
-      // No monitor onde o overlay está.
-      const { display } = win.isMinimized() ? place() : relativePosition(win.getBounds()); // minimizada, o Windows a põe longe
+      // On the display where the overlay is located.
+      const { display } = win.isMinimized() ? place() : relativePosition(win.getBounds()); // when minimized, Windows moves it far away
       const next = startBounds({ ...place(), corner, display }, size());
       home = { corner, display, x: next.x, y: next.y };
       save({ corner, x: next.x, y: next.y, ...relativePosition(next) });
@@ -128,33 +128,33 @@ function createOverlayPlacement({ getWindow, load, save, now = Date.now }) {
     },
     willMove() {
       const win = window();
-      if (!dragging()) grabbed = win && position(win); // a posição lida: em 125% ela pode diferir 1 px da pedida
+      if (!dragging()) grabbed = win && position(win); // observed position: at 125% it can differ from the requested position by 1 px
       dragged = now();
     },
-    // Fim do arrasto: o lugar passa a ser este (sem canto), inteiro na tela. Arrasto cancelado (Esc) não muda nada.
+    // End of drag: this becomes the location (without a corner), fully on the screen. A cancelled drag (Esc) changes nothing.
     moved() {
       dragged = -Infinity;
       const win = window();
       if (!win) return;
       const at = position(win);
-      last = last && { ...last, ...at }; // a janela está onde a soltaram, e o lugar é decidido aqui
+      last = last && { ...last, ...at }; // the window is where it was dropped, and the location is decided here
       if (grabbed && at.x === grabbed.x && at.y === grabbed.y) return apply();
       const placed = fitted({ ...at, ...size() });
       home = { x: placed.x, y: placed.y, corner: null, display: relativePosition(placed).display };
       save({ corner: null, x: placed.x, y: placed.y, ...relativePosition(placed) });
       apply();
     },
-    // Esticado pela borda: o tamanho é o da página, e o lugar é o de antes.
+    // Resized by the edge: the size comes from the page and the location is unchanged.
     resized() {
       const win = window();
       if (win) win.setBounds(current());
     },
-    // Traz para a tela, aconteça o que acontecer ("Mostrar o overlay", segunda abertura do app).
+    // Bring it onto the screen no matter what ("Show overlay", second launch of the app).
     bringBack() {
       dragged = -Infinity;
       settle();
     },
-    // W6: escala da tela e se o overlay existe e está inteiro numa delas (o que a página ocupa, não a sobra da janela).
+    // W6: display scale and whether the overlay exists and fits fully on one display (what the page occupies, excluding unused window space).
     check(visible) {
       const win = window();
       const bounds = win && { ...position(win), ...size() };

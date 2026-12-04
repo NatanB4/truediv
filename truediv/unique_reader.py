@@ -1,16 +1,16 @@
-"""Únicos confirmados e monetários extras numa grade, como entradas do inventário do motor.
+"""Confirmed uniques and extra currency items in a grid, as engine inventory entries.
 
-Experimental (branch experiment/unique-ml). Depois do leitor de moedas do app:
-1. cada único confirmado vira "unique:<nome>" com a cotação do feed (ambíguos e não
-   únicos ficam de fora: na dúvida, não vira lucro);
-2. veto monetário: um candidato 1x1 a único não vira único se alguma
-   arte monetária bate o NCC do único ou empata (runas, tábuas e fragmentos parecem
-   anéis e amuletos únicos);
-3. as células 1x1 que não foram reconhecidas nem viraram único passam pelo leitor
-   monetário ampliado (tábuas, waystones, outros monetários do RePoE). O veto e o
-   leitor usam a mesma leitura: a célula vetada já sai como monetária.
-Tudo entra no mesmo cálculo de loot das moedas (volta − base do Hideout).
-Células 1x1 que o leitor de moedas já reconheceu não passam por nenhum dos dois.
+Experimental (branch experiment/unique-ml). After the app currency reader:
+1. Each confirmed unique becomes "unique:<name>" with its feed quote (ambiguous and non-unique
+   items are excluded, so uncertainty never becomes profit).
+2. Currency veto: a 1x1 unique candidate does not become unique if some
+   currency artwork ties or beats the unique's NCC (runes, tablets, and fragments resemble
+   unique rings and amulets).
+3. 1x1 cells not recognized and not identified as unique go through the extended currency
+   reader (tablets, waystones, other RePoE valuables). The veto and the reader
+   share the same reading. A vetoed cell already comes out as currency.
+Everything enters the same loot calculation as currency (return − Hideout baseline).
+1x1 cells already recognized by the currency reader skip both paths.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -43,32 +43,32 @@ from .unique_ml import Embedder
 from .unique_new_arts import NewArtsWatcher
 from .unique_money import MONEY_CACHE_SIZE, MoneyCells, _merged, _without
 
-# Veto de gema: um candidato 1x1 a único não vira único se uma gema (RePoE)
-# bate >= GEM_VETO e mais que o NCC do único. No gabarito nativo, o maior NCC de gema
-# num único verdadeiro é 0,665; em gemas reais, 0,89–0,93.
+# Gem veto: a 1x1 unique candidate does not become unique if a gem (RePoE)
+# scores >= GEM_VETO and exceeds the unique's NCC. In native ground truth, the highest gem NCC
+# on an actual unique is 0.665, versus 0.89–0.93 for actual gems.
 GEM_VETO = 0.80
-# A CNN paralela é o caminho crítico do relógio (a thread principal esperava ~75 ms por
-# ela): com 2 threads o relógio cai ~30 ms com a mesma CPU total; 3 não ganha mais nada.
+# The parallel CNN is on the timing critical path (the main thread waited ~75 ms for
+# it). Using 2 threads cuts wall time by ~30 ms with the same total CPU time. A third gives no additional gain.
 PARALLEL_CNN_THREADS = 2
-# Leitura de moedas dividida entre duas threads a partir deste número de células 1x1
-# (na cauda do tempo ela passava de 120 ms; abaixo disso, dividir não compensa).
+# Split currency reading across two threads from this many 1x1 cells onward
+# (tail latency exceeded 120 ms, but splitting below this does not pay off).
 COIN_SPLIT_MIN = 6
-CNN_SPLIT_MIN = 6  # idem para a CNN das 1x1 que sobram depois das moedas
-MONEY_SPLIT_MIN = 8  # e para o leitor monetário dessas 1x1 (em dois trabalhadores)
-UNION_SPLIT_MIN = 4  # e para o NCC das uniões candidatas
-# Leituras do reread (split_pieces) adiantadas num trabalhador durante o NCC (reread_prefetch): mesmo resultado.
+CNN_SPLIT_MIN = 6  # Same for the CNN on 1x1 cells left over after currency reading.
+MONEY_SPLIT_MIN = 8  # And for the currency reader on those 1x1 cells (two workers).
+UNION_SPLIT_MIN = 4  # And for NCC on candidate merges.
+# Prefetch reread results (split_pieces) in a worker during NCC (reread_prefetch), with identical results.
 REREAD_PREFETCH = True
-USE_SECOND_EVIDENCE = True  # evidência do ensemble: único só fica se a pontuação fundida passa de FUSED_MIN
-# Único de arte forte: com NCC >= STRONG_UNIQUE, a 2ª evidência só derruba se for fortemente contrária
-# (fused <= FUSED_FLOOR). Nas 1.322 peças com veredito de único dos conjuntos de desenvolvimento (amostras rotuladas) a 2ª evidência vetava 9: 3 que não são únicos (NCC 0,69–0,71 e
-# fused <= −0,98) e 6 únicos de verdade (NCC 0,69–0,91 e fused de −0,48 a −0,76). Com a regra voltam 5 dos 6
-# (Everlasting Gaze, Dream Fragments, Mahuxotl's Machination, Atziri's Splendour, Morior Invictus; o
-# Temporalis, NCC 0,693, continua vetado) e os 3 falsos continuam de fora.
+USE_SECOND_EVIDENCE = True  # Ensemble evidence: a unique is kept only if the fused score exceeds FUSED_MIN.
+# Strong-art unique: with NCC >= STRONG_UNIQUE, the second evidence vetoes it only if strongly contrary
+# (fused <= FUSED_FLOOR). Among 1,322 pieces with a unique verdict from development sets (labeled samples), the second evidence vetoed 9: 3 non-uniques (NCC 0.69–0.71 and
+# fused <= −0.98) and 6 actual uniques (NCC 0.69–0.91 and fused from −0.48 to −0.76). This rule restores 5 of the 6
+# (Everlasting Gaze, Dream Fragments, Mahuxotl's Machination, Atziri's Splendour, Morior Invictus. The
+# Temporalis, NCC 0.693, stays vetoed) and still excludes the 3 false matches.
 STRONG_UNIQUE, FUSED_FLOOR = 0.73, -0.87
 
 
 class UniqueReader(MoneyCells, NewArtsWatcher):
-    twins: OutsideTwins | None = None  # gêmeos de fora do catálogo de moedas (sem MoneyReader: nenhum)
+    twins: OutsideTwins | None = None  # Twins outside the currency catalog (none without MoneyReader).
 
     def __init__(self, models: Path, catalog: UniqueCatalog, cache: Path | None = None,
                  money: MoneyReader | None = None,
@@ -76,48 +76,48 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                  extra_names: Callable[[], dict[str, str]] | None = None) -> None:
         features, head_file = models / "mobilenetv2-features.onnx", models / HEAD_FILE
         for path in (features, head_file):
-            if not path.exists():  # sem rede em tempo de uso: o modelo é preparado à parte
+            if not path.exists():  # No network access at runtime. The model is prepared separately.
                 raise FileNotFoundError(path)
         cache = cache or models.parent / "cache"
         head = UniqueHead.load(head_file)
         icons = [cache / rel if (cache / rel).exists() else None for rel in head.icons]
         ensemble = Ensemble(models, cache, head.names) if (models / ENSEMBLE_FILE).exists() else None
-        # Duas sessões da CNN: uma para as chamadas em série e outra para a que roda em
-        # paralelo com o leitor de moedas no caminho rápido.
+        # Two CNN sessions: one for serial calls and the other for calls in
+        # parallel with currency reading on the fast path.
         self.embedder = Embedder(features, threads=2)
         self._parallel_embedder = Embedder(features, threads=PARALLEL_CNN_THREADS)
-        # 4 trabalhadores: a CNN paralela, a metade das moedas / das 1x1 da CNN, o monetário e a 2ª
-        # evidência sem fila, e as leituras adiantadas do reread (reread_prefetch)
+        # 4 workers: parallel CNN, half the currency reading or 1x1 CNN, the currency reader and second
+        # evidence without queuing, and prefetched rereads (reread_prefetch).
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="unique-cnn")
         self.art = UniqueArt(self.embedder, head, ArtMatcher(icons, head.sizes), ensemble)
-        self.divider = TintDivider.load()  # divisas + corte pela cor do fundo (cell_tint.py)
+        self.divider = TintDivider.load()  # Boundaries plus cuts based on background color (cell_tint.py).
         self.catalog = catalog
         self.money = money
-        self.twins = OutsideTwins(money) if money is not None else None  # gêmeo de fora do catálogo de moedas
-        self.liquids = LiquidColor(money) if money is not None else None  # líquido de emoção pela cor
-        self.currency_value = currency_value or (lambda key: None)  # None: fora do catálogo de moedas
+        self.twins = OutsideTwins(money) if money is not None else None  # Twin outside the currency catalog.
+        self.liquids = LiquidColor(money) if money is not None else None  # Emotion liquid by color.
+        self.currency_value = currency_value or (lambda key: None)  # None: outside the currency catalog.
         self._money_arts: dict[str, Art] = {}
-        # Entre capturas (pixel_cache): leitura monetária e veto de gema pela célula com folga.
+        # Across captures (pixel_cache): currency reading and gem veto keyed by the padded cell.
         self._money_cache = PixelLRU(MONEY_CACHE_SIZE)
         self.prices = UniquePrices({}, {})
         self.money_prices = MoneyPrices({})
-        self.extra_names = extra_names or dict  # id → nome do catálogo extra (tábuas)
-        if money is not None and money.variants is not None:  # família por nível sem romano: o mais barato
+        self.extra_names = extra_names or dict  # ID → extra catalog name (tablets).
+        if money is not None and money.variants is not None:  # For a level family without a Roman numeral, choose the cheapest.
             money.variants.price = self._money_value
         for e in (self.embedder, self._parallel_embedder):
-            e.embed([np.zeros((52, 52, 3), np.uint8)])  # a 1ª inferência é lenta: aquece já
-        # Modelos do NCC (ícone redimensionado + máscara) de todas as artes de único, em
-        # segundo plano: a 1ª captura não paga a leitura do disco (p50 frio 137 → ~113 ms).
+            e.embed([np.zeros((52, 52, 3), np.uint8)])  # First inference is slow, so warm up now.
+        # NCC templates (resized icon and mask) for all unique artworks, prepared in the
+        # background so the first capture does not pay for disk reads (cold p50 137 → ~113 ms).
         self.warmed = Thread(target=self._warm_templates, name="unique-icons", daemon=True)
         self.warmed.start()
-        # Únicos do catálogo sem classe na cabeça (novos depois do treino, ou que chegam com o
-        # app aberto): protótipo do próprio ícone, calculado em segundo plano.
+        # Catalog uniques with no head class (new since training or arriving with the app
+        # open): a prototype from the icon itself, computed in the background.
         self._cache, self._arts_lock, self._prepare_lock, self._queued = cache, Lock(), Lock(), set()
         self.stop = Event()
         self.prototypes = Thread(target=self._watch_catalog, name="unique-prototypes", daemon=True)
         self.prototypes.start()
 
-    price_moment = None  # relógio das cotações (FeedCatalog.moment, o mesmo das moedas); sem ele, o do PC
+    price_moment = None  # Quote clock (FeedCatalog.moment, the same as for currencies). Without it, use the PC clock.
 
     def _warm_templates(self) -> None:
         unique = np.flatnonzero(np.asarray(self.art.head.kinds) == "unique")
@@ -131,12 +131,12 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
 
     def _decide(self, grid: np.ndarray, pieces: list[Piece], ready: dict | None = None,
                 fused_ready: dict | None = None) -> list[tuple[Piece, bool, MoneyHit | None]]:
-        """(peça, é único?, leitura monetária ou None). Todas as células 1x1 testadas
-        passam pelo leitor monetário, juntas (veto dos candidatos a único e cascata das
-        outras). Não há portão pela ArcFace: a cabeça não conhece as gemas Lineage, e o
-        portão deixava metade delas sem leitura (o leitor em lote custa ~2 ms/célula).
-        `ready`: leituras monetárias já feitas (por retângulo), como as da thread paralela;
-        `fused_ready`: 2ª evidência já disparada em paralelo (futuros, por retângulo)."""
+        """(piece, is unique?, currency reading or None). All tested 1x1 cells
+        go through the currency reader together (veto for unique candidates and cascade for
+        the rest). No ArcFace gate. The head does not know Lineage gems, and the
+        gate used to leave half of them unread (batched reading costs ~2 ms/cell).
+        `ready`: completed currency readings (by rectangle), such as those from the parallel thread.
+        `fused_ready`: second evidence already launched in parallel (futures by rectangle)."""
         ready = ready or {}
         hits = {i: ready[p.footprint] for i, p in enumerate(pieces) if p.footprint in ready}
         need = [i for i, piece in enumerate(pieces) if self.money is not None and i not in hits
@@ -146,8 +146,8 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         out = []
         for i, piece in enumerate(pieces):
             hit = hits.get(i)
-            vetoed = hit is not None and (hit.score >= piece.score  # monetário explica o recorte
-                                          or (hit.gem >= GEM_VETO and hit.gem > piece.score))  # gema
+            vetoed = hit is not None and (hit.score >= piece.score  # Currency art explains the crop.
+                                          or (hit.gem >= GEM_VETO and hit.gem > piece.score))  # Gem.
             unique = piece.verdict is Verdict.UNIQUE and not vetoed
             if unique and USE_SECOND_EVIDENCE:
                 job = (fused_ready or {}).get(piece.footprint)
@@ -163,30 +163,30 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         return out
 
     def classify(self, grid: np.ndarray, skip: frozenset = frozenset()) -> list[tuple[Piece, bool, MoneyHit | None]]:
-        """Caminho completo com o leitor de moedas já rodado (`skip` = células reconhecidas)."""
+        """Full path with the currency reader already run (`skip` = recognized cells)."""
         self._apply_new_arts()
         grid = reference_grid(grid)
         pieces = segment(grid, self.art, self.divider, skip)
         found = [p.footprint for p in pieces] + [Footprint(c, r, 1, 1) for r, c in skip]
         busy, logits = self.divider.predict(grid)
         refined = self._neighbor_hypotheses(grid, busy, logits, found, {}, pieces, skip)
-        if refined is not None:  # o mesmo 2º passo do caminho rápido (scan)
+        if refined is not None:  # Same second step as the fast path (scan).
             pieces = identify(grid, [f for f in refined if not (f.width * f.height == 1 and (f.row, f.col) in skip)],
                               self.art)
         return self._decide(grid, pieces)
 
     def _covered_cells(self, grid: np.ndarray, f: Footprint) -> list[tuple[int, int]]:
-        """Células de uma peça com texto ou tooltip por cima (a máscara do NCC) que mostram o fundo de célula
-        ocupada num canto: as que o split_pieces relê com a nota normal do MoneyReader."""
+        """Cells of a piece covered by text or tooltip (the NCC mask) that show an occupied-cell
+        background in a corner. split_pieces rereads these with MoneyReader's normal score."""
         if self.art.occluded(grid, f) < OCCLUDED_MIN:
             return []
         regions = {rc: cell_region(grid, *rc) for rc in split_pieces.footprint_cells(f)}
         return [rc for rc, r in regions.items() if tinted_cell(r[PAD:r.shape[0] - PAD, PAD:r.shape[1] - PAD])]
 
     def _overlay_leftover(self, grid: np.ndarray, rc: tuple[int, int]) -> bool:
-        """Célula 1x1 que o 2º passo do contorno soltou de uma peça, com texto ou tooltip por cima e sem o fundo
-        de célula ocupada em nenhum canto: é o painel do tooltip, não um item (amostra de medição: o ícone de ouro do preço era
-        lido como Idol of Maxarius depois que a arte separou o Grip of Winter da faixa de cima)."""
+        """1x1 cell released from a piece by the second segmentation step, with text or tooltip over it and no
+        occupied-cell background in any corner. It belongs to the tooltip panel (measurement sample: a gold price icon was
+        read as Idol of Maxarius after artwork split Grip of Winter from the top strip)."""
         if self.art.occluded(grid, Footprint(rc[1], rc[0], 1, 1)) < OCCLUDED_MIN:
             return False
         region = cell_region(grid, *rc)
@@ -194,42 +194,42 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
 
     def scan(self, grid: np.ndarray, read_coins: Callable[[list[tuple[int, int]]], SnapshotResult],
              read_quantity: Callable[[int, int], int | None] | None = None) -> tuple[SnapshotResult, Inventory]:
-        """Caminho rápido do motor: contorno primeiro; o leitor de moedas só nas
-        peças 1x1, enquanto a CNN dos itens grandes (e das uniões candidatas) roda em
-        paralelo; depois a CNN só das 1x1 que não viraram moeda. Mesmo resultado.
+        """Engine fast path: segment first. Run the currency reader only on
+        1x1 pieces while the CNN for large items and candidate merges runs in
+        parallel. Then run the CNN only for 1x1 pieces not read as currency. Same result.
 
-        Tudo aqui roda na grade de referência (630x262, onde foi calibrado); o leitor de
-        moedas recebe só (linha, coluna) e lê a grade na resolução original (reduzir antes
-        dos dígitos derruba a leitura da quantidade). `read_quantity(linha, coluna)` lê a
-        pilha de uma célula na resolução original, para os itens que só o leitor monetário
-        reconheceu (sem ela, cada célula conta 1)."""
+        Everything here runs on the reference grid (630x262, where it was calibrated). The currency
+        reader gets only (row, column) and reads at original resolution (downscaling before
+        reading digits hurts quantity recognition). `read_quantity(linha, coluna)` reads
+        a cell stack at original resolution for items recognized only by the extended currency
+        reader (without it, each cell counts as 1)."""
         self._apply_new_arts()
         grid = reference_grid(grid)
         busy, logits = self.divider.predict(grid)
         found = solve(busy, logits)
         cands = merge_candidates(logits, found)
         singles = [f for f in found if f.width * f.height == 1]
-        # CNN dividida: a thread paralela fica com os itens grandes e as uniões candidatas
-        # enquanto a principal lê as moedas; depois a principal faz as 1x1 que não viraram
-        # moeda na outra sessão da CNN, em vez de esperar parada. As listas são disjuntas.
+        # Split CNN: the parallel thread handles large items and candidate merges
+        # while the main thread reads currency. The main thread then handles 1x1 pieces that did not
+        # become currency in the other CNN session instead of waiting idle. The lists are disjoint.
         job = self._pool.submit(self.art.shortlists, grid, [f for f in found if f.width * f.height > 1] + cands,
                                 self._parallel_embedder)
         try:
             result = self._read_coins_split(read_coins, [(f.row, f.col) for f in singles])
             weak = weak_reads_at_cuts(result.items, logits, split_pieces.COIN_MIN)
-            if weak:  # leitura fraca junto de um corte pela cor (cell_tint.py): passa pelos testes de 1x1
+            if weak:  # Weak match next to a color cut (cell_tint.py). Run the 1x1 tests.
                 result = _without(result, weak)
-            # veto de gema nas leituras do catálogo de moedas, em paralelo
-            # e, na mesma tarefa, os gêmeos de fora do catálogo confirmados pelo MoneyReader (money_twins)
+            # Gem veto on currency catalog readings, in parallel.
+            # In the same task, confirm out-of-catalog twins with MoneyReader (money_twins).
             vetoes = self._pool.submit(self._coin_checks, grid, result) if self.money is not None else None
             coins = frozenset((i.row, i.col) for i in result.items if i.art_read)
             rest = [f for f in singles if (f.row, f.col) not in coins]
-            # leitor monetário das 1x1 que sobraram, em paralelo com o resto
-            # leitor monetário em uma ou duas tarefas (células alternadas), conforme a quantidade
+            # Currency reader on remaining 1x1 cells, in parallel with the rest.
+            # Run the currency reader in one or two tasks (alternating cells), depending on the count.
             parts = [rest[0::2], rest[1::2]] if len(rest) >= MONEY_SPLIT_MIN else [rest]
             money = ([self._pool.submit(self._read_money, grid, part, read_quantity) for part in parts if part]
                      if self.money is not None and rest else [])
-            # 1x1 restantes divididas entre as duas sessões da CNN (rodam ao mesmo tempo)
+            # Remaining 1x1 cells split across both CNN sessions, running simultaneously.
             if len(rest) >= CNN_SPLIT_MIN:
                 half = self._pool.submit(self.art.shortlists, grid, rest[1::2], self._parallel_embedder)
                 self.art.shortlists(grid, rest[0::2])
@@ -239,11 +239,11 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         finally:
             job.result()
         vetoed, confirmed = vetoes.result() if vetoes is not None else (set(), {})
-        # gêmeo de fora confirmado: a célula sai das moedas e fica com a leitura do MoneyReader
+        # Confirmed out-of-catalog twin: remove the cell from currency catalog results and keep MoneyReader's reading.
         twin_hits = {f: confirmed[(f.row, f.col)] for f in singles
                      if (f.row, f.col) in confirmed and (f.row, f.col) not in vetoed}
         vetoed = vetoed | {(f.row, f.col) for f in twin_hits}
-        if vetoed:  # gema lida como moeda: sai das moedas e passa pelos testes de 1x1
+        if vetoed:  # Gem read as currency: remove it from currency results and run the 1x1 tests.
             result = _without(result, vetoed)
             coins = coins - vetoed
             rest = rest + [f for f in singles if (f.row, f.col) in vetoed]
@@ -259,16 +259,16 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
 
         prefetching = self.money is not None and REREAD_PREFETCH
 
-        def warm(cells: list[tuple[int, int]]) -> None:  # leituras do reread (fim do caminho) já agora
+        def warm(cells: list[tuple[int, int]]) -> None:  # Run reread results now, ahead of the end of the path.
             if cells and prefetching:
                 prefetch.append(self._pool.submit(reread_prefetch.warm, cells, read_coins,
                                                   lambda fs: self._money_many(grid, fs), twins))
 
-        if prefetching:  # peças em linha que a CNN descarta como comuns (lista curta já em cache): lidas já
+        if prefetching:  # Read linear pieces the CNN rejects as common right away (shortlist already cached).
             warm(reread_prefetch.common_cells(tested, lambda fs: self.art.shortlists(grid, fs),
                                               lambda f: self.art.margin(f)))
 
-        def on_piece(piece: Piece) -> None:  # 2ª evidência em paralelo com o NCC das próximas peças
+        def on_piece(piece: Piece) -> None:  # Second evidence in parallel with NCC for subsequent pieces.
             warm(reread_prefetch.candidate_cells(piece))
             if (USE_SECOND_EVIDENCE and piece.verdict is Verdict.UNIQUE and self.art.ensemble is not None
                     and piece.footprint not in fused_jobs):
@@ -276,11 +276,11 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
 
         pieces = identify(grid, tested, self.art, on_piece)
         refined = self._neighbor_hypotheses(grid, busy, logits, found, bonus, pieces, coins)
-        if refined is not None:  # a arte refez o contorno: moedas das 1x1 novas e identificação
+        if refined is not None:  # Art changed segmentation. Read currency on new 1x1 cells and identify the pieces.
             found = refined
             read = {(f.row, f.col) for f in singles}
             fresh = [(f.row, f.col) for f in found if f.width * f.height == 1 and (f.row, f.col) not in read]
-            leftover = {rc for rc in fresh if self._overlay_leftover(grid, rc)}  # sobra do tooltip: não é item
+            leftover = {rc for rc in fresh if self._overlay_leftover(grid, rc)}  # Tooltip leftover, without an item.
             fresh = [rc for rc in fresh if rc not in leftover]
             if fresh:
                 more = read_coins(fresh)
@@ -290,7 +290,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                       if not (f.width * f.height == 1 and ((f.row, f.col) in coins or (f.row, f.col) in leftover))]
             pieces = identify(grid, tested, self.art, on_piece)
         ready, quantities, unread = dict(twin_hits), {}, ()
-        if self.money is not None:  # coluna de moedas 1x1 unida pelo contorno: relida célula a célula
+        if self.money is not None:  # A column of 1x1 currency items joined by segmentation. Reread cell by cell.
             reread_prefetch.settle(prefetch)
             pieces, kept, split_hits = split_pieces.reread(
                 pieces, read_coins, lambda fs: self._money_many(grid, fs), self.money.is_money_hit, twins,
@@ -303,7 +303,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
             ready.update(hits)
             quantities.update(counts)
 
-        def quantity(row: int, col: int) -> int | None:  # pilha já lida na thread paralela
+        def quantity(row: int, col: int) -> int | None:  # Stack already read in the parallel thread.
             return quantities[(row, col)] if (row, col) in quantities else read_quantity(row, col)
 
         inventory = self._inventory(self._decide(grid, pieces, ready, fused_jobs), quantity if read_quantity else None)
@@ -314,11 +314,11 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
             new = len(pending.keys() - items.keys())
             result = replace(result, items=list((items | pending).values()),
                              unrecognized_cells=result.unrecognized_cells + new)
-        # só saída: as células que o contorno cobriu (inventário quase cheio); nenhuma decisão muda
+        # Output only: cells covered by the outline (nearly-full inventory). Changes no decisions.
         return replace(result, occupied_cells=covered(found)), inventory
 
     def _neighbor_hypotheses(self, grid, busy, logits, found, bonus, pieces, coins) -> list[Footprint] | None:
-        def cnn(cands: list[Footprint]) -> None:  # as duas sessões da CNN juntas
+        def cnn(cands: list[Footprint]) -> None:  # Both CNN sessions together.
             if len(cands) >= CNN_SPLIT_MIN:
                 half = self._pool.submit(self.art.shortlists, grid, cands[1::2], self._parallel_embedder)
                 self.art.shortlists(grid, cands[0::2])
@@ -328,10 +328,10 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         return neighbor_hypotheses(grid, self.art, busy, logits, found, bonus, pieces, coins, cnn)
 
     def _union_scores(self, grid: np.ndarray, cands: list[Footprint], rest: list[Footprint]) -> list[float]:
-        """NCC das uniões candidatas; com muitas, metade num trabalhador (as notas são independentes)."""
+        """NCC for candidate merges. If there are many, do half in a worker (scores are independent)."""
         if len(cands) < UNION_SPLIT_MIN:
             return self.art.scores(grid, cands, also=rest)
-        self.art.shortlists(grid, cands + rest)  # já em cache, salvo células vetadas agora
+        self.art.shortlists(grid, cands + rest)  # Already cached, except for cells just vetoed.
         other = self._pool.submit(self.art.scores, grid, cands[1::2])
         mine = self.art.scores(grid, cands[0::2])
         theirs = other.result()
@@ -340,9 +340,9 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         return scores
 
     def _read_coins_split(self, read_coins, cells: list[tuple[int, int]]) -> SnapshotResult:
-        """O leitor de moedas em duas metades: uma no segundo trabalhador da pool (o primeiro
-        está na CNN) e outra na thread principal. Cada célula sai igual (a ocupação e o teste
-        de várias células olham só a célula e as vizinhas); a lista volta à ordem da grade."""
+        """Currency reader in two halves: one in the pool's second worker (the first is
+        running CNN), and one in the main thread. Cell results are identical because occupancy and multi-cell tests
+        only inspect that cell and its neighbors. Restore the list to grid order."""
         if len(cells) < COIN_SPLIT_MIN:
             return read_coins(cells)
         other = self._pool.submit(read_coins, cells[1::2])
@@ -358,7 +358,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
 
     def read(self, grid: np.ndarray, skip: frozenset = frozenset(),
              read_quantity: Callable[[int, int], int | None] | None = None) -> Inventory:
-        """`skip`: (linha, coluna) das células 1x1 já reconhecidas pelo leitor de moedas."""
+        """`skip`: (row, column) of 1x1 cells already recognized by the currency reader."""
         return self._inventory(self.classify(grid, skip), read_quantity)
 
 

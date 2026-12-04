@@ -1,5 +1,5 @@
 import { t } from '../../i18n/index.js';
-// Cantos do monitor e posições equivalentes na prévia ao vivo (Storybook DS v1.2.0).
+// Monitor corners and equivalent positions in the live preview (Storybook DS v1.2.0).
 export const CORNERS = [
   {
     id: 'top-left',

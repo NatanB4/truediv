@@ -1,5 +1,5 @@
-"""Pedido recusado não muda estado nenhum: nem a proteção das capturas, nem a retenção, nem o aviso de "continuando", nem a
-sessão e a estratégia escolhidas, nem um arquivo."""
+"""A rejected request changes no state: capture protection, retention, the "continuing" warning, selected session and
+strategy, and all files stay as they were."""
 
 from datetime import timedelta
 
@@ -24,7 +24,7 @@ def _state(engine):
 @pytest.mark.parametrize("images", [False, True])
 @refused
 def test_protection_stays_on_without_an_explicit_confirm(tmp_path, confirm, images, retained):
-    """Mesmo sem arquivo a sair: desligar a proteção deixa a retenção apagar depois, sem perguntar de novo."""
+    """Even with no files to delete now, disabling protection lets retention delete later without prompting again."""
     engine, _, _ = _world(tmp_path, images, protect=True)
     engine.store.set_setting(retention.RETENTION_SETTING, retained)
     before = _state(engine)
@@ -44,7 +44,7 @@ def test_protection_without_files_stays_on_without_the_mark_shown(tmp_path, mark
 
 @pytest.mark.parametrize("days", [0, 7])
 def test_mark_of_an_empty_retention_does_not_turn_the_protection_off(tmp_path, days):
-    """A prévia da retenção (0 arquivos) não falou da proteção: com a mesma retenção salva, só a ação separa as marcas."""
+    """The retention preview (0 files) said nothing about protection. With identical saved retention, only the action distinguishes the markers."""
     engine, _, _ = _world(tmp_path, images=False, protect=True)
     engine.store.set_setting(retention.RETENTION_SETTING, str(days))
     (preview,) = ask(engine, "data_retention_set", days=days, confirm=False)
@@ -55,7 +55,7 @@ def test_mark_of_an_empty_retention_does_not_turn_the_protection_off(tmp_path, d
 
 @pytest.mark.parametrize("command, fields", CAPTURE_COMMANDS.items(), ids=CAPTURE_COMMANDS)
 def test_capture_that_arrives_between_the_check_and_the_removal_stays(tmp_path, monkeypatch, command, fields):
-    """Quem apaga usa a lista que a marca conferiu: listar a pasta de novo levaria uma captura que ninguém mostrou."""
+    """Deletion uses the list validated by the marker. Listing the directory again could take a capture nobody showed."""
     engine, _, _ = _world(tmp_path, protect=command == "capture_protect_set")
     engine.store.set_setting(retention.RETENTION_SETTING, "7" if command == "capture_protect_set" else "0")
     (preview,) = ask(engine, command, **fields)
@@ -114,7 +114,7 @@ REFUSALS = [{"cmd": "session_delete", "id": 1}, {"cmd": "session_delete", "id": 
             {"cmd": "session_activate", "id": 999}, {"cmd": "session_activate", "id": True},
             {"cmd": "session_new", "name": "x" * 500}, {"cmd": "session_open_mode", "value": "nunca"},
             {"cmd": "session_open_recent", "value": True}, {"cmd": "session_open_choice", "choice": "outra"},
-            {"cmd": "session_open_choice", "choice": "new"}]  # sem pergunta aberta: já respondida
+            {"cmd": "session_open_choice", "choice": "new"}]  # no open prompt: already answered
 
 
 @pytest.mark.parametrize("message", REFUSALS, ids=lambda m: f"{m['cmd']}-{len(m)}-{m.get('id')}-{m.get('choice')}")

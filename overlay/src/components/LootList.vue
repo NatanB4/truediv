@@ -7,7 +7,7 @@ import { div, signed } from '../format.js';
 import { isUnpriced, recordTitle } from '../quotes.js';
 
 const props = defineProps({
-  // Mapa em foco (atual ou último mapa no Hideout); mostra no máximo os 3 maiores drops.
+  // Map in focus (current or last map while in the Hideout). Shows at most the 3 biggest drops.
   run: { type: Object, default: null },
 });
 
@@ -25,7 +25,7 @@ const items = computed(() => (props.run?.loot || []).slice(0, 3));
       <span class="text-[#e4e4e7] truncate">
         {{ itemLabel(item) }} <span class="text-[#71717a] font-mono">×{{ item.quantity }}</span>
       </span>
-      <!-- Sem cotação não é 0: fica fora da soma e mostra o aviso no lugar do valor. -->
+      <!-- An unpriced item is not worth 0: it is excluded from the sum and shows a warning in place of its value. -->
       <span v-if="isUnpriced(item)" class="font-mono text-amber-200 tabular-nums shrink-0">{{ t('overlay.lootList.unpriced') }}</span>
       <span v-else class="font-mono text-[#f4f4f5] tabular-nums shrink-0">{{ signed(item.total) }}</span>
     </div>

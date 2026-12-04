@@ -1,13 +1,13 @@
-"""Líquido de emoção trocado pela cor: o catálogo de moedas lê pela forma do frasco, e no jogo os líquidos
-dividem o frasco (amostra de medição: Diluted Liquid Ire vermelho e Diluted Liquid Guilt rosa lidos como Liquid Paranoia
-amarelo; o ícone de Diluted do catálogo tem outro frasco, NCC 0,27–0,39, e nunca vence pela forma).
+"""Corrects emotion liquid identification by color. The currency catalog reads by bottle shape, and liquids share
+a bottle in-game (measurement sample: red Diluted Liquid Ire and pink Diluted Liquid Guilt read as yellow Liquid
+Paranoia. The catalog's Diluted icon has a different bottle, NCC 0.27–0.39, and never wins by shape).
 
-Para uma leitura X de líquido de emoção, compara a cor média (a*, b* do Lab) dos pixels saturados da célula
-com a de cada ícone de líquido da mesma classe (Ancient, Potent ou comum). Troca só quando a cor de X está
-muito longe (>= FAR) e um líquido Y da classe está perto (<= NEAR) com folga sobre o segundo (>= GAP).
-Liquid Verisium não é emoção e fica de fora. Limiares tirados das leituras de líquido em uma amostra de desenvolvimento:
-leitura certa chega a 23 de distância (Potent: a cor separa mal Contempt de Ferocity, por isso fica a
-leitura); as trocadas estão a 34–47 e o certo a <= 3.
+For an emotion liquid match X, compare the average color (Lab a*, b*) of saturated cell pixels
+with each liquid icon from the same class (Ancient, Potent, or regular). Replace X only if its color is
+very far away (>= FAR) and a liquid Y in the class is close (<= NEAR) with a lead over second place (>= GAP).
+Liquid Verisium is not an emotion and is excluded. Thresholds come from liquid readings in a development sample.
+Correct readings reach a distance of 23 (Potent: color separates Contempt and Ferocity poorly, so keep the
+reading). Incorrect readings are at 34–47 and the correct liquid is at <= 3.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def is_emotion(name: str | None) -> bool:
 
 
 def saturated_color(bgr: np.ndarray, mask: np.ndarray) -> np.ndarray | None:
-    """Cor média (a*, b* do Lab) dos pixels saturados e claros de `mask`; None com poucos pixels."""
+    """Average color (Lab a*, b*) of the saturated, bright pixels in `mask`. None if there are too few pixels."""
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
     m = mask & (hsv[:, :, 1] > 90) & (hsv[:, :, 2] > 70)
     if m.sum() < 15:
@@ -59,10 +59,10 @@ class LiquidColor:
                 self.ref.setdefault(a.name, []).append(f)
                 self.art.setdefault(a.name, a)
         self._mask = np.ones((SIZE, SIZE), bool)
-        self._mask[:18, :20] = False  # pilha
+        self._mask[:18, :20] = False  # Stack count.
 
     def confirm(self, region: np.ndarray, name: str) -> MoneyHit | None:
-        """Leitura que troca a do catálogo (`name`), ou None. `region`: cell_region da grade de referência."""
+        """Reading that replaces the catalog match (`name`), or None. `region`: cell_region from the reference grid."""
         if name not in self.ref:
             return None
         cell = cv2.resize(region[PAD:region.shape[0] - PAD, PAD:region.shape[1] - PAD], (SIZE, SIZE),
@@ -79,7 +79,7 @@ class LiquidColor:
         second = ranked[1][1] if len(ranked) > 1 else float("inf")
         if best == name or d > NEAR or second - d < GAP:
             return None
-        return MoneyHit(self.art[best], 1.0, 0.0)  # decisão pela cor: o NCC da forma não separa os frascos
+        return MoneyHit(self.art[best], 1.0, 0.0)  # Decide by color because NCC by shape cannot tell the bottles apart.
 
     def confirm_many(self, grid: np.ndarray, items, cache=None) -> dict[tuple[int, int], MoneyHit]:
         out = {}

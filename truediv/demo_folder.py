@@ -1,15 +1,15 @@
-"""Pasta temporária do modo demo: uma por execução, apagada na saída, e a limpeza das que um demo morto deixou.
+"""Demo mode's temporary folder: one per execution, removed on exit. Also cleans up folders left by dead demos.
 
-O Electron mata o demo ao fechar, e cada execução deixava quatro pastas no %TEMP%. Agora é uma pasta só, com um
-arquivo travado pelo processo (`owner.lock`): a trava some quando ele morre, mesmo à força, e o demo seguinte apaga a
-pasta. **Só se apaga com a prova de que o dono morreu**; nome e idade não provam nada, e na dúvida ela fica:
+Electron kills demo on exit, and every execution used to leave four folders in %TEMP%. Now there is just one folder
+with a file locked by the process (`owner.lock`). The lock disappears when the process dies, even if killed, and the next demo deletes
+the folder. **Delete only with proof that the owner is dead**. The name and age prove nothing. In doubt, leave the folder:
 
-- o `owner.lock` é deste app e desta pasta (o conteúdo dele é a assinatura com o nome da pasta: uma cópia guardada com
-  outro nome não serve) **e** a trava dele está livre;
-- a pasta tem o nome exato que o demo dá, é mais velha que `GRACE_SECONDS` e tem **só** arquivos que o demo cria. Ligação
-  ou junção não é seguida.
+- `owner.lock` belongs to this app and this folder (its contents are a signature including the folder name, so a copy saved
+  under another name does not qualify) **and** its lock is free.
+- The folder has the exact name demo assigns, is older than `GRACE_SECONDS`, and contains **only** files created by demo. Do
+  not follow links or junctions.
 
-As pastas das versões antigas não têm a trava: não há como provar que o dono morreu, e elas ficam.
+Folders from older versions have no lock, so there is no way to prove that their owners died. Leave them in place.
 """
 
 from pathlib import Path
@@ -22,16 +22,16 @@ import time
 PREFIX = "truediv-demo-"
 LOCK = "owner.lock"
 DATABASE = "demo.db"
-GRACE_SECONDS = 120.0  # pasta recém-criada pode ainda não ter a trava ou o banco
+GRACE_SECONDS = 120.0  # A newly created folder may not yet have the lock or database.
 _NAME = re.compile(r"^truediv-demo-[a-z0-9_]{8}$")
-# O que o demo grava: qualquer outra coisa na pasta quer dizer que ela não é (só) dele.
+# Files demo writes. Anything else in the folder means the folder does not belong solely to demo.
 _OURS = re.compile(r"^(?:owner\.lock|demo\.db(?:-journal|-wal|-shm)?|backups|live|log|cells|"
                    r"truediv-\d{8}-\d{6}-\w+\.(?:db|partial)|truediv\.log(?:\.1)?|capture_log\.jsonl(?:\.1)?|"
                    r"\d{8}T\d{6}_\w+\.(?:png|json)|\d+_\d+_\d+\.png)$")
 
 
 def _lock(stream) -> bool:
-    """Trava exclusiva do processo no arquivo, sem esperar. False: outro processo a tem."""
+    """Exclusive process lock on the file, without waiting. False means another process holds it."""
     try:
         if sys.platform == "win32":
             import msvcrt
@@ -66,17 +66,17 @@ def _candidates(base: Path, now: float) -> list[Path]:
                     and _only_ours(path)):
                 found.append(path)
         except OSError:
-            continue  # sumiu ou não se lê: não é desta vez
+            continue  # Gone or unreadable. Skip this time.
     return found
 
 
 def _signature(folder: Path) -> bytes:
-    """O que o dono escreve no `owner.lock`, depois do byte que fica travado."""
+    """What the owner writes to `owner.lock` after the locked byte."""
     return f"1 TrueDiv demo: {folder.name}\n".encode()
 
 
 def _abandoned(folder: Path) -> bool:
-    """O `owner.lock` é desta pasta e a trava dele está livre: o dono morreu."""
+    """`owner.lock` belongs to this folder and its lock is available, proving that the owner died."""
     try:
         with (folder / LOCK).open("r+b") as stream:
             if not _lock(stream):
@@ -88,18 +88,18 @@ def _abandoned(folder: Path) -> bool:
 
 
 def sweep(base: Path | None = None, now: float | None = None) -> int:
-    """Apaga as pastas de demos que comprovadamente morreram. Devolve quantas. Nunca levanta."""
+    """Deletes folders of demos known to have died. Returns how many. Never raises."""
     base = base or Path(tempfile.gettempdir())
     removed = 0
     for folder in _candidates(base, time.time() if now is None else now):
         if _abandoned(folder):
-            shutil.rmtree(folder, ignore_errors=True)  # arquivo preso fica para a próxima
+            shutil.rmtree(folder, ignore_errors=True)  # A file in use stays for next time.
             removed += not folder.exists()
     return removed
 
 
 class DemoFolder:
-    """A pasta desta execução, com a trava na mão até o `close`."""
+    """The folder for this execution, with the lock held until `close`."""
 
     def __init__(self, base: Path | None = None) -> None:
         self.path = Path(tempfile.mkdtemp(prefix=PREFIX, dir=base))
@@ -109,5 +109,5 @@ class DemoFolder:
         _lock(self._stream)
 
     def close(self) -> None:
-        self._stream.close()  # solta a trava
+        self._stream.close()  # Releases the lock.
         shutil.rmtree(self.path, ignore_errors=True)

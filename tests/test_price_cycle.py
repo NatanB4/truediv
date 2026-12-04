@@ -13,7 +13,7 @@ from truediv.store import RunStore
 
 URL = "https://feed.example.com"
 LEAGUE = "Runes of Aldur"
-CACHED = (datetime.now(UTC) - timedelta(days=2)).isoformat()  # data do catálogo em cache
+CACHED = (datetime.now(UTC) - timedelta(days=2)).isoformat()  # cached catalog date
 
 
 class Local:
@@ -84,7 +84,7 @@ def community_body():
 
 
 def cycle(tmp_path, monkeypatch, answer, *, ninja_at=CACHED):
-    """PriceCycle com os dois feeds reais; `answer(url)` responde no lugar da rede."""
+    """PriceCycle with both real feeds. `answer(url)` answers in place of the network."""
     monkeypatch.setattr(feed_http, "urlopen", lambda request, timeout: answer(request))
     catalog = FeedCatalog(Local(ninja_at))
     feed = PriceFeedClient(URL, LEAGUE, tmp_path)
@@ -113,7 +113,7 @@ def test_manual_refresh_respects_the_minimum_gap():
 
 
 def test_running_request_is_not_repeated_and_disabled_without_feeds():
-    manual = ManualRefresh({"ninja": Feed("updated")}, Clock(), lambda target: None)  # thread ainda rodando
+    manual = ManualRefresh({"ninja": Feed("updated")}, Clock(), lambda target: None)  # thread still running
     manual.request()
     assert manual.request()["message"] == "As cotações já estão sendo baixadas."
     assert ManualRefresh({"ninja": None}, Clock(), inline).request()["status"] == "error"
@@ -129,11 +129,11 @@ def test_download_inside_the_map_waits_to_swap_prices(tmp_path, monkeypatch):
     [result] = prices.tick(in_map=True)
     assert result["status"] == "updated" and result["deferred"] is True
     assert "sair do mapa" in result["message"]
-    assert catalog.get("chaos").value_divine == 0.13  # dentro do mapa: preço antigo
+    assert catalog.get("chaos").value_divine == 0.13  # inside a map: old price
     assert prices.status()["community_at"] is None
-    assert prices.status()["updates"]["ninja"] is None  # atualização de rotina com cotação em uso
+    assert prices.status()["updates"]["ninja"] is None  # routine refresh with an active quote
     assert prices.tick(in_map=False) == []
-    assert catalog.get("chaos").value_divine == 0.07  # fora do mapa: troca
+    assert catalog.get("chaos").value_divine == 0.07  # outside a map: switch
     status = prices.status()
     assert status["league"] == LEAGUE and status["community_at"] and not status["ninja_cached"]
     assert status["refresh_wait"] == MANUAL_GAP_SECONDS and not status["refreshing"]
@@ -252,21 +252,21 @@ def test_automatic_retry_keeps_prices_until_the_new_snapshot_is_applied(tmp_path
 
         prices.price_feed.fetch()
         prices.tick(in_map=True)
-        assert prices.status()["updates"]["ninja"] == "pending"  # 304 durante o mapa; o download ainda está na fila
+        assert prices.status()["updates"]["ninja"] == "pending"  # 304 during the map; the download is still queued
 
         online = False
         prices.price_feed.fetch()
         prices.tick(in_map=True)
-        assert prices.status()["updates"]["ninja"] == "pending"  # a falha seguinte não apaga a fila
+        assert prices.status()["updates"]["ninja"] == "pending"  # the next failure does not clear the queue
 
         prices.tick(in_map=False)
         updated = prices.status()
-        assert updated["updates"]["ninja"] == "failed"  # só resta a falha de atualização mais recente
+        assert updated["updates"]["ninja"] == "failed"  # only the most recent refresh failure remains
         assert updated["ninja_at"] == new_prices["fetched_at"] and catalog.get("chaos").value_divine == 0.07
 
         online = True
         prices.price_feed.fetch()
-        assert prices.status()["updates"]["ninja"] is None  # 304 confirma a cotação que já entrou
+        assert prices.status()["updates"]["ninja"] is None  # 304 confirms the already applied quote
     finally:
         store.close()
 

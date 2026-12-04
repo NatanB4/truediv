@@ -1,4 +1,4 @@
-"""QA do motor (28/11): tipos errados vindos da ponte (M3 e B1). O banco travado (A2) está em test_db_locked.py."""
+"""Engine QA (28/11): wrong types from the bridge (M3 and B1). The locked database (A2) is in test_db_locked.py."""
 
 import pytest
 
@@ -9,16 +9,16 @@ def _emitted(engine):
     return sent
 
 
-# M3 e B1: tipos errados vindos da ponte
+# M3 and B1: wrong types from the bridge
 def _commands(tmp_path, *messages):
     from test_engine_resilience import _engine
 
     engine = _engine(tmp_path)
     sent = _emitted(engine)
-    engine.publish = lambda force=False: None  # o estado não interessa aqui
+    engine.publish = lambda force=False: None  # state does not matter here
     for message in messages:
         engine.commands.put(message)
-    assert engine._handle_commands() is False  # nenhum erro derrubou o motor
+    assert engine._handle_commands() is False  # no error crashed the engine
     return engine, sent
 
 
@@ -39,7 +39,7 @@ def test_profile_ids_must_be_real_positive_integers(tmp_path, bad):
         engine.commands.put(message)
     engine._handle_commands()
     assert _replies(sent) == [("error", "Estratégia inválida.")] * 3
-    assert [p["id"] for p in engine.store.profiles()] == [1] and engine.costs.active_id() == 1  # nada mudou
+    assert [p["id"] for p in engine.store.profiles()] == [1] and engine.costs.active_id() == 1  # nothing changed
     engine.store.close()
 
 
@@ -78,7 +78,7 @@ def test_inventory_key_with_the_wrong_types_changes_nothing(tmp_path):
         engine.commands.put(message)
     engine._handle_commands()
     assert _replies(sent) == [("error", "Tecla inválida; nada foi alterado.")] * 2
-    assert engine.store.setting("inventory_key") == "I"  # antes: o envio da tecla era desligado
+    assert engine.store.setting("inventory_key") == "I"  # previously key sending was disabled
     engine.store.close()
 
 
@@ -107,10 +107,10 @@ def test_error_says_which_command_it_answers(tmp_path):
     engine._history = broken
     engine.commands.put({"cmd": "history"})
     engine._handle_commands()
-    assert [(m["cmd"]) for m in sent if m["type"] == "error"] == ["history"]  # também a falha não prevista
+    assert [(m["cmd"]) for m in sent if m["type"] == "error"] == ["history"]  # the unexpected failure too
     sent.clear()
     engine.emit({"type": "error", "message": "aviso fora de comando"})
-    assert sent == [{"type": "error", "message": "aviso fora de comando"}]  # fora do comando, o emit é o de sempre
+    assert sent == [{"type": "error", "message": "aviso fora de comando"}]  # outside the command, emit works as usual
     engine.store.close()
 
 
@@ -190,7 +190,7 @@ def test_name_of_the_command_is_cut_in_the_answer_and_in_the_log(tmp_path, extra
 
 
 def test_what_the_order_brings_never_goes_to_the_log(tmp_path):
-    """Nem as chaves: o registro diz só que o pedido foi recusado."""
+    """Even the keys are excluded. The record only says the request was rejected."""
     engine, _ = _commands(tmp_path, {"cmd": "history", "chave-do-pedido": {"outra-chave": [2**70]}, "valor": "texto-do-pedido"})
     text = _logged(tmp_path)
     assert "Comando history recusado: número fora da faixa." in text
@@ -200,7 +200,7 @@ def test_what_the_order_brings_never_goes_to_the_log(tmp_path):
 
 @pytest.mark.parametrize("bad", [0, 2**70], ids=["fine", "out_of_range"])
 def test_checking_a_big_order_does_not_multiply_its_memory(bad):
-    """Antes, o caminho de cada elemento era montado em texto: 64 KB de pedido viravam 245 MiB."""
+    """Previously, each element's path was built as text: a 64 KB request became 245 MiB."""
     import tracemalloc
 
     from truediv.command_input import out_of_range
@@ -231,7 +231,7 @@ def test_check_of_the_numbers_that_fails_does_not_bring_the_engine_down(tmp_path
     engine.commands.put({"cmd": "history", "range": "grande"})
     engine.commands.put({"cmd": "history", "range": []})
     assert engine._handle_commands() is False
-    assert [m["cmd"] for m in sent if m["type"] == "error"] == ["history", "history"]  # o seguinte foi atendido
+    assert [m["cmd"] for m in sent if m["type"] == "error"] == ["history", "history"]  # the next request was handled
     engine.store.close()
 
 

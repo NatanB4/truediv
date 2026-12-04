@@ -1,5 +1,5 @@
-"""O `Engine` de verdade ligado às regras de preço e de liga (sem rede, sem janela e sem captura): o que sai no
-`state` e o que os leitores e os custos recebem."""
+"""The real `Engine` wired to price and league rules (no network, window, or capture): what goes out in `state` and
+what the readers and costs receive."""
 
 from datetime import timedelta
 import json
@@ -27,7 +27,7 @@ def clock(monkeypatch):
 
 @pytest.fixture
 def build(tmp_path, monkeypatch, clock):
-    """Monta o `Engine` com o catálogo e o snapshot em disco; a rede levanta se alguém a usar."""
+    """Build the `Engine` with catalog and snapshot on disk. Network use raises if anything attempts it."""
     def no_network(*_args, **_kwargs):
         raise AssertionError("o teste não pode abrir conexão")
 
@@ -78,7 +78,7 @@ def test_state_tells_how_many_quotes_expired_and_since_when(build, clock):
         "expired_since": iso(T0 + timedelta(days=7)), "newest_at": iso(T0), "max_age_days": 7, "rate": "expired",
         "rate_at": iso(T0)}
     assert late["exalted_per_divine"] == 0.0 and late["prices"]["loaded"] is True
-    json.dumps(late, allow_nan=False)  # o estado inteiro vai para o Electron como JSON estrito
+    json.dumps(late, allow_nan=False)  # send the entire state to Electron as strict JSON
     bag = engine.community.pricing.reprice({"chaos": Stack(5, 0.07), "divine": Stack(2, 1.0)})
     assert (bag["chaos"].unpriced, bag["divine"].value) == (5, 2.0)
 
@@ -103,7 +103,7 @@ def test_new_pc_starts_without_a_league_and_without_prices(build):
     assert found["prices"]["quotes"]["state"] == "no_league" and found["exalted_per_divine"] == 0.0
     assert found["prices"]["quotes"]["rate"] == "missing"
     bag = engine.community.pricing.reprice({"chaos": Stack(5, 0.13), "divine": Stack(2, 1.0)})
-    assert (bag["chaos"].unpriced, bag["divine"].value) == (5, 2.0)  # o preço do catálogo embutido não é de ninguém
+    assert (bag["chaos"].unpriced, bag["divine"].value) == (5, 2.0)  # the bundled catalog price belongs to no league
     assert engine.prices.request()["status"] == "error"
     assert state(make(league=None, offline=True))["league"]["id"] is None
 
@@ -114,7 +114,7 @@ def test_price_book_of_the_engine_is_the_one_that_decides(build, clock):
     pricing = engine.community.pricing
     assert pricing.official("chaos", 99.0) == 0.07 and pricing.current("chaos") == 0.07
     assert pricing.stamp("chaos", 2, 0.07, 0.07, "ninja").lots[0].quoted_at == iso(T0)
-    assert engine.payloads.quote("chaos", 55.0)["ninja_divine"] == 0.07  # "agora", não o valor gravado
+    assert engine.payloads.quote("chaos", 55.0)["ninja_divine"] == 0.07  # "now", not the saved value
 
 
 @pytest.mark.parametrize("other", ["expired", "corrupted", "other_variant", "selected"])
@@ -131,7 +131,7 @@ def test_saved_read_uses_the_range_of_its_own_quote(build, clock, other):
     engine = make(snapshot=payload)
     engine.book.names = lambda: {item_id: "Synthetic Ring"}
 
-    # O leitor de únicos entrega a peça identificada ao mesmo caminho que grava as leituras automáticas.
+    # The unique reader sends the identified piece through the same path that saves automatic reads.
     engine._snapshot(SnapshotResult(), "passiva", {key: Stack(1, 2.0)}, 0.0, frame=_inventory(_other_icon(), {}),
                      quality=Assessment(Quality.COMPLETE))
     [(read_id,)] = engine.store.db.execute("SELECT id FROM inventory_reads").fetchall()
@@ -143,7 +143,7 @@ def test_saved_read_uses_the_range_of_its_own_quote(build, clock, other):
 
 
 def test_tablet_cost_never_uses_an_expired_cache_quote(build, clock, monkeypatch):
-    """O custo da tábua vinha do leitor sem passar pela idade: com o motor aberto há dias, a cotação não vencia."""
+    """Tablet cost came from the reader without an age check. With the engine open for days, the quote never expired."""
     make, _ = build
     engine = make(snapshot=feed([("tablet:breach", 2.0, T0)]))
     engine.book.names = lambda: {"tablet:breach": "Breach Tablet"}
@@ -151,7 +151,7 @@ def test_tablet_cost_never_uses_an_expired_cache_quote(build, clock, monkeypatch
     key = "tablet:Breach Tablet"
     assert engine._extra_price(key) == ("Breach Tablet", 2.0)
     clock.forward(days=8)
-    assert engine._extra_price(key) == ("Breach Tablet", 0.0)  # 0: a estratégia volta ao preço digitado
+    assert engine._extra_price(key) == ("Breach Tablet", 0.0)  # 0: the strategy falls back to the entered price
     engine.unique_reader = None
     assert engine._extra_price(key) is None
 
@@ -179,14 +179,14 @@ def test_readers_keep_the_value_of_the_swap_and_the_clock_of_the_quotes(build, c
     [reader] = built
     assert reader.currency_value("chaos") == 0.07 and reader.price_moment() == T0
     clock.forward(days=8)
-    assert reader.currency_value("chaos") == 0.07  # o desempate da leitura não anda com o relógio
-    assert engine.catalog.quote("chaos").value is None  # o que entra na soma, sim
+    assert reader.currency_value("chaos") == 0.07  # the read tie-break does not change with the clock
+    assert engine.catalog.quote("chaos").value is None  # what enters the sum does
     clock.at = T0 - timedelta(days=30)
     assert reader.price_moment() is None and reader.currency_value("fora-do-catalogo") is None
 
 
 def test_range_worked_out_during_a_league_change_is_thrown_away():
-    """A faixa da liga pedida sairia com a taxa Ex/Div da outra."""
+    """The requested league's range would use the other league's Ex/Div rate."""
     league = ["A"]
 
     class Exchange:
@@ -194,7 +194,7 @@ def test_range_worked_out_during_a_league_change_is_thrown_away():
             return True
 
         def ranges(self, name, rate):
-            league[0] = "B"  # o jogador troca enquanto a conta é feita
+            league[0] = "B"  # the player switches while the calculation runs
             return {"Exalted Orb": object()}
 
     feed_thread = ExchangeFeed(Exchange())
@@ -204,7 +204,7 @@ def test_range_worked_out_during_a_league_change_is_thrown_away():
 
 
 def test_demo_state_has_the_same_fields_the_engine_sends(build, tmp_path):
-    """A tela é feita com o demo: campo que só o motor manda nunca seria visto por quem a desenha."""
+    """The UI is built using the demo. Designers would never see a field sent only by the engine."""
     from truediv.catalog import LocalCatalog
     from truediv.demo_league import DemoLeague
 

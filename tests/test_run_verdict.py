@@ -1,5 +1,5 @@
-"""O veredito de cada mapa gravado (truediv/run_check.py): quando ele é refeito, o que a gravação troca no banco e as
-formas de estrago que só uma parte da regra pega."""
+"""Verdict for each saved map (truediv/run_check.py): when it is recomputed, what writes replace, and kinds of corruption
+caught by only one part of the rule."""
 
 from datetime import timedelta
 import json
@@ -28,9 +28,9 @@ def world(tmp_path, monkeypatch):
     built.engine.store.close()
 
 
-# N1: a coluna que já foi trocada não está mais ilegível
+# N1: the column already replaced is no longer unreadable
 COLUMNS = [
-    # coluna, estrago, campo do mapa, outro valor, valor neutro, como o neutro fica no banco
+    # column, corruption, map field, other value, neutral value, neutral value as stored
     ("missing_segments", "x", "missing_segments", 0, 1, 1), ("missing_segments", math.inf, "missing_segments", 2, 1, 1),
     ("excluded_json", "{", "excluded", ["divine"], [], "[]"), ("consumed_json", "{", "consumed", {"a": Stack(1, 1.0)}, {}, "{}"),
     ("stale_entries_json", NOT_UTF8, "stale_baseline_entries", [1], [], "[]"), ("deaths", "x", "deaths", 4, 0, 0),
@@ -42,8 +42,8 @@ COLUMNS = [
 
 @pytest.mark.parametrize("column,value,field,other,neutral,saved", COLUMNS, ids=lambda value: repr(value)[:20])
 def test_column_that_changed_and_came_back_to_the_neutral_value_is_saved(world, column, value, field, other, neutral, saved):
-    """Duas gravações sem nenhuma consulta no meio (o jogador exclui e desfaz): a segunda pulava a coluna, e o banco
-    ficava com o valor da primeira."""
+    """Two writes with no query between them (player deletes and undoes). The second skipped the column,
+    leaving the first value in the database."""
     _, second = two_sessions(world)
     poison(world, world.maps[-1][1], column, value)
     untouched = raw(world, column)
@@ -80,7 +80,7 @@ def test_the_other_unreadable_columns_stay_when_one_of_them_changes(world):
 
 
 def test_level_that_does_not_read_stays_while_the_map_has_none(world):
-    """O nível gravado vale sobre o vazio (`COALESCE`): gravar sem nível não é trocar a coluna."""
+    """The saved level takes precedence over an empty one (`COALESCE`). Saving without a level does not replace the column."""
     _, second = two_sessions(world)
     poison(world, world.maps[-1][1], "area_level", "abc")
     before = raw(world, "area_level")
@@ -97,7 +97,7 @@ def test_level_that_does_not_read_stays_while_the_map_has_none(world):
 def test_exclude_and_restore_in_the_same_turn_leaves_the_item_in_the_loot(world):
     _, second = two_sessions(world)
     victim = world.maps[-1][1]
-    victim.missing_segments = 1  # parcial: fora das consultas das estatísticas, que conferiam a linha de novo
+    victim.missing_segments = 1  # partial: excluded from stats queries, which rechecked the row
     world.engine.store.save(victim, second)
     poison(world, victim, "excluded_json", "{")
     world.activate(second)
@@ -109,7 +109,7 @@ def test_exclude_and_restore_in_the_same_turn_leaves_the_item_in_the_loot(world)
     assert row == ("[]", 1.0) and world.engine.tracker.runs[-1].excluded == []
 
 
-# O veredito guardado: hash(0) == hash("") e hash(inf) == hash(314159)
+# Cached verdict: hash(0) == hash("") and hash(inf) == hash(314159)
 @pytest.mark.parametrize("column,good,bad,kept", [
     ("deaths", 0, "", True), ("missing_segments", 0, "", True), ("hideout_seconds", 0.0, "", True), ("league_confirmed", 0, "", True),
     ("entries", 0, "", True), ("map_seconds", 314159.0, math.inf, False), ("loot_divine", 314159, math.inf, False),
@@ -120,7 +120,7 @@ def test_verdict_is_redone_when_the_column_changes_to_a_value_of_the_same_hash(w
     first, _ = two_sessions(world)
     victim = world.maps[1][1]
     if column == "loot_divine":
-        # Grava primeiro os itens e o total coerente. Só o total muda na colisão.
+        # Save the items and consistent total first. Only the total changes in the collision.
         victim.loot = {"divine": Stack(1, good)}
         world.engine.store.save(victim, first)
     else:
@@ -137,7 +137,7 @@ def test_mark_of_a_row_tells_apart_what_the_hash_of_the_row_does_not():
     assert mark_of((1, b"ab", None)) == mark_of((1, b"ab", None))
 
 
-# O que cada parte da regra pega sozinha
+# What each part of the rule catches on its own
 @pytest.mark.parametrize("value", ["texto", 1.5, b"\x01", math.inf])
 def test_seed_that_does_not_read_takes_the_map_out(world, value):
     first, second = two_sessions(world)
@@ -149,7 +149,7 @@ def test_seed_that_does_not_read_takes_the_map_out(world, value):
 @pytest.mark.parametrize("column", ["started_at", "ended_at"])
 @pytest.mark.parametrize("broken", [b"2026-11-26\xff20:00:00-03:00", b"2026-11-26\xe220:00:00-03:00"])
 def test_bad_byte_in_the_separator_of_a_date_is_not_a_date(world, column, broken):
-    """No lugar do "T" o Python aceita qualquer caractere, até o que entra no lugar do byte ruim."""
+    """Python accepts any character in place of "T", even the replacement for an invalid byte."""
     first, _ = two_sessions(world)
     poison(world, world.maps[1][1], column, bytearray(broken))
     assert world.history(first)["totals"]["unreadable"] == 1
@@ -162,7 +162,7 @@ def test_bad_byte_in_the_separator_of_a_date_is_not_a_date(world, column, broken
 def test_map_that_does_not_read_is_only_unreadable_and_comes_out_as_text(world):
     first, _ = two_sessions(world)
     victim = world.maps[1][1]
-    poison(world, victim, "consumed_json", "{")  # o secundário de um mapa que nem entra na soma não marca nada
+    poison(world, victim, "consumed_json", "{")  # a secondary field on a map already outside the sum does not flag anything
     poison(world, victim, "loot_json", "{")
     poison(world, victim, "area", b"Map\xffPit")
     poison(world, victim, "started_at", b"2026-11-26T20:00:00-03:00")
@@ -175,8 +175,8 @@ def test_map_that_does_not_read_is_only_unreadable_and_comes_out_as_text(world):
 
 @pytest.mark.parametrize("value", [NOT_UTF8, b"Runes of Aldur", bytearray(b"Runes of Aldur\xff"), None])
 def test_map_of_unreadable_league_is_one_without_league_in_the_drops_and_in_the_medians(world, value):
-    """Sem liga que se leia, o mapa é dos "não registrada": na tabela de drops, na mediana e na referência da revelação,
-    e não some das três."""
+    """With no readable league, the map is "not recorded" in the drops table, median, and reveal reference.
+    It remains present in all three."""
     session, cost = world.session("A"), RunCost("profile", [CostLine("Waystone", 1, 0.5)], "T15", 1)
 
     def build(number, started):
@@ -185,7 +185,7 @@ def test_map_of_unreadable_league_is_one_without_league_in_the_drops_and_in_the_
         return run
 
     world.add(session, 6, build)
-    for _, run in world.maps[1:]:  # o primeiro fica na liga dele
+    for _, run in world.maps[1:]:  # the first stays in its own league
         poison(world, run, "league", value)
     store = world.engine.store
 
@@ -216,7 +216,7 @@ def test_median_with_a_map_of_unreadable_secondary_field(world, column, value):
 
 @pytest.mark.parametrize("column,value", [("consumed_json", "{"), ("deaths", "x"), ("league", NOT_UTF8)])
 def test_overlay_marks_the_map_of_the_tracker_that_has_an_unreadable_field(world, column, value):
-    """O selo da sessão sai dos mapas do tracker, e não da lista: a marca vem com o mapa."""
+    """The session badge comes from the tracker maps, independently of the list. The badge travels with the map."""
     _, second = two_sessions(world)
     world.activate(second)
     ask(world, cmd="state")

@@ -1,5 +1,5 @@
-"""Pilha gravada curta numa leitura (`[10]` sem o preço, `[]` sem nada): o app abre, nada é apagado, e o que não se lê
-fica marcado. Antes, um `IndexError` impedia o motor de abrir (truediv/quotes.py, `stack_from_json`)."""
+"""Short stack saved in a read (`[10]` without price, `[]` without anything): the app opens, nothing is deleted, and
+unreadable data is flagged. Previously, `IndexError` prevented engine startup (truediv/quotes.py, `stack_from_json`)."""
 
 import json
 import random

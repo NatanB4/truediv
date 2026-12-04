@@ -1,4 +1,4 @@
-"""Serve os snapshots do TrueDiv e atualiza a fonte num único worker."""
+"""Serves TrueDiv snapshots and refreshes the source in one worker."""
 
 from hashlib import sha256
 import json
@@ -18,16 +18,16 @@ from .extra_catalog import fetch_repoe_uniques, load_extras, repoe_uniques
 from .price_feed import PoeNinja, _ERRORS, _read, league_key, refresh
 from .trade_static import TradeStatic
 
-_REPOE_SECONDS = 24 * 3600  # dados do jogo mudam por patch: uma consulta por dia basta
-# Teto de memória por pedido (o padrão do waitress é 1 GiB de corpo). A folga é larga de propósito: quem recusa o
-# corpo grande demais é a rota, com o 400 dela; daqui só sai 413 para o absurdo. O waitress recusa a partir do valor
-# exato e, em chunked, conta também a moldura dos blocos.
+_REPOE_SECONDS = 24 * 3600  # Game data changes per patch. One query per day is enough.
+# Memory limit per request (waitress defaults to a 1 GiB body). Intentionally generous so each route can
+# reject oversized bodies with its own 400. This limit returns 413 only for extreme sizes. Waitress rejects at the
+# exact limit and also counts chunk framing for chunked requests.
 MAX_REQUEST_BODY = 4 * max(label_intake.MAX_BODY_BYTES, community_prices.MAX_BODY_BYTES)
 MAX_REQUEST_HEADER = 64 * 1024
-# Opções do waitress. `channel_timeout`: corpo lento não prende a conexão por 2 min.
-# `clear_untrusted_proxy_headers=False`: por padrão o waitress 3 apaga o X-Forwarded-For de quem não é
-# `trusted_proxy`, e aí o TRUEDIV_PROXY_HOPS não teria o que ler (todos viravam o IP do proxy). Quem decide
-# em que entrada confiar é o `net_guard.client_ip`, pela contagem de proxies.
+# Waitress options. `channel_timeout` keeps a slow body from holding the connection for 2 min.
+# `clear_untrusted_proxy_headers=False`: by default waitress 3 strips X-Forwarded-For from anyone outside
+# `trusted_proxy`, leaving nothing for TRUEDIV_PROXY_HOPS to read (everyone would get the proxy IP).
+# `net_guard.client_ip` decides which entry to trust based on the proxy count.
 SERVER_OPTIONS = {"threads": 4, "channel_timeout": 30, "clear_untrusted_proxy_headers": False,
                   "max_request_body_size": MAX_REQUEST_BODY, "max_request_header_size": MAX_REQUEST_HEADER}
 
@@ -52,15 +52,15 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
         if path == "/health":
             start_response("200 OK", [("Content-Type", "text/plain")])
             return [b"ok\n"] if method == "GET" else []
-        if path == "/status.json" and diagnostics is not None:  # diagnóstico sem acesso aos logs
+        if path == "/status.json" and diagnostics is not None:  # Diagnostics without access to logs.
             found = {"trade_static": diagnostics()}
-            if exchange is not None:  # mostra se o Railway consegue baixar a Currency Exchange da GGG
+            if exchange is not None:  # Shows whether Railway can download GGG's Currency Exchange.
                 found["currency_exchange"] = exchange()
             body = json.dumps(found, ensure_ascii=False).encode()
             start_response("200 OK", [("Content-Type", "application/json; charset=utf-8"),
                                       ("Cache-Control", "no-store"), ("Content-Length", str(len(body)))])
             return [body] if method == "GET" else []
-        # `/leagues.json`: as ligas com snapshot, para o jogador escolher a dele no app.
+        # `/leagues.json`: leagues with snapshots, so the player can choose theirs in the app.
         if path not in {"/catalog.json", "/prices.json", "/leagues.json"}:
             start_response("404 Not Found", [])
             return [b""]
@@ -90,7 +90,7 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
 
 
 class Extras:
-    """Catálogo extra (arquivo versionado) + únicos do RePoE ausentes do poe.ninja."""
+    """Extra catalog (versioned file) and RePoE uniques absent from poe.ninja."""
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
@@ -100,13 +100,13 @@ class Extras:
     def __call__(self) -> list[dict]:
         try:
             rows = load_extras()
-        except (OSError, ValueError, KeyError, TypeError) as error:  # arquivo com erro não derruba a coleta
+        except (OSError, ValueError, KeyError, TypeError) as error:  # A malformed file does not stop collection.
             _LOG.error("extra_catalog.json inválido (%s): %s", type(error).__name__, error)
             rows = []
         if monotonic() - self.fetched_at >= _REPOE_SECONDS:
             try:
                 self.repoe, self.fetched_at = fetch_repoe_uniques(), monotonic()
-            except _ERRORS as error:  # sem o RePoE, segue com o último que deu certo
+            except _ERRORS as error:  # Without RePoE, keep the last successful result.
                 _LOG.warning("RePoE indisponível (%s)", type(error).__name__)
         if self.repoe:
             items = _read(self.directory / "catalog.json", {"items": {}})["items"].values()
@@ -135,8 +135,8 @@ def main() -> None:
                                       proxy_hops=proxy_hops) if salt else None
     source = PoeNinja(user_agent)
     extras = Extras(directory)
-    trade = TradeStatic(directory)  # catálogo oficial de monetários da GGG: 1x/dia e na troca de liga
-    exchange = CurrencyExchange(directory)  # faixa das moedas: Currency Exchange oficial, 1x por hora
+    trade = TradeStatic(directory)  # Official GGG currency catalog: once per day and on league changes.
+    exchange = CurrencyExchange(directory)  # Currency ranges: official Currency Exchange, once per hour.
     stop = Event()
     http = create_server(application(directory, trade.status, community, exchange.status, labels), host="0.0.0.0",
                          port=port, **SERVER_OPTIONS)
@@ -166,7 +166,7 @@ def main() -> None:
 
     def shutdown(_signum, _frame):
         stop.set()
-        raise KeyboardInterrupt  # o waitress trata no próprio laço: encerra o dispatcher e fecha os sockets
+        raise KeyboardInterrupt  # Waitress handles this in its own loop: stop the dispatcher and close sockets.
 
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)

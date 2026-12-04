@@ -1,4 +1,4 @@
-/* Feedback curto e contido para as superfícies da dashboard. */
+/* Brief, restrained feedback for dashboard surfaces. */
 .settings-preview-host::before {
   content: '';
   position: absolute;
@@ -88,7 +88,7 @@
 }
 
 .t-toggle[data-on='true'] .t-toggle-thumb {
-  /* A área interna mede 36 px e o botão mede 20 px. */
+  /* The inner area is 36 px and the button is 20 px. */
   transform: translateX(1rem);
 }
 .t-toggle.is-init .t-toggle-thumb {

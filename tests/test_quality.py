@@ -1,4 +1,4 @@
-"""Confiança do lucro (F1): selo por mapa, células não reconhecidas, rótulos e base escolhida à mão."""
+"""Profit confidence (F1): per-map badge, unrecognized cells, labels, and manually chosen baseline."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -25,7 +25,7 @@ def item(total, unit=1.0, low=None, high=None, mid=None):
     return {"total": total, "unit": unit, "low": low, "high": high, "mid": mid}
 
 
-# Selo
+# Badge
 def test_firm_map_has_full_share():
     result = confidence([item(2.0), item(1.0, low=0.95, high=1.05, mid=1.0)])
     assert result["level"] == "firm" and result["firm_share"] == 1.0 and result["reasons"] == []
@@ -54,19 +54,19 @@ def test_session_combines_values_and_worst_level():
 
 
 def test_seal_uses_what_was_recorded_with_each_stack_and_no_quote_is_not_zero():
-    """W7: a linha de loot traz o motivo já decidido com a procedência gravada (truediv/quotes.py)."""
+    """W7: the loot line carries the reason already determined from saved provenance (truediv/quotes.py)."""
     from truediv.quotes import describe, stamped
 
     at = "2026-11-27T12:00:00+00:00"
     firm = describe(stamped(10, 0.1, "ninja", at, 400.0, low=0.095, high=0.105))
     wide = describe(stamped(1, 1.0, "ninja", at, 400.0, low=0.5, high=1.5))
-    free = describe(stamped(4, 0.0, "ninja", at, 400.0))  # cotado a 0: preço firme, não ausência
-    missing = describe(stamped(3, None, "none", None, 400.0))  # sem cotação: fora da soma, conta no selo
+    free = describe(stamped(4, 0.0, "ninja", at, 400.0))  # quoted at 0: firm price, not missing
+    missing = describe(stamped(3, None, "none", None, 400.0))  # unpriced: excluded from the sum, counted in the badge
     result = confidence([firm, wide, free, missing])
     assert result["level"] == "approx" and result["loot_divine"] == pytest.approx(2.0)
     assert {r["code"]: r["count"] for r in result["reasons"]} == {"unpriced": 1, "wide_range": 1}
     assert confidence([firm, free])["level"] == "firm"
-    old = confidence([firm, describe(Stack(2, 0.0))])  # pilha antiga com 0
+    old = confidence([firm, describe(Stack(2, 0.0))])  # old stack with 0
     assert old["level"] == "approx" and old["reasons"] == [{"code": "unpriced", "count": 1}]
 
 
@@ -76,7 +76,7 @@ def test_unconfirmed_league_makes_the_profit_an_estimate():
     assert combine([result, confidence([item(1.0)])])["reasons"] == [{"code": "league_unconfirmed", "count": 1}]
 
 
-# Células não reconhecidas
+# Unrecognized cells
 def _frame(color_cells: dict[tuple[int, int], int]) -> np.ndarray:
     frame = np.full((100, 240, 3), 30, np.uint8)
     for (row, col), seed in color_cells.items():
@@ -117,7 +117,7 @@ def test_unknown_cells_skips_cells_already_recognized_by_extra_reader(tmp_path):
     assert engine._with_quality(engine.payloads.run(run, 0, True))["confidence"]["level"] != "unknown"
 
 
-# Motor: rótulo, descarte e base escolhida
+# Engine: label, discard, and chosen baseline
 class FakeEngine(QualityMixin):
     def __init__(self, tmp_path):
         self.store = RunStore(tmp_path / "truediv.db")
@@ -220,7 +220,7 @@ def test_dismissed_cell_leaves_the_map_approximate(tmp_path):
 def test_choosing_a_base_for_a_map_without_base_recomputes_its_loot(tmp_path):
     engine = FakeEngine(tmp_path)
     earlier = engine.quality.add_read(T0 - timedelta(hours=1), "passiva", engine.session_id, {"exalted": Stack(10, 0.002)})
-    engine.go("MapIceCave", 7, T0)  # o tracker não tinha base ao entrar; a leitura da mesma sessão está gravada
+    engine.go("MapIceCave", 7, T0)  # the tracker had no baseline on entry; a read from the same session is saved
     engine.go(HIDEOUT, 1, T0 + timedelta(minutes=5))
     engine.read({"exalted": Stack(16, 0.002)}, at=T0 + timedelta(minutes=5))
     run = engine.tracker.runs[-1]
@@ -244,14 +244,14 @@ def test_base_of_a_closed_map_is_changed_in_the_database(tmp_path):
     engine.read({"exalted": Stack(16, 0.002)}, at=T0 + timedelta(minutes=5))
     run = engine.tracker.runs[-1]
     key = _key(run)
-    engine.tracker = RunTracker()  # a run saiu do tracker (outra sessão)
+    engine.tracker = RunTracker()  # the run left the tracker (another session)
     engine.send("run_base_set", **key, entry=1, read_id=earlier)
     loot, missing, stale = engine.quality.run_state((key["started_at"], key["seed"]))
     assert loot == {"exalted": Stack(6, 0.002)} and missing == 0
 
 
 def test_base_choice_and_label_on_a_closed_map_keep_the_recorded_quotes(tmp_path):
-    """W7: corrigir um mapa fechado não apaga a procedência do que ele já tinha nem deixa a nova de fora."""
+    """W7: correcting a closed map preserves existing provenance and includes new provenance."""
     import json
 
     from truediv.quotes import stamped
@@ -270,14 +270,14 @@ def test_base_choice_and_label_on_a_closed_map_keep_the_recorded_quotes(tmp_path
     key = _key(run)
     assert run.loot == {"exalted": exalted(2, 0.003)}
     cell = engine.send("run_check", **key)["cells"][0]["id"]
-    engine.tracker = RunTracker()  # o mapa saiu do tracker (outra sessão): as correções vão direto ao banco
+    engine.tracker = RunTracker()  # the map left the tracker (another session): corrections go straight to the database
 
-    engine.send("run_base_set", **key, entry=1, read_id=earlier)  # a volta lida continua a de 0,003
+    engine.send("run_base_set", **key, entry=1, read_id=earlier)  # the read return remains the one at 0.003
     engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)
     loot, _missing, _stale = engine.quality.run_state((key["started_at"], key["seed"]))
     assert loot == {"exalted": exalted(6, 0.003), FRAG: stamped(2, 0.8, "ninja", at, 400.0)}
     saved = engine.store.db.execute("SELECT loot_json, quotes_json FROM runs").fetchone()
-    assert json.loads(saved[0]) == {"exalted": [6, 0.003], FRAG: [2, 0.8]}  # o formato antigo continua igual
+    assert json.loads(saved[0]) == {"exalted": [6, 0.003], FRAG: [2, 0.8]}  # the old format stays unchanged
     assert {k: (v[0]["q"], v[0]["u"], v[0]["s"]) for k, v in json.loads(saved[1]).items()} == {
         "exalted": (6, 0.003, "ninja"), FRAG: (2, 0.8, "ninja")}
     record = engine.store.history()[0]
@@ -295,7 +295,7 @@ def test_invalid_label_is_a_clear_error(tmp_path):
     }
 
 
-# Envio opcional do recorte rotulado
+# Optional upload of the labeled crop
 class _Uploader:
     def __init__(self):
         self.sent = []
@@ -342,7 +342,7 @@ def test_resolution_comes_from_the_grid_height():
 
 
 def test_label_goes_through_the_real_uploader_with_a_fake_transport(tmp_path):
-    """Cliente de verdade (fila, thread, validação do contrato) e transporte falso: nada sai da máquina."""
+    """Real client (queue, thread, contract validation) and fake transport: nothing leaves the machine."""
     import time
     from truediv import label_bridge, label_upload
     from truediv.layout import grid_rect_for

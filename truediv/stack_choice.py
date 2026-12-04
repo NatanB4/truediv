@@ -1,13 +1,13 @@
-"""Escolha entre leituras do stack: a mais longa que estende a melhor com os mesmos glifos à frente.
+"""Stack reading choice: the longest reading that extends the best one with the same leading glyphs.
 
-A nota de uma leitura premia pouco cada dígito a mais (0,075). Quando o 0 encosta na arte (Exalted Orb "20"),
-a leitura só do "2" sai quase perfeita e passa à frente de "20", que tem um glifo menos limpo. Se uma leitura
-com mais dígitos começa pelos mesmos glifos da melhor (mesma posição) e perde no máximo MAX_EXTENSION_DROP de
-nota, ela fica: o glifo a mais já passou pelo casamento de dígito.
+A reading's score rewards each extra digit only slightly (0.075). When the 0 touches the art (Exalted Orb "20"),
+the reading of just "2" is nearly perfect and beats "20", which has a less clean glyph. If a reading with
+more digits starts with the same glyphs in the same positions as the best reading and loses at most MAX_EXTENSION_DROP
+in score, keep it because the extra glyph has already passed digit matching.
 
-Origem do limiar (na amostra de medição lotes 02/03, Exalted "20" lido 2): as leituras "20" ficaram 0,010 a 0,015 abaixo da
-do "2" sozinho. Corte em 0,05; na paridade dos 439 inventários (12 nativos + 427 web) nenhuma leitura certa
-mudou.
+Threshold basis (measurement sample batches 02/03, Exalted "20" read as 2): "20" readings scored 0.010 to 0.015 below
+"2" alone. Cutoff at 0.05. In the parity run of 439 inventories (12 native + 427 web), no correct reading
+changed.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from truediv.stack_glyphs import Glyph
 
 MAX_EXTENSION_DROP = 0.05
-_SAME_EDGE_PX = 2  # mesma posição: bordas esquerda e direita a até 2 px
+_SAME_EDGE_PX = 2  # Same position: left and right edges within 2 px.
 
 
 def _same_place(a: Glyph, b: Glyph) -> bool:
@@ -28,7 +28,7 @@ def _same_place(a: Glyph, b: Glyph) -> bool:
 def extend_reading(
     quantity: int, score: float, glyphs: list[Glyph], readings: list[tuple[int, float, list[Glyph]]],
 ) -> tuple[int, float, list[Glyph]]:
-    """(quantidade, nota, glifos) da leitura escolhida: a melhor, ou a extensão dela de maior nota."""
+    """(quantity, score, glyphs) for the chosen reading: the best one, or its highest-scoring extension."""
     size = len(str(quantity))
     longer = [
         (other, value, other_glyphs)

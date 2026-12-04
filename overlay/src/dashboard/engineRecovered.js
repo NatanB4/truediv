@@ -1,6 +1,6 @@
-// Motor novo (voltou de uma queda ou de um reinício planejado): o que a dashboard pediu ao anterior e ficou sem resposta
-// é pedido de novo, senão trocar o período ou a sessão com o motor parado deixaria "Carregando…" para sempre.
-// `settings`: com as Configurações abertas, pede também o que só elas pedem ao abrir (M2/M4 da revisão da interface).
+// New engine (after a crash or planned restart): repeat any dashboard requests to the previous engine that went unanswered,
+// or switching periods or sessions while the engine is down would leave "Loading…" indefinitely.
+// `settings`: if Settings is open, also request what only it requests on open (M2/M4 of the UI review).
 export function askAgain({ api, history, sessions, requestDrops, settings = null }) {
   history.load({ keepSelection: true });
   sessions.refresh();

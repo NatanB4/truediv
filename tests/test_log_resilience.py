@@ -1,4 +1,4 @@
-"""L3: Client.txt rotacionado, apagado ou inacessível não derruba o tail nem perde a transição em andamento."""
+"""L3: rotated, deleted, or inaccessible Client.txt neither crashes the tail nor loses a transition in progress."""
 
 import os
 
@@ -29,11 +29,11 @@ def _append(path, *lines):
 
 def test_missing_log_at_start_waits_and_then_reads(tmp_path):
     path = tmp_path / "Client.txt"
-    tail = ClientTail(path)  # o jogo ainda não criou o log: não é exceção
+    tail = ClientTail(path)  # game has not created the log yet: no exception
     assert tail.status == "missing" and tail.poll() is None
     _append(path, *MAP)
     assert tail.poll() is None and tail.status == "reading"
-    assert tail.drain() == []  # a abertura só reconstrói o estado
+    assert tail.drain() == []  # opening only reconstructs state
     _append(path, *HIDEOUT)
     assert tail.poll() == ARRIVAL
 
@@ -42,10 +42,10 @@ def test_truncated_log_keeps_transition_in_progress(tmp_path):
     path = tmp_path / "Client.txt"
     _append(path, *(["[SCENE] Set Source [x]"] * 50), *MAP)
     tail = ClientTail(path)
-    _append(path, HIDEOUT[0])  # saiu do mapa
+    _append(path, HIDEOUT[0])  # left the map
     assert tail.poll() is None
-    path.write_text(_lines(*HIDEOUT[1:]), encoding="utf-8")  # truncado no lugar, menor que antes
-    assert tail.poll() == ARRIVAL  # a volta ao Hideout não se perdeu
+    path.write_text(_lines(*HIDEOUT[1:]), encoding="utf-8")  # truncated in place, smaller than before
+    assert tail.poll() == ARRIVAL  # the Hideout return was retained
     assert [type(e) for e in tail.drain()] == [AreaGenerated, AreaLoaded]
 
 
@@ -54,13 +54,13 @@ def test_deleted_and_recreated_log_keeps_transition(tmp_path):
     _append(path, *MAP, HIDEOUT[0])
     tail = ClientTail(path)
     path.unlink()
-    assert tail.poll() is None and tail.status == "missing"  # apagado: espera, sem derrubar
-    _append(path, *HIDEOUT[1:])  # recriado
+    assert tail.poll() is None and tail.status == "missing"  # deleted: wait without crashing
+    _append(path, *HIDEOUT[1:])  # recreated
     assert tail.poll() == ARRIVAL and tail.status == "reading"
 
 
 def test_recreated_log_that_grew_past_old_offset_is_detected(tmp_path):
-    """Truncado e regravado maior que o offset antigo (mesmo arquivo): o começo diferente denuncia."""
+    """Truncated and rewritten beyond the old offset (same file): the different beginning reveals it."""
     path = tmp_path / "Client.txt"
     _append(path, *MAP, HIDEOUT[0])
     tail = ClientTail(path)
@@ -84,14 +84,14 @@ def test_arrival_survives_temporary_read_error(tmp_path, monkeypatch):
         raise PermissionError("bloqueado pelo antivírus")
 
     monkeypatch.setattr(type(path), "open", denied)
-    assert tail.poll() is arrival  # a captura em andamento não acha que saiu do Hideout
+    assert tail.poll() is arrival  # the ongoing capture does not think it left the Hideout
     assert tail.status == "denied"
     monkeypatch.undo()
     assert tail.poll() is arrival and tail.status == "reading"
 
 
 def test_large_recreated_log_only_rebuilds_state(tmp_path):
-    """Arquivo trocado por outro grande (histórico antigo): reconstrói o estado sem gerar eventos velhos."""
+    """File replaced with another large file (old history): reconstruct state without emitting old events."""
     path = tmp_path / "Client.txt"
     _append(path, *MAP)
     tail = ClientTail(path)

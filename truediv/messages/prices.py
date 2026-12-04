@@ -13,10 +13,10 @@ MESSAGES = {
         "guardados)."
     ),
     "engine.community.disabled": "Preço comunitário desligado nesta instalação.",
-    "engine.community.divine_not_votable": "A Divine é a unidade de preço e não recebe sugestão.",
+    "engine.community.divine_not_votable": "O Divine Orb é a unidade de preço e não recebe sugestão.",
     "engine.community.item_not_votable": "Este item ainda não pode receber sugestão de preço.",
     "engine.community.league_unknown": "Liga ainda desconhecida. Tente depois de atualizar as cotações.",
-    "engine.community.price_invalid": "Informe um preço em divine maior que zero e até {limit}.",
+    "engine.community.price_invalid": "Informe um preço em div maior que zero e até {limit}.",
     "engine.community.rate_limited": "Muitas sugestões agora. Tente mais tarde.",
     "engine.community.rate_limited_wait": "Muitas sugestões agora. Tente em {minutes} min.",
     "engine.community.source_community": "Fonte de preço: comunitário. Vale a partir da próxima leitura.",

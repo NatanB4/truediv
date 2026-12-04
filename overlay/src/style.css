@@ -4,14 +4,14 @@
   --font-mono: 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
   --color-gold: #e8b75a;
   --color-ink: #0c1018;
-  /* Fundo opaco igual ao card (ink + 2% de branco): colunas e cabeçalhos fixos nas tabelas. */
+  /* Opaque background matching the card (ink + 2% white) for sticky table columns and headers. */
   --color-card: #11151d;
   --color-profit-neutral: #f8f3e8;
   --color-profit-loss: #fca5a5;
   --color-profit-celebration: #fde68a;
 }
 
-/* Controles nativos (select, number) em tema escuro. */
+/* Native controls (select, number) in dark mode. */
 :root {
   color-scheme: dark;
 }
@@ -32,27 +32,27 @@ body,
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 }
 
-/* Número principal da dashboard: fonte de display, não a mono das tabelas. */
+/* The main dashboard number uses the display face instead of the table monospace face. */
 .num-display {
   font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* Na dashboard o rótulo tem tamanho fixo (o overlay escala pela fonte escolhida). */
+/* Dashboard labels have a fixed size. Overlay labels scale with the user's font setting. */
 .dash .label {
   font-size: 11px;
-  color: rgb(203 213 225); /* slate-300: texto de 11 px pede Lc ≥ 60 (régua v2, item 2) */
+  color: rgb(203 213 225); /* slate-300: 11 px text needs Lc ≥ 60 (v2 criteria, item 2) */
 }
 
-/* Movimento da dashboard (régua v2, item 27): entrada desacelera em 250 ms, saída acelera em 167 ms
-   (tokens do Windows). */
+/* Dashboard motion (v2 criteria, item 27): entry eases out over 250 ms and exit eases in over 167 ms
+   (Windows tokens). */
 .dash {
   --motion-enter: 250ms cubic-bezier(0, 0, 0, 1);
   --motion-exit: 167ms cubic-bezier(1, 0, 1, 1);
 }
-/* Movimento reduzido pelo sistema ou pela chave do app (settings.motion, classe na raiz): nada se move.
-   0,01 ms em vez de 0 para as transições do Vue ainda terminarem. */
+/* Reduced motion from the system or app (settings.motion, root class) stops visible movement.
+   Use 0.01 ms so Vue transitions can still complete. */
 .dash.motion-reduced *,
 .dash.motion-reduced *::before,
 .dash.motion-reduced *::after {
@@ -72,20 +72,20 @@ body,
     animation-iteration-count: 1 !important;
   }
 }
-/* Botão pressionado (régua v2, item 37): além do translateY global, um véu de 4% sobre qualquer fundo
-   (não troca a cor do botão nem a sombra de seleção das linhas). */
+/* Pressed button (v2 criteria, item 37): add a 4% overlay to any background alongside the global translateY.
+   The button color and selected-row shadow stay the same. */
 .dash button:active:not(:disabled) {
   background-image: linear-gradient(rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.04));
 }
-/* Foco dentro de painéis com rolagem: o contorno global (2 px, dourado) entra para dentro, senão a
-   rolagem corta (régua v2, item 24). */
+/* Focus inside scrolling panels: inset the global gold 2 px outline
+   so scrolling does not clip it (v2 criteria, item 24). */
 .dash .overflow-auto :focus-visible,
 .dash .overflow-x-auto :focus-visible,
 .dash .overflow-y-auto :focus-visible {
   outline-offset: -2px;
 }
-/* Alto contraste do Windows (régua v2, item 25): as marcas dos gráficos guardam as cores, senão o
-   sistema apaga barras, faixas e segmentos (o valor continua escrito ao lado). */
+/* Windows high contrast (v2 criteria, item 25): keep chart colors so the system does not erase
+   bars, bands, or segments. The numeric value remains visible beside them. */
 @media (forced-colors: active) {
   .dash svg,
   .dash .hatch-negative,
@@ -100,7 +100,7 @@ body,
   }
 }
 
-/* Trecho negativo das barras: hachura a 45° além da cor (daltonismo). */
+/* Negative bar segments use 45° hatching as well as color for color-blind readers. */
 .hatch-negative {
   background-color: rgb(251 113 133 / 0.7);
   background-image: repeating-linear-gradient(45deg, transparent 0 3px, rgba(0, 0, 0, 0.35) 3px 5px);
@@ -111,11 +111,11 @@ body,
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgb(203 213 225); /* slate-300: legível sobre o chão claro do jogo */
+  color: rgb(203 213 225); /* slate-300 stays legible over light ground in the game */
   white-space: nowrap;
 }
 
-/* Contorno das letras abaixo de OUTLINE_BELOW (settings.js), na sombra do designer: overlay e prévia das Configurações. */
+/* Apply the designer's text outline below OUTLINE_BELOW (settings.js) in the overlay and Settings preview. */
 .text-outline {
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.95),
@@ -132,17 +132,17 @@ body,
   border-radius: 2px;
 }
 
-/* Overlay pela opção B2: rótulo de 12 px a 100% (escala junto com a fonte do usuário), sem
-   caixa alta, em slate-300; abaixo de OUTLINE_BELOW (settings.js) as letras ganham contorno. */
+/* Overlay option B2 uses a 12 px slate-300 label at 100% scale, follows the user's font setting,
+   and keeps the original case. Text gets an outline below OUTLINE_BELOW (settings.js). */
 .ov .label {
-  /* 12 px × a escala do usuário, mesmo dentro de um bloco com fonte menor (revelação, grade). */
+  /* Use 12 px × the user's scale even inside smaller text blocks such as the loot reveal and grid. */
   font-size: calc(12px * var(--ov-scale, 1));
   font-weight: 500;
   letter-spacing: normal;
   text-transform: none;
 }
 
-/* Foco visível (item 24) e estado pressionado (item 37), no overlay e na dashboard. */
+/* Visible focus (item 24) and pressed state (item 37) in the overlay and dashboard. */
 :focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
@@ -151,7 +151,7 @@ button:active:not(:disabled) {
   transform: translateY(1px);
 }
 
-/* Alto contraste do Windows (item 25): controles com borda do sistema. */
+/* Windows high contrast (item 25): use system borders on controls. */
 @media (forced-colors: active) {
   button,
   input,
@@ -160,14 +160,14 @@ button:active:not(:disabled) {
   }
 }
 
-/* Alto contraste pedido pelo sistema (nativeTheme): texto secundário do overlay em slate-100. */
+/* When the system requests high contrast (nativeTheme), use slate-100 for secondary overlay text. */
 .ov.hc .text-slate-200,
 .ov.hc .text-slate-300,
 .ov.hc .label {
   color: rgb(241 245 249);
 }
 
-/* Chave "Movimento: Reduzido" (item 30): o mesmo que prefers-reduced-motion, pelo app. */
+/* The in-app reduced motion setting (item 30) applies the same behavior as prefers-reduced-motion. */
 .motion-reduced *,
 .motion-reduced *::before,
 .motion-reduced *::after {

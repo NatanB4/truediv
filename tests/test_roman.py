@@ -1,14 +1,14 @@
-"""Algarismo romano do canto (truediv/roman.py) em células sintéticas."""
+"""Roman numeral in the corner (truediv/roman.py) in synthetic cells."""
 import numpy as np
 
 from truediv.roman import read_level
 
 H = W = 52
-TOP, BOTTOM = 34, 45  # linhas do numeral (~0,2 da célula, encostado embaixo à direita)
+TOP, BOTTOM = 34, 45  # numeral rows (~0.2 of the cell, flush bottom right)
 
 
 def _cell(strokes: int) -> np.ndarray:
-    """Fundo azul-escuro com `strokes` traços I brancos (3 px, folga de 2 px) encostados à direita."""
+    """Dark-blue background with `strokes` white I strokes (3 px, 2 px spacing) flush right."""
     cell = np.zeros((H, W, 3), np.uint8)
     cell[:] = (60, 20, 10)
     right = 48
@@ -19,11 +19,11 @@ def _cell(strokes: int) -> np.ndarray:
 
 
 def _with_bright_art(cell: np.ndarray, strokes: int) -> np.ndarray:
-    """Brilho claro da arte (gema Uncut num print claro) descendo até tocar o topo do I da esquerda:
-    um componente branco mais alto que o numeral, grudado nele."""
+    """Bright patch of artwork (Uncut gem in a bright screenshot) extending down to the top of the left I:
+    a white component taller than the numeral, attached to it."""
     cell = cell.copy()
     left = 48 - (strokes - 1) * 5 - 3
-    cell[27:TOP, left - 6:left + 1] = 250  # bloco claro e neutro logo acima, tocando o topo do glifo
+    cell[27:TOP, left - 6:left + 1] = 250  # bright neutral block immediately above, touching the glyph's top
     cell[27:30, 20:left] = 250
     return cell
 
@@ -34,8 +34,8 @@ def test_reads_plain_numerals():
 
 
 def test_bright_art_touching_the_numeral_does_not_change_the_level():
-    # antes: o componente arte+glifo era o mais alto, os glifos de verdade saíam pelo filtro de altura
-    # (sem leitura) ou o glifo grudado virava V/X (nível errado)
+    # previously: artwork plus glyph formed the tallest component, so real glyphs failed the height filter
+    # (no read) or the attached glyph became V/X (wrong level)
     assert read_level(_with_bright_art(_cell(3), 3)) == 3
     assert read_level(_with_bright_art(_cell(2), 2)) == 2
 
@@ -47,14 +47,14 @@ def test_dim_cell_has_no_reading():
 
 
 def _glued_viii() -> np.ndarray:
-    """VIII com o braço direito do V encostado no primeiro I (amostra de medição: lido como XII)."""
+    """VIII with the right arm of V touching the first I (measurement sample: read as XII)."""
     cell = np.zeros((H, W, 3), np.uint8)
     cell[:] = (60, 20, 10)
-    for k in range(3):  # os três I, 3 px de largura e 2 px de folga, encostados à direita
+    for k in range(3):  # three I strokes, 3 px wide with 2 px spacing, flush right
         x1 = 48 - k * 5
         cell[TOP:BOTTOM, x1 - 3:x1] = 255
-    left = 48 - 2 * 5 - 3  # borda esquerda do primeiro I
-    for y in range(TOP, BOTTOM):  # V de 11 px de largura que fecha na base, braço direito colado no I
+    left = 48 - 2 * 5 - 3  # first I's left edge
+    for y in range(TOP, BOTTOM):  # 11 px wide V joining at the bottom, with its right arm touching I
         t = (y - TOP) / (BOTTOM - TOP - 1)
         a = round(left - 11 + 4.5 * t)
         b = round(left - 1 - 4.5 * t)
@@ -68,21 +68,21 @@ def test_i_glued_to_a_v_is_split_off():
 
 
 def _xv_with_loose_foot() -> np.ndarray:
-    """XV em que a ponta de baixo à esquerda do X saiu solta (um pixel separado do X), como na grade reduzida
-    (amostra de medição: lido como V)."""
+    """XV with the X's bottom-left tip detached (one pixel away from X), as in the downscaled grid
+    (measurement sample: read as V)."""
     cell = np.zeros((H, W, 3), np.uint8)
     cell[:] = (60, 20, 10)
-    for y in range(TOP, BOTTOM):  # V à direita: dois braços que fecham na base
+    for y in range(TOP, BOTTOM):  # V on the right: two arms joining at the bottom
         t = (y - TOP) / (BOTTOM - TOP - 1)
         cell[y, round(38 + 4 * t):round(38 + 4 * t) + 2] = 255
         cell[y, round(48 - 4 * t):round(48 - 4 * t) + 2] = 255
-    for y in range(TOP, BOTTOM - 2):  # X à esquerda, sem as duas últimas linhas do braço que desce para a esquerda
+    for y in range(TOP, BOTTOM - 2):  # X on the left, without the bottom two rows of the arm extending down-left
         t = (y - TOP) / (BOTTOM - TOP - 1)
         cell[y, round(28 + 7 * t):round(28 + 7 * t) + 2] = 255
     for y in range(TOP, BOTTOM):
         t = (y - TOP) / (BOTTOM - TOP - 1)
         cell[y, round(35 - 7 * t):round(35 - 7 * t) + 2] = 255
-    cell[BOTTOM - 1, 36] = 255  # a ponta solta do braço que desce para a direita
+    cell[BOTTOM - 1, 36] = 255  # detached tip of the arm extending down-right
     cell[BOTTOM - 2, 36] = 0
     cell[BOTTOM - 3, 35:37] = 0
     return cell
@@ -100,14 +100,14 @@ def test_dimmed_cell_is_read_with_the_relative_cut_when_asked():
 
 
 def test_numeral_with_a_five_pixel_gap_is_read_whole():
-    """XVIII em que o V perdeu a borda direita na grade reduzida: 5 px até o primeiro I (numa amostra de desenvolvimento: lido III)."""
+    """XVIII whose V lost its right edge in the downscaled grid: 5 px to the first I (development sample: read as III)."""
     cell = np.zeros((H, W, 3), np.uint8)
     cell[:] = (60, 20, 10)
-    for k in range(3):  # III encostado à direita
+    for k in range(3):  # III flush right
         x1 = 48 - k * 5
         cell[TOP:BOTTOM, x1 - 2:x1] = 255
     first_i = 48 - 2 * 5 - 2
-    v_right = first_i - 5  # 5 px de folga
+    v_right = first_i - 5  # 5 px gap
     for y in range(TOP, BOTTOM):
         t = (y - TOP) / (BOTTOM - TOP - 1)
         cell[y, round(v_right - 7 + 3 * t):round(v_right - 7 + 3 * t) + 2] = 255
@@ -116,8 +116,8 @@ def test_numeral_with_a_five_pixel_gap_is_read_whole():
 
 
 def test_4k_cell_is_read_at_the_measured_scale():
-    """Célula de 4K (~105 px): o III com o dobro do tamanho (traços de 6 px, folgas de 6 px). GAP_MAX é em px, e a
-    folga partia o numeral (só o I da direita: nível 1; nas Greater/Perfect rotuladas de 4K, 0 de 111 certas)."""
+    """4K cell (~105 px): III at double size (6 px strokes and gaps). GAP_MAX is in px, and the gap split the numeral
+    (just the right I, level 1; among labeled 4K Greater/Perfect items, 0 of 111 correct)."""
     big = np.zeros((104, 104, 3), np.uint8)
     big[:] = (60, 20, 10)
     for k in range(3):

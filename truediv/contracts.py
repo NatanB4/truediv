@@ -1,6 +1,6 @@
-"""Contratos compartilhados entre catalog, vision, log_watcher e stats.
+"""Shared contracts for catalog, vision, log_watcher, and stats.
 
-Mudanças aqui passam pelo tech lead: outras partes dependem destes tipos.
+Changes here go through the tech lead because other parts depend on these types.
 """
 
 from __future__ import annotations
@@ -19,28 +19,28 @@ CRISIS_FRAGMENT_IDS = frozenset({
 
 @dataclass(frozen=True)
 class CatalogItem:
-    """Item 1x1 com ícone em cache e cotação."""
+    """1x1 item with a cached icon and a quote."""
 
-    id: str  # id estável da fonte (ex.: "divine")
-    name: str  # nome oficial em inglês (ex.: "Divine Orb")
-    category: str  # tipo da fonte (ex.: "Currency", "Runes", "Breach")
-    icon_path: Path  # PNG local em cache
-    value_divine: float  # valor unitário em Divine Orb
-    value_exalted: float  # valor unitário em Exalted Orb
+    id: str  # Stable source ID (e.g. "divine").
+    name: str  # Official English name (e.g. "Divine Orb").
+    category: str  # Source type (e.g. "Currency", "Runes", "Breach").
+    icon_path: Path  # Locally cached PNG.
+    value_divine: float  # Unit value in Divine Orbs.
+    value_exalted: float  # Unit value in Exalted Orbs.
 
 
 @dataclass(frozen=True)
 class PriceSnapshot:
-    """Metadados da cotação usada (para reproduzir cálculos depois)."""
+    """Metadata for the quote used (for reproducing calculations later)."""
 
     league: str
-    fetched_at: str  # ISO 8601 em UTC
+    fetched_at: str  # ISO 8601 in UTC.
     exalted_per_divine: float
-    source: str  # ex.: "poe.ninja"
+    source: str  # E.g. "poe.ninja".
 
 
 class Catalog(Protocol):
-    """O que o vision.py precisa do catálogo. Só leitura, sem rede."""
+    """What vision.py needs from the catalog. Read-only, with no network access."""
 
     def items(self) -> list[CatalogItem]: ...
 
@@ -51,7 +51,7 @@ class Catalog(Protocol):
 
 @dataclass(frozen=True)
 class GridRect:
-    """Retângulo calibrado do inventário 12x5, em pixels do screenshot."""
+    """Calibrated 12x5 inventory rectangle in screenshot pixels."""
 
     left: int
     top: int
@@ -65,44 +65,44 @@ class GridRect:
 class DetectedItem:
     row: int
     col: int
-    item_id: str | None  # None = célula ocupada sem identificação ou quantidade confirmada
+    item_id: str | None  # None = occupied cell without confirmed identity or quantity.
     name: str | None
-    quantity: int | None  # None = contador incerto, sem valor até a conferência
-    confidence: float  # 0..1, score da correlação normalizada
+    quantity: int | None  # None = uncertain count, without value until verified.
+    confidence: float  # 0..1, normalized correlation score.
     value_divine_unit: float | None
     value_divine_total: float | None
     value_exalted_total: float | None
-    pending_item_id: str | None = None  # arte identificada, quantidade ainda pendente
+    pending_item_id: str | None = None  # Art identified, quantity still pending.
 
     @property
     def art_read(self) -> bool:
-        """Arte identificada, incluindo a que ainda depende da leitura da quantidade."""
+        """Identified art, including items still waiting for a quantity reading."""
         return self.item_id is not None or (self.quantity is None and self.name is not None)
 
 
 WAYSTONE_LEVEL_PENDING = "Waystone, nível a confirmar"
 
 
-# Único que o leitor reconhece como único mas não sabe nomear (arte fora do catálogo, ou duas artes de nomes
-# diferentes quase empatadas). Entra no inventário com esta chave, sem valor; o jogador é quem diz o que é.
+# A unique the reader recognizes as unique but cannot name (art outside the catalog, or a near tie between art
+# for two different names). Enters the inventory with this key and no value. The player identifies it.
 UNIDENTIFIED_UNIQUE_KEY = "unique_unidentified"
 UNIDENTIFIED_UNIQUE_NAME = "Único a confirmar"
 
 
 @dataclass(frozen=True)
 class UnidentifiedUnique:
-    """Uma peça "único não identificado" da última leitura: onde está e o que o leitor sugere.
+    """One "unidentified unique" from the latest reading: its location and what the reader suggests.
 
-    A interface mostra o contorno (linha, coluna, largura, altura em células da grade 12x5) e deixa o jogador
-    escolher o nome; `candidates` são só sugestões (nomes das artes mais parecidas, da melhor para a pior) e
-    podem estar todas erradas. Não tem valor: `value_divine` é sempre None até o jogador identificar."""
+    The UI shows the outline (row, column, width, and height in 12x5 grid cells) and lets the player
+    choose a name. `candidates` are suggestions only (names of the closest art matches, best first), and
+    may all be wrong. There is no value, so `value_divine` is always None until the player identifies it."""
 
     row: int
     col: int
     width: int
     height: int
     candidates: tuple[str, ...]
-    confidence: float  # NCC da arte mais parecida (0..1); não é a chance de algum candidato estar certo
+    confidence: float  # NCC of the closest art match (0..1), distinct from the probability that a candidate is correct.
     kind: str = UNIDENTIFIED_UNIQUE_KEY
     value_divine: float | None = None
 
@@ -115,8 +115,8 @@ class SnapshotResult:
     total_divine: float = 0.0
     total_exalted: float = 0.0
     elapsed_ms: float = 0.0
-    # Células cobertas pelas peças lidas (moedas, monetários, únicos e itens grandes), quando o
-    # leitor segmenta a grade inteira; None no leitor só de moedas (aí vale `empty_cells`).
+    # Cells covered by pieces read (currency, other valuables, uniques, and large items) when the
+    # reader segments the whole grid. None for the currency-only reader (where `empty_cells` applies).
     occupied_cells: int | None = None
 
     def to_dict(self) -> dict:

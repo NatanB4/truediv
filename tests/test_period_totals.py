@@ -1,7 +1,7 @@
-"""G1 da revisão de 29/11: com mais de 500 mapas, a tela somava só os 500 da lista.
+"""G1 of the 29/11 review: with more than 500 maps, the UI summed only the 500 listed maps.
 
-tela = recibo = CSV = lista de sessões = estatísticas = overlay, em lucro, loot, custo, mortes e contagem, com a
-soma ingênua de tests/history_world.py como régua. A tela de verdade é provada em tools/coverage_test.mjs.
+UI = receipt = CSV = session list = stats = overlay for profit, loot, cost, deaths, and count, using the naive
+sum from tests/history_world.py as the benchmark. The actual UI is verified in tools/coverage_test.mjs.
 """
 
 from datetime import timedelta, timezone
@@ -31,7 +31,7 @@ def world(tmp_path, monkeypatch):
 
 
 def _loot_rows(message: dict) -> dict:
-    """Painel de loot: por item, a soma das linhas da lista e das que o motor manda dos mapas de fora dela."""
+    """Loot panel: per item, sum the list's lines and those the engine sends for maps outside the list."""
     found: dict[str, list] = {}
     for item in [item for run in message["runs"] for item in run["loot"]] + message["older"]["loot"]:
         row = found.setdefault(item["id"], [0, 0.0, 0])
@@ -61,7 +61,7 @@ def _states(world, runs) -> dict:
 
 
 def assert_same_everywhere(world: World, sessions: list[int]) -> None:
-    """Todas as superfícies contra a soma ingênua: cada sessão e "todas as sessões", em cada período."""
+    """All surfaces against the naive sum: each session and "all sessions", for each period."""
     engine = world.engine
     listed = {row["id"]: row for row in engine.sessions.list()}
     for scope in [*sessions, "all"]:
@@ -70,7 +70,7 @@ def assert_same_everywhere(world: World, sessions: list[int]) -> None:
             expected, totals, live = naive_sum(runs), message["totals"], message["totals"]["open"]
             assert same(screen(message), expected), (scope, period, screen(message), expected)
             assert message["total"] == len(runs) and len(message["runs"]) == min(len(runs), history_cache.HISTORY_LIMIT)
-            # cobertura e taxa: só os que entram nela, com o lucro e o tempo dos mesmos mapas
+            # coverage and rate: only eligible maps, with profit and time from the same maps
             current = engine.tracker.current
             closed = [run for run in runs if run is not current]
             assert totals["coverage"] == _states(world, closed), (scope, period)
@@ -79,7 +79,7 @@ def assert_same_everywhere(world: World, sessions: list[int]) -> None:
             assert_same_rate(totals, rate(world, closed), (scope, period))
             spent = totals["map_seconds"] + (live["seconds"] if live else 0.0)
             assert spent == pytest.approx(sum(seconds(world, run) for run in runs))
-            # painel de loot e ligas: a lista mais os mapas de fora dela
+            # loot panel and leagues: the list plus maps outside it
             loot, naive_loot = _loot_rows(message), _naive_loot(runs)
             assert loot.keys() == naive_loot.keys()
             for key, row in naive_loot.items():
@@ -89,13 +89,13 @@ def assert_same_everywhere(world: World, sessions: list[int]) -> None:
             leagues += [row["league"] for row in message["older"]["leagues"] for _ in range(row["maps"])]
             assert sorted(map(str, leagues)) == sorted(str(run.league) for run in runs)
             assert message["older"]["maps"] == len(runs) - len(message["runs"])
-            # confiança: a de cada mapa, juntada pela mesma função do recibo e da sessão
+            # confidence: each map's confidence combined by the same function used in the receipt and session
             every = engine._history_runs(since.isoformat() if since else None, None if scope == "all" else scope)
             parts = [run["confidence"] for run in every
                      if live is None or (run["started_at"], run["seed"]) != (live["started_at"], live["seed"])]
             lost = totals["unreadable"]
             assert_same_confidence(totals["confidence"], combine(parts, lost) if parts or lost else None)
-            # estatísticas: os que entram na taxa, fechados, do mesmo período
+            # stats: closed maps in the same period that are included in the rate
             firm = [run for run in closed if level(world, run) != "unknown"]
             active = scope == engine.session_id
             stats = engine.stats.periods(None if scope == "all" else scope, engine.tracker, NOW, active, False, ANY_LEAGUE)
@@ -109,7 +109,7 @@ def assert_same_everywhere(world: World, sessions: list[int]) -> None:
             assert sum(row.profit for row in samples(records, [])) == pytest.approx(totals["rate_divine"], abs=1e-6)
         if scope == "all":
             continue
-        # da sessão inteira: recibo, CSV e lista de sessões (e o overlay, na ativa)
+        # whole session: receipt, CSV, session list (and overlay for the active session)
         expected = naive_sum(world.chosen(scope))
         receipt = world.send(cmd="session_receipt", session=scope)
         assert same(card(receipt), expected), (scope, card(receipt), expected)
@@ -118,7 +118,7 @@ def assert_same_everywhere(world: World, sessions: list[int]) -> None:
         csv_message = world.send(cmd="session_csv", session=scope)
         assert same(csv_sum(csv_message), expected, 1e-5), (scope, csv_sum(csv_message), expected)
         row = listed[scope]
-        # `maps` são todos os que saem numa exclusão; os que não dá para somar ficam fora do lucro
+        # `maps` includes all maps removed on deletion; maps that cannot be summed are excluded from profit
         assert row["maps"] - row["unreadable"] == expected["maps"] and row["profit_divine"] == pytest.approx(expected["profit"], abs=1e-6)
         assert_best_and_biggest(world, scope, receipt)
         if scope == engine.session_id:
@@ -128,7 +128,7 @@ def assert_same_everywhere(world: World, sessions: list[int]) -> None:
 
 
 def assert_same_rate(found: dict, expected: dict, where) -> None:
-    """Os campos de taxa de uma mensagem (totais, recibo ou estado) contra a régua de rate_oracle.py."""
+    """Rate fields in a message (totals, receipt, or state) checked against rate_oracle.py."""
     for key in ("rate_map", "rate_real"):
         assert (found[key] is None) == (expected[key] is None), (where, key, found[key], expected[key])
         assert found[key] is None or found[key] == pytest.approx(expected[key], rel=1e-9, abs=1e-9), (where, key)
@@ -151,7 +151,7 @@ def assert_same_confidence(found, expected) -> None:
 
 
 def assert_best_and_biggest(world: World, scope: int, receipt: dict) -> None:
-    """Melhor mapa e maior drop do recibo: de todos os mapas, não dos 500 mais recentes."""
+    """Best map and largest drop in the receipt: from all maps, rather than only the latest 500."""
     runs, current = world.chosen(scope), world.engine.tracker.current
     waiting = current if world.engine.tracker.waiting else None
     ok = [run for run in runs if run is not waiting and not run.missing_segments and (run.ended_at or run is current)]
@@ -164,7 +164,7 @@ def assert_best_and_biggest(world: World, scope: int, receipt: dict) -> None:
         1 for run in runs for key, stack in run.loot.items() if key not in run.excluded and stack.unpriced)
 
 
-# O caso da revisão e as bordas do limite
+# Review case and limit boundaries
 @pytest.mark.parametrize("count,live", [*((count, live) for count in (499, 500, 501, 700) for live in ("none", "waiting", "open")),
                                         (2500, "none"), (2500, "waiting")])
 def test_every_surface_shows_the_same_numbers(world, count, live):
@@ -182,7 +182,7 @@ def test_every_surface_shows_the_same_numbers(world, count, live):
 
 
 def test_review_case_700_maps_of_one_divine(world):
-    """Antes: a tela, o loot do recibo e o CSV diziam 500; a lista de sessões, o lucro do recibo e as estatísticas, 700."""
+    """Before: UI, receipt loot, and CSV said 500; session list, receipt profit, and stats said 700."""
     session = world.session("700")
 
     def one_divine(number, started):
@@ -213,14 +213,14 @@ def test_old_map_outside_the_list_can_be_the_best_one(world, cut):
     assert receipt["top_drop"]["quantity"] == 900 and receipt["best_map"]["started_at"] == best.started_at.isoformat()
 
 
-# Teste diferencial: mundos aleatórios com semente fixa e a lista curta, com correções pelo meio
+# Differential test: fixed-seed random worlds and a short list, with corrections in between
 def _random_world(world: World, rng: random.Random) -> list[int]:
     sessions = [world.session(f"S{index}") for index in range(rng.randint(1, 3))]
     for session in sessions:
         world.add(session, rng.randint(0, 30), lambda number, at: random_run(rng, number, at),
                   newest=timedelta(minutes=rng.randint(10, 4000)), step=timedelta(minutes=rng.choice((15, 300, 1900))))
         for _, run in [pair for pair in world.maps if pair[0] == session][:-1]:
-            if rng.random() < 0.07:  # mapa sem fim no meio da sessão: o motor caiu com ele aberto
+            if rng.random() < 0.07:  # map without an end mid-session: the engine crashed with it open
                 run.ended_at = None
                 world.engine.store.save(run, session)
     world.activate(rng.choice(sessions))
@@ -232,7 +232,7 @@ def _random_world(world: World, rng: random.Random) -> list[int]:
 
 
 def _correct_something(world: World, rng: random.Random) -> None:
-    """Uma correção num mapa qualquer, quase sempre fora da lista: os totais seguem o que ficou gravado."""
+    """A correction in any map, almost always outside the list. Totals follow saved data."""
     engine = world.engine
     owner, run = rng.choice(world.maps)
     key = {"started_at": run.started_at.isoformat(), "seed": run.seed}
@@ -250,7 +250,7 @@ def _correct_something(world: World, rng: random.Random) -> None:
         run.cost = None
     elif kind == "cells":
         engine.quality.add_unknowns(1, (key["started_at"], run.seed), 1, [(0, 0, 1, "x.png")], 0)
-        engine.stats.invalidate()  # no motor as células chegam na volta, com o mapa aberto: ele entra ao fechar
+        engine.stats.invalidate()  # in the engine, cells arrive on return with the map open: it is included on close
     elif kind == "dismiss":
         pending = [cell for cell in engine.quality.cells((key["started_at"], run.seed)) if cell["status"] == CellStatus.PENDING]
         if pending:
@@ -273,8 +273,8 @@ def test_random_maps_match_the_naive_sum(world, monkeypatch, seed):
 
 @pytest.mark.parametrize("command", ["history", "session_receipt", "session_csv"])
 def test_table_of_reads_is_not_scanned_for_every_map(world, command):
-    """A confiança de cada mapa pergunta pelas bases escolhidas à mão, e a consulta lê todas as leituras gravadas
-    (com o inventário de cada uma): uma vez por pedido, não uma por mapa, senão o motor fica parado no laço."""
+    """Each map's confidence asks for manually selected baselines, and the query reads all saved reads (with their
+    inventories). Once per request, rather than per map, so the engine does not stall in the loop."""
     session = world.session("A")
     world.add(session, 520)
     world.activate(session)
@@ -299,7 +299,7 @@ def test_base_chosen_by_hand_is_seen_at_once(world):
     assert quality.manual_bases() == set()
 
 
-# O mapa em andamento
+# The map in progress
 def test_open_map_is_left_out_of_the_totals_and_sent_apart(world):
     session = world.session("A")
     world.add(session, 12)
@@ -333,7 +333,7 @@ def test_open_map_of_the_active_session_is_not_in_the_totals_of_another_one(worl
 
 
 def test_map_that_started_before_the_period_is_out_even_while_open(world):
-    """A linha do período é o início do mapa, como nas estatísticas: o mapa aberto antes da meia-noite é de ontem."""
+    """The period boundary uses the map start, as in stats. A map started before midnight counts for yesterday."""
     session = world.session("A")
     world.activate(session)
     world.enter_map(seconds_ago=24 * 3600)
@@ -347,7 +347,7 @@ def test_open_map_row_in_the_list_and_in_the_csv_has_the_live_time(world):
     session = world.session("A")
     world.activate(session)
     world.enter_map(seconds_ago=90)
-    assert world.engine.store.history()[0]["map_seconds"] == 0.0  # o banco só sabe o tempo ao sair do mapa
+    assert world.engine.store.history()[0]["map_seconds"] == 0.0  # the database knows the time only on leaving the map
     assert world.history(session)["runs"][0]["seconds"] == 90.0
     assert ";1,5;" in world.send(cmd="session_csv", session=session)["text"]
 
@@ -366,7 +366,7 @@ def test_hideout_pause_is_the_one_of_the_session(world, pause):
 
 
 def test_period_is_cut_by_the_instant_not_by_the_text(world):
-    """Mapa gravado com outro fuso (horário de verão, viagem): 21:30 em -05:00 é 23:30 em -03:00 do mesmo dia."""
+    """Map saved in another time zone (daylight saving, travel): 21:30 at -05:00 is 23:30 at -03:00 on the same day."""
     session, yesterday = world.session("A"), PERIODS["today"] - timedelta(minutes=30)
     offsets = {"BRT": BRT, "UTC": timezone.utc, "EST": timezone(timedelta(hours=-5)), "IST": timezone(timedelta(hours=5))}
     for number, zone in enumerate(offsets.values()):
@@ -374,7 +374,7 @@ def test_period_is_cut_by_the_instant_not_by_the_text(world):
             run = plain_run(10 * number + started.hour, started.astimezone(zone))
             world.engine.store.save(run, session)
             world.maps.append((session, run))
-    for active in (False, True):  # do banco e do tracker
+    for active in (False, True):  # from the database and tracker
         if active:
             world.activate(session)
         for period in PERIODS:
@@ -384,7 +384,7 @@ def test_period_is_cut_by_the_instant_not_by_the_text(world):
         assert sum(entry["runs"] for entry in drops) == 4
 
 
-# CSV: a soma das colunas é o total da tela
+# CSV: column sums equal the UI total
 @pytest.mark.parametrize("value,text", [
     (0.0324, "0,0324"), (-0.5, "-0,500"), (0, "0,000"), (-1e-12, "0,000"), (1234.5, "1234,500"), (0.1234567891, "0,123456789"),
     (-0.0324, "-0,0324"), (700.0, "700,000"), (2 / 3, "0,666666667"),

@@ -1,4 +1,4 @@
-"""Sessões do jogador: migração, abertura, nova, continuar, excluir e estatísticas por sessão."""
+"""Player sessions: migration, startup, new, resume, delete, and per-session stats."""
 
 from datetime import datetime, timedelta, timezone
 import sqlite3
@@ -7,7 +7,7 @@ import pytest
 
 from history_world import World, freeze, screen
 from test_engine_resilience import _engine
-from truediv import db_schema
+from truediv import db_backup, db_schema
 from truediv.engine_data import DataMixin
 from truediv.log_watcher import AreaGenerated, AreaLoaded
 from truediv.quality_store import QualityStore
@@ -25,13 +25,13 @@ BRT = timezone(timedelta(hours=-3))
 
 
 def _old_run(store, at, seed, loot=1.0):
-    """Run gravada como no banco de antes das sessões (sem session_id)."""
+    """Run saved as in the pre-session database (no session_id)."""
     store.save(Run(seed, "MapPit", seed, at, at + timedelta(minutes=5), map_seconds=300,
                    loot={"divine": Stack(1, loot)}))
 
 
 def _pre_session_db(path):
-    """Banco no formato antigo: tabela runs sem a coluna session_id."""
+    """Old-format database: runs table with no session_id column."""
     db = sqlite3.connect(path)
     db.execute("""CREATE TABLE runs (started_at TEXT NOT NULL, seed INTEGER NOT NULL, area TEXT NOT NULL,
                   ended_at TEXT, entries INTEGER NOT NULL, deaths INTEGER NOT NULL, map_seconds REAL NOT NULL,
@@ -58,13 +58,13 @@ def test_migration_splits_old_runs_by_the_log_backs_up_and_is_idempotent(tmp_pat
 
     assert migrate(store, log_boundaries([log])) == 3
     sessions = SessionStore(store).list()
-    assert [s["maps"] for s in sessions] == [2, 1, 1]  # mais recente primeiro
+    assert [s["maps"] for s in sessions] == [2, 1, 1]  # most recent first
     assert [(s["name"], s["name_kind"]) for s in sessions] == [("", "date"), ("", "date"), ("", "previous")]
     assert store.db.execute("SELECT COUNT(*) FROM runs WHERE session_id IS NULL").fetchone()[0] == 0
 
     assert migrate(store, log_boundaries([log])) == 0
     store.close()
-    again = RunStore(path)  # reabrir não cria outro backup nem outra sessão
+    again = RunStore(path)  # reopening creates no extra backup or session
     assert len(list(tmp_path.glob("backups/truediv-*-pre_migration.db"))) == 1
     assert len(SessionStore(again).list()) == 3
     again.close()
@@ -108,7 +108,7 @@ def test_schema_10_to_11_recognizes_legacy_defaults_and_preserves_typed_names(tm
 
     store = RunStore(path)
     try:
-        assert db_schema.version(store.db) == 11
+        assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION
         by_id = {row["id"]: row for row in SessionStore(store).list()}
         assert [(by_id[i]["name"], by_id[i]["name_kind"]) for i in range(1, 5)] == [
             ("Anterior", "previous"), ("02/12 16:19", "date"), ("02/12 16:19", None), ("Anterior", None),
@@ -122,9 +122,11 @@ def test_schema_10_to_11_recognizes_legacy_defaults_and_preserves_typed_names(tm
     pytest.param("", id="minimal-restored-runs"),
     pytest.param("finished_at TEXT,", id="noncanonical-end-column"),
 ])
-def test_schema_10_to_11_preserves_session_names_without_run_end_evidence(tmp_path, legacy_columns):
+@pytest.mark.parametrize("version", [10, 11], ids=["before-name-migration", "after-name-migration"])
+def test_restored_incomplete_runs_degrade_without_losing_their_session(tmp_path, legacy_columns, version):
     path = tmp_path / "truediv.db"
-    with sqlite3.connect(path) as db:
+    source = tmp_path / "historical.db"
+    with sqlite3.connect(source) as db:
         db.execute(f"""CREATE TABLE runs (started_at TEXT NOT NULL, seed INTEGER NOT NULL,
                                           {legacy_columns} PRIMARY KEY (started_at, seed))""")
         db_schema.migrate(db, migrations=db_schema.MIGRATIONS[:10])
@@ -134,18 +136,34 @@ def test_schema_10_to_11_preserves_session_names_without_run_end_evidence(tmp_pa
             ("02/12 16:19", "2026-12-02T17:19:51-03:00", None),
         ])
         db.execute("INSERT INTO runs (started_at, seed, session_id) VALUES (?, 42, 1)", ("2026-11-25T09:00:00-03:00",))
-        assert db_schema.version(db) == 10
+        if version == 11:
+            db_schema.migrate(db, migrations=db_schema.MIGRATIONS[:11])
+        assert db_schema.version(db) == version
     db.close()
+    RunStore(path).close()
+    db_backup.restore(path, source)
 
-    store = RunStore(path)
+    engine = _engine(tmp_path)
     try:
-        assert db_schema.version(store.db) == 11
-        assert store.db.execute("SELECT name, name_kind FROM sessions ORDER BY id").fetchall() == [
+        assert db_schema.version(engine.store.db) == db_schema.SCHEMA_VERSION
+        assert engine.store.db.execute("SELECT name, name_kind FROM sessions ORDER BY id").fetchall() == [
             ("Anterior", None), ("02/12 16:19", "date"), ("02/12 16:19", None),
         ]
-        assert store.db.execute("SELECT seed, session_id FROM runs").fetchall() == [(42, 1)]
+        assert engine.sessions.get(1)["unreadable"] == 1
+        assert engine.store.db.execute("SELECT seed, session_id, ended_at FROM runs").fetchall() == [(42, 1, None)]
+        engine._flush_background_logs()
+        assert "ended_at" in (tmp_path / "truediv.log").read_text(encoding="utf-8")
     finally:
-        store.close()
+        engine.store.close()
+
+    backup, = tmp_path.glob("backups/*-pre_migration.db")
+    copy = sqlite3.connect(backup)
+    try:
+        assert db_schema.version(copy) == version
+        assert "ended_at" not in {row[1] for row in copy.execute("PRAGMA table_info(runs)")}
+        assert copy.execute("SELECT seed, session_id FROM runs").fetchall() == [(42, 1)]
+    finally:
+        copy.close()
 
 
 def test_generated_session_names_use_the_start_instant_and_typed_names_survive_reopen(tmp_path, monkeypatch):
@@ -183,7 +201,7 @@ def _engine_with_previous_session(tmp_path, mode=None):
 def test_open_asks_and_keeps_the_previous_session_until_the_answer(tmp_path):
     previous, engine = _engine_with_previous_session(tmp_path)
     assert engine.session_prompt["id"] == previous and engine.session_prompt["maps"] == 1
-    assert engine.session_id == previous and len(engine.tracker.runs) == 1  # continuar é o padrão seguro
+    assert engine.session_id == previous and len(engine.tracker.runs) == 1  # resuming is the safe default
     assert engine.tracker.last_inventory is None
     engine.send(cmd="session_open_choice", choice="continue", remember=True)
     assert engine.session_prompt is None and engine.open_mode == "continue"
@@ -229,7 +247,7 @@ def test_new_session_has_no_inventory_and_next_reading_is_the_base(tmp_path):
     assert engine.session_info()["name"] == "Farm de breach"
     tracker = engine.tracker
     assert tracker.last_inventory is None and tracker.session_stats(T0)["loot_divine"] == 0
-    # Sem leitura na sessão nova, a grade antiga não serve de base: o mapa fica sem lucro inventado.
+    # Without a read in the new session, the old grid cannot be the baseline: no invented map profit.
     at = T0 + timedelta(hours=1)
     tracker.feed(AreaGenerated(at, "MapPit", 21))
     tracker.feed(AreaLoaded(at, "MapPit", 21))
@@ -237,7 +255,7 @@ def test_new_session_has_no_inventory_and_next_reading_is_the_base(tmp_path):
     tracker.feed(AreaLoaded(at + timedelta(minutes=5), "HideoutRemidusMonastery_", 1))
     tracker.snapshot({"chaos": Stack(99, 0.1)})
     assert tracker.runs[0].missing_segments == 1 and tracker.runs[0].loot == {}
-    play_one_map(tracker, T0 + timedelta(hours=2), seed=12)  # a leitura seguinte vira a base: 10 → 20
+    play_one_map(tracker, T0 + timedelta(hours=2), seed=12)  # the next read becomes the baseline: 10 → 20
     assert tracker.runs[1].loot == {"chaos": Stack(10, 0.1)}
 
 
@@ -270,7 +288,7 @@ def test_continue_rename_and_delete_sessions(tmp_path):
     engine.send(cmd="session_delete", id=second, confirm=True, protected=True, mark=engine._forget_preview(second)["mark"])
     assert engine.store.history(session_id=second) == [] and SessionStore(engine.store).get(second) is None
     engine.send(cmd="session_delete", id=first, confirm=True, protected=True,
-                mark=engine._forget_preview(first)["mark"])  # a ativa: começa outra, zerada
+                mark=engine._forget_preview(first)["mark"])  # the active one: start another, empty
     assert engine.session_id not in (first, second) and engine.tracker.runs == []
     assert engine.store.history() == []
 
@@ -310,13 +328,13 @@ def _recent_previous(tmp_path, recent=None):
 
 
 def test_recent_session_continues_without_asking_and_says_so(tmp_path):
-    """Uma pergunta por vez (caso 4 de abertura da sessão): mapa há menos de 30 min continua sem perguntar, com o aviso."""
+    """One prompt at a time (session startup case 4): a map under 30 min ago resumes without a prompt, with the warning."""
     previous, engine = _recent_previous(tmp_path)
     assert engine.session_prompt is None and engine.session_id == previous
     assert engine.session_resumed["id"] == previous and engine.session_resumed["last_at"]
     assert engine.session_info()["open_recent"] == 30
     engine.send(cmd="session_new")
-    assert engine.session_resumed is None  # o aviso some quando o jogador mexe nas sessões
+    assert engine.session_resumed is None  # the warning disappears when the player changes sessions
 
 
 def test_recent_window_zero_always_asks(tmp_path):

@@ -1,7 +1,7 @@
-"""Itens sem pilha lidos pelo leitor monetário saem com quantidade 1 (truediv/stacking.py; R2 da revisão de 28/11).
+"""Non-stackable items read by the monetary reader get quantity 1 (truediv/stacking.py; R2 of the 28/11 review).
 
-Antes, a trava só valia no rótulo: a pilha do canto (um "4" fantasma na arte de An Audience with the King ficou
-a 0,021 do piso) multiplicava o valor de tábuas, waystones, chaves, convites, fates e Breachstones."""
+Previously the guard applied only to labels. The corner count (a phantom "4" in An Audience with the King artwork came
+within 0.021 of the floor) multiplied the value of tablets, waystones, keys, invitations, fates, and Breachstones."""
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,9 +18,9 @@ SINGLE = [
     Art("Waystone (Tier 15)", True, "Waystone", ICON),
     Art("Chayula's Breachstone", True, "Breachstone", ICON),
     Art("Olroth's Reliquary Key", True, "VaultKey", ICON),
-    Art("Kulemak's Invitation", True, "Fragments", ICON, "exchange:kulemaks-invitation"),  # oficial, id do trade
-    Art("Raven's Reflection", True, "MapFragment", ICON),  # do RePoE, sem id: vale o nome
-    Art("Ancient Crisis Fragment", True, "Fragments", ICON, "ancient-crisis-fragment"),  # catálogo do app
+    Art("Kulemak's Invitation", True, "Fragments", ICON, "exchange:kulemaks-invitation"),  # official, trade ID
+    Art("Raven's Reflection", True, "MapFragment", ICON),  # from RePoE with no ID: use the name
+    Art("Ancient Crisis Fragment", True, "Fragments", ICON, "ancient-crisis-fragment"),  # app catalog
     Art("Deadly Fate", True, "MapFragment", ICON),
     Art("Bhatair's Vengeance", True, "LineageSupportGems", ICON, "exchange:bhatairs-vengeance"),
 ]
@@ -53,14 +53,14 @@ def test_corner_number_of_a_single_item_does_not_multiply_it():
 
     def read_quantity(row: int, col: int) -> int:
         asked.append(col)
-        return 4  # o "4" fantasma do canto
+        return 4  # phantom "4" in the corner
 
     cells = Cells()
     cells._inventory(decided, read_quantity)
     quantity = {key: q for _, key, q in cells.last_value_items}
     assert [quantity[money_key(a)] for a in SINGLE] == [1] * len(SINGLE)
     assert [quantity[money_key(a)] for a in STACKED] == [4] * len(STACKED)
-    assert sorted(asked) == list(range(len(SINGLE), len(arts)))  # o canto do item sem pilha nem é lido
+    assert sorted(asked) == list(range(len(SINGLE), len(arts)))  # the non-stackable item's corner is never read
 
 
 def test_the_quantity_prefetch_skips_single_items():

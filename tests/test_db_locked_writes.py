@@ -1,4 +1,4 @@
-"""Banco travado por outro programa, segunda parte: o que grava, o custo da entrada e os comandos do jogador."""
+"""Database locked by another program, part two: writes, entry cost, and player commands."""
 
 from datetime import timedelta
 import json
@@ -22,7 +22,7 @@ from truediv.runs import Stack
 QUIT_UNSAVED = MESSAGES["engine.error.quit_unsaved"]
 
 
-# Gravação
+# Writing
 def test_pending_maps_stop_at_the_first_lock_and_a_save_that_works_ends_the_window(tmp_path, monkeypatch):
     engine = watched(open_engine(tmp_path))
     lock = Lock(tmp_path)
@@ -33,7 +33,7 @@ def test_pending_maps_stop_at_the_first_lock_and_a_save_that_works_ends_the_wind
         at = T0 + timedelta(minutes=10 * index)
         engine.tracker.feed(AreaGenerated(at, "MapPit", seed))
         engine.tracker.feed(AreaLoaded(at, "MapPit", seed))
-    engine._db_quiet_until = 0.0  # a entrada também achou a trava; aqui só interessa a gravação
+    engine._db_quiet_until = 0.0  # entry hit the lock too; only the write matters here
     engine._persist()
     assert tried == [1] and len(engine._unsaved) == 2 and engine.db_quiet()
     lock.release()
@@ -48,7 +48,7 @@ def test_pending_maps_stop_at_the_first_lock_and_a_save_that_works_ends_the_wind
 def test_map_that_waited_out_the_window_is_announced_when_it_is_saved(tmp_path):
     engine = watched(_engine_at_the_return(tmp_path))
     lock = Lock(tmp_path)
-    engine.publish(force=True)  # quem acha a trava é a tela; o mapa só espera
+    engine.publish(force=True)  # the screen discovers the lock; the map just waits
     engine.tracker.runs[-1].deaths = 3
     engine._persist()
     assert errors(engine) == [DB_BUSY] and engine._late_reads == []
@@ -58,11 +58,11 @@ def test_map_that_waited_out_the_window_is_announced_when_it_is_saved(tmp_path):
     assert {
         "type": "notice", "code": "engine.error.saved_late", "params": {},
         "message": SAVED_LATE
-    } in engine.sent  # o "fica guardado" tem o fim dele
+    } in engine.sent  # the "stays saved" message has a corresponding ending
     assert engine.store.history()[0]["deaths"] == 3
     engine.sent.clear()
     engine._persist()
-    assert engine.sent == []  # gravação normal não anuncia nada
+    assert engine.sent == []  # a normal write announces nothing
     engine.store.close()
 
 
@@ -72,7 +72,7 @@ def test_one_map_that_never_saves_does_not_take_the_others_with_it(tmp_path, mon
         at = T0 + timedelta(minutes=10 * index)
         engine.tracker.feed(AreaGenerated(at, "MapPit", seed))
         engine.tracker.feed(AreaLoaded(at, "MapPit", seed))
-    engine.tracker.runs[0].deaths = 2**70  # o SQLite não guarda: OverflowError, que não é erro do sqlite3
+    engine.tracker.runs[0].deaths = 2**70  # SQLite cannot store it: OverflowError, which is not a sqlite3 error
     engine._persist()
     assert [row[0] for row in engine.store.db.execute("SELECT seed FROM runs")] == [2]
     assert list(engine._unsaved.values())[0][0].seed == 1 and errors(engine) == [GENERIC]
@@ -130,7 +130,7 @@ def test_daily_copy_does_not_stop_the_engine_while_another_program_holds_the_loc
     engine = watched(_engine_at_the_return(tmp_path))
     monkeypatch.setattr(db_backup, "LOCK_SECONDS", 0.2)
     lock = Lock(tmp_path)
-    with pytest.raises(db_backup.BackupError, match="travado"):  # antes: repetia para sempre, com o motor parado
+    with pytest.raises(db_backup.BackupError, match="travado"):  # previously it retried forever with the engine stopped
         db_backup.backup(engine.store.db, tmp_path / "backups", "daily")
     assert list((tmp_path / "backups").iterdir()) == []
     lock.release()
@@ -138,7 +138,7 @@ def test_daily_copy_does_not_stop_the_engine_while_another_program_holds_the_loc
     engine.store.close()
 
 
-# Custo da entrada
+# Entry cost
 
 
 def _enter(engine, seed, minutes):
@@ -155,7 +155,7 @@ def test_map_entered_during_the_lock_opens_with_the_last_known_strategy_and_coun
     _enter(engine, 1, 0)
     engine.publish(force=True)
     lock = Lock(tmp_path)
-    _enter(engine, 2, 10)  # antes: o custo levantava no meio do evento e o mapa nem abria
+    _enter(engine, 2, 10)  # previously the cost raised during the event and the map never opened
     _enter(engine, 3, 20)
     runs = engine.tracker.runs
     assert [run.seed for run in runs] == [1, 2, 3] and all(run.missing_segments <= 1 for run in runs)
@@ -181,7 +181,7 @@ def test_map_entered_without_any_strategy_ever_read_is_marked_as_cost_without_a_
     engine.store.close()
 
 
-# Comandos do jogador
+# Player commands
 @pytest.mark.parametrize("kind", ["EXCLUSIVE", "IMMEDIATE", "READER"])
 @pytest.mark.parametrize("message", [
     {"cmd": "session_new"}, {"cmd": "session_rename", "id": 1, "name": "x"}, {"cmd": "profile_save", "profile": PROFILE},
@@ -196,7 +196,7 @@ def test_player_command_with_the_database_locked_changes_nothing_and_says_so(tmp
     engine.sent.clear()
     engine.commands.put(message)
     assert engine._handle_commands() is False
-    assert errors(engine) == [COMMAND_BUSY]  # não a frase da leitura ("o que foi lido fica guardado")
+    assert errors(engine) == [COMMAND_BUSY]  # not the read message ("what was read stays saved")
     assert engine.tracker is tracker and engine.session_id == session
     assert [(run.ended_at, run.missing_segments, dict(run.loot)) for run in tracker.runs] == before
     assert engine.health.inventory_key is None
@@ -209,7 +209,7 @@ def test_command_after_the_lock_frees_first_saves_what_was_waiting(tmp_path, mon
     run = engine.tracker.runs[-1]
     lock.release()
     engine.commands.put({"cmd": "loot_exclude", "started_at": run.started_at.isoformat(), "seed": run.seed, "item_id": "chaos"})
-    engine._handle_commands()  # ainda dentro da janela: o pedido do jogador não espera
+    engine._handle_commands()  # still within the window: the player's request does not wait
     assert run.excluded == ["chaos"] and engine._late_reads == []
     engine.store.close()
     assert _saved(tmp_path) == ({"chaos": 4}, 0, 1)

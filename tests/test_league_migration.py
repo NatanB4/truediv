@@ -1,6 +1,5 @@
-"""Migração 4 do esquema (W7): liga em runs e sessões e procedência por pilha. Banco de antes
-continua abrindo, com os mapas antigos marcados como "liga não registrada" e "procedência
-não registrada": nada é inventado."""
+"""Schema migration 4 (W7): league on runs and sessions and provenance per stack. Older databases still
+open, with older maps marked "league not recorded" and "provenance not recorded". Nothing is guessed."""
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -14,7 +13,7 @@ from truediv.sessions import SessionStore
 from truediv.store import RunStore
 
 T0 = datetime(2026, 11, 27, 10, 0, tzinfo=timezone.utc)
-V3 = db_schema.MIGRATIONS.index(db_schema._v4)  # as migrações de antes da W7
+V3 = db_schema.MIGRATIONS.index(db_schema._v4)  # migrations before W7
 RUN_COLUMNS = ("started_at, seed, area, ended_at, entries, deaths, map_seconds, loot_divine, loot_json, "
                "missing_segments, cost_json, consumed_json, stale_entries_json, hideout_seconds, session_id, "
                "excluded_json, area_level, loading_seconds, death_seconds")
@@ -23,7 +22,7 @@ READ_COLUMNS = ("id, at, source, session_id, inventory_json, value_divine, run_s
 
 
 def v3_database(path, runs=3):
-    """Banco como o app de antes da W7 deixava: sessão, mapas, uma leitura e um aviso."""
+    """Database as left by the app before W7: session, maps, a read, and a warning."""
     with sqlite3.connect(path) as db:
         db_schema.migrate(db, db_schema.MIGRATIONS[:V3])
         db.execute("INSERT INTO sessions (name, started_at) VALUES ('Sessão antiga', ?)", (T0.isoformat(),))
@@ -53,7 +52,7 @@ def test_v3_database_gains_the_columns_and_keeps_every_old_value(tmp_path):
     assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION
     copies = db_backup.list_backups(tmp_path / "backups")
     assert [copy.kind for copy in copies] == ["pre_migration"] and db_backup.schema_version(copies[0].path) == V3
-    # O que já existia fica idêntico, coluna por coluna; só as colunas novas aparecem, vazias.
+    # Existing data stays identical column by column; only the new columns appear, empty.
     assert rows(path, "runs", RUN_COLUMNS) == before["runs"]
     assert rows(path, "sessions", "id, name, started_at, ended_at") == before["sessions"]
     assert rows(path, "inventory_reads", READ_COLUMNS) == before["inventory_reads"]
@@ -64,7 +63,7 @@ def test_v3_database_gains_the_columns_and_keeps_every_old_value(tmp_path):
     assert rows(path, "sessions", "league") == [(None,)]
     store.close()
 
-    again = RunStore(path)  # reabrir não migra de novo nem faz outra cópia
+    again = RunStore(path)  # reopening does not migrate again or create another backup
     assert len(db_backup.list_backups(tmp_path / "backups")) == 1
     assert rows(path, "runs", RUN_COLUMNS) == before["runs"]
     again.close()
@@ -82,9 +81,9 @@ def test_old_maps_show_as_league_and_quote_not_recorded(tmp_path):
     payload = Payloads(Catalog()).record(record)
     assert (payload["league"], payload["league_confirmed"]) == (None, False)
     chaos, junk = payload["loot"]
-    # O valor gravado continua lá; a fonte e a data não são inventadas a partir das cotações de hoje.
+    # The saved value remains; source and date are not inferred from today's quotes.
     assert (chaos["unit"], chaos["total"], chaos["recorded"], chaos["source"], chaos["quotes"]) == (0.1, 1.0, False, None, [])
-    assert (junk["unit"], junk["unpriced"], junk["reason"]) == (None, 2, "unpriced")  # 0 antigo = sem cotação
+    assert (junk["unit"], junk["unpriced"], junk["reason"]) == (None, 2, "unpriced")  # old 0 = unpriced
     assert payload["unpriced_items"] == 1 and payload["loot_divine"] == 1.0
 
     sessions = SessionStore(store)
@@ -94,7 +93,7 @@ def test_old_maps_show_as_league_and_quote_not_recorded(tmp_path):
 
 
 def test_old_run_saved_again_stays_unrecorded_and_new_runs_keep_league_and_quotes(tmp_path):
-    """Continuar a sessão regrava os mapas dela: o antigo não ganha liga, e o novo não perde a procedência."""
+    """Resuming the session rewrites its maps. The old map gains no league, and the new one keeps its provenance."""
     store = RunStore(v3_database(tmp_path / "truediv.db"))
     sessions = SessionStore(store)
     old = sessions.runs(1)[0]
@@ -108,7 +107,7 @@ def test_old_run_saved_again_stays_unrecorded_and_new_runs_keep_league_and_quote
     store.save(new, 1)
     loaded = sessions.runs(1)[-1]
     assert (loaded.league, loaded.league_confirmed, loaded.loot) == ("Runes of Aldur", True, loot)
-    store.save(loaded, 1)  # regravar o que foi lido do banco não muda nada
+    store.save(loaded, 1)  # rewriting what was read from the database changes nothing
     assert sessions.runs(1)[-1].loot == loot
     assert sessions.list()[0]["leagues"] == [{"league": None, "maps": 3}, {"league": "Runes of Aldur", "maps": 1}]
     assert store.history()[0]["league"] == "Runes of Aldur" and store.history()[0]["league_confirmed"] is True
@@ -132,7 +131,7 @@ def test_database_from_before_any_version_reaches_the_current_schema(tmp_path):
 def test_migration_is_idempotent_on_a_database_that_already_has_the_columns(tmp_path):
     store = RunStore(tmp_path / "truediv.db")
     store.save(Run(1, "MapPit", 1, T0, loot={"chaos": Stack(1, 0.1)}, league="Runes of Aldur"), None)
-    store.db.execute(f"PRAGMA user_version = {V3}")  # como se a versão não tivesse sido gravada
+    store.db.execute(f"PRAGMA user_version = {V3}")  # as if the version had not been saved
     store.db.commit()
     db_schema.migrate(store.db)
     assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION

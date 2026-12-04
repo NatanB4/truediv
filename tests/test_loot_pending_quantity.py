@@ -209,7 +209,7 @@ def test_label_clears_consumption_pending_and_restores_div_per_hour(consumption_
 
 def test_undo_restores_consumption_pending_in_history(consumption_map):
     world, run = consumption_map(previous_pending=True)
-    world.engine.tracker.forget_record(run)  # edição de mapa que só está no banco
+    world.engine.tracker.forget_record(run)  # edit a map that only exists in the database
     cell = _confirm_quantity(world, run, "exalted", 8)
     assert not _consumption_view(world, run)[0]["consumption_pending"]
     world.send(cmd="cell_restore", id=cell)
@@ -220,7 +220,7 @@ def test_undo_restores_consumption_pending_in_history(consumption_map):
 
 def test_historical_undo_keeps_consumption_from_another_entry(consumption_map):
     world, run = consumption_map(previous_pending=True)
-    run.consumed = {"exalted": stamped(2, 2.0, "ninja")}  # consumo já confirmado de outra entrada
+    run.consumed = {"exalted": stamped(2, 2.0, "ninja")}  # already confirmed consumption from a different entry
     world.engine.store.save(run)
     world.engine.tracker.forget_record(run)
     cell = _confirm_quantity(world, run, "exalted", 8)

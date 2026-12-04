@@ -1,5 +1,5 @@
-"""Mapa feito sem liga escolhida nunca é firme, também quando a data de "desde quando" falta, não se lê ou não o alcança:
-todo o loot dele com a procedência gravada prova que é de depois do registro da liga (decisão do usuário de 01/12/2026)."""
+"""A map run without a chosen league is never firm, even if the "since when" date is missing, unreadable, or does not cover it.
+Recorded provenance on all loot proves it dates from after league recording (user decision on 01/12/2026)."""
 
 import csv
 from datetime import timedelta
@@ -8,7 +8,7 @@ import io
 import pytest
 
 from test_league import ALDUR, RITES, T0, LeagueEngine
-from test_league_first_open import server, unchosen  # noqa: F401 - fixtures do PC sem liga escolhida
+from test_league_first_open import server, unchosen  # noqa: F401 - fixtures for a PC with no league selected
 from test_level_league import everywhere
 from truediv import quote_age
 from truediv.coverage import stored_figures, totals, tracker_figures
@@ -18,12 +18,12 @@ from truediv.runs import Run
 OPEN = ("approx", ["league_unconfirmed"])
 FIRM = ("firm", [])
 NINJA = (Lot(2, 1.0, "ninja", "2026-11-20T00:00:00+00:00", 400.0),)
-OLD, READ = Stack(3, 0.1), Stack(2, 1.0, NINJA)  # de antes da procedência; lida depois dela
+OLD, READ = Stack(3, 0.1), Stack(2, 1.0, NINJA)  # from before provenance tracking, read after it
 
 
 def seals(engine, seed) -> list[tuple]:
-    """O selo do mapa em cada lugar: lista, overlay, e os da sessão (overlay, totais e recibo), que aqui só tem ele. O nível
-    com que ele entra nas taxas tem de ser o mesmo, e a marca do Div/h também."""
+    """The map badge everywhere: list, overlay, and session badges (overlay, totals, and receipt), with only this map
+    in the session here. Its inclusion level in rates must be the same, as must the Div/h badge."""
     page = engine.send(cmd="history", range="all", session=engine.session_id)[0]
     receipt = next(m for m in engine.send(cmd="session_receipt", session=engine.session_id) if m["type"] == "session_receipt")
     run = next(run for run in engine.tracker.runs if run.seed == seed)
@@ -45,7 +45,7 @@ def csv_line(engine, seed) -> tuple[str, str]:
 
 
 def reopened(engine, tmp_path, **settings) -> LeagueEngine:
-    """O app fechado, com a data estragada no banco, e aberto de novo."""
+    """Close the app, corrupt the date in the database, and reopen."""
     engine._persist()
     db = engine.store.db
     db.execute("UPDATE runs SET ended_at = COALESCE(ended_at, started_at)")
@@ -63,7 +63,7 @@ def reopened(engine, tmp_path, **settings) -> LeagueEngine:
 def test_map_made_without_a_league_is_never_firm_whatever_the_date_says(unchosen, tmp_path, since, excluded):  # noqa: F811
     engine = unchosen
     engine.play(1, {"divine": 1}, {"divine": 4})
-    if excluded:  # o loot continua gravado, com a procedência: só sai do lucro
+    if excluded:  # loot stays saved with its provenance; it is only excluded from profit
         engine.send(cmd="loot_exclude", started_at=engine.tracker.runs[0].started_at.isoformat(), seed=1, item_id="divine")
     engine = reopened(engine, tmp_path, since=since)
     assert engine.rows("league, league_confirmed") == [(None, 0)]
@@ -73,7 +73,7 @@ def test_map_made_without_a_league_is_never_firm_whatever_the_date_says(unchosen
 
 @pytest.mark.parametrize("hours", [23, 25, 24 * 30])
 def test_map_that_the_engine_sees_days_later_is_never_firm(unchosen, tmp_path, monkeypatch, hours):  # noqa: F811
-    """PC suspenso: o mapa leva a hora do Client.txt, e a data gravada é de um dia antes de o motor o ver."""
+    """PC asleep: the map takes the Client.txt time, and the stored date is one day before the engine sees it."""
     engine = unchosen
     monkeypatch.setattr(quote_age, "now", lambda: engine.clock + timedelta(hours=hours))
     engine.play(1, {"divine": 1}, {"divine": 4})
@@ -94,7 +94,7 @@ def test_map_made_with_a_confirmed_league_stays_firm(unchosen, tmp_path, since):
     assert not engine.league.unchosen(RITES, T0.isoformat(), True)
 
 
-# De antes do registro da liga (W7): do que não se sabe, a marca não é inventada
+# Before league recording (W7): when it is unknown, do not guess a badge
 BEFORE = {
     "sem procedência": ({"chaos": OLD}, []), "duas sem procedência": ({"chaos": OLD, "divine": Stack(1, 1.0)}, []),
     "um único nomeado depois": ({"chaos": OLD, "unique:Headhunter": READ}, []),
@@ -116,10 +116,10 @@ def test_map_from_before_the_league_was_recorded_keeps_its_seal(unchosen, tmp_pa
     assert seals(engine, 1) == [FIRM] * 5 and csv_line(engine, 1) == ("firme", "")
 
 
-# O que sobra, declarado: sem sinal nenhum no mapa, só a data decide; e o antigo que só tem o que foi nomeado depois
+# Remaining cases, explicitly: if the map has no signal, only the date decides; also, the old map with only later-named loot
 def test_what_the_loot_cannot_tell(unchosen, tmp_path):  # noqa: F811
     engine = unchosen
-    engine.play(1, {"divine": 1}, {"divine": 1})  # feito sem liga e sem loot: com a data apagada, não há o que o denuncie
+    engine.play(1, {"divine": 1}, {"divine": 1})  # run without a league and with no loot: with the date erased, there is no evidence
     engine = reopened(engine, tmp_path)
     assert seals(engine, 1) == [OPEN] * 5
     assert seals(reopened(engine, tmp_path, since=None), 1) == [FIRM] * 5

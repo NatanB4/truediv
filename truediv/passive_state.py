@@ -1,4 +1,4 @@
-"""O que a leitura passiva do Hideout (engine_capture.py) guarda de uma checagem para a outra."""
+"""What passive Hideout reading (engine_capture.py) keeps from one check to the next."""
 
 from dataclasses import dataclass, field
 
@@ -9,39 +9,39 @@ import numpy as np
 class _Passive:
     next_check: float = 0.0
     last_read: float = 0.0
-    signature: np.ndarray | None = None  # do quadro bruto da última leitura feita
-    read_signature: np.ndarray | None = None  # da última leitura, com as células cobertas recuperadas
-    previous: np.ndarray | None = None  # da checagem anterior, para exigir imagem parada
-    previous_flat: frozenset = frozenset()  # células sem arte da checagem anterior (ícones carregando)
-    partial: np.ndarray | None = None  # grade da última leitura parcial: relida uma vez, parada
-    steady: np.ndarray | None = None  # última grade parada vista nesta abertura (para "mexeu")
+    signature: np.ndarray | None = None  # From the raw frame of the most recent reading.
+    read_signature: np.ndarray | None = None  # From the last reading, with covered cells recovered.
+    previous: np.ndarray | None = None  # From the previous check, to require a stable image.
+    previous_flat: frozenset = frozenset()  # Cells without art in the previous check (icons still loading).
+    partial: np.ndarray | None = None  # Grid of the last partial reading. Reread once when still.
+    steady: np.ndarray | None = None  # Last still grid seen while open (for detecting a change).
     steady_flat: frozenset = frozenset()
-    last_frame: np.ndarray | None = None  # último quadro aberto diferente da leitura, não lido
-    last_stable: bool = False  # esse quadro foi confirmado por duas checagens iguais
-    quiet_until: float = 0.0  # fechamento do inventário que o TrueDiv abriu
-    fade_since: float | None = None  # primeiro quadro esmaecido nesta sequência
-    unready: np.ndarray | None = None  # último quadro parado que não passou no teste de ícones
-    # Grade de antes de um salto entre duas checagens com as mesmas células sem arte (item movido,
-    # tirado do baú, ou um tooltip aparecendo). Com volta pendente, o salto é confirmado como
-    # "mexeu" na próxima grade parada, salvo se a diferença ficar só sob células sem arte.
+    last_frame: np.ndarray | None = None  # Last open frame differing from the reading, still unread.
+    last_stable: bool = False  # Two identical checks confirmed this frame.
+    quiet_until: float = 0.0  # Closure of the inventory TrueDiv opened.
+    fade_since: float | None = None  # First dimmed frame in this sequence.
+    unready: np.ndarray | None = None  # Last still frame that failed the icon test.
+    # Grid before a jump between two checks with the same cells lacking art (item moved, taken from the
+    # stash, or tooltip appeared). With a pending return, the jump is confirmed as a change
+    # on the next still grid unless the difference remains only under cells without art.
     jump_from: np.ndarray | None = None
-    jump_hidden: frozenset = frozenset()  # células sob o tooltip do quadro de antes do salto
-    hand_jump: bool = False  # salto local (poucas células) desde a última grade parada
-    last_sig: np.ndarray | None = None  # miniatura de `last_frame`
-    # Células ocupadas (tingidas) da última leitura: só elas podem estar sob um tooltip. Célula
-    # que estava vazia e agora aparece sem arte é item novo (com o tooltip por cima), não tooltip.
+    jump_hidden: frozenset = frozenset()  # Cells under the tooltip in the frame before the jump.
+    hand_jump: bool = False  # Local jump (a few cells) since the last still grid.
+    last_sig: np.ndarray | None = None  # Thumbnail of `last_frame`.
+    # Occupied (tinted) cells in the last reading. Only those may be carried from under a tooltip. A cell
+    # that was empty and now appears without art is a new item covered by a tooltip, rather than just the tooltip.
     read_busy: frozenset = frozenset()
     read_art: dict[tuple[int, int], tuple[int, bool, bool]] = field(default_factory=dict)
-    unready_hidden: tuple = ()  # células sem arte do último quadro parado que não passou
-    touched: frozenset = frozenset()  # células mexidas de verdade desde a última leitura
-    previous_frame: np.ndarray | None = None  # quadro da checagem anterior (caixa do tooltip no salto)
-    read_pieces: list | None = None  # peças (com posição) da última leitura completa
-    last_wait: float = 0.0  # última linha `event=wait` no capture_log
+    unready_hidden: tuple = ()  # Artless cells in the last still frame that did not pass.
+    touched: frozenset = frozenset()  # Cells actually changed since the last reading.
+    previous_frame: np.ndarray | None = None  # Frame from the previous check (tooltip box at the jump).
+    read_pieces: list | None = None  # Pieces with positions from the last complete reading.
+    last_wait: float = 0.0  # Last `event=wait` line in capture_log.
     wait_reason: str | None = None
-    equal_tries: int = 0  # releituras da grade igual à lida com a base suja
-    # Grade parada vista nesta abertura e não lida completa (tooltip, ícones, leitura parcial). Com
-    # volta pendente sem imagem, fechar assim encerra a recuperação: a entrada fica não lida.
+    equal_tries: int = 0  # Rereads of a grid that still matches the last reading while the baseline is dirty.
+    # Still grid seen on this opening without a full read (tooltip, loading icons, or partial read). With a
+    # pending return and no image, closing like this ends recovery and leaves the entry unread.
     unread_sight: bool = False
-    first_frame: np.ndarray | None = None  # primeira vista da grade desde a volta ou a última leitura completa
-    blind: int = 0  # checagens seguidas sem screenshot
-    watched: float = 0.0  # última checagem que viu a tela (ou o jogo sem foco)
+    first_frame: np.ndarray | None = None  # First view of the grid since the return or last complete reading.
+    blind: int = 0  # Consecutive checks without a screenshot.
+    watched: float = 0.0  # Last check that saw the screen or found the game unfocused.

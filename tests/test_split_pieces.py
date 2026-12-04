@@ -1,4 +1,4 @@
-"""Coluna de moedas 1x1 unida pelo contorno numa peça NOT_UNIQUE (truediv/split_pieces.py)."""
+"""Column of 1x1 currency items merged by the outline into a NOT_UNIQUE piece (truediv/split_pieces.py)."""
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -15,7 +15,7 @@ from truediv.segmenter import Footprint
 from truediv.unique_reader import UniqueReader
 from truediv.unknown_cells import unknown_cells
 
-PIECE = Footprint(3, 1, 1, 2)  # coluna 3, linhas 1 e 2: o contorno uniu duas células 1x1
+PIECE = Footprint(3, 1, 1, 2)  # column 3, rows 1 and 2: the outline joined two 1x1 cells
 WAYSTONE = Art("Waystone (Tier 15)", True, "Waystone", "w.png", "exchange:waystone-15")
 ESH = Art("Splinter of Esh", True, "Breach", "e.png", "exchange:splinter-of-esh")
 
@@ -32,7 +32,7 @@ class _Money:
     waystone_idx = {}
 
     def __init__(self, hits):
-        self.hits = hits  # (linha, coluna) -> MoneyHit
+        self.hits = hits  # (row, column) -> MoneyHit
 
     def is_money_hit(self, hit):
         return hit is not None and hit.score > 0.6 and hit.score > hit.other
@@ -87,12 +87,12 @@ def _scan(monkeypatch, coins_in_piece, money_hits, frame=None, *, occlusion=0.0,
 
 
 def test_two_different_coins_merged_by_the_contour_are_both_read(monkeypatch):
-    # célula de cima: o catálogo lê (Scroll of Wisdom, 0,96); de baixo: só o MoneyReader (waystone, 0,80 x 0,40)
+    # upper cell: catalog reads it (Scroll of Wisdom, 0.96); lower: MoneyReader only (waystone, 0.80 x 0.40)
     coins = [_coin(1, 3, "wisdom", "Scroll of Wisdom", 0.96), _unread(2, 3, 0.55)]
     result, extras, asked, _ = _scan(monkeypatch, coins, {(2, 3): MoneyHit(WAYSTONE, 0.80, 0.40)})
-    assert asked[-1] == [(1, 3), (2, 3)]  # a peça 1x2 foi relida célula a célula
+    assert asked[-1] == [(1, 3), (2, 3)]  # the 1x2 piece was reread cell by cell
     assert [(i.row, i.col, i.name) for i in result.items if i.item_id] == [(1, 3, "Scroll of Wisdom")]
-    # waystone não empilha (truediv/stacking.py): a pilha 5 lida no canto não multiplica o valor
+    # waystones do not stack (truediv/stacking.py): the stack of 5 read in the corner does not multiply value
     assert list(extras) == ["exchange:waystone-15"] and extras["exchange:waystone-15"].quantity == 1
 
 
@@ -103,7 +103,7 @@ def test_scan_keeps_an_unidentified_neighbor_when_rereading_a_merged_piece(tmp_p
     frame = _render_inventory(rect, {(1, 3): (icons["divine"], None), (2, 3): (unknown, None)},
                               img_wh=(rect.width, rect.height))
     first = _coin(1, 3, "divine", "Divine Orb", 0.96) if accepted_by == "catalog" else _unread(1, 3, 0.51)
-    # O MoneyReader prefere o fragmento, mas a folga é insuficiente para aceitar a releitura.
+    # MoneyReader prefers the fragment, but the lead is too small to accept the reread.
     hits = {(2, 3): MoneyHit(ESH, 0.67, 0.54)}
     if accepted_by == "money":
         hits[1, 3] = MoneyHit(WAYSTONE, 0.82, 0.40)
@@ -134,7 +134,7 @@ def test_scan_does_not_flag_a_neighbor_explained_by_equipment_or_tooltip(tmp_pat
 
 
 def test_common_equipment_merged_piece_reads_nothing(monkeypatch):
-    # equipamento comum 1x2: o catálogo não aceita; o MoneyReader acha Splinter of Esh fraco (0,68), como no dev
+    # common 1x2 equipment: catalog rejects it; MoneyReader finds a weak Splinter of Esh (0.68), as in development
     coins = [_unread(1, 3, 0.52), _unread(2, 3, 0.48)]
     hits = {(1, 3): MoneyHit(ESH, 0.68, 0.40), (2, 3): MoneyHit(ESH, 0.66, 0.45)}
     result, extras, _, _ = _scan(monkeypatch, coins, hits)
@@ -146,7 +146,7 @@ def test_low_confidence_catalog_read_and_weak_money_lead_are_not_accepted():
     coins = SnapshotResult([_coin(1, 3, "wisdom", "Scroll of Wisdom", split_pieces.COIN_MIN - 0.01)])
     weak = {(2, 3): MoneyHit(WAYSTONE, 0.80, 0.80 - split_pieces.MONEY_LEAD + 0.01)}
     pieces, kept, ready = split_pieces.split([piece], coins, weak, _Money({}).is_money_hit)
-    assert pieces == [piece] and kept.items == [] and ready == {}  # nada confiante: a peça fica como estava
+    assert pieces == [piece] and kept.items == [] and ready == {}  # nothing confident: keep the piece as it was
 
 
 def test_unique_and_single_cell_pieces_are_not_reread():
@@ -156,7 +156,7 @@ def test_unique_and_single_cell_pieces_are_not_reread():
 
 
 def test_outside_twin_rule_also_applies_to_the_reread_cells(monkeypatch):
-    # célula da peça relida lida pelo catálogo como Dextral Annulment; o money_twins confirma Omen of Corruption
+    # cell in the reread piece read by catalog as Dextral Annulment; money_twins confirms Omen of Corruption
     corruption = Art("Omen of Corruption", True, "Ritual", "c.png", "exchange:omen-of-corruption")
     piece = Piece(PIECE, (), -1.0)
     coins = SnapshotResult([_coin(1, 3, "dextral", "Omen of Dextral Annulment", 0.95), _coin(2, 3, "wisdom", "Scroll of Wisdom", 0.96)])
@@ -192,25 +192,25 @@ def test_covered_waystone_below_an_identified_one_needs_local_art(has_local_art,
 
 
 def test_prefetched_reread_reads_give_the_same_result(monkeypatch):
-    # a peça 1x2 que a CNN descarta é lida já durante o NCC (reread_prefetch) e de novo no reread: mesmo resultado
+    # the 1x2 rejected by the CNN is read during NCC (reread_prefetch) and again during reread: same result
     coins = [_coin(1, 3, "wisdom", "Scroll of Wisdom", 0.96), _unread(2, 3, 0.55)]
     hits = {(2, 3): MoneyHit(WAYSTONE, 0.80, 0.40)}
     out, warmed = {}, []
     warm = reread_prefetch.warm
     monkeypatch.setattr(reread_prefetch, "warm", lambda cells, *args: warmed.append(sorted(cells)) or warm(cells, *args))
-    monkeypatch.setattr(reread_prefetch, "settle", lambda jobs: [job.result() for job in jobs])  # sem tirar da fila
+    monkeypatch.setattr(reread_prefetch, "settle", lambda jobs: [job.result() for job in jobs])  # without removing it from the queue
     for prefetch in (False, True):
         monkeypatch.setattr(unique_reader, "REREAD_PREFETCH", prefetch)
         result, extras, asked, _ = _scan(monkeypatch, coins, hits)
         out[prefetch] = ([(i.row, i.col, i.item_id) for i in result.items], extras)
-        assert warmed == ([[(1, 3), (2, 3)]] if prefetch else [])  # adiantada só com a chave ligada
+        assert warmed == ([[(1, 3), (2, 3)]] if prefetch else [])  # prefetch only with the switch enabled
     assert out[True] == out[False]
 
 
 def test_piece_under_text_or_tooltip_accepts_the_normal_score():
-    """Exalted Orb com o "ALT Inspect" por cima da divisa (na amostra de medição, lote 03): nota 0,65 não passa na regra das
-    peças unidas (0,75); com a caixa por cima da peça e o fundo de célula ocupada à vista, vale a nota normal
-    com a mesma folga. O pedaço de equipamento com folga 0,13 continua de fora, e sem nada por cima nada muda."""
+    """Exalted Orb with "ALT Inspect" over the boundary (measurement sample, batch 03): score 0.65 fails the merged-piece
+    rule (0.75). With the box over the piece and occupied-cell background visible, use normal score with the same lead.
+    The equipment fragment with a 0.13 lead stays excluded, and with nothing over it, nothing changes."""
     money = _Money({})
     orb = Art("Exalted Orb", True, "Currency", "x.png", "exalted")
     hits = {(1, 3): MoneyHit(orb, 0.648, 0.440), (2, 3): MoneyHit(ESH, 0.632, 0.499)}
@@ -229,8 +229,8 @@ def test_piece_under_text_or_tooltip_accepts_the_normal_score():
 
 
 def test_covered_cell_without_the_occupied_background_keeps_the_strict_bar():
-    """Célula vazia debaixo das teclas do tooltip (amostra de medição): casava com Chaos Shard, 0,62 com folga 0,21. Sem o
-    fundo de célula ocupada num canto ela não entra em `covered` e continua na regra das peças unidas."""
+    """Empty cell under the tooltip keys (measurement sample): matched Chaos Shard, 0.62 with 0.21 lead. With no
+    occupied-cell background in a corner, it is excluded from `covered` and stays under the merged-piece rule."""
     money = _Money({})
     shard = Art("Chaos Shard", True, "Currency", "c.png", "chaos-shard")
     hits = {(1, 3): MoneyHit(ESH, 0.375, 0.345), (2, 3): MoneyHit(shard, 0.624, 0.414)}
@@ -249,9 +249,9 @@ def test_covered_cells_are_the_occupied_cells_of_a_piece_under_text():
             return self.cover
 
     grid = np.zeros((262, 630, 3), np.uint8)
-    grid[52:105, 158:210] = (45, 16, 10)  # célula (1, 3) com o fundo azul de ocupada; a (2, 3) fica sem
+    grid[52:105, 158:210] = (45, 16, 10)  # cell (1, 3) has the blue occupied background; (2, 3) does not
     reader = object.__new__(UniqueReader)
     reader.art = _Art(0.2)
     assert reader._covered_cells(grid, PIECE) == [(1, 3)]
-    reader.art = _Art(0.0)  # nada por cima da peça: nenhuma célula
+    reader.art = _Art(0.0)  # nothing over the piece: no cells
     assert reader._covered_cells(grid, PIECE) == []

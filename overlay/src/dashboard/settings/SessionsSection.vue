@@ -20,7 +20,7 @@ const props = defineProps({
 
 const emit = defineEmits(['pause-hideout', 'new-session', 'session', 'delete-session', 'confirm-delete', 'cancel-delete']);
 
-// M6 (QA de abuso da interface): o interruptor só muda com a resposta do motor; cliques seguidos até lá não repetem o pedido.
+// M6 (UI abuse QA): the toggle changes only when the engine responds. Repeated clicks until then do not repeat the request.
 const pauseLock = createPending({ timeoutMs: 3000 });
 function togglePause() {
   if (pauseLock.start()) emit('pause-hideout', !props.pauseHideout);

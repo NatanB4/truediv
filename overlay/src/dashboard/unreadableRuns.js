@@ -16,7 +16,7 @@ const EXPECTED_ERRORS = new Set([
   'engine.command.number_out_of_range',
   'engine.command.db_busy',
 ]);
-// Compatibilidade com respostas anteriores ao campo code.
+// Compatibility with responses predating the code field.
 const legacyErrors = new Map([...EXPECTED_ERRORS].map((code) => [ptBR[code], code]));
 export const SHOW_UNREADABLE = Symbol('showUnreadable');
 export const unreadableLabel = () => t('dashboard.maps.unreadable.viewUnreadableMaps');
@@ -123,7 +123,7 @@ export function useUnreadableRuns(api, changed = () => {}) {
   function onMessage(message) {
     const cmd = busy.value;
     if ((message.type === REPAIR || message.type === DELETE) && message.type !== cmd) {
-      // O motor pode concluir depois de o prazo da interface acabar.
+      // The engine may finish after the UI timeout expires.
       changed();
       return true;
     }

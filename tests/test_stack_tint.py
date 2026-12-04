@@ -1,4 +1,4 @@
-"""Reflexo dourado da arte logo depois do número não vira dígito (Exalted Orb "20" lido como 204)."""
+"""Golden artwork glint right after the count does not become a digit (Exalted Orb "20" read as 204)."""
 from pathlib import Path
 
 import numpy as np
@@ -10,8 +10,8 @@ from truediv.vision import InventoryReader
 
 from test_vision import FakeCatalog
 
-# Cores medidas no print na amostra de medição: número branco (R ~ B); reflexo claro com R - B ~ 30 e saturação
-# por pixel abaixo de digit_max_saturation (passa no corte de branco).
+# Colors measured in the measurement screenshot: white count (R ~ B); bright glint with R - B ~ 30 and per-pixel
+# saturation below digit_max_saturation (passes the white threshold).
 WHITE = (232, 232, 232)
 GOLD = (198, 222, 230)
 
@@ -30,7 +30,7 @@ def _exalted_twenty(third_color) -> np.ndarray:
     cell = np.zeros((52, 52, 3), np.uint8)
     _paint(cell, "2", 7, 5, WHITE)
     _paint(cell, "0", 14, 5, WHITE)
-    _paint(cell, "4", 22, 3, third_color)  # mancha clara alinhada ao número, logo depois do 0
+    _paint(cell, "4", 22, 3, third_color)  # bright spot aligned with the count, just after 0
     return cell
 
 
@@ -55,13 +55,13 @@ def test_warm_tint_separates_white_from_gold(color, gold) -> None:
 
 
 def test_overlay_text_touching_the_top_border_does_not_swallow_a_digit() -> None:
-    # Scroll of Wisdom "40" na amostra de medição: texto de fora na borda de cima da célula, grudado no 0 (lido 4).
+    # Scroll of Wisdom "40" in the measurement sample: outside text at the top of the cell, touching 0 (read as 4).
     reader = InventoryReader(FakeCatalog([]))
     cell = np.zeros((52, 52, 3), np.uint8)
     _paint(cell, "4", 6, 4, WHITE)
     _paint(cell, "0", 14, 4, WHITE)
-    cell[0:3, 3:30] = WHITE  # faixa de texto que desce da linha de cima
-    cell[2:4, 16:19] = WHITE  # encostada no topo do 0
+    cell[0:3, 3:30] = WHITE  # strip of text extending down from the row above
+    cell[2:4, 16:19] = WHITE  # touching the top of 0
     assert reader._read_stack(cell, retry=True) == (40, True)
 
 
@@ -72,7 +72,7 @@ def test_max_digits_keeps_only_readings_that_fit() -> None:
 
 
 def _ten(after) -> np.ndarray:
-    """ "10" branco (dígitos de data/digits) com um traço `after(cell)` logo depois do 0."""
+    """ White "10" (digits from data/digits) with one `after(cell)` stroke right after 0."""
     cell = np.zeros((52, 52, 3), np.uint8)
     _paint(cell, "1", 7, 5, WHITE)
     _paint(cell, "0", 13, 5, WHITE)
@@ -81,18 +81,18 @@ def _ten(after) -> np.ndarray:
 
 
 def test_teal_art_after_the_number_is_not_a_digit() -> None:
-    # Tul's Catalyst na amostra de medição: haste azul-esverdeada da arte depois do "10" (lido 101).
+    # Tul's Catalyst in the measurement sample: blue-green artwork stem after "10" (read as 101).
     reader = InventoryReader(FakeCatalog([]))
 
     def teal(cell):
-        cell[5:14, 22:25] = (230, 215, 180)  # R - B = -50, saturação 50 (passa no corte de branco)
+        cell[5:14, 22:25] = (230, 215, 180)  # R - B = -50, saturation 50 (passes the white threshold)
 
     assert reader._read_stack(_ten(teal), retry=True) == (10, True)
 
 
 def test_hairline_after_the_number_is_not_a_one() -> None:
-    # Haste fina da arte do Tul's Catalyst (célula de 70 px na amostra de medição): largura / altura 0,13, abaixo de
-    # qualquer "1" (>= 0,167); lida como o "1" de "101".
+    # Thin artwork stem in Tul's Catalyst (70 px cell in the measurement sample): width / height 0.13, below that of
+    # any "1" (>= 0.167); read as the "1" in "101".
     reader = InventoryReader(FakeCatalog([]))
     cell = np.zeros((70, 70, 3), np.uint8)
     _paint(cell, "1", 9, 6, WHITE)
@@ -102,8 +102,8 @@ def test_hairline_after_the_number_is_not_a_one() -> None:
 
 
 def test_short_stroke_below_the_line_is_not_a_digit() -> None:
-    # Artificer's Orb "1" na amostra de medição: traço da arte mais curto (0,67 da altura do "1") e mais baixo depois
-    # do "1" (lido 13).
+    # Artificer's Orb "1" in the measurement sample: shorter (0.67 times the height of "1") and lower artwork stroke
+    # after the "1" (read as 13).
     reader = InventoryReader(FakeCatalog([]))
     cell = np.zeros((52, 52, 3), np.uint8)
     _paint(cell, "1", 7, 5, WHITE)
@@ -118,8 +118,8 @@ def _glyph_at(x: int, y: int, pixels: np.ndarray):
 
 
 def test_tall_unmatched_art_after_the_last_digit_is_dropped() -> None:
-    # Exalted Orb "20" (amostra de medição): a arte clara gruda depois do 0 num glifo bem mais alto que o número, que
-    # não casa com nenhum dígito; sem ele a leitura é 20 (antes, a leitura inteira caía e sobrava o "2").
+    # Exalted Orb "20" (measurement sample): bright artwork sticks after 0 in a glyph much taller than the count and
+    # matches no digit. Without it, the read is 20 (previously the full read failed and only "2" remained).
     reader = InventoryReader(FakeCatalog([]))
     two, zero = (np.where(_glyph(d), 232, 0) for d in "20")
     rng = np.random.default_rng(3)
@@ -127,12 +127,12 @@ def test_tall_unmatched_art_after_the_last_digit_is_dropped() -> None:
     glyphs = [_glyph_at(5, 5, two), _glyph_at(12, 5, zero), _glyph_at(20, 3, art)]
     value, score = reader._match_digits(glyphs, 0.71, 0.0, {})
     assert value == 20 and score > 0
-    short_art = art[:10]  # da altura do número: pode ser dígito mal lido, a leitura cai inteira
+    short_art = art[:10]  # same height as the count: could be a misread digit, so reject the full read
     assert reader._match_digits([*glyphs[:2], _glyph_at(20, 5, short_art)], 0.71, 0.0, {}) == (1, 0.0)
 
 
 def _bold(digit: str, factor: float) -> np.ndarray:
-    """O glifo do molde alargado e engrossado, como a fonte em negrito de outro idioma do cliente."""
+    """Template glyph widened and thickened, like the bold font in another client language."""
     import cv2
 
     mask = _glyph(digit).astype(np.uint8) * 255
@@ -152,9 +152,9 @@ def _bold_cell(number: str, factor: float = 1.5) -> np.ndarray:
 
 @pytest.mark.parametrize("number", ["49", "8", "23", "157"])
 def test_wide_font_digits_are_read_after_narrowing_the_glyph(number, monkeypatch):
-    """Cliente noutro idioma (tailandês na amostra de medição): números em negrito, da mesma altura
-    e mais largos. O glifo largo que não casa (ou casa como zero à esquerda) é comparado de novo com a largura
-    reduzida. Sem a nova tentativa, "49" e "8" saíam 1; "23" e "157" já eram lidos e continuam."""
+    """Client in another language (Thai in the measurement sample): bold digits with the same height and more width.
+    A wide glyph that fails matching (or matches as a leading zero) is compared again at reduced width. Without retry,
+    "49" and "8" came out as 1. "23" and "157" already read and still do."""
     cell = _bold_cell(number)
     assert InventoryReader(FakeCatalog([])).read_quantity(cell) == int(number)
     monkeypatch.setattr(InventoryReader, "_narrowed_match", lambda self, pixels, floor: None)
@@ -163,17 +163,17 @@ def test_wide_font_digits_are_read_after_narrowing_the_glyph(number, monkeypatch
 
 
 def test_wide_font_reread_is_skipped_without_a_wide_glyph_in_the_corner(monkeypatch):
-    """Sem o filtro, toda célula reconhecida sem número refazia a leitura inteira do canto (+9,6 ms por inventário
-    nativo no A/B). A nova leitura só roda se a segmentação barata acha um componente largo com altura de dígito."""
+    """Without the filter, every recognized cell without a count repeated the full corner read (+9.6 ms per native inventory
+    in A/B). Reread only runs if cheap segmentation finds a wide, digit-height component."""
     reader = InventoryReader(FakeCatalog([]))
     calls = []
     read = reader._read_stack
     monkeypatch.setattr(reader, "_read_stack", lambda *a, **kw: (calls.append(kw), read(*a, **kw))[1])
     empty = np.zeros((52, 52, 3), np.uint8)
     thin = empty.copy()
-    _paint(thin, "7", 5, 5, WHITE)  # número de largura normal que a leitura normal já resolve
+    _paint(thin, "7", 5, 5, WHITE)  # normal-width count already resolved by normal reading
     assert reader._confirmed_quantity(empty, 1, False, 0.0, try_wide=True) == 1
     assert reader._confirmed_quantity(thin, 1, False, 0.0, try_wide=True) == 1
-    assert calls == []  # nenhuma das duas refez a leitura
+    assert calls == []  # neither reran the read
     assert reader._confirmed_quantity(_bold_cell("49"), 1, False, 0.0, try_wide=True) == 49
     assert len(calls) == 1 and calls[0].get("narrow") is True

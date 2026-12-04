@@ -1,9 +1,9 @@
-// Testes dos sons: regras e tocador do Breu (mascot-sound-*.js), sons da interface (uiSounds.js) e preferências (settings.js).
-// Rodar: node --test tools/mascot_sound_test.mjs
+// Sound tests: Breu's rules and player (mascot-sound-*.js), UI sounds (uiSounds.js), and preferences (settings.js).
+// Run: node --test tools/mascot_sound_test.mjs
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import './settings_sync_cases.mjs'; // preferências em duas janelas (roda junto: a lista de testes do package.json não muda)
+import './settings_sync_cases.mjs'; // preferences in two windows (runs here so the package.json test list stays unchanged)
 import {
   SAME_GROUP_GAP_MS, SOUND_GROUPS, VOICE_GROUPS, VOICE_READY, canPlay, pickVariant, soundForTip,
 } from '../overlay/src/mascot-sound-rules.js';
@@ -58,7 +58,7 @@ test('vozes mudas até as gravações finais; toques tocam', () => {
   assert.equal(canPlay('tip', { now }), true);
 });
 
-// ---- Tocador do Breu: som e gesto em andamento seguem o volume ----
+// ---- Breu's player: sound and gesture in progress follow the volume ----
 function stage(prefs = {}) {
   const made = [];
   const blocked = { on: false };
@@ -122,7 +122,7 @@ test('Breu: o som novo pausa o anterior e só o novo acompanha o volume', (t) =>
   assert.deepEqual(made.map(({ volume }) => volume), [0.6, 0.2]);
 });
 
-// ---- Sons da interface e preferências ----
+// ---- UI sounds and preferences ----
 function fakePage(saved) {
   const store = new Map(saved === undefined ? [] : [['truediv.settings', saved]]);
   globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
@@ -150,7 +150,7 @@ function fakePage(saved) {
   }
   FakeAudio.opened = 0;
   globalThis.window = { AudioContext: FakeAudio, addEventListener() {} };
-  // Soa quem foi iniciado e ainda chega à saída por um ganho maior que zero.
+  // A sound plays if it has started and still reaches the output through a gain greater than zero.
   const reaches = (node) => {
     for (let at = node; at; at = at.to) {
       if (at.out) return true;
@@ -161,7 +161,7 @@ function fakePage(saved) {
   return { FakeAudio, level: () => nodes.find((n) => n.kind === 'gain' && n.to?.out)?.gain.value, audible: () => nodes.filter((n) => n.started && reaches(n)).length, stored: () => JSON.parse(store.get('truediv.settings')) };
 }
 let copy = 0;
-const fresh = (file) => import(`../overlay/src/${file}?v=${(copy += 1)}`); // cada teste com o estado do módulo limpo
+const fresh = (file) => import(`../overlay/src/${file}?v=${(copy += 1)}`); // each test starts with clean module state
 
 test('preferências: sons da interface ligados por padrão, limites e JSON estranho', async () => {
   fakePage();
@@ -205,7 +205,7 @@ test('sons da interface: desligado ou volume zero não abre o áudio nem toca; e
     Object.assign(settings.value, { uiSound: true, uiVolume: 0.5 });
     playUiSound('confirm');
     assert.ok(page.audible() > 0, 'ligado, toca');
-    Object.assign(settings.value, off); // arrastou o volume até zero, ou desligou, com o som no ar
+    Object.assign(settings.value, off); // dragged volume to zero or turned sound off while it was playing
     assert.equal(page.audible(), 0, 'o som em andamento para');
     playUiSound('tick');
     playUiSound('toggleOff');
@@ -278,7 +278,7 @@ test('sons da interface: religar usa uma saída nova no volume de agora, e todo 
   const { bindUiSound, playUiSound } = await fresh('uiSounds.js');
   const prefs = ref({ uiSound: true, uiVolume: 0.5 });
   bindUiSound(prefs);
-  playUiSound('click'); // ruído + tom: os dois saem pela saída única
+  playUiSound('click'); // noise + tone: both play through the single output
   const first = page.audible();
   assert.equal(first, 2);
   assert.equal(page.level(), 0.5, 'a saída nasce no volume escolhido');

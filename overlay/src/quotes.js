@@ -1,9 +1,9 @@
 import { isSingular, t } from './i18n/index.js';
-// Procedência do valor de cada pilha de loot (W7/L7). O motor manda, em cada linha, o que foi
-// gravado na hora da leitura: `unit` (null = sem cotação, que não é o mesmo que valer 0), `total`,
-// `unpriced` (unidades fora da soma), `source`, a faixa da época e `quotes`, um lote por cotação
-// usada. `recorded` falso = pilha de antes da procedência: o valor fica, a fonte e a data não são
-// deduzidas das cotações de hoje.
+// Provenance of each loot stack's value (W7/L7). For each line the engine sends what was
+// saved at read time: `unit` (null = unpriced, distinct from being worth 0), `total`,
+// `unpriced` (units excluded from the sum), `source`, the range at the time, and `quotes`, one batch per quote
+// used. False `recorded` = stack from before provenance was tracked: retain its value and do not infer source or date
+// from today's quotes.
 import { quoteTime, fixed } from './format.js';
 import { votesText } from './prices.js';
 import { olderOf } from './olderMaps.js';
@@ -34,38 +34,38 @@ export const SOURCE_LABEL = {
 };
 const unpriced = () => t('prices.quotes.price');
 
-// Nada da pilha tem cotação: o valor é desconhecido, não zero.
+// None of the stack has a quote: its value is unknown, rather than zero.
 export const isUnpriced = (item) => item?.unit == null;
-// Unidades fora da soma (linha de motor anterior à W7: 0 era lido como sem cotação).
+// Units excluded from the sum (line from an engine predating W7: 0 was read as unpriced).
 export const unpricedCount = (item) => item?.unpriced ?? (item?.unit ? 0 : item?.quantity || 0);
 
-// "0.07/un" ou "sem cotação": nunca "0.00/un" para o que não tem preço.
+// "0.07/unit" or "unpriced": never "0.00/unit" for an unpriced item.
 export function unitText(item, format) {
   return isUnpriced(item) ? unpriced() : t('prices.quotes.unit', { value: format(item.unit) });
 }
 
-// Total da linha: "—" quando nada tem cotação (0 pareceria um preço).
+// Line total: "—" when nothing is priced (0 would look like a price).
 export function totalText(item, format) {
   return isUnpriced(item) ? '—' : format(item.total);
 }
 
-// Unidades sem cotação de uma pilha que tem outra parte cotada (0 se é toda cotada ou toda sem cotação).
+// Unpriced units in a partially priced stack (0 if entirely priced or entirely unpriced).
 const partMissing = (item) => (isUnpriced(item) ? 0 : unpricedCount(item));
 
-// "5 de 15 sem cotação" quando só parte da pilha ficou fora da soma; '' no resto.
+// "5 of 15 unpriced" when only part of the stack was excluded from the sum; '' otherwise.
 export function partlyUnpriced(item) {
   const missing = partMissing(item);
   return missing ? t('prices.quotes.partial', { missing, quantity: item.quantity }) : '';
 }
 
-// Marca curta do cartão para o mesmo caso: "5 s/ cotação". Vai no lugar do preço por unidade, porque o
-// total e o preço valem só para a parte cotada: "15 · 0.70 · 0.07/un" seria lido como 15 × 0.07.
+// Short card marker for the same case: "5 unpriced". It replaces the per-unit price because
+// total and price apply only to the priced units: "15 · 0.70 · 0.07/unit" would be read as 15 × 0.07.
 export function partMark(item) {
   const missing = partMissing(item);
   return missing ? t('prices.quotes.unpriced', { missing }) : '';
 }
 
-// Quantos itens da lista têm unidades sem cotação (o total mostrado não os inclui).
+// How many listed items have unpriced units (the displayed total excludes those units).
 export const unpricedItems = (items) => (items || []).filter((item) => unpricedCount(item) > 0).length;
 
 export function unpricedText(count) {
@@ -75,15 +75,15 @@ export function unpricedText(count) {
 
 const rateText = (rate) => fixed(rate, rate >= 100 ? 0 : 1);
 
-// Uma linha por cotação usada no loot: { quantity, value, priced, detail }.
-// Ex.: 10 × "0.07 div" · "poe.ninja · cotação de 26/11 19:00 · 1 div = 400 ex".
+// One line per quote used for loot: { quantity, value, priced, detail }.
+// E.g. 10 × "0.07 div" · "poe.ninja · quote from 26/11 19:00 · 1 div = 400 ex".
 export function quoteLines(item, format) {
   return (item?.quotes || []).map((lot) => {
     const priced = lot.unit != null;
     const parts = [SOURCE_LABEL[lot.source] || lot.source];
     if (lot.source === 'none') parts.push(t('prices.quotes.excludedTotal2'));
     else if (lot.average)
-      parts.push(t('prices.quotes.averageValueMapsDonTFit')); // history.older, já somado pelo motor
+      parts.push(t('prices.quotes.averageValueMapsDonTFit')); // history.older, already aggregated by the engine
     else if (lot.source !== 'unrecorded') {
       parts.push(lot.quoted_at ? t('prices.quotes.price2', { value1: quoteTime(lot.quoted_at) }) : t('prices.quotes.priceDateRecorded'));
       if (lot.rate) parts.push(`1 div = ${rateText(lot.rate)} ex`);
@@ -93,7 +93,7 @@ export function quoteLines(item, format) {
   });
 }
 
-// Resumo de uma linha para o `title`: o valor gravado e, à parte, as cotações de hoje.
+// One-line summary for `title`: the saved value, and today's quotes separately.
 export function recordTitle(item, format) {
   const lines = [];
   if (isUnpriced(item)) lines.push(t('prices.quotes.priceCaptureTimeExcludedTotalWorth'));
@@ -115,9 +115,9 @@ export function recordTitle(item, format) {
 
 const sameQuote = (a, b) => a.unit === b.unit && a.source === b.source && a.quoted_at === b.quoted_at && a.rate === b.rate && a.ninja === b.ninja;
 
-// Soma as linhas de loot de vários mapas por item (vista do período), sem reavaliar nada:
-// cada parte fica com a cotação do seu mapa, e a parte de mapas antigos entra como "não registrada".
-// Os mapas que não couberam na lista entram já somados pelo motor (olderMaps.js).
+// Sum loot lines across maps by item (period view), without revaluing anything:
+// each part keeps its own map's quote, and the share from old maps is "unrecorded".
+// Maps that did not fit in the list come already aggregated by the engine (olderMaps.js).
 export function mergeLoot(runs) {
   const merged = new Map();
   for (const run of [...(runs || []), olderOf(runs)]) {

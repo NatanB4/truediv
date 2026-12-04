@@ -1,13 +1,13 @@
-// O que as páginas não podem fazer: permissões do navegador, downloads, sair do app e buscar qualquer coisa que não seja um
-// arquivo local. A página só fala com o processo principal pelo preload, e nada abre no navegador (não há openExternal).
-// Vale para toda página que o app criar, e além da CSP do index.html.
+// What pages cannot do: use browser permissions, download, leave the app, or fetch anything other than a
+// local file. The page only talks to the main process through preload, and nothing opens in the browser (there is no openExternal).
+// Applies to every page the app creates, in addition to the index.html CSP.
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
 
-// Esquemas internos: imagem embutida no CSS e as DevTools do desenvolvimento.
+// Internal schemes: image embedded in CSS and development DevTools.
 const INTERNAL = ['data:', 'devtools:'];
 
-// O arquivo da URL está dentro de uma destas pastas?
+// Is the URL's file inside one of these folders?
 function inside(url, folders) {
   try {
     const file = path.resolve(fileURLToPath(url)).toLowerCase();
@@ -17,9 +17,9 @@ function inside(url, folders) {
   }
 }
 
-// Só arquivo de disco local. `file://servidor/pasta` (e `file:////servidor`) é um compartilhamento de rede: abrir um ícone
-// de lá entregaria a credencial do Windows do jogador ao servidor. Fora do disco, só o próprio app (`root`) e a pasta de
-// dados dele (`folders`): o AppData redirecionado para a rede, comum em empresa, é onde ficam os ícones.
+// Local disk files only. `file://server/share` (and `file:////server`) is a network share: opening an icon
+// from there would give the player's Windows credentials to the server. Outside the disk, allow only the app itself (`root`) and its
+// data folders (`folders`): AppData redirected to the network, common in companies, holds the icons.
 function allowedUrl(url, root, platform = process.platform, folders = []) {
   let parsed;
   try {
@@ -29,13 +29,13 @@ function allowedUrl(url, root, platform = process.platform, folders = []) {
   }
   if (INTERNAL.includes(parsed.protocol)) return true;
   if (parsed.protocol !== 'file:') return false;
-  if (parsed.href.startsWith(root)) return true; // os arquivos do próprio app
+  if (parsed.href.startsWith(root)) return true; // the app's own files
   if (inside(parsed.href, folders)) return true;
   if (parsed.host) return false;
   return platform === 'win32' ? /^\/[A-Za-z]:\//.test(parsed.pathname) : !parsed.pathname.startsWith('//');
 }
 
-// `page`: caminho do index.html. `folders`: pastas de dados do app.
+// `page`: path to index.html. `folders`: app data folders.
 function lockDown({ app, session, page, folders = [], refused = () => {} }) {
   const root = `${pathToFileURL(path.dirname(page)).href}/`;
   const known = session.defaultSession;

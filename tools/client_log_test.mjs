@@ -1,5 +1,5 @@
-// Testes da detecção e da escolha do Client.txt: overlay/electron/client-log.cjs, client-log-setup.cjs e
-// overlay/src/clientLog.js, com disco e registro falsos. Rodar: node --test tools/client_log_test.mjs
+// Client.txt detection and selection tests: overlay/electron/client-log.cjs, client-log-setup.cjs, and
+// overlay/src/clientLog.js, with a fake disk and registry. Run: node --test tools/client_log_test.mjs
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { clientLogNeed, clientLogState, installHint } from "../overlay/src/clientLog.js";
 import { fakeFs, setup, steamLog } from "./client_log_kit.mjs";
-import "./client_log_choice_checks.mjs"; // a escolha do jogador, a busca e o kill negado rodam junto
+import "./client_log_choice_checks.mjs"; // the player's choice, the search, and the denied kill are tested together
 
 const require = createRequire(import.meta.url);
 const log = require("../overlay/electron/client-log.cjs");
@@ -56,7 +56,7 @@ test("Steam pelo registro: bibliotecas em D: e E:, fica o Client.txt modificado 
     [steamLog("D:\\SteamLibrary")]: { mtimeMs: 100 },
     [steamLog("E:\\Jogos\\Steam")]: { mtimeMs: 200 },
   });
-  // SteamPath no HKCU vem com barras normais e em minúsculas.
+  // SteamPath in HKCU comes with forward slashes and lowercase.
   const result = await detectClientLog({ fs, readRegistry: registry({ steam: ["c:/steam"], installs: [] }), drives: [] });
   assert.equal(result.path, steamLog("E:\\Jogos\\Steam"));
   assert.equal(result.candidates.length, 2);
@@ -111,7 +111,7 @@ test("cliente coreano: KakaoClient.txt na pasta logs é achado; o mais recente d
   });
   assert.equal(both.path, steam);
   assert.equal(both.candidates.length, 2);
-  // Nome de log que não é nenhum dos dois na pasta do jogo: não conta.
+  // A log name in the game folder that is neither of the two: does not count.
   const other = await detectClientLog({ fs: fakeFs({ [`${dir}\\logs\\Outro.txt`]: {} }), readRegistry: registry({ installs: [dir] }), drives: [] });
   assert.equal(other.path, null);
   assert.deepEqual(other.installs, [dir]);
@@ -258,9 +258,9 @@ test("Procurar de novo com o motor rodando: salva e reinicia; mesmo caminho não
   const found = steamLog("D:\\SteamLibrary");
   let answer = null;
   const { api, handlers, saved, calls } = setup({ settings: { clientLog: "Z:\\x\\logs\\Client.txt" }, files: { [found]: {} }, detect: async () => ({ path: answer }) });
-  assert.equal(await api.startup(), true); // nada achado na abertura; o motor sobe depois
+  assert.equal(await api.startup(), true); // nothing found on launch; the engine starts afterward
   assert.deepEqual(await handlers["find-client-log"]("dashboard"), { ok: false, message: MESSAGES.notFound });
-  answer = found; // o jogador instalou ou abriu o jogo
+  answer = found; // the player installed or opened the game
   assert.deepEqual(await handlers["find-client-log"]("dashboard"), { ok: true, message: MESSAGES.found(found) });
   assert.equal(saved.clientLog, found);
   assert.equal(calls.restart, 1);

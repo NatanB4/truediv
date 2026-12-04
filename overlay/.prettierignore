@@ -1,7 +1,7 @@
-# Gerados ou de terceiros: nunca formatar.
+# Generated and third-party files: never format.
 dist/
 release/
 node_modules/
 package-lock.json
-# Arte do mascote (SVG e quadros gerados por script).
+# Mascot artwork (SVGs and script-generated frames).
 src/assets/mascot/

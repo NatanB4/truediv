@@ -50,7 +50,7 @@ export default {
   'settings.inventoryKey.warningGggSRulesDoAllow':
     "Warning: GGG's rules do not allow automatically sent keystrokes. Using this feature may result in account termination. It is off by default. Only enable it if you accept this risk.",
   'settings.language.label': 'Language',
-  'settings.language.search': 'Português Brasil English Japanese 日本語',
+  'settings.language.search': '{languages} Japanese',
   'settings.overlayControlsV12.bringsOverlayBackScreenDisappearedMinimized':
     'Brings the overlay back on screen if it disappeared, was minimized or moved out of view.',
   'settings.overlayControlsV12.lootTip': 'Loot tip',

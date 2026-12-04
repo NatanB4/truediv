@@ -1,12 +1,12 @@
-"""Famílias de itens com o mesmo ícone cujo nome só muda no "(Level N)": Thaumaturgic Flux e gemas Uncut.
+"""Item families with identical icons whose names differ only in "(Level N)": Thaumaturgic Flux and Uncut gems.
 
-O ícone é igual em todos os níveis: a correlação empata e escolhia um nível qualquer, que ainda mudava com a
-posição na bolsa (B1 da revisão do leitor, 28/11/2026; o valor do Flux varia até 144× entre os níveis). O membro
-sai do algarismo romano do canto (`roman.read_level`):
-- nível lido e presente na família: esse membro;
-- nível lido que a família não tem: no leitor de moedas, nenhum (a célula fica para o leitor monetário, que tem
-  os níveis do catálogo oficial); no leitor monetário, que já tem todos, vale a regra de baixo;
-- sem leitura segura: o mais barato entre os que têm cotação. Sem nenhuma cotação ou em empate, o menor nível.
+The icon is the same at every level. Correlation tied and picked an arbitrary level, which could change based on
+position in the inventory (B1 from the reader review, 28/11/2026. Flux value can vary by up to 144× across levels). Determine the member
+from the Roman numeral in the corner (`roman.read_level`):
+- Read level present in the family: use that member.
+- Read level absent from the family: the currency catalog reader returns none (leave the cell to the currency reader, which has
+  levels from the official catalog). In that reader, which already has all levels, use the rule below.
+- No reliable reading: cheapest member with a quote. If no quotes exist, or on a tie, use the lowest level.
 """
 import re
 from collections.abc import Callable
@@ -17,13 +17,13 @@ LEVEL = re.compile(r"\s*\(Level (\d+)\)$")
 
 
 def level_of(name: str) -> int | None:
-    """N de um nome "... (Level N)"; None se o nome não tem nível."""
+    """N from a name "... (Level N)". None if the name has no level."""
     found = LEVEL.search(name)
     return int(found.group(1)) if found else None
 
 
 def cheapest(members: dict[int, T], price: Callable[[T], float | None]) -> T:
-    """O menor preço cotado vem primeiro. Sem preço, vale apenas a ordem por nível."""
+    """Lowest quoted price first. With no price, use level order only."""
     def order(pair: tuple[int, T]) -> tuple[float, int]:
         value = price(pair[1])
         return (float("inf") if value is None else value, pair[0])
@@ -32,8 +32,8 @@ def cheapest(members: dict[int, T], price: Callable[[T], float | None]) -> T:
 
 
 def pick(members: dict[int, T], level: int | None, price: Callable[[T], float | None]) -> T | None:
-    """Membro pelo nível lido no leitor de moedas: o do nível, None se a família não tem esse nível, ou o mais
-    barato se o romano não leu."""
+    """Member from the level read by the currency catalog reader: the member for the level, None if the family lacks it, or the
+    cheapest member if the Roman numeral could not be read."""
     if level is None:
         return cheapest(members, price)
     return members.get(level)

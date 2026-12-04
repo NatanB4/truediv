@@ -1,11 +1,11 @@
-"""Caixa de avisos da sessão (W1): o que precisa da atenção do jogador, com a ação que resolve.
+"""Session inbox (W1): what needs the player's attention, with the action that resolves it.
 
-O balão do Breu some em segundos; o aviso fica aqui até ser resolvido ou dispensado. Só observa
-o `state.capture` e o estado das runs (não mexe na captura):
-- volta não lida (`failed`) ou base perdida (`base` com `no_base`/`return_mismatch`/`return_unproven`):
-  o loot daquele mapa ficou de fora; resolve quando o mapa ganha uma base (escolhida à mão);
-- leitura pendente (`pending`): resolve na próxima leitura completa;
-- itens não lidos (F1) num mapa da sessão: resolve quando todas as células forem conferidas.
+Breu's speech bubble disappears within seconds. The notice stays here until resolved or dismissed. Only observes
+`state.capture` and run state without affecting capture:
+- Unread return (`failed`) or lost baseline (`base` with `no_base`/`return_mismatch`/`return_unproven`):
+  loot for that map was excluded. Resolved when the map gains a manually selected baseline.
+- Pending reading (`pending`): resolved by the next complete reading.
+- Unread items (F1) in a session map: resolved when all cells have been reviewed.
 """
 
 from datetime import UTC, datetime
@@ -13,9 +13,10 @@ from enum import StrEnum
 import sqlite3
 
 from truediv import db_schema
+from truediv.capture_status import TOOLTIP_REASONS
 
 MAX_SHOWN = 30
-LOST_RETURN = {"no_base", "return_mismatch", "return_unproven"}  # base nova, mas a volta anterior ficou de fora
+LOST_RETURN = {"no_base", "return_mismatch", "return_unproven"}  # New baseline, but the previous return was omitted.
 UNKNOWN_CELLS = "unknown_cells"
 
 
@@ -26,10 +27,10 @@ class Status(StrEnum):
 
 
 class Action(StrEnum):
-    BASE = "base"  # escolher a base do mapa (painel "Conferir o lucro")
-    LABEL = "label"  # rotular os itens não lidos do mapa
-    WAIT = "wait"  # se resolve sozinho na próxima leitura completa (só dispensar)
-    AFTER_MAP = "after_map"  # mapa ainda aberto: a base se escolhe quando ele acabar
+    BASE = "base"  # Choose the map's baseline ("Review profit" panel).
+    LABEL = "label"  # Label the map's unread items.
+    WAIT = "wait"  # Resolves automatically on the next complete reading (can only be dismissed).
+    AFTER_MAP = "after_map"  # Map still open. Choose a baseline after it ends.
 
 
 def _utc(at: datetime) -> str:
@@ -39,37 +40,41 @@ def _utc(at: datetime) -> str:
 class NoticeDesk:
     def __init__(self, db: sqlite3.Connection) -> None:
         self.db = db
-        db_schema.ensure_notice_tables(db)  # a tabela é da versão 3 do esquema (truediv/db_schema.py)
-        self._seen: tuple | None = None  # última fase observada (não grava a mesma duas vezes)
+        db_schema.ensure_notice_tables(db)  # The table belongs to schema version 3 (truediv/db_schema.py).
+        self._seen: tuple | None = None  # Last observed phase (do not save the same one twice).
 
-    # Observação do estado
+    # State observation.
     def observe(self, capture: dict | None, run_key: tuple[str, int] | None, session_id: int | None) -> bool:
-        """Registra o aviso de uma fase nova do `state.capture`; devolve True se algo mudou."""
+        """Records a notice for a new `state.capture` phase. Returns True if anything changed."""
         if not capture or not capture.get("phase"):
             return False
         phase, reason = capture["phase"], capture.get("reason")
-        marker = (capture.get("at"), phase, reason)
+        marker = (capture.get("at"), phase, reason, capture.get("return_pending"))
         if marker == self._seen:
             return False
         changed = self._record(capture, run_key, session_id)
-        self._seen = marker  # só depois de gravar: com o banco travado, o aviso é tentado de novo
+        self._seen = marker  # Only after saving. When the database is locked, retry the notice.
         return changed
 
     def _record(self, capture: dict, run_key: tuple[str, int] | None, session_id: int | None) -> bool:
         phase, reason = capture["phase"], capture.get("reason")
+        if phase == "pending" and reason in TOOLTIP_REASONS and not capture.get("return_pending"):
+            phase = "base"  # Definitive partial profit, even before a new baseline.
         at = capture.get("at") or _utc(datetime.now(UTC))
-        if phase in {"base", "done"} and not reason:
-            # Leitura completa: as pendências da base se resolvem.
+        if phase in {"base", "done"} and (not reason or reason in TOOLTIP_REASONS):
+            # Complete reading. Resolves pending baseline issues.
             cursor = self.db.execute("UPDATE notices SET status = ? WHERE status = ? AND phase = 'pending' AND session_id IS ?",
                                      (Status.RESOLVED, Status.OPEN, session_id))
-            self.db.commit()
-            return cursor.rowcount > 0
-        if not reason or phase not in {"failed", "pending", "base"} or (phase == "base" and reason not in LOST_RETURN):
+            if not reason:
+                self.db.commit()
+                return cursor.rowcount > 0
+        if not reason or phase not in {"failed", "pending", "base"} or (
+                phase == "base" and reason not in LOST_RETURN and reason not in TOOLTIP_REASONS):
             return False
-        # Volta pendente ou perdida é de um mapa; base suja no Hideout, não.
+        # A pending or lost return belongs to a map. A dirty Hideout baseline does not.
         mapped = phase in {"failed", "base"} or bool(capture.get("return_pending"))
         started_at, seed = run_key if (mapped and run_key) else (None, None)
-        # Um aviso por mapa e fase (o motivo mais recente vale); base suja no Hideout, um por motivo.
+        # One notice per map and phase (the latest reason wins). One per reason for a dirty Hideout baseline.
         key = f"{phase}:{started_at}|{seed}" if started_at else f"{phase}:{reason}"
         cursor = self.db.execute(
             "UPDATE notices SET at = ?, reason = ?, attempts = attempts + 1 WHERE key = ? AND status = ? AND session_id IS ?",
@@ -82,7 +87,7 @@ class NoticeDesk:
         return True
 
     def dismiss(self, notice_id: int | str, session_id: int | None) -> bool:
-        """Dispensa um aviso gravado (id) ou derivado ("cells:<started_at>|<seed>")."""
+        """Dismisses a stored notice (ID) or a derived notice ("cells:<started_at>|<seed>")."""
         if isinstance(notice_id, int) and not isinstance(notice_id, bool):
             cursor = self.db.execute("UPDATE notices SET status = ? WHERE id = ? AND status = ?",
                                      (Status.DISMISSED, notice_id, Status.OPEN))
@@ -98,10 +103,10 @@ class NoticeDesk:
         self.db.commit()
         return cursor.rowcount > 0
 
-    # Lista para a dashboard
+    # List for the dashboard.
     def payload(self, session_id: int | None, runs: dict[tuple[str, int], dict], pending_cells: dict[tuple[str, int], int]) -> dict:
-        """`runs`: mapas da sessão por chave ({name, missing, at, pending, open, can_rebase}); `pending_cells`: células à vista.
-        `pending`: a volta do mapa ainda espera leitura (a entrada só vira "sem base" no mapa seguinte)."""
+        """`runs`: session maps by key ({name, missing, at, pending, open, can_rebase}). `pending_cells`: visible cells.
+        `pending`: the map return still awaits reading (the entry becomes "no baseline" only on the next map)."""
         rows = self.db.execute(
             """SELECT id, key, at, phase, reason, run_started_at, run_seed, status, attempts FROM notices
                WHERE session_id IS ? ORDER BY at DESC LIMIT 200""", (session_id,)).fetchall()
@@ -112,9 +117,11 @@ class NoticeDesk:
                 continue
             run = runs.get((started_at, seed)) if started_at else None
             if run is not None and phase in {"failed", "base"} and not run["missing"] and not run.get("pending"):
-                continue  # o mapa ganhou base (ou a volta foi lida depois): o aviso já não vale
-            if run is not None and phase in {"failed", "base"}:
-                # Escolher a base só com o mapa fechado e com leituras gravadas; antes disso, esperar o mapa acabar.
+                continue  # The map gained a baseline or the return was read later. The notice no longer applies.
+            if phase == "base" and reason in TOOLTIP_REASONS:
+                action = None  # A later reading does not certify covered cells from the return.
+            elif run is not None and phase in {"failed", "base"}:
+                # Choose a baseline only once the map is closed and has saved readings. Until then, wait for it to end.
                 action = Action.BASE if run.get("can_rebase") else Action.AFTER_MAP if run.get("open") else None
             else:
                 action = Action.WAIT if phase == "pending" else None

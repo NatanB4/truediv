@@ -1,10 +1,10 @@
 import { fixed } from '../format.js';
 import { t } from '../i18n/index.js';
-// "Para onde vai o tempo" (F10): partes, cores e textos. O cálculo é do motor (stats.periods[].time).
+// "Where time goes" (F10): parts, colors, and copy. The engine calculates it (stats.periods[].time).
 import { markedRate } from '../rates.js';
 
-// Ordem fixa das partes (e das cores categóricas, validadas no fundo do card #11151d pelo
-// validador do dataviz: CVD ΔE ≥ 11, contraste ≥ 3:1). "Outros" é o resto, em cinza neutro.
+// Fixed order of parts (and categorical colors, validated on the #11151d card background by the
+// dataviz validator: CVD ΔE ≥ 11, contrast ≥ 3:1). "Other" is the remainder, in neutral gray.
 export const PARTS = [
   {
     key: 'map',
@@ -79,17 +79,17 @@ export const PARTS = [
 export const share = (part, total) => (total > 0 ? part / total : 0);
 export const pct = (ratio) => `${Math.round(ratio * 100)}%`;
 
-// O tempo que divide a Div/h com Hideout aqui. Com a pausa ligada o Hideout não conta, e o motor não manda o ganho dele.
+// Time used as the denominator of Div/h with Hideout here. When pause is on, Hideout is excluded and the engine omits its gain.
 const gainSeconds = (time) => time.total - (time.gain.hideout == null ? (time.seconds?.hideout ?? 0) : 0);
-// Quanto a Div/h subiria sem a parte, com a marca da taxa; null quando ela não pode ser mostrada. O tempo mínimo vale para as
-// duas taxas da conta, a de agora e a sem a parte, que tem menos tempo.
+// How much Div/h would increase without this part, with its rate marker; null when it cannot be shown. The minimum time applies to
+// both rates in the calculation: the current one and the one without this part, which has less time.
 export function gainText(time, key) {
   const value = time?.gain?.[key];
   const { state } = markedRate(value ?? null, value == null ? 0 : gainSeconds(time) - (time.seconds?.[key] ?? 0), time?.rate_level);
   return state === 'none' ? null : `${state === 'firm' ? '' : '~'}${fixed(value, 1)} div/h`;
 }
 
-// A parte cujo corte mais subiria a Div/h com Hideout (com o mesmo lucro).
+// The part whose removal would most increase Div/h with Hideout (with the same profit).
 export function biggestLeak(time) {
   const gains = Object.entries(time?.gain || {}).filter(([, value]) => value != null && value > 0);
   if (!gains.length) return null;

@@ -1,22 +1,22 @@
-// Liga em uso na dashboard (W7): o seletor aberto, a escolha ou confirmação do jogador e a nota da
-// lista de mapas que junta ligas. Os textos e as regras ficam em ../league.js.
+// League in use on the dashboard (W7): open selector, player selection or confirmation, and note on the
+// map list that combines leagues. Text and rules live in ../league.js.
 import { computed, ref } from 'vue';
 import { mixKind, mixedNote } from '../league.js';
 
 export function useLeagueView(api, live, sessions, runs) {
-  // O chip do cabeçalho abre o seletor e a faixa pede a confirmação.
+  // The header chip opens the selector and the banner asks for confirmation.
   const show = ref(false);
   function choose(choice) {
     show.value = false;
     api.command('league_set', choice);
   }
-  // "Confirmar" da faixa: direto, salvo se a sessão tem mapas feitos antes (o seletor pergunta se vale para eles).
+  // Banner "Confirm": immediate unless the session contains earlier maps (the selector asks whether it applies to them).
   function confirm() {
     if (live.league?.unconfirmed_maps) show.value = true;
     else api.command('league_set', { league: live.league.id });
   }
-  // Lista de mapas de mais de uma liga (ex.: "Todas as sessões"): o total soma economias diferentes.
-  // Na sessão ativa a faixa da liga já diz isso.
+  // Map list from multiple leagues (e.g. "All sessions"): the total combines different economies.
+  // In the active session, the league banner already says this.
   const sessionMixed = computed(() => mixKind((live.league?.session || []).map((row) => row.league)) === 'mixed');
   const note = computed(() => (sessions.isActive.value && sessionMixed.value ? null : mixedNote(runs.value)));
   return { show, choose, confirm, note };

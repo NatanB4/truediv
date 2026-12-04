@@ -1,8 +1,8 @@
-"""Prova de que nenhum caminho do instalador ou do desinstalador apaga o que ele não pôs: o installer.nsh de verdade, com a seção e o
-desinstalador do electron-builder, nos dois lados, e o registro trocado por variáveis de ambiente. Nada é instalado, nenhuma janela
-abre, e só uma pasta temporária é mexida.
+"""Verify that no installer or uninstaller path deletes anything it did not put there: the real installer.nsh, with the
+electron-builder section and uninstaller on both sides, and environment variables replacing the registry. Nothing is installed, no window
+opens, and only a temporary directory is touched.
 
-Só no Windows, depois do `npm ci`: python overlay/installer/check/folder_check.py [pasta dos .nsh [partes]]
+Windows only, after `npm ci`: python overlay/installer/check/folder_check.py [directory containing .nsh files [parts]]
 """
 import ctypes
 import os
@@ -54,7 +54,7 @@ def prepare():
     remove = read(TEMPLATES / "uninstaller.nsh")
     parts = {"installUtil.nsh": util, "remove-functions.nsh": piece(remove, "Function un.atomicRMDir", "!ifndef UNINSTALL_SECTION_NAME"),
              "remove.nsh": piece(remove, "    ${if} ${isUpdated}\n      CreateDirectory", "RMDir /r $INSTDIR") + "RMDir /r $INSTDIR\n",
-             # o de um build antigo não confere nada
+             # the installer.nsh from an old build checks nothing
              "velho/installer.nsh": "!macro customCheckAppRunning\n!macroend\n!macro customUnInstall\n!macroend\n"}
     for name, text in parts.items():
         (BUILD / name).write_text(text, encoding="utf-8-sig")
@@ -79,7 +79,7 @@ def fill(folder, names):
 
 
 def listed(folder, names=APP):
-    """A lista que o build põe no pacote (check-package.cjs)."""
+    """The list the build adds to the package (check-package.cjs)."""
     lines = "\r\n" + "".join(name.replace("/", "\\") + "\r\n" for name in names) + "*\r\n"
     (folder / "resources" / "files.txt").write_bytes(lines.encode("utf-16-le"))
     return folder
@@ -96,7 +96,7 @@ def call(args, env, cwd):
 
 
 def registered(root, folder, old="novo", location=True):
-    """Uma instalação registrada em `folder`, com o desinstalador dela."""
+    """An installation registered at `folder`, with its uninstaller."""
     shutil.copy2(BUILD / f"un-{old}.exe", folder / "Uninstall TrueDiv.exe")
     env = {f"TD_{root}_UninstallString": f'"{folder / "Uninstall TrueDiv.exe"}" /currentuser'}
     return env | ({f"TD_{root}_InstallLocation": location if isinstance(location, str) else folder} if location else {})
@@ -126,7 +126,7 @@ def trying(folder, **env):
 
 
 def refused(name, code, keep, action):
-    """`action` sai com `code` e não mexe em nada de `keep`."""
+    """`action` exits with `code` and leaves everything in `keep` untouched."""
     before = tree(keep)
     got = action()
     got = got[0] if isinstance(got, tuple) else got
@@ -134,7 +134,7 @@ def refused(name, code, keep, action):
 
 
 def normal():
-    """Uma instalação normal continua atualizando e saindo."""
+    """A normal installation can still update and uninstall."""
     for label, data in (("com dados", True), ("sem a pasta dos dados", False)):
         for updated in ("1", "0"):
             for cwd in (None, "C:\\"):
@@ -158,7 +158,7 @@ def normal():
 
 
 def registrada():
-    """A versão registrada está onde não pode ser apagada."""
+    """The registered version is somewhere it cannot be deleted."""
     for old in ("novo", "velho"):
         base = ROOT / f"nos-dados-{old}"
         roaming = fill(base / "Roaming" / "TrueDiv", APP + DATA)
@@ -172,7 +172,7 @@ def registrada():
 
 
 def extras():
-    """Um arquivo a mais, em cada lugar."""
+    """One extra file in each location."""
     for name, extra in {"banco perdido na raiz": "truediv.db", "banco no motor": "resources/engine/data/truediv.db", "captura": "captures/a.png",
                         "anotação do jogador": "notas.txt", "banco no fundo": "resources/engine/_internal/data/truediv.db",
                         "o -wal do banco": "resources/engine/_internal/a.db-wal", "o -shm": "resources/engine/_internal/a.db-shm",
@@ -188,7 +188,7 @@ def extras():
     folder = listed(fill(ROOT / "extra-lista-2", [*APP, "resources/engine/_internal/numpy/x.py"]))
     refused("com a lista, um nome que é pedaço de outro", 6, folder, trying(ROOT / "outro" / "TrueDiv", **registered("HKCU", folder, "velho")))
 
-    # .dll e .pak que o instalador não pôs, na raiz e em locales, com a lista.
+    # .dll and .pak files the installer did not add, at the root and in locales, with the list present.
     for name in ("plugin-do-jogador.dll", "minha.pak", "locales/minha.pak", "locales/plugin.dll"):
         folder = listed(fill(ROOT / f"extensao-{name.replace('/', '-')}", [*APP, name]))
         refused(f"com a lista, {name}: desinstalador", 6, folder, lambda: uninstall(folder))
@@ -199,7 +199,7 @@ def extras():
         show(f"pasta 'truediv mods' só com .{name}: instala", code == 0 and out is not None, f"{code} {out}")
         listed(fill(Path(out.split("|")[0]), APP))
         refused(f"   e não desinstala por cima dos .{name} do jogador", 6, folder, lambda: uninstall(Path(out.split("|")[0])))
-    # A lista cortada ou zerada não prende o jogador, e não deixa de proteger os dados.
+    # A truncated or zeroed list does not block the player and still protects the data.
     for name, spoil in {"vazia": lambda b: b"", "zerada": lambda b: bytes(len(b)), "pela metade": lambda b: b[:len(b) // 2 & ~1],
                         "sem a última linha": lambda b: b[:-6]}.items():
         folder = listed(fill(ROOT / f"lista {name}", APP))
@@ -213,7 +213,7 @@ def extras():
 
 
 def registro():
-    """As chaves do registro: HKCU, HKLM, sem a pasta, com a pasta torta."""
+    """Registry keys: HKCU, HKLM, missing directory, and malformed directory."""
     for mode in ("", "all"):
         mine, theirs = fill(ROOT / f"hkcu{mode}", APP), fill(ROOT / f"hklm{mode}", [*APP, "notas.txt"])
         env = registered("HKCU", mine, "velho") | registered("HKLM", theirs, "velho")
@@ -242,7 +242,7 @@ def registro():
 
 
 def juncao():
-    """Atalho de pasta dentro da pasta do programa."""
+    """A directory junction inside the program directory."""
     photos = fill(ROOT / "fotos", ["a.png", "b.pak"])
     for level, name in (("resources/engine/_internal", "atalho"), ("resources/licenses", "atalho"), ("", "locales")):
         folder = fill(ROOT / f"juncao-fotos-{level.replace('/', '-')}", [item for item in APP if not (name == "locales" and item.startswith("locales"))])
@@ -261,7 +261,7 @@ def juncao():
 
 
 def desinstalador():
-    """O desinstalador, com a pasta que ele vai apagar de verdade."""
+    """The uninstaller, with the directory it will actually delete."""
     folder, other = fill(ROOT / "un-aqui", APP), fill(ROOT / "un-registro", APP + CLONE)
     refused("silencioso: a pasta do registro, trocada depois da primeira conferência, é conferida", 6, other, lambda: uninstall(folder, TD_UN_INSTDIR=other))
     data = fill(ROOT / "un-roaming" / "TrueDiv", APP)
@@ -275,7 +275,7 @@ def desinstalador():
 
 
 def escolhida():
-    """A pasta escolhida."""
+    """The selected directory."""
     folder = fill(ROOT / "antivirus" / "truediv", [name for name in APP if name != "TrueDiv.exe"])
     code, out = install(folder)
     show("o antivírus levou o TrueDiv.exe: reinstala no mesmo lugar", code == 0 and out == f"{folder}|{folder}\\TrueDiv.exe", f"{code} {out}")
@@ -306,6 +306,6 @@ try:
         if len(sys.argv) < 3 or part.__name__ in sys.argv[2:]:
             part()
 finally:
-    shutil.rmtree(WORK, ignore_errors=True)  # a pasta temporária que este script criou
+    shutil.rmtree(WORK, ignore_errors=True)  # the temporary directory created by this script
 print(f"{'tudo certo' if not failures else f'{len(failures)} falhas'}")
 raise SystemExit(1 if failures else 0)

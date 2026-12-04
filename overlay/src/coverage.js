@@ -1,39 +1,39 @@
 import { t } from './i18n/index.js';
-// Regra única dos números (motor: truediv/coverage.py). Cada mapa traz `state` e `confidence.level`:
-// - waiting: a entrada em andamento ainda não tem a volta lida (no mapa, ou leitura pendente);
-// - partial: alguma entrada ficou sem leitura (o loot é um piso, "lucro parcial");
-// - confirmed: todas as entradas lidas (loot zero aqui é zero confirmado).
-// Os totais somam todos os mapas. As taxas (Div/h) deixam de fora só o mapa de lucro "?" (leitura incompleta ou mais
-// da metade do loot sem preço: o motor decide o nível) e o que espera a volta, com o lucro e o tempo dos mesmos mapas.
-// O mapa "~" entra, e a taxa sai marcada "~". Sem mapa nenhum, a taxa não existe.
+// Single rule for the figures (engine: truediv/coverage.py). Each map has `state` and `confidence.level`:
+// - waiting: the current entry has no return read yet (still in the map, or read pending);
+// - partial: an entry was missing a complete read ("partial profit");
+// - confirmed: all entries were read (zero loot here is a confirmed zero).
+// Totals include all maps. Rates (Div/h) exclude only maps with "?" profit (incomplete reads or more
+// than half the loot unpriced: the engine decides the level) and maps waiting for return, using profit and time from the same maps.
+// A "~" map is included and the rate is marked "~". With no maps, there is no rate.
 import { perTime, list } from './format.js';
 
 export const isConfirmed = (run) => run?.state === 'confirmed';
 
-// O mapa entra no Div/h? A mesma conta de `coverage.Figures.in_rate`.
+// Is the map included in Div/h? The same calculation as `coverage.Figures.in_rate`.
 export const inRate = (run) => isConfirmed(run) && run.confidence?.level !== 'unknown';
 
-// O mapa conta no selo de um conjunto (período ou sessão)? A mesma regra de `coverage.in_seal`: o que espera a volta não é
-// firme ainda, e a dúvida dele ("~" ou "?") conta, porque o que ele já trouxe está no total.
+// Does the map count toward a group badge (period or session)? The same rule as `coverage.in_seal`: a map awaiting return is still
+// unconfirmed, and its uncertainty ("~" or "?") counts because its loot so far is included in the total.
 export const inSeal = (run) => run?.state !== 'waiting' || run.confidence?.level !== 'firm';
 
-// Mapa aguardando a primeira leitura: o saldo dele é só o custo de entrada, não um prejuízo.
-// Depois de uma volta lida sem drops o mapa é `confirmed` e mostra o resultado (zero confirmado).
+// A map awaiting its first read: its balance reflects only the entry cost and does not represent a loss.
+// Once a return with no drops is read, the map is `confirmed` and shows the result (confirmed zero).
 export const costOnly = (run) => run?.state === 'waiting' && !run.loot?.length;
 
 const STATES = ['confirmed', 'partial', 'waiting'];
-// A marca de uma taxa quando entra mais um mapa: "approx" ("~") se algum é "~", e null sem mapa nenhum.
+// Rate marker when another map is included: "approx" ("~") if any map is "~", and null with no maps.
 const withLevel = (level, run) => (level === 'approx' || run.confidence?.level === 'approx' ? 'approx' : 'firm');
 
-// Numerador e denominador do Div/h em mapa de uma lista de mapas, a marca dele (`level`), quantos mapas entraram
-// (`counted`), quantos "?" ficaram de fora (`left_out`) e quantos há em cada estado.
-// `start`: a conta já feita pelo motor para os outros mapas do período (mesmos campos).
+// Numerator and denominator of in-map Div/h for a list of maps, its marker (`level`), how many maps were included
+// (`counted`), how many "?" maps were excluded (`left_out`), and how many are in each state.
+// `start`: the engine's calculation for the other maps in the period (same fields).
 export function rateTotals(runs, start = {}) {
   const totals = { profit: 0, seconds: 0, confirmed: 0, partial: 0, waiting: 0, counted: 0, left_out: 0, level: null, ...start };
   for (const run of runs || []) {
     if (!STATES.includes(run.state)) continue;
     totals[run.state] += 1;
-    if (run.state === 'waiting') continue; // ainda sem resultado: nem entra nem é "?"
+    if (run.state === 'waiting') continue; // no result yet: neither included nor marked "?"
     if (!inRate(run)) {
       totals.left_out += 1;
       continue;
@@ -46,11 +46,11 @@ export function rateTotals(runs, start = {}) {
   return totals;
 }
 
-// Quantos mapas sustentam o Div/h. Nunca "confirmados": o "?" lido também é, e fica fora da conta.
+// How many maps underpin Div/h. Never "confirmed": a read "?" map is also confirmed and is excluded from the calculation.
 const using = (n) => (n > 1 ? t('common.coverage.usesCountedMaps', { n }) : n ? t('common.coverage.usesCountedMap') : t('common.coverage.mapsCounted'));
 
-// { short, title } quando nem todo mapa entra nas taxas; null se todos entram (nada a avisar).
-// `coverage`: { counted, left_out, waiting } do motor (state.session.coverage, recibo) ou de rateTotals.
+// { short, title } when some maps are excluded from the rates; null when all are included (no warning).
+// `coverage`: { counted, left_out, waiting } from the engine (state.session.coverage, receipt) or rateTotals.
 export function coverageNote(coverage) {
   if (!coverage) return null;
   const { counted = coverage.confirmed ?? 0, left_out: left = coverage.partial ?? 0, waiting = 0 } = coverage;
@@ -64,7 +64,7 @@ export function coverageNote(coverage) {
   };
 }
 
-// Div/h de um mapa na tabela: o de lucro "?" e o que espera a volta não têm taxa e dizem por quê.
+// Div/h for a map in the table: a "?" profit map or one awaiting return has no rate and explains why.
 export const rateWaiting = () => t('common.coverage.waitingReturnCapture');
 export const ratePartial = () => t('common.coverage.partialProfitOneEntryCapturedSo');
 export const rateUnknown = () => t('common.coverage.incompleteProfitMapExcludedDivH');
@@ -74,8 +74,8 @@ export function rateBlocked(run) {
   return isConfirmed(run) ? rateUnknown() : ratePartial();
 }
 
-// O Div/h de um mapa só, igual na tabela, no overlay e na barra mínima: { value, level, blocked }. `value` null = não
-// existe (`blocked` diz por quê; vazio: falta tempo de mapa); `level` "approx" = a taxa sai marcada "~".
+// Div/h for one map, shared by the table, overlay, and minimal bar: { value, level, blocked }. A null `value` means no
+// rate (`blocked` explains why; empty means no map time); an "approx" `level` marks the rate "~".
 export function mapRate(run) {
   const blocked = rateBlocked(run);
   if (blocked) return { value: null, level: null, blocked };

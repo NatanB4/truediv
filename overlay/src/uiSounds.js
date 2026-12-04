@@ -1,11 +1,11 @@
-// Motor de sons sintetizados de interface (Web Audio API, 100% offline, zero assets externos).
-// Inspirado na estética tátil e minimalista de https://bencho.dev/sounds para o TrueDiv DS v1.2.0.
+// Synthesized UI sound engine (Web Audio API, 100% offline, zero external assets).
+// Inspired by the tactile, minimalist aesthetic of https://bencho.dev/sounds for TrueDiv DS v1.2.0.
 import { watch } from 'vue';
 
 let enabled = true;
 let volume = 0.55;
 let audioCtx = null;
-// Saída única: o volume vale também para o som que já está tocando, e desligar corta na hora.
+// Single output: volume also applies to sounds already playing, and switching off cuts them immediately.
 let output = null;
 let lastTickAt = 0;
 
@@ -20,7 +20,7 @@ function setUiSound(on, level) {
   }
 }
 
-// Liga o motor às preferências (settings.js). Síncrono: o som do próprio controle já sai no volume novo.
+// Wire the engine to preferences (settings.js). Synchronous: the control's own sound already plays at the new volume.
 export function bindUiSound(settings) {
   return watch(
     () => [settings.value.uiSound, settings.value.uiVolume],
@@ -128,7 +128,7 @@ const SYNTH = {
   },
 };
 
-// Desligado ou com volume zero não toca nada (nem abre o áudio).
+// Off or zero volume plays nothing (and does not open audio).
 export function playUiSound(name) {
   if (!enabled || volume <= 0) return;
   const synth = SYNTH[name];
@@ -139,5 +139,5 @@ export function playUiSound(name) {
     lastTickAt = now;
   }
   const ctx = getCtx();
-  if (ctx) synth(ctx, ctx.currentTime, 1); // o volume é o da saída
+  if (ctx) synth(ctx, ctx.currentTime, 1); // volume comes from the output
 }

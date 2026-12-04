@@ -18,7 +18,7 @@ def _thin_icons(seed):
     painted = loading.copy()
     for r, c in occupied:
         y, x = round(r * H / 5), round(c * W / 12)
-        # Arte escura, fina e de pouco contraste na miniatura cinza.
+        # Dark, thin, low-contrast artwork in the gray thumbnail.
         painted[y + 44 - seed:y + 47 - seed, x + 6:x + 47] = (85, 16, 10)
     return loading, painted
 
@@ -26,7 +26,7 @@ def _thin_icons(seed):
 def _with_tooltip(frame):
     tip = frame.copy()
     y0, y1, x1 = round(H / 5), round(2 * H / 5), round(2 * W / 12)
-    tip[y0:y1, :x1] = 14  # o painel cobre também a divisória entre as células
+    tip[y0:y1, :x1] = 14  # the panel also covers the divider between cells
     for y in (y0 + 18, y0 + 29, y0 + 40):
         cv2.putText(tip, "Item description", (4, y), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (200, 200, 200), 1)
     return tip
@@ -205,3 +205,32 @@ def test_persistent_tooltip_is_passed_through_without_recapturing(already_open):
     assert covered_cells(result.frame, frozenset()) == {(1, 0), (1, 1)}
     assert game.open == already_open
     assert [opened for _, opened in game.keys] == ([] if already_open else [False, True])
+
+
+def test_covered_tooltip_does_not_include_the_visible_orange_bordered_cell(monkeypatch):
+    from truediv import capture_tooltip
+
+    tip = FULL.copy()
+    y0, y1 = round(H / 5), round(2 * H / 5)
+    x2, x3 = round(2 * W / 12), round(3 * W / 12)
+    tip[y0:y1, :x3] = 14
+    cv2.putText(tip, "Item description and more", (4, y0 + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (200,) * 3, 1)
+    cv2.rectangle(tip, (x2 + 7, y0 + 6), (x3 - 7, y1 - 7), (12, 105, 245), 2)
+    text = tip[:, :, 0] == 200
+    evidence = cv2.dilate(text.astype("uint8"), cv2.getStructuringElement(cv2.MORPH_RECT, (9, 7))) > 0
+    monkeypatch.setattr(capture_tooltip, "text_mask", lambda frame: evidence)
+    assert capture_tooltip.tooltip_cells(tip) == {(1, 0), (1, 1), (1, 2)}
+    assert capture_tooltip.covered_tooltip_cells(tip) == {(1, 0), (1, 1)}
+
+
+def test_alt_shift_box_is_limited_to_its_two_covered_cells():
+    from truediv.capture_tooltip import covered_tooltip_cells, tooltip_cells
+
+    tip = FULL.copy()
+    y0, y1, x1 = round(H / 5), round(2 * H / 5), round(2 * W / 12)
+    tip[y0:y1, :x1] = 14
+    for y in (y0 + 14, y0 + 34):
+        tip[y - 4:y + 2, 7:30] = (90, 120, 150)
+        cv2.putText(tip, "Inspect item", (36, y + 2), cv2.FONT_HERSHEY_SIMPLEX, 0.32, (180,) * 3, 1)
+    assert tooltip_cells(tip)
+    assert covered_tooltip_cells(tip) == {(1, 0), (1, 1)}

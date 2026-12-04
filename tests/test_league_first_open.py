@@ -1,5 +1,5 @@
-"""Liga inicial (frente 2 de 30/11): PC novo não sugere liga nenhuma, confirmar exige a lista do servidor e o
-motor diz por que a lista falta, em vez de inventar. O motor de teste é o de test_league.py."""
+"""Initial league (30/11 workstream 2): a new PC suggests no league, confirmation requires the server list,
+and the engine explains why the list is missing without guessing. The test engine is from test_league.py."""
 
 from datetime import timedelta
 import json
@@ -19,7 +19,7 @@ from truediv.quotes import Lot, Stack
 from truediv.runs import Run
 from truediv.store import RunStore
 
-ENDED = "Dawn of the Hunt"  # a liga do catálogo embutido, que já acabou
+ENDED = "Dawn of the Hunt"  # the bundled catalog's league, which has already ended
 
 
 @pytest.fixture
@@ -35,14 +35,14 @@ def offline(monkeypatch):
 
 
 def legacy(tmp_path, league=ALDUR, **options):
-    """Motor de quem já usava o app (modo automático antigo): liga em uso sem confirmação."""
+    """Engine for an existing user (old automatic mode): active league without confirmation."""
     seed_legacy_cache(write_catalog(tmp_path / "cache"), league)
     return LeagueEngine(tmp_path, **options)
 
 
 @pytest.mark.parametrize("bundled", [ALDUR, ENDED])
 def test_new_pc_does_not_suggest_the_league_of_the_bundled_catalog(tmp_path, server, monkeypatch, bundled):
-    """Nem a que ainda existe nem a que acabou: a liga do catálogo é a de quem o gerou."""
+    """Neither the league that still exists nor the one that ended: the catalog's league belongs to whoever generated it."""
     original = write_catalog
     monkeypatch.setattr(test_league, "write_catalog", lambda cache: original(cache, bundled))
     engine = LeagueEngine(tmp_path)
@@ -52,10 +52,10 @@ def test_new_pc_does_not_suggest_the_league_of_the_bundled_catalog(tmp_path, ser
     assert engine.league.tag() == (None, False) and engine.store.setting("league") is None
     assert engine.feed.league is None and not any("prices.json" in url for url in server.asked)
     assert engine.prices.status()["quotes"]["state"] == "no_league" and engine.prices.status()["ninja_at"] is None
-    assert all(engine.catalog.quote(key).value is None for key in ("chaos", "junk"))  # nem o preço do catálogo dela
-    assert state["unconfirmed_maps"] == 0 and LeagueEngine(tmp_path).league.choice.id is None  # reabrir não muda
+    assert all(engine.catalog.quote(key).value is None for key in ("chaos", "junk"))  # not even the price from its catalog
+    assert state["unconfirmed_maps"] == 0 and LeagueEngine(tmp_path).league.choice.id is None  # reopening changes nothing
 
-    [notice] = engine.send(cmd="league_set", league=RITES)  # o jogador escolhe: aí vale
+    [notice] = engine.send(cmd="league_set", league=RITES)  # the player chooses: only then does it apply
     assert notice["type"] == "notice" and engine.league.tag() == (RITES, True)
     engine.prices.tick(in_map=False)
     assert engine.catalog.get("chaos").value_divine == test_league.CHAOS[RITES]
@@ -68,18 +68,18 @@ def test_maps_of_a_new_pc_before_choosing_have_no_league_and_no_price(tmp_path, 
     assert engine.rows("league, league_confirmed, loot_divine") == [(None, 0, 0.0)]
     assert engine.tracker.runs[0].loot["chaos"].unpriced == 4
     engine.tracker.runs[0].ended_at = T0
-    assert engine._league_state()["unconfirmed_maps"] == 0  # não há liga a confirmar nesses mapas
+    assert engine._league_state()["unconfirmed_maps"] == 0  # there is no league to confirm on these maps
     engine.send(cmd="league_set", league=ALDUR)
     engine.prices.tick(in_map=False)
     engine.play(2, {"chaos": 5}, {"chaos": 6})
     assert engine.rows("league, league_confirmed") == [(None, 0), (ALDUR, 1)]
-    assert engine.tracker.runs[0].loot["chaos"].unpriced == 4  # escolher depois não reavalia o que já foi gravado
+    assert engine.tracker.runs[0].loot["chaos"].unpriced == 4  # choosing later does not re-evaluate saved data
 
 
-# ---- Mapa sem liga escolhida nunca é firme
+# ---- A map without a chosen league is never firm
 @pytest.fixture
 def unchosen(tmp_path, server, monkeypatch):
-    """Motor de PC novo, com catálogo em dia, no relógio do próprio motor de teste."""
+    """New-PC engine with an up-to-date catalog on the test engine's own clock."""
     monkeypatch.setattr(test_league, "write_catalog", lambda cache: write(
         cache, [row("divine", 1.0), row("chaos", 0.13)], ALDUR, T0) and cache)
     engine = LeagueEngine(tmp_path)
@@ -96,8 +96,8 @@ OPEN = ("approx", ["league_unconfirmed"])
 
 
 def test_no_map_made_without_a_league_is_firm(unchosen, monkeypatch):
-    """Loot vazio, só custo digitado, tudo marcado "não foi drop", só Divines e a volta parcial resolvida pela
-    passiva (pilha sem procedência): nada do loot decide, o mapa foi feito sem liga."""
+    """Empty loot, entered cost only, everything marked "não foi drop", Divines only, and partial return resolved
+    by passive capture (stack without provenance). None of the loot decides this: the map was run without a league."""
     engine = unchosen
     engine.play(1, {"divine": 3}, {"divine": 3})
     cost = RunCost("profile", [CostLine("Taxa", 1.0, 0.5, None, "manual")], "Farm", 1)
@@ -115,7 +115,7 @@ def test_no_map_made_without_a_league_is_firm(unchosen, monkeypatch):
     engine._persist()
     [history] = engine.send(cmd="history", range="all", session="all")
     assert {run["confidence"]["level"] for run in history["runs"]} == {"approx"}
-    # Escolher a liga depois não firma o que foi feito sem ela, nem depois de reabrir.
+    # Picking a league later does not make older league-less runs firm, even after reopening.
     engine.send(cmd="league_set", league=ALDUR)
     engine.prices.tick(in_map=False)
     engine.play(6, {"divine": 9}, {"divine": 10})
@@ -126,13 +126,13 @@ def test_no_map_made_without_a_league_is_firm(unchosen, monkeypatch):
 
 
 def test_map_from_before_the_league_was_recorded_keeps_its_seal(unchosen, tmp_path):
-    """Sem liga e de antes do registro dela: não se sabe, e nada é inventado, nem com uma pilha nomeada depois."""
+    """No league and predating league recording: it is unknown, and nothing is guessed even if a stack is named later."""
     engine = unchosen
     old = Run(1, "MapPit", 900, T0 - timedelta(days=20), T0 - timedelta(days=20) + timedelta(minutes=5), map_seconds=300,
               loot={"divine": Stack(2, 1.0, (Lot(2, 1.0, "ninja"),)), "chaos": Stack(3, 0.1)})
     engine.store.save(old, engine.session_id)
     assert engine.league.open_since is None and seal(engine, old) == ("firm", [])
-    engine.play(1, {"divine": 1}, {"divine": 2})  # agora há mapas sem liga escolhida: só os de agora em diante
+    engine.play(1, {"divine": 1}, {"divine": 2})  # there are now maps with no chosen league: only from now on
     assert seal(engine, engine.tracker.runs[-1]) == OPEN and seal(engine, old) == ("firm", [])
     assert engine.store.setting("league_open_since") == (engine.tracker.runs[-1].started_at - timedelta(days=1)).isoformat()
 
@@ -142,7 +142,7 @@ def test_clock_that_goes_back_never_makes_a_map_without_a_league_firm(unchosen):
     engine.play(1, {"divine": 1}, {"divine": 2})
     since = engine.league.open_since
     engine.play(2, {"divine": 2}, {"divine": 3})
-    assert engine.league.open_since == since  # o relógio andou para a frente: vale o primeiro
+    assert engine.league.open_since == since  # the clock moved forward: the first one applies
     engine.clock -= timedelta(days=400)
     engine.play(3, {"divine": 3}, {"divine": 4})
     assert engine.league.open_since < since and [seal(engine, run) for run in engine.tracker.runs] == [OPEN] * 3
@@ -160,14 +160,14 @@ def test_unreadable_mark_is_written_again(unchosen, saved):
 def test_choosing_a_league_calls_the_readers_to_forget(unchosen):
     forgot = []
     unchosen._forget_readings = lambda: forgot.append(unchosen.catalog.snapshot().league)
-    unchosen.send(cmd="league_set", league=ALDUR)  # nenhuma → uma, já com as cotações da nova
-    unchosen.send(cmd="league_set", league=ALDUR)  # confirmar a mesma não apaga nada
+    unchosen.send(cmd="league_set", league=ALDUR)  # none → one, with the new league's quotes already loaded
+    unchosen.send(cmd="league_set", league=ALDUR)  # confirming the same league deletes nothing
     unchosen.send(cmd="league_set", league=RITES)
     assert forgot == [ALDUR, RITES]
 
 
 def test_confirming_a_league_that_ended_keeps_the_mark(tmp_path, server):
-    """Confirmar sem ler (o botão da faixa) uma liga que saiu da lista só tirava a marca de "não confirmada"."""
+    """Confirming a league removed from the list without reading it (banner button) only cleared the "unconfirmed" badge."""
     server.leagues = [RITES]
     engine = legacy(tmp_path, ALDUR)
     state = engine._league_state()
@@ -193,13 +193,13 @@ def test_confirming_without_naming_the_league_keeps_the_mark(tmp_path, server, m
 def test_confirmed_league_stays_confirmed_without_the_list(tmp_path, server, monkeypatch):
     engine = legacy(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
-    engine.league.set_available([], T0)  # o servidor passou a responder sem nenhuma liga
-    assert engine.send(cmd="league_set", league=ALDUR)[0]["type"] == "notice"  # repetir não muda nada
+    engine.league.set_available([], T0)  # the server started responding with no leagues
+    assert engine.send(cmd="league_set", league=ALDUR)[0]["type"] == "notice"  # repeating changes nothing
     assert engine.league.tag() == (ALDUR, True)
     assert engine.send(cmd="league_set", league=RITES)[0]["type"] == "error"
 
 
-# ---- A lista que falta
+# ---- The missing list
 def test_list_states_tell_why_there_is_nothing_to_choose(tmp_path, monkeypatch):
     store = RunStore(tmp_path / "t.db")
     desk = LeagueDesk(store)
@@ -253,13 +253,13 @@ class _Raw(test_league.Response):
 
 
 def test_list_in_disk_is_enough_to_choose_and_is_said_to_be_old(tmp_path, server, monkeypatch):
-    LeagueEngine(tmp_path)  # a lista chegou uma vez e ficou em disco
+    LeagueEngine(tmp_path)  # the list arrived once and stayed on disk
     offline(monkeypatch)
     engine = LeagueEngine(tmp_path, listed=False)
     state = engine._league_state()
     assert state["list"] == LIST_CACHED and state["available_at"] is None
     assert engine.send(cmd="league_set", league=RITES)[0]["type"] == "notice" and engine.league.tag() == (RITES, True)
-    engine.price_feed = None  # modo sem rede: não há pedido em andamento para esperar
+    engine.price_feed = None  # offline mode: no pending request to wait for
     engine.league.set_available([], None)
     assert engine._league_state()["list"] == LIST_UNAVAILABLE
 
@@ -282,7 +282,7 @@ def test_failed_list_is_asked_again_in_a_minute_instead_of_fifteen(tmp_path, mon
 
 
 def test_source_without_leagues_never_publishes_an_empty_list():
-    """Servidor: a poe.ninja sem ligas é erro (o índice anterior fica), não uma lista vazia publicada."""
+    """Server: poe.ninja with no leagues means an error (keep the previous index) rather than publishing an empty list."""
     for listed in ([], {}, [{"name": "sem id"}], [{"id": "  "}], "x"):
         source = PoeNinja("truediv-test")
         source.fetch = lambda route, listed=listed: (listed, NOW.isoformat())
@@ -290,16 +290,16 @@ def test_source_without_leagues_never_publishes_an_empty_list():
             source.leagues()
 
 
-# ---- Banco que não grava: a liga e as cotações trocam juntas, ou nenhuma
+# ---- Database cannot write: change both league and quotes together or change neither
 def in_use(engine):
     return engine.league.choice.id, engine.feed.league, engine.catalog.snapshot().league
 
 
 @pytest.mark.parametrize("broken", [
-    "PRAGMA query_only = ON",  # somente leitura
+    "PRAGMA query_only = ON",  # read-only
     "CREATE TRIGGER t BEFORE INSERT ON settings WHEN NEW.key = 'league_chosen_at' BEGIN SELECT RAISE(ABORT, 'cheio'); END"])
 def test_league_that_could_not_be_saved_is_not_in_use(tmp_path, server, broken):
-    """A liga nova ficava na memória, confirmada, com as cotações da antiga: os mapas saíam com preço de outra liga."""
+    """The new league stayed in memory, confirmed, with the old quotes, and maps used prices from a different league."""
     engine = LeagueEngine(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
     engine.download()
@@ -331,11 +331,11 @@ def test_map_that_could_not_be_saved_does_not_leave_the_switch_in_the_middle(tmp
     engine.store.db.execute("CREATE TRIGGER t BEFORE INSERT ON runs BEGIN SELECT RAISE(ABORT, 'cheio'); END")
     assert engine.send(cmd="league_set", league=RITES)[0]["type"] == "error"
     assert in_use(engine) == (RITES,) * 3 and engine.store.setting("league") == RITES
-    tracker = engine.tracker  # nem mapa aberto nem base da liga anterior: o inventário dela viraria loot da nova
+    tracker = engine.tracker  # neither the open map nor previous baseline: its inventory would become loot in the new league
     assert tracker.current is None and tracker.last_inventory is None and tracker.runs[0].ended_at is not None
     engine.store.db.execute("DROP TRIGGER t")
     engine.download()
-    engine.leave(chaos=1)  # de volta ao Hideout: dentro do mapa a leitura não é base
+    engine.leave(chaos=1)  # back to Hideout: a read inside the map cannot serve as baseline
     engine.play(2, {"chaos": 1}, {"chaos": 2})
     assert engine.rows("league, loot_divine") == [(ALDUR, 0.0), (RITES, pytest.approx(test_league.CHAOS[RITES]))]
 
@@ -343,7 +343,7 @@ def test_map_that_could_not_be_saved_does_not_leave_the_switch_in_the_middle(tmp
 def test_mark_of_the_map_without_a_league_is_saved_later_if_the_bank_refuses(unchosen):
     engine = unchosen
     engine.store.db.execute("PRAGMA query_only = ON")
-    assert engine.league.tag() == (None, False)  # o mapa começa do mesmo jeito
+    assert engine.league.tag() == (None, False)  # the map starts the same way
     since = engine.league.open_since
     assert since is not None and engine.store.setting("league_open_since") is None
     engine.store.db.execute("PRAGMA query_only = OFF")

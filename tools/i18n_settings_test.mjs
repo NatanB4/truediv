@@ -2,6 +2,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextTick } from '../overlay/node_modules/vue/index.mjs';
 
+test('settings search accepts catalog aliases and localized game terms', async (context) => {
+  const { language: activeLanguage, setLanguage } = await import('../overlay/src/i18n/index.js');
+  const { searchSettings } = await import('../overlay/src/dashboard/settings/settingsIndex.js');
+  const previous = activeLanguage.value;
+  context.after(() => setLanguage(previous));
+
+  for (const [language, hideout, divine, exalted] of [
+    ['pt-BR', 'refúgio', 'orbe divino', 'orbe exaltado'],
+    ['ja', '隠れ家', '神のオーブ', '高貴なオーブ'],
+  ]) {
+    setLanguage(language);
+    for (const [id, queries] of [
+      ['sessions-pause', ['hideout', hideout, `hideout ${hideout}`]],
+      ['prices-status', ['divine', 'exalted', divine, exalted, `divine ${divine}`, `exalted ${exalted}`]],
+    ]) {
+      for (const query of queries) {
+        assert.ok(searchSettings(query).some((entry) => entry.id === id), `${language}: ${query} → ${id}`);
+      }
+    }
+  }
+});
+
 test('legacy language migration preserves visual choices and keeps Portuguese', async () => {
   let saved = JSON.stringify({ defaultsVersion: 1, opacity: 0.62, theme: 'original', fontScale: 1.4 });
   globalThis.localStorage = { getItem: () => saved, setItem: (_key, value) => (saved = value) };

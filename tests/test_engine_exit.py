@@ -1,8 +1,8 @@
-"""Saída do motor com o stdin ainda aberto, como o Electron fecha (G4 da revisão de 29/11, M3 do encerramento).
+"""Engine exit with stdin still open, the way Electron closes it (G4 of the 29/11 review, shutdown M3).
 
-Cada saída é medida num processo filho com as funções reais; o pai nunca fecha o pipe antes de o filho sair
-(por isso nada de `communicate`, que fecha o stdin e esconde a queda). Nenhum teste sobe o motor de verdade:
-sem trava de motor único, sem janela do jogo, sem rede e com o banco numa pasta temporária.
+Measure every exit in a child process running the real functions. The parent never closes the pipe before the child exits
+(so avoid `communicate`, which closes stdin and hides the crash). No test starts the real engine: no single-engine lock,
+no game window, no network, and a database in a temporary folder.
 """
 
 from collections import Counter
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXITS = 20
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
-# O filho só sai depois de `state` chegar e de a thread ter tempo de voltar para a leitura bloqueada.
+# The child exits only after `state` arrives and the thread has time to return to the blocking read.
 READER = f"""
 import queue, sys, threading, time
 sys.path[:0] = [{str(ROOT)!r}, {str(ROOT / "tools" / "packaging")!r}]
@@ -39,8 +39,8 @@ import engine_entry
 engine_entry._reconfigure_streams()
 """
 
-# O `main` do motor com a captura, a trava e a semente falsas. O mapa fica aberto, sem gravar, antes do laço;
-# depois do `main`, o filho anota o que já estava no disco e se o banco estava fechado.
+# The engine's `main` with fake capture, lock, and seed. The map is open and unsaved before the loop.
+# After `main`, the child records what was already on disk and whether the database was closed.
 FAKE_ENGINE = """
 import contextlib, json, sqlite3, sys
 from datetime import datetime, timedelta
@@ -79,18 +79,18 @@ raise SystemExit(code)
 
 @pytest.fixture(autouse=True)
 def no_crash_window():
-    """O filho que cai não chama o WerFault (janela ou dump na máquina de quem roda): o modo de erro é herdado."""
+    """The crashing child does not call WerFault (window or dump on the runner's machine). Error mode is inherited."""
     if sys.platform != "win32":
         yield
         return
-    before = ctypes.windll.kernel32.SetErrorMode(0x8003)  # sem caixa de erro crítico, de falha nem de arquivo
+    before = ctypes.windll.kernel32.SetErrorMode(0x8003)  # no critical-error, crash, or file dialog
     yield
     ctypes.windll.kernel32.SetErrorMode(before)
 
 
 def _leave(args, cwd, *, sent=b'{"cmd": "state"}\n', flood=False):
-    """(código, stderr) de um filho que sai com o stdin do pai ainda aberto. `flood`: o pai escreve sem parar."""
-    # stderr em arquivo: ninguém precisa esvaziar um pipe enquanto o pai espera o filho sair.
+    """(exit code, stderr) from a child that exits while stdin is still open on the parent's side. `flood`: the parent writes continuously."""
+    # stderr to a file: nobody needs to drain a pipe while the parent waits for the child to exit.
     with open(cwd / "stderr.txt", "w+b") as errors:
         process = subprocess.Popen(args, cwd=cwd, bufsize=0, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                    stderr=errors, creationflags=QUIET,
@@ -104,12 +104,12 @@ def _leave(args, cwd, *, sent=b'{"cmd": "state"}\n', flood=False):
                 while flood:
                     process.stdin.write(b'{"cmd": "history"}\n' * 50)
             except OSError:
-                pass  # o filho já saiu
+                pass  # the child has already exited
 
         writer = threading.Thread(target=write, daemon=True)
         writer.start()
         try:
-            code = process.wait(60)  # sair tarde demais também é falha
+            code = process.wait(60)  # exiting too late also fails
         finally:
             process.kill()
             process.wait()
@@ -120,7 +120,7 @@ def _leave(args, cwd, *, sent=b'{"cmd": "state"}\n', flood=False):
 
 
 def _all_clean(ends):
-    """Só os códigos no primeiro assert: a falha mostra a contagem inteira."""
+    """Only exit codes in the first assert, so the failure shows the complete count."""
     assert Counter(code for code, _ in ends) == {0: len(ends)}, ends[0][1]
     assert {errors for _, errors in ends} == {""}
 
@@ -141,7 +141,7 @@ def test_process_leaves_while_the_parent_is_still_writing(tmp_path):
 
 
 def test_demo_leaves_with_the_parent_pipe_still_open(tmp_path):
-    """O demo lê o `sys.stdin` em texto, com a referência na própria thread: não cai. Fica vigiado aqui."""
+    """The demo reads text from `sys.stdin` with the reference in the thread itself. It does not crash, as guarded here."""
     _catalog(tmp_path)
     lines = "".join(json.dumps(message) + "\n" for message in ({"cmd": "history"}, {"cmd": "quit"}))
     _all_clean([_leave([sys.executable, "-u", "-m", "truediv.demo"], tmp_path, sent=lines.encode()) for _ in range(5)])
@@ -155,7 +155,7 @@ def test_quit_saves_the_open_map_and_closes_the_database_before_the_process_ends
     report = json.loads((tmp_path / "exit.json").read_text(encoding="utf-8"))
     assert report == {"code": 0, "runs_before": 0, "closed": True}
     data = tmp_path / "data"
-    assert not [path.name for path in data.glob("truediv.db-*")]  # nem diário (journal) nem WAL por aplicar
+    assert not [path.name for path in data.glob("truediv.db-*")]  # neither journal nor WAL left to apply
     db = sqlite3.connect(data / "truediv.db")
     try:
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
@@ -163,5 +163,5 @@ def test_quit_saves_the_open_map_and_closes_the_database_before_the_process_ends
             "SELECT area, ended_at, missing_segments, map_seconds FROM runs").fetchone()
     finally:
         db.close()
-    assert area == "MapPit" and ended_at and missing == 1 and seconds >= 290  # sessão fechada no meio do mapa
+    assert area == "MapPit" and ended_at and missing == 1 and seconds >= 290  # session closed mid-map
     assert "Lendo Client.txt" in (data / "truediv.log").read_text(encoding="utf-8")

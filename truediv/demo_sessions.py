@@ -1,8 +1,8 @@
-"""Sessões simuladas em memória para o modo demo (`truediv/demo.py`), sem tocar em banco nenhum.
+"""Simulated in-memory sessions for demo mode (`truediv/demo.py`), without touching any database.
 
-Começa com 4 sessões (a ativa, uma de nome longo, uma vazia e uma com prejuízo)
-e com a pergunta da abertura pendente. Os comandos de sessão têm efeito de
-verdade aqui: criar, renomear, continuar, excluir e a escolha da abertura.
+Starts with 4 sessions (the active one, one with a long name, an empty one, and a losing one)
+and the startup prompt pending. Session commands take effect here:
+create, rename, continue, delete, and the startup choice.
 """
 
 from datetime import datetime, timedelta
@@ -12,10 +12,10 @@ from truediv.messages import say
 from truediv.sessions import DATE_NAME, session_identity
 from truediv.stats import group_stats
 
-DEMO_MARK = "demo"  # marca da confirmação de excluir sessão: aqui nada chega entre a prévia e o pedido
+DEMO_MARK = "demo"  # Session deletion confirmation marker. Here nothing arrives between preview and request.
 
 OPEN_MODES = ("ask", "continue", "new")
-EMPTY_PERIOD = group_stats([], [], False)  # o mesmo que o motor manda sem mapa nenhum
+EMPTY_PERIOD = group_stats([], [], False)  # Same payload the engine sends when there are no maps.
 
 
 class DemoSessions:
@@ -23,7 +23,7 @@ class DemoSessions:
         def at(hours: float) -> str:
             return (now - timedelta(hours=hours)).isoformat()
 
-        # `runs`: que fatia dos mapas do demo é desta sessão (None = todos; [] = nenhum).
+        # `runs`: which slice of demo maps belongs to this session (None = all, [] = none).
         self.sessions = [
             {"id": 1, "name": "", "name_kind": DATE_NAME, "started_at": at(7), "ended_at": None,
              "runs": slice(None)},
@@ -37,7 +37,7 @@ class DemoSessions:
         self.open_mode = "ask"
         self.open_recent = 30
         self.prompt: dict | None = None
-        self.resumed: dict | None = None  # "continuando a sessão…" (sessão anterior com mapa há pouco)
+        self.resumed: dict | None = None  # "Continuing the session…" (previous session with a recent map).
         self._next = 5
 
     def _get(self, session_id: object) -> dict | None:
@@ -54,7 +54,7 @@ class DemoSessions:
         for session in self.sessions:
             runs = everything[session["runs"]]
             profit = sum(run["profit_divine"] for run in runs)
-            leagues: dict[str | None, int] = {}  # ligas dos mapas da sessão, como `SessionStore.leagues`
+            leagues: dict[str | None, int] = {}  # Leagues for the session's maps, as in `SessionStore.leagues`.
             for run in runs:
                 leagues[run.get("league")] = leagues.get(run.get("league"), 0) + 1
             rows.append({**session_identity(session), "ended_at": session["ended_at"]}
@@ -63,9 +63,9 @@ class DemoSessions:
         return rows
 
     def open_prompt(self, everything: list[dict]) -> None:
-        """A pergunta da abertura, como o motor real manda quando a sessão anterior tem mapas."""
+        """Startup prompt, as sent by the real engine when the previous session has maps."""
         current = next(row for row in self.listing(everything) if row["id"] == self.active)
-        if os.environ.get("TRUEDIV_DEMO_RESUMED") == "1":  # simula a continuação sem pergunta (mapa recente)
+        if os.environ.get("TRUEDIV_DEMO_RESUMED") == "1":  # Simulate continuing without prompting (recent map).
             self.resumed = {**session_identity(current), "last_at": datetime.now().astimezone().isoformat()}
             return
         self.prompt = {**session_identity(current), **{key: current[key] for key in ("maps", "profit_divine", "unreadable")}}
@@ -92,11 +92,11 @@ class DemoSessions:
     def handle(self, command: str, message: dict) -> dict | None:
         reply = self._apply(command, message)
         if reply is not None and reply["type"] == "notice":
-            self.resumed = None  # como no motor: só o comando aplicado encerra o aviso de "continuando"
+            self.resumed = None  # As in the engine, only applying the command ends the "continuing" notice.
         return reply
 
     def _apply(self, command: str, message: dict) -> dict | None:
-        """Aviso ou erro para a tela, como o motor real."""
+        """Notice or error for the UI, as in the real engine."""
         session = self._get(message.get("id"))
         name = message.get("name").strip() if isinstance(message.get("name"), str) else ""
         if command == "session_open_recent":
@@ -109,7 +109,7 @@ class DemoSessions:
             self.prompt = None
             return {"type": "notice", **say("engine.session.started")}
         if command == "session_open_choice" and message.get("choice") in ("continue", "new"):
-            if self.prompt is None:  # já respondida: como o motor, não cria outra sessão
+            if self.prompt is None:  # Already answered. As in the engine, do not create another session.
                 return None
             if message.get("remember") is True:
                 self.open_mode = message["choice"]
@@ -136,7 +136,7 @@ class DemoSessions:
             if message.get("confirm") is not True or message.get("mark") != DEMO_MARK:
                 return {"type": "error", **say("engine.session.delete_confirm")}
             self.sessions.remove(session)
-            if session["id"] == self.active:  # a ativa sumiu: começa outra, zerada
+            if session["id"] == self.active:  # The active session disappeared. Start a new, empty one.
                 self._new()
             return {"type": "notice", **say("engine.session.deleted")}
         return {"type": "error", **say("engine.session.command_unknown")}

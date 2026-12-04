@@ -1,15 +1,17 @@
-"""Volta lida pela metade e resolvida pela passiva: só conta o que a imagem da volta permite.
+"""Partial return resolved by passive reading. Count only what the return image supports.
 
-A imagem da volta diz quais células estavam ocupadas. Quando a passiva completa resolve uma
-volta parcial, o inventário da volta é: a parte legível da volta + os itens que a passiva leu
-nas células que estavam ocupadas (fundo tingido) e ilegíveis na volta, com a peça inteira dentro
-delas. Item em célula vazia na imagem da volta nunca é loot dessa entrada (veio do baú depois).
-Peça que cruza essa borda ou encosta numa célula ilegível sem fundo de ocupada (texto do mapa
-por cima de uma célula vazia: num caso de medição, o Headhunter e o divine do baú caíram ali),
-ou célula ocupada e ilegível que sumiu: a volta não é confirmável e a entrada fica não lida.
+The return image shows which cells were occupied. When a complete passive reading resolves a
+partial return, the return inventory consists of the readable part of the return plus the items the passive reader found
+in cells occupied (tinted background) and unreadable on return, with each piece entirely within
+those cells. An item in a cell empty on the return image is never loot for that entry (it came from the stash afterward).
+A piece crossing that boundary or touching an unreadable cell without an occupied background (map text
+over an empty cell, where a Headhunter and divine from the stash landed in one measurement),
+or an occupied unreadable cell that became empty, makes the return unconfirmable and leaves the entry unread.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import cv2
 import numpy as np
@@ -17,30 +19,41 @@ import numpy as np
 from truediv.capture_art import cell_art
 from truediv.consumption_review import PendingCells
 from truediv.contracts import SnapshotResult, WAYSTONE_LEVEL_PENDING
+from truediv.loot_diff import gained, merge
 from truediv.read_quality import flat_cells
-from truediv.runs import Inventory, Stack
+from truediv.quotes import Inventory, Stack, removed, resized
 from truediv.segmenter import Footprint
 
 ROWS, COLS = 5, 12
-_EMPTY_STD = 8.0  # célula vazia: fundo cinza liso (desvio ~3); texto ou tooltip por cima passa de 20
+_EMPTY_STD = 8.0  # Empty cell: plain gray background (deviation ~3). Overlaid text or tooltip puts it above 20.
 
 Cells = frozenset[tuple[int, int]]
 
 
+class PartialReturn(NamedTuple):
+    frame: np.ndarray
+    result: SnapshotResult
+    values: tuple
+    others: tuple | None
+    inventory: Inventory
+    tooltip: Cells
+
+
 @dataclass(frozen=True)
 class ReturnImage:
-    legible: Inventory  # o que a volta leu
-    unknown: Cells  # células nem vazias nem lidas
-    tinted: Cells  # células com fundo de ocupada
+    legible: Inventory  # What the return reading found.
+    unknown: Cells  # Cells that are neither empty nor read.
+    tinted: Cells  # Cells with an occupied-cell background.
+    tooltip: Cells = frozenset()
 
 
 @dataclass(frozen=True)
 class Piece:
     cells: Cells
-    key: str | None  # None: equipamento comum ou peça sem item de valor
+    key: str | None  # None: common equipment or a piece without a valuable item.
     quantity: int = 0
-    legible: bool = True  # False: peça que o leitor não classificou (item que pode ter valor)
-    pending: tuple[str, str] | None = None  # chave e nome quando só a quantidade falta
+    legible: bool = True  # False: piece the reader did not classify (possibly valuable).
+    pending: tuple[str, str] | None = None  # Key and name when only the quantity is missing.
 
 
 def _cells(f: Footprint) -> Cells:
@@ -48,7 +61,7 @@ def _cells(f: Footprint) -> Cells:
 
 
 def empty_cells(frame: np.ndarray, tinted: Cells) -> Cells:
-    """Células claramente vazias: sem fundo de ocupada e com o miolo liso."""
+    """Clearly empty cells: no occupied-cell background and a plain center."""
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape
     out = set()
@@ -64,7 +77,7 @@ def empty_cells(frame: np.ndarray, tinted: Cells) -> Cells:
 
 
 def pieces(result: SnapshotResult, values: tuple, others: tuple | None) -> list[Piece]:
-    """Peças lidas com posição: moedas do leitor de moedas, itens de valor e as outras peças."""
+    """Positioned pieces that were read: currency from the currency reader, valuables, and other pieces."""
     out = [Piece(frozenset({(i.row, i.col)}), i.item_id, i.quantity) for i in result.items if i.item_id]
     out += [Piece(frozenset({(i.row, i.col)}), None,
                   pending=(i.pending_item_id, i.name) if i.pending_item_id and i.name else None)
@@ -75,7 +88,7 @@ def pieces(result: SnapshotResult, values: tuple, others: tuple | None) -> list[
     return out
 
 
-def pending_quantities(read: list[Piece]) -> dict[str, str]:
+def pending_quantities(read: Iterable[Piece]) -> dict[str, str]:
     return dict(piece.pending for piece in read if piece.pending is not None)
 
 
@@ -88,29 +101,73 @@ def pending_cells(read: list[Piece]) -> PendingCells:
 
 
 def return_image(frame: np.ndarray, result: SnapshotResult, values: tuple, others: tuple | None,
-                 legible: Inventory) -> ReturnImage:
+                 legible: Inventory, tooltip: Cells = frozenset()) -> ReturnImage:
     tinted, flat = frozenset(cell_art(frame)), flat_cells(frame)
-    read = frozenset().union(frozenset(), *(p.cells for p in pieces(result, values, others)
-                                            if p.legible and not p.cells <= flat))
+    back = pieces(result, values, others)
+    blocked = expand_cover(tooltip, back)
+    read = frozenset().union(*(p.cells for p in back if p.legible and not p.cells <= flat and not p.cells & blocked))
     every = frozenset((r, c) for r in range(ROWS) for c in range(COLS))
-    return ReturnImage(dict(legible), every - empty_cells(frame, tinted) - read, tinted)
+    unknown = (every - empty_cells(frame, tinted) - read) | blocked
+    return ReturnImage(without_covered(legible, back, blocked), unknown, tinted, blocked)
+
+
+def expand_cover(cells: Cells, *reads) -> Cells:
+    """A piece crossing the boundary cannot be split for the diff on either side."""
+    pieces = [piece.cells for read in reads for piece in read if len(piece.cells) > 1]
+    while True:
+        expanded = cells.union(*(slots for slots in pieces if slots & cells))
+        if expanded == cells:
+            return expanded
+        cells = expanded
+
+
+def without_covered(inventory: Inventory, read, covered: Cells) -> Inventory:
+    visible = dict(inventory)
+    for piece in read:
+        if not piece.cells & covered or piece.key not in visible:
+            continue
+        stack = visible[piece.key]
+        rest = removed(stack, resized(stack, piece.quantity))
+        if rest is None:
+            del visible[piece.key]
+        else:
+            visible[piece.key] = rest
+    return visible
+
+
+def reconcile_loot(total: Inventory, partial: Inventory, full: Inventory) -> tuple[Inventory, Inventory, Inventory]:
+    """Adjusts the entry balance and preserves prices for units already counted."""
+    increment = gained(partial, full)
+    retained = {}
+    totals = dict(total)
+    for key, stack in partial.items():
+        quantity = min(stack.quantity, full[key].quantity) if key in full else 0
+        if quantity:
+            retained[key] = resized(stack, quantity)
+        if quantity < stack.quantity and key in totals:
+            rest = removed(totals[key], resized(stack, stack.quantity - quantity))
+            if rest is None:
+                del totals[key]
+            else:
+                totals[key] = rest
+    return merge(totals, increment), merge(retained, increment), increment
 
 
 def resolve(image: ReturnImage, passive: list[Piece], inventory: Inventory) -> Inventory | None:
-    """Inventário da volta confirmado pela passiva; None se a passiva não bate com a imagem."""
+    """Return inventory confirmed by the passive reader. None if passive reading disagrees with the image."""
     found: dict[str, int] = {}
     covered: set[tuple[int, int]] = set()
-    hidden = image.unknown & image.tinted  # ocupadas e ilegíveis: o que a volta não leu
+    hidden = (image.unknown & image.tinted) - image.tooltip  # Occupancy confirmed outside the tooltip.
     for piece in passive:
         if not piece.cells & image.unknown:
             continue
-        if not piece.cells <= hidden:
-            return None  # cruza a borda, ou encosta numa célula sem fundo de ocupada (pode ser baú)
+        if not piece.cells <= hidden | image.tooltip:
+            return None  # Crosses the boundary, or touches a cell without an occupied background (it may be from the stash).
         covered |= piece.cells
         if piece.key is not None:
             found[piece.key] = found.get(piece.key, 0) + piece.quantity
     if hidden - covered:
-        return None  # havia item ilegível ali e ele sumiu antes da passiva
+        return None  # An unreadable item was there and disappeared before passive reading.
     view = dict(image.legible)
     for key, quantity in found.items():
         unit = inventory[key].value_divine_unit if key in inventory else 0.0
@@ -119,12 +176,13 @@ def resolve(image: ReturnImage, passive: list[Piece], inventory: Inventory) -> I
 
 
 def view_pieces(image: ReturnImage, back: list[Piece], passive: list[Piece]) -> list[Piece]:
-    """As peças do inventário que `resolve` monta: as da volta mais as da passiva nas células ilegíveis."""
-    return [*back, *(piece for piece in passive if piece.cells & image.unknown)]
+    """Pieces of the inventory assembled by `resolve`: return pieces plus those read passively in unreadable cells."""
+    return [*(piece for piece in back if not piece.cells & image.tooltip),
+            *(piece for piece in passive if piece.cells & image.unknown)]
 
 
 def confirm(image: ReturnImage, result: SnapshotResult, values: tuple, others: tuple | None,
             inventory: Inventory) -> tuple[Inventory | None, bool]:
-    """(inventário da volta, a volta ficou não lida?) para a passiva que resolve a pendência."""
+    """(return inventory, whether the return was left unread) for the passive reading that resolves the pending return."""
     view = resolve(image, pieces(result, values, others), inventory)
     return view, view is None

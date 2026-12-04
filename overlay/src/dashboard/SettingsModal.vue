@@ -1,7 +1,6 @@
 <script setup>
-import { LANGUAGES, t } from '../i18n/index.js';
-
-const languageNames = { 'pt-BR': 'Português (Brasil)', en: 'English', ja: '日本語' };
+import { t } from '../i18n/index.js';
+import { languageRegistry } from '../i18n/languages.js';
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import PixelIcon from '../components/PixelIcon.vue';
@@ -23,44 +22,44 @@ import './settings/settings.css';
 import '../components/overlay-v12.css';
 
 const props = defineProps({
-  // Fonte de cotações em uso ('ninja' | 'community').
+  // Current price source ('ninja' | 'community').
   priceSource: { type: String, default: 'ninja' },
-  // Estado atual das cotações (liga, datas por fonte e por categoria).
+  // Current price state (league, dates by source and category).
   prices: { type: Object, default: null },
-  // Resultado da última tentativa manual de atualizar cotações.
+  // Result of the last manual price update attempt.
   priceResult: { type: Object, default: null },
-  // Tempo no Hideout fora do tempo da sessão e do Div/h com Hideout.
+  // Hideout time excluded from session time and Div/h including Hideout.
   pauseHideout: Boolean,
-  // Lista de sessões gravadas no banco.
+  // List of sessions saved in the database.
   sessions: { type: Array, default: () => [] },
-  // ID da sessão ativa no motor.
+  // ID of the active session in the engine.
   activeSession: { type: Number, default: null },
-  // Comportamento ao abrir o app ('ask' | 'continue' | 'new').
+  // App startup behavior ('ask' | 'continue' | 'new').
   openMode: { type: String, default: 'ask' },
-  // Minutos: com "Sempre perguntar", continua sem perguntar se a sessão anterior teve mapa há menos disso.
+  // Minutes: with "Always ask", continue without asking if the previous session had a map more recently than this.
   openRecent: { type: Number, default: 30 },
-  // Elemento que abriu o diálogo: recebe o foco de volta ao fechar.
+  // Element that opened the dialog: gets focus back on close.
   returnTo: { type: Object, default: null },
-  // Exclusão pedida: { id, name, maps, captures, crops } (contagens null até o motor responder).
+  // Deletion requested: { id, name, maps, captures, crops } (counts null until the engine responds).
   forgetPreview: { type: Object, default: null },
-  // Contador incrementado quando o motor retorna erro ao excluir sessão.
+  // Counter incremented when the engine returns an error deleting a session.
   deleteError: { type: Number, default: 0 },
-  // Respostas do motor sobre uso de disco, prévia do relatório e resultado do pacote de suporte.
+  // Engine responses for disk usage, report preview, and support bundle result.
   dataInfo: { type: Object, default: () => ({ usage: null, preview: null, bundle: null }) },
-  // Opt-in de envio anônimo de recortes rotulados.
+  // Opt-in for anonymous submission of labeled crops.
   labelUpload: Boolean,
-  // Lista de cópias do banco e versão do schema ({ items, schema }) ou null enquanto carrega.
+  // List of database backups and schema version ({ items, schema }) or null while loading.
   backups: { type: Object, default: null },
-  // Comando da cópia ou da restauração que espera o motor ('backup_now' | 'backup_restore'), ou false.
+  // Backup or restore command awaiting the engine ('backup_now' | 'backup_restore'), or false.
   backupBusy: { type: [String, Boolean], default: false },
   backupFeedback: { type: Object, default: null },
-  // Nome da cópia que está sendo restaurada.
+  // Name of the backup being restored.
   backupRestoring: { type: String, default: null },
-  // Sessão nova pedida: espera a resposta do motor.
+  // New session requested: wait for the engine response.
   sessionBusy: Boolean,
-  // Tecla do inventário configurada no motor ({ key, confirmed }).
+  // Inventory key configured in the engine ({ key, confirmed }).
   inventoryKey: { type: Object, default: null },
-  // Sugestão padrão lida do arquivo de configuração do jogo.
+  // Default suggestion read from the game configuration file.
   defaultInventoryKey: { type: String, default: 'I' },
 });
 
@@ -95,7 +94,7 @@ const focusedSettingId = ref(null);
 let focusTimer = null;
 let pendingTargetId = null;
 
-// Ajustes do overlay: a janela do overlay não pega foco, então o modo vai pelo processo principal.
+// Overlay settings: the overlay window takes no focus, so the mode goes through the main process.
 const overlayMode = ref('extended');
 onMounted(async () => {
   const saved = await window.truediv?.getMode?.();
@@ -214,7 +213,7 @@ onBeforeUnmount(() => clearTimeout(focusTimer));
               <div v-if="activeId === 'visual'" data-setting-id="language" tabindex="-1" class="flex flex-wrap items-center justify-between gap-2">
                 <label for="interface-language" class="text-sm font-medium">{{ t('settings.language.label') }}</label>
                 <select id="interface-language" v-model="settings.language" class="max-w-full rounded-md bg-[#18181c] px-3 py-2 text-sm ring-1 ring-white/15">
-                  <option v-for="locale in LANGUAGES" :key="locale" :value="locale" :lang="locale">{{ languageNames[locale] }}</option>
+                  <option v-for="{ code, nativeName } in languageRegistry" :key="code" :value="code" :lang="code">{{ nativeName }}</option>
                 </select>
               </div>
               <VisualSection

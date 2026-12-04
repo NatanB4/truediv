@@ -1,11 +1,11 @@
-"""Liga escolhida ou trocada com a volta de um mapa ainda por ler (F2).
+"""League selected or changed with a map return still unread (F2).
 
-Primeira escolha (nenhuma → A): o mapa foi feito sem liga e a volta é do mesmo personagem. Ela é lida depois
-da escolha: as quantidades ficam, sem cotação (o mapa não tinha liga e as cotações em uso já são as de A), e
-o lucro fica "?" pela falta de preço, fora da Div/h, nunca 0. O mapa fecha logo depois da leitura.
+First selection (none → A): the map was run without a league and the return is from the same character.
+It is read after selection. Quantities are kept unpriced (the map had no league and A's quotes are already active),
+and profit is "?" because prices are missing, excluded from Div/h, and never 0. The map closes after the read.
 
-Troca (A → B): trocar de liga é trocar de personagem, e a bolsa lida depois pode ser a de outro. Nada muda
-em relação a antes: a entrada fica marcada, sem loot, e a leitura vira só a base da liga nova.
+Switch (A → B): switching league changes character, and the inventory read afterward may belong to someone else.
+Behavior is unchanged: the entry is flagged without loot, and the read only becomes the new league's baseline.
 """
 
 from datetime import timedelta
@@ -33,7 +33,7 @@ def server(monkeypatch):
 
 
 def out_of_the_map(engine, seed=2):
-    """Entra no mapa e volta ao Hideout, sem a volta lida ainda (a captura não chegou)."""
+    """Enter the map and return to the Hideout without a return read yet (capture did not arrive)."""
     engine.enter(seed)
     engine.clock += timedelta(minutes=5)
     engine.tracker.feed(AreaGenerated(engine.clock, HIDEOUT, 1))
@@ -42,19 +42,19 @@ def out_of_the_map(engine, seed=2):
 
 
 def new_prices(engine):
-    """O download da liga nova entra antes da volta: o preço dela está à mão e não pode valer para o mapa."""
+    """The new league's download is applied before the return. Its price is available and must not apply to the map."""
     engine.download()
     assert engine.catalog.get("chaos").value_divine == CHAOS[engine.league.choice.id]
 
 
 def assert_kept_without_price(run, quantity):
-    assert run.missing_segments == 0  # a entrada foi lida
+    assert run.missing_segments == 0  # the entry was read
     assert run.loot["chaos"].quantity == quantity
-    assert [lot.unit for lot in run.loot["chaos"].lots] == [None]  # sem cotação, não 0 nem a da liga escolhida
+    assert [lot.unit for lot in run.loot["chaos"].lots] == [None]  # unpriced, neither 0 nor the selected league's quote
     assert run.loot["chaos"].unpriced == quantity
 
 
-# Os dois casos
+# Both cases
 def test_first_choice_with_the_return_still_unread_keeps_the_loot_without_price(tmp_path, server):
     engine = LeagueEngine(tmp_path)
     assert engine.league.choice.id is None
@@ -67,12 +67,12 @@ def test_first_choice_with_the_return_still_unread_keeps_the_loot_without_price(
     run = engine.tracker.runs[0]
     assert loot["chaos"].quantity == 4 and loot["chaos"].lots[0].unit is None and run.league is None
     assert_kept_without_price(run, 4)
-    assert run.ended_at == engine.clock and engine.tracker.current is None  # lida a volta, o mapa sem liga fecha
+    assert run.ended_at == engine.clock and engine.tracker.current is None  # once the return is read, the league-less map closes
     assert engine.rows("league, missing_segments") == [(None, 0)]
     stored = json.loads(engine.rows("quotes_json")[0][0])["chaos"]
     assert [lot.get("u") for lot in stored] == [None]
 
-    # A tela e a Div/h: "?" pela falta de preço, nunca um lucro 0 firme, e o mapa fica fora da taxa.
+    # UI and Div/h: "?" for missing price, never firm 0 profit, and exclude the map from the rate.
     shown = engine._with_quality(engine.payloads.run(run, 0.0, False))
     assert shown["confidence"]["level"] == "unknown"
     assert "mostly_unpriced" in [reason["code"] for reason in shown["confidence"]["reasons"]]
@@ -80,15 +80,15 @@ def test_first_choice_with_the_return_still_unread_keeps_the_loot_without_price(
     assert stats["coverage"]["counted"] == 0 and stats["coverage"]["left_out"] == 1
     assert stats["rate_map"] is None and stats["rate_real"] is None
 
-    # A próxima entrada já é da liga escolhida, com a base que a volta deixou e o preço de Aldur.
+    # The next entry is in the chosen league, with the baseline left by the return and Aldur's price.
     engine.enter(2)
     assert engine.leave(chaos=16)["chaos"].lots[0].unit == CHAOS[ALDUR]
     assert engine.tracker.runs[1].league == ALDUR
 
 
 def test_change_with_the_return_still_unread_marks_the_entry_as_before(tmp_path, server):
-    """A → B: a bolsa lida depois da troca pode ser a de outro personagem. A entrada fica marcada, sem loot (o
-    comportamento de antes, escolhido pelo dono), e a leitura vira a base da liga nova, sem cotação de Aldur."""
+    """A → B: the inventory read after switching may belong to a different character. Flag the entry without loot
+    (prior behavior chosen by the owner), and use the read as the new league's baseline, without Aldur's quotes."""
     engine = LeagueEngine(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
     engine.download()
@@ -108,7 +108,7 @@ def test_change_with_the_return_still_unread_marks_the_entry_as_before(tmp_path,
 
 
 def test_confirming_the_same_league_with_the_return_still_unread_keeps_the_loot_priced(tmp_path, server):
-    """Controle: confirmar a liga em uso não troca nada, e a volta lida depois sai com a cotação dela."""
+    """Control: confirming the active league changes nothing, and a later return is read using that league's quotes."""
     engine = unconfirmed(tmp_path)
     engine.download()
     engine.read(chaos=10)
@@ -119,24 +119,24 @@ def test_confirming_the_same_league_with_the_return_still_unread_keeps_the_loot_
     [run] = engine.tracker.runs
     assert run.missing_segments == 0 and run.loot["chaos"].quantity == 4
     assert [lot.unit for lot in run.loot["chaos"].lots] == [CHAOS[ALDUR]]
-    assert run.ended_at is None  # confirmar não fecha nada
+    assert run.ended_at is None  # confirming closes nothing
     assert engine.rows("league, league_confirmed, missing_segments") == [(ALDUR, 1, 0)]
 
 
 def test_reentering_the_map_after_the_first_choice_does_not_add_to_the_map_without_league(tmp_path, server):
-    """Sem a volta lida, a entrada seguinte no mesmo mapa fecha a pendente marcada, como sem a escolha."""
+    """Without a return read, the next entry into the same map closes the pending entry as flagged, as without selection."""
     engine = LeagueEngine(tmp_path)
     engine.read(chaos=10)
     out_of_the_map(engine, 1)
     engine.send(cmd="league_set", league=ALDUR)
-    engine.enter(1)  # voltou ao mapa sem a volta ter sido lida
+    engine.enter(1)  # returned to the map before the return read
     run = engine.tracker.runs[0]
     assert run.missing_segments == 1 and run.loot == {}
 
 
-# Motor de verdade: volta que chega depois, banco travado, sessão nova
+# Real engine: late return, locked database, new session
 def real_engine(tmp_path):
-    engine = watched(_engine_at_the_return(tmp_path))  # base de 10 chaos, MapPit, de volta ao Hideout
+    engine = watched(_engine_at_the_return(tmp_path))  # baseline of 10 chaos, MapPit, back to the Hideout
     assert engine.league.choice.id is None and engine.tracker.pending
     engine.league.set_available([{"id": ALDUR, "name": ALDUR, "fetched_at": None}], T0)
     return engine
@@ -154,7 +154,7 @@ def read_the_return(engine, chaos=14):
 
 
 def saved(engine):
-    """(sessão, liga, loot, cotações, entradas marcadas, fechado?) de cada mapa gravado."""
+    """(session, league, loot, quotes, flagged entries, closed?) for each saved map."""
     db = sqlite3.connect(engine.store.path)
     try:
         rows = db.execute("SELECT session_id, league, loot_json, quotes_json, missing_segments, ended_at IS NOT NULL "
@@ -168,8 +168,8 @@ def saved(engine):
 
 def test_return_that_arrives_after_the_first_choice_is_read_with_its_partial_image_kept(tmp_path):
     engine = real_engine(tmp_path)
-    engine.tracker.return_failed(T0, "inventory_closed")  # a captura falhou: a volta espera uma leitura completa
-    engine._return_image = image = object()  # a imagem da volta parcial é a prova dela e vai junto
+    engine.tracker.return_failed(T0, "inventory_closed")  # capture failed: return awaits a full read
+    engine._return_image = image = object()  # the partial return image is its evidence and goes along with it
     choose(engine)
     assert engine.league.choice.id == ALDUR and engine._return_image is image and engine.tracker.pending
     engine._return_image = None
@@ -184,17 +184,17 @@ def test_first_choice_with_the_database_locked_changes_nothing_and_the_return_is
     lock = Lock(tmp_path)
     tracker = engine.tracker
     choose(engine)
-    assert errors(engine) == [COMMAND_BUSY]  # recusada antes de mexer: nada muda, nem na memória
+    assert errors(engine) == [COMMAND_BUSY]  # rejected before touching anything: nothing changes, even in memory
     assert engine.league.choice.id is None and engine.tracker is tracker and tracker.pending
     lock.release()
     engine.now += DB_RETRY_SECONDS + 1
     choose(engine)
     assert errors(engine) == [] and engine.league.choice.id == ALDUR and engine.tracker.pending
-    assert engine.store.setting("league") == ALDUR  # a escolha está no banco, não só na memória
-    lock = Lock(tmp_path)  # a volta chega com o banco travado de novo: espera na memória, e o banco não diz menos
+    assert engine.store.setting("league") == ALDUR  # the selection is in the database as well as in memory
+    lock = Lock(tmp_path)  # the return arrives while the database is locked again: it waits in memory, and the database does not report less
     read_the_return(engine)
     assert engine.tracker.runs[0].loot["chaos"].quantity == 4
-    assert engine._unsaved  # o mapa espera o banco na memória, com o que foi lido
+    assert engine._unsaved  # the map waits for the database in memory, with what was read
     lock.release()
     engine.now += DB_RETRY_SECONDS + 1
     engine._retry_writes()
@@ -210,6 +210,6 @@ def test_new_session_before_the_return_closes_the_map_marked_and_nothing_enters_
     engine._handle_commands()
     assert engine.session_id != old and not engine.tracker.pending
     read_the_return(engine)
-    assert engine.tracker.runs == [] and engine.tracker.last_inventory["chaos"].quantity == 14  # só a base
+    assert engine.tracker.runs == [] and engine.tracker.last_inventory["chaos"].quantity == 14  # only the baseline
     assert saved(engine) == [(old, None, {}, [], 1, True)]
     engine.store.close()

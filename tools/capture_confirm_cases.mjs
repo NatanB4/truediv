@@ -1,5 +1,5 @@
-// O diálogo de apagar capturas no DataSection.vue de verdade (compilado, num DOM de mentira): nenhum clique do mesmo duplo
-// ou triplo clique confirma um número que acabou de aparecer. Importado por tools/capture_dialog_test.mjs.
+// The capture deletion dialog in the real DataSection.vue (compiled in a fake DOM): no click from the same double
+// or triple click confirms a count that just appeared. Imported by tools/capture_dialog_test.mjs.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { component, focus, freeClock, holdClock, mount, settle, text, time, vue } from './click_dom.mjs';
@@ -21,7 +21,7 @@ const ACTIONS = {
   unprotect: { cmd: 'capture_protect_set', on: false, confirm: true },
 };
 
-// A tela com o diálogo da ação aberto (número `n`, marca `m<n>`) e já lido.
+// The screen with the action dialog open (count `n`, marker `m<n>`) and already read.
 async function screen(action, captures = 4) {
   const info = vue.reactive({ usage: USAGE, preview: null, bundle: null, captures: null });
   const screen = mount(() => vue.h(Section, { info }));

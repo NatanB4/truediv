@@ -1,4 +1,4 @@
-"""O que não gravou não fica pela metade: nem na memória, nem numa transação aberta que a gravação seguinte confirmaria."""
+"""A failed write leaves no partial state in memory or in an open transaction a later write would commit."""
 
 from datetime import timedelta
 import json
@@ -25,7 +25,7 @@ LOCKED, FULL = "database is locked", "database or disk is full"
 
 @pytest.fixture(autouse=True)
 def no_catalog(tmp_path, monkeypatch):
-    """Sem os ícones o motor abre na hora; o que se confere aqui não depende deles."""
+    """Without icons, the engine starts instantly. The checks here do not depend on them."""
     monkeypatch.setattr("test_late_read.CACHE", tmp_path / "cache")
 
 
@@ -42,7 +42,7 @@ def ask(engine, _command, **message):
 
 
 def other_reads(tmp_path):
-    """Outro programa consegue ler e gravar: nenhuma transação do motor ficou aberta."""
+    """Another program can read and write: the engine left no transaction open."""
     other = sqlite3.connect(tmp_path / "truediv.db", timeout=0, isolation_level=None)
     try:
         other.execute("BEGIN EXCLUSIVE")
@@ -54,9 +54,9 @@ def other_reads(tmp_path):
         other.close()
 
 
-# Restaurar uma cópia com mapas por gravar
+# Restore a backup with unsaved maps
 def pending(engine, monkeypatch, text):
-    """Um mapa lido com o banco que não grava: fica na memória."""
+    """A read map while the database cannot write: stays in memory."""
     real = engine.store.save
     stuck = [True]
 
@@ -79,14 +79,14 @@ def test_restore_with_maps_still_to_be_saved_is_refused_and_says_why(tmp_path, m
     stuck = pending(engine, monkeypatch, text)
     assert ask(engine, "backup_restore", name=made.name, confirm=True) is False
     assert NOT_SAVED in errors(engine) and engine.exit_code == 0 and engine._unsaved
-    assert [path.name for path in engine._backup_folder().iterdir()] == [made.name]  # nem a guarda foi feita
-    assert engine.store.setting("nada") is None  # o banco continua aberto
+    assert [path.name for path in engine._backup_folder().iterdir()] == [made.name]  # even the pre-restore backup was skipped
+    assert engine.store.setting("nada") is None  # the database remains open
     stuck[0] = False
     engine.now += DB_RETRY_SECONDS + 1
     assert ask(engine, "backup_restore", name=made.name, confirm=True) is True and engine.exit_code == RESTART_EXIT
     saved, = engine._backup_folder().glob("*pre_restore*")
     db = sqlite3.connect(saved)
-    assert db.execute("SELECT deaths FROM runs").fetchall() == [(5,)]  # o que esperava entrou antes de o banco ser guardado
+    assert db.execute("SELECT deaths FROM runs").fetchall() == [(5,)]  # pending work was saved before the database was set aside
     db.close()
 
 
@@ -111,7 +111,7 @@ def test_restore_is_refused_for_whatever_is_only_in_the_memory(tmp_path, monkeyp
 def test_restore_with_the_current_map_not_saved_yet_saves_it_first(tmp_path):
     engine = watched(_engine_at_the_return(tmp_path))
     made = db_backup.backup(engine.store.db, engine._backup_folder(), "daily")
-    engine.tracker.runs[-1].deaths = 9  # mudou depois da última gravação
+    engine.tracker.runs[-1].deaths = 9  # changed since the last write
     assert ask(engine, "backup_restore", name=made.name, confirm=True) is True
     saved, = engine._backup_folder().glob("*pre_restore*")
     db = sqlite3.connect(saved)
@@ -121,17 +121,17 @@ def test_restore_with_the_current_map_not_saved_yet_saves_it_first(tmp_path):
 
 def test_restore_tries_to_save_even_before_the_interval_of_the_lock_ends(tmp_path):
     engine = watched(_engine_at_the_return(tmp_path))
-    engine._db_quiet_until = engine._next_write = engine.now + DB_RETRY_SECONDS  # travado há pouco; agora está livre
+    engine._db_quiet_until = engine._next_write = engine.now + DB_RETRY_SECONDS  # recently locked; now free
     engine.tracker.runs[-1].deaths = 4
     assert engine._everything_saved() is True
     assert engine.store.db.execute("SELECT deaths FROM runs").fetchone() == (4,)
     engine.store.close()
 
 
-# Consentimento do envio de recortes
+# Consent for crop upload
 @pytest.mark.parametrize("step", ["lock", "disk", "file"])
 def test_consent_that_did_not_save_is_not_confirmed_by_the_next_map(tmp_path, monkeypatch, step):
-    """A trava (um leitor) chega entre a sonda e o `COMMIT`: o comando responde que nada mudou, e nada pode mudar."""
+    """The lock (a reader) arrives between the probe and `COMMIT`. The command says nothing changed, and nothing may change."""
     engine = watched(_engine_at_the_return(tmp_path))
     real, locks = engine.store.set_setting, []
 
@@ -141,7 +141,7 @@ def test_consent_that_did_not_save_is_not_confirmed_by_the_next_map(tmp_path, mo
         if step == "lock":
             locks.append(Lock(tmp_path, "READER"))
             return real(key, value)
-        engine.store.db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))  # gravou, não confirmou
+        engine.store.db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))  # wrote without committing
         raise sqlite3.OperationalError(FULL) if step == "disk" else OSError(5, "dispositivo")
 
     monkeypatch.setattr(engine.store, "set_setting", set_setting)
@@ -152,7 +152,7 @@ def test_consent_that_did_not_save_is_not_confirmed_by_the_next_map(tmp_path, mo
     assert other_reads(tmp_path)
     engine.now += DB_RETRY_SECONDS + 1
     engine.tracker.runs[-1].deaths = 1
-    engine._persist()  # o jogo segue: qualquer gravação confirmaria o que ficou aberto
+    engine._persist()  # the game continues: another write would commit what was left open
     assert engine.store.setting("label_upload") is None
     engine.store.close()
     again = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)
@@ -186,7 +186,7 @@ def test_lock_found_by_a_check_command_opens_the_interval(tmp_path, monkeypatch)
     engine.store.close()
 
 
-# Custo de um mapa trocado à mão
+# Map cost changed manually
 @pytest.mark.parametrize(("text", "answer"), [(LOCKED, COMMAND_BUSY), (FULL, DISK_FULL)])
 @pytest.mark.parametrize("source", ["none", "profile", "suggestion"])
 def test_cost_that_did_not_save_is_not_kept_in_the_memory(tmp_path, monkeypatch, text, answer, source):
@@ -206,7 +206,7 @@ def test_cost_that_did_not_save_is_not_kept_in_the_memory(tmp_path, monkeypatch,
     engine._persist()
     assert engine.store.db.execute("SELECT cost_json FROM runs").fetchone()[0] == (json.dumps(before.to_dict()) if before else None)
     ask(engine, "run_cost", started_at=run.started_at.isoformat(), seed=run.seed, source=source, profile_id=1)
-    assert errors(engine) == [] and run.cost is not before and engine.tracker.version > version  # livre, troca
+    assert errors(engine) == [] and run.cost is not before and engine.tracker.version > version  # unlocked, switch
     engine.store.close()
 
 
@@ -228,9 +228,9 @@ def test_tablet_reset_that_did_not_save_offers_no_undo(tmp_path, monkeypatch):
     engine.store.close()
 
 
-# Contagem do tablet
+# Tablet count
 def test_map_that_comes_in_the_same_turn_the_interval_ends_does_not_lose_the_tablet_count(tmp_path):
-    """A entrada chega antes da nova tentativa de gravar: o banco ainda tem a contagem velha, e a memória a certa."""
+    """Entry arrives before the write retry. The database still has the old count, and memory has the correct one."""
     engine = watched(open_engine(tmp_path))
     ask(engine, "profile_save", profile=PROFILE)
     ask(engine, "profile_activate", id=1)
@@ -238,7 +238,7 @@ def test_map_that_comes_in_the_same_turn_the_interval_ends_does_not_lose_the_tab
     lock = Lock(tmp_path)
     enter(engine, 1, 0)
     lock.release()
-    engine.now = engine._db_quiet_until + 0.01  # o intervalo acabou, e ninguém gravou ainda
+    engine.now = engine._db_quiet_until + 0.01  # the interval ended, and nobody has written yet
     enter(engine, 2, 10)
     uses = [line.use for run in engine.tracker.runs for line in run.cost.lines if line.uses]
     assert uses == [1, 2] and engine._strategy.changed
@@ -246,28 +246,28 @@ def test_map_that_comes_in_the_same_turn_the_interval_ends_does_not_lose_the_tab
     assert list(json.loads(engine.store.setting("tablet_uses")).values()) == [2] and engine._strategy.changed == {}
     enter(engine, 3, 20)
     uses = [line.use for run in engine.tracker.runs for line in run.cost.lines if line.uses]
-    assert uses == [1, 2, 3]  # gravado, volta a contar pelo banco
+    assert uses == [1, 2, 3]  # written: count from the database again
     engine.store.close()
 
 
 def test_cost_comes_from_the_database_when_nothing_is_waiting_for_it(tmp_path):
-    """A memória guarda a última estratégia lida pela tela: com o banco livre, quem vale é o banco."""
+    """Memory keeps the last strategy read by the UI. With the database unlocked, the database wins."""
     engine = watched(open_engine(tmp_path))
     ask(engine, "profile_save", profile=PROFILE)
     ask(engine, "profile_activate", id=1)
     engine.publish(force=True)
     known = engine._strategy
     assert known is not None and not known.changed
-    engine.store.set_setting("active_profile", None)  # mudou depois da última tela
+    engine.store.set_setting("active_profile", None)  # changed since the last UI read
     enter(engine, 1, 0)
     assert engine.tracker.runs[-1].cost is None and engine._strategy is known and not known.changed
     engine.store.close()
 
 
-# Transação aberta e fila
+# Open transaction and queue
 @pytest.mark.parametrize("kind", ["READER", "IMMEDIATE", "EXCLUSIVE"])
 def test_read_that_did_not_save_leaves_the_database_free_for_the_other_program(tmp_path, kind):
-    """Com um leitor aberto o `INSERT` passa e só o `COMMIT` falha: sem desfazer, o motor seguiria com a trava."""
+    """With a reader open, `INSERT` succeeds and only `COMMIT` fails. Without rollback, the engine would keep the lock."""
     engine = watched(_engine_at_the_return(tmp_path))
     lock = Lock(tmp_path, kind)
     engine._snapshot(*read_of(14))
@@ -291,15 +291,15 @@ def test_undo_takes_back_what_was_not_confirmed(tmp_path):
     engine.store.db.execute("INSERT INTO settings VALUES ('meia', 'x')")
     engine._undo()
     assert not engine.store.db.in_transaction and engine.store.setting("meia") is None and other_reads(tmp_path)
-    engine._undo()  # sem transação aberta não é erro
+    engine._undo()  # no open transaction is fine
     engine.store.close()
-    engine._undo()  # nem com o banco já fechado
+    engine._undo()  # even with the database already closed
 
 
 def test_waiting_read_with_an_error_that_does_not_pass_does_not_hold_the_others_forever(tmp_path, monkeypatch):
     engine, lock = lock_then_return(tmp_path, monkeypatch)
     run = engine.tracker.runs[-1]
-    engine._snapshot(*read_of(20))  # outra leitura na fila, atrás da volta
+    engine._snapshot(*read_of(20))  # another read in the queue, behind the return
     lock.release()
     bad, good = engine._late_reads
     assert bad.back is not None and good.back is None
@@ -313,8 +313,8 @@ def test_waiting_read_with_an_error_that_does_not_pass_does_not_hold_the_others_
     monkeypatch.setattr(engine, "_write_late", broken)
     engine.now += DB_RETRY_SECONDS + 1
     engine._retry_writes()
-    assert engine._late_reads == [] and engine._unsaved == {} and not engine._write_failed  # a fila andou
-    assert run.missing_segments == 1  # sem a leitura que explica o loot, a entrada fica marcada
+    assert engine._late_reads == [] and engine._unsaved == {} and not engine._write_failed  # the queue advanced
+    assert run.missing_segments == 1  # without the read supporting the loot, the entry remains flagged
     assert good.id is not None and engine.store.db.execute(
         "SELECT COUNT(*) FROM inventory_reads WHERE id = ?", (good.id,)).fetchone() == (1,)
     assert engine.quality.entries(key_of(run)) == []

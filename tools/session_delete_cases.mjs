@@ -1,5 +1,5 @@
-// Excluir sessão no SessionsPanel.vue de verdade: nenhum clique da mesma rajada confirma um número que acabou de aparecer.
-// Importado por tools/capture_dialog_test.mjs.
+// Session deletion in the real SessionsPanel.vue: no click in the same burst confirms a count that just appeared.
+// Imported by tools/capture_dialog_test.mjs.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createClickGuard } from '../overlay/src/dashboard/clickGuard.js';
@@ -14,7 +14,7 @@ after(freeClock);
 
 const session = (id) => ({ id, name: `S${id}`, maps: 2, started_at: '2026-11-01T10:00:00+00:00', ended_at: null, leagues: [], profit_divine: 1 });
 
-// A lista com três sessões (a ativa é a 3) e o diálogo da 1 aberto com a marca m1, já lido. O pai faz como o sessions.js.
+// List with three sessions (3 is active) and session 1's dialog open with marker m1, already read. The parent behaves as sessions.js does.
 async function screen(onKeydown) {
   const state = vue.reactive({ preview: null, sessions: [1, 2, 3].map(session) });
   const [sent, asked] = [[], []];

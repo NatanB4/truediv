@@ -211,31 +211,31 @@ def test_stale_prices_zero_both_values_but_keep_item_and_icon(tmp_path, upstream
     assert exalted.icon_path.is_file()
     assert exalted in local.items()
     assert local.price_at("exalted") is None and local.last_quote("exalted")[0] == fresh
-    assert local.get("divine").value_divine == 1  # a unidade vale 1 com ou sem cotação
+    assert local.get("divine").value_divine == 1  # the unit is worth 1 with or without a quote
     assert local.get("alch").value_divine == 0.01
     assert catalog.LocalCatalog(tmp_path, stale_after_days=8).get("exalted").value_divine == fresh
 
 
 def test_cache_of_another_league_never_becomes_a_quote_of_the_new_one(tmp_path, upstream, clock):
-    """Trocar a liga no mesmo cache mantinha o preço da anterior, com a data dela, como se fosse da nova."""
+    """Changing leagues in the same cache kept the prior league's price and date as if they belonged to the new league."""
     catalog.update_catalog(LEAGUE, tmp_path, ["Currency"])
     path = tmp_path / "catalog.json"
     old = json.loads(path.read_bytes())
     old["snapshot"]["league"] = "Forbidden Rites"
     path.write_text(json.dumps(old), encoding="utf-8")
-    _refresh_currency(upstream)  # traz alch e chaos; divine e exalted ficam do cache
+    _refresh_currency(upstream)  # fetch alch and chaos; keep divine and exalted from cache
     catalog.update_catalog(LEAGUE, tmp_path, ["Currency"])
     local = catalog.LocalCatalog(tmp_path)
     assert local.snapshot().league == LEAGUE and local.get("alch").value_divine == 0.01
     exalted = local.get("exalted")
     assert exalted.value_divine == exalted.value_exalted == 0 and local.price_at("exalted") is None
     assert exalted.icon_path.is_file() and local.last_quote("exalted") == (pytest.approx(1 / 565.3, rel=1e-2), None)
-    # Data de verdade, e não nula: o motor de antes desta regra também abre o arquivo (lá a cotação já venceu).
+    # Use a real non-null date. Engines predating this rule can still open the file (the quote is already expired there).
     dates = {item_id: entry["price_updated_at"] for item_id, entry in _cached_items(tmp_path).items()}
     assert dates["exalted"] == dates["divine"] == "1970-01-01T00:00:00+00:00"
     assert all(datetime.fromisoformat(date).utcoffset() is not None for date in dates.values())
     assert local.get("divine").value_divine == 1
-    catalog.update_catalog(LEAGUE, tmp_path, ["Currency"])  # da mesma liga: nada ressuscita sem cotação nova
+    catalog.update_catalog(LEAGUE, tmp_path, ["Currency"])  # same league: nothing is revived without a new quote
     assert catalog.LocalCatalog(tmp_path).price_at("exalted") is None
 
 

@@ -1,4 +1,4 @@
-"""Temporários do write_atomic: nome próprio, modo exclusivo, e a varredura do que um motor morto deixou."""
+"""Temporary files from write_atomic: unique names, exclusive mode, and cleanup of a dead engine's leftovers."""
 import ast
 import contextlib
 import errno
@@ -35,7 +35,7 @@ def _old(path: Path, hours: float = 2, content: bytes = b"meio") -> Path:
     return path
 
 
-# --- nome próprio e modo exclusivo ------------------------------------------------------------------------
+# --- unique names and exclusive mode -----------------------------------------------------------------------
 def test_each_write_has_its_own_name_and_the_sweep_knows_it(tmp_path, monkeypatch):
     seen, replace = [], os.replace
     monkeypatch.setattr(image_file.os, "replace", lambda a, b: seen.append(Path(a).name) or replace(a, b))
@@ -46,7 +46,7 @@ def test_each_write_has_its_own_name_and_the_sweep_knows_it(tmp_path, monkeypatc
 
 
 def test_file_that_is_already_there_is_never_truncated(tmp_path, monkeypatch):
-    """Nem com o nome repetido: abre em modo exclusivo, e não apaga o que não criou."""
+    """Even with a duplicate name, open in exclusive mode and leave files it did not create alone."""
     monkeypatch.setattr(image_file, "token_hex", lambda n: "0" * 2 * n)
     other = tmp_path / f"td-parcial-{os.getpid()}-{'0' * 16}.tmp"
     other.write_bytes(b"de outro")
@@ -57,7 +57,7 @@ def test_file_that_is_already_there_is_never_truncated(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("rel", ["truediv/image_file.py", "tools/packaging/seed_sync.py"])
 def test_the_writers_do_not_use_tempfile(rel):
-    """O tempfile do Python 3.12 no Windows tenta 2^31 nomes numa pasta sem permissão de escrita: o motor não volta."""
+    """Python 3.12's tempfile on Windows tries 2^31 names in a folder without write permission. The engine never returns."""
     tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
     names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     names |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
@@ -78,7 +78,7 @@ def test_denied_folder_fails_at_the_first_try(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(os.name != "nt", reason="ACL do Windows")
 def test_folder_without_permission_returns_the_error_soon(tmp_path):
-    """De verdade, com a ACL negando criar arquivo. Numa thread: se travar, falha só este teste."""
+    """Use a real ACL that denies file creation. Run in a thread so a hang only fails this test."""
     folder = tmp_path / "negada"
     folder.mkdir()
     (folder / "a.png").write_bytes(b"bom")
@@ -105,7 +105,7 @@ def test_folder_without_permission_returns_the_error_soon(tmp_path):
     assert [p.name for p in folder.iterdir()] == ["a.png"] and (folder / "a.png").read_bytes() == b"bom"
 
 
-# --- varredura -------------------------------------------------------------------------------------------
+# --- cleanup ----------------------------------------------------------------------------------------------
 def test_rest_of_a_dead_engine_is_removed(tmp_path):
     rest = [_old(tmp_path / OURS), _old(tmp_path / "td-parcial-1-ffffffffffffffff.tmp", 1.01)]
     assert sweep_partials(tmp_path) == 2 and not any(p.exists() for p in rest)
@@ -122,7 +122,7 @@ def test_file_of_another_name_is_never_touched(tmp_path, name):
 
 @pytest.mark.parametrize("hours", [0, 0.5, 0.99, -5])
 def test_recent_temporary_is_of_someone_who_is_still_writing(tmp_path, hours):
-    recent = _old(tmp_path / OURS, hours)  # -5: relógio adiantado
+    recent = _old(tmp_path / OURS, hours)  # -5: clock ahead
     assert sweep_partials(tmp_path) == 0 and recent.exists()
 
 
@@ -148,7 +148,7 @@ def test_link_of_the_same_name_is_left_alone(tmp_path):
 
 @pytest.mark.parametrize("linked", [True, False])
 def test_sweep_asks_about_the_entry_and_never_about_what_it_points_to(monkeypatch, linked):
-    """Sem depender da permissão de criar ligação: a entrada diz o que é e o que o alvo é."""
+    """Avoid depending on permission to create links. The entry describes its own type and its target's type."""
     class Entry:
         name, path = OURS, f"pasta/{OURS}"
 
@@ -188,10 +188,10 @@ def test_sweep_is_once_per_folder_and_never_raises(tmp_path, monkeypatch):
     assert sweep_partials(tmp_path / "nao_existe") == 0
     (tmp_path / "nao_existe").mkdir()
     rest = _old(tmp_path / "nao_existe" / OURS)
-    assert sweep_partials(tmp_path / "nao_existe") == 1  # a pasta que não existia não conta como varrida
+    assert sweep_partials(tmp_path / "nao_existe") == 1  # a folder that did not exist does not count as scanned
     _old(rest)
     monkeypatch.chdir(tmp_path)
-    assert sweep_partials(Path("nao_existe")) == 0 and rest.exists()  # a mesma pasta, pelo caminho relativo
+    assert sweep_partials(Path("nao_existe")) == 0 and rest.exists()  # the same folder via a relative path
     _old(tmp_path / "b" / OURS)
 
     def locked(path):
@@ -224,9 +224,9 @@ def test_process_killed_mid_write_leaves_only_what_the_next_opening_removes(tmp_
     rest = [p for p in tmp_path.iterdir() if p.name != "a.png"]
     assert done.returncode == 9 and len(rest) == 1 and (tmp_path / "a.png").read_bytes() == b"antigo"
     write_atomic(tmp_path / "b.png", PNG)
-    assert rest[0].exists()  # acabou de ser criado: pode ser de um motor vivo
+    assert rest[0].exists()  # just created, so it could belong to a live engine
     _old(rest[0])
-    image_file._swept.clear()  # a abertura seguinte
+    image_file._swept.clear()  # the next startup
     write_atomic(tmp_path / "c.png", PNG)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.png", "b.png", "c.png"]
 
@@ -234,7 +234,7 @@ def test_process_killed_mid_write_leaves_only_what_the_next_opening_removes(tmp_
 def test_gem_library_sweeps_when_the_app_opens(tmp_path, monkeypatch):
     lib = gem_arts.GemArtLibrary(tmp_path)
     rest = [_old(lib.directory / OURS), _old(lib.art_dir / OURS)]
-    lib.stop.set()  # nem a primeira sincronização (sem rede, por exemplo) precisa acontecer
+    lib.stop.set()  # even the first sync need not happen (for instance, when offline)
     monkeypatch.setattr(lib, "sync", lambda: pytest.fail("não devia sincronizar"))
     lib._run(print)
     assert not any(p.exists() for p in rest)
@@ -252,9 +252,9 @@ def test_fixed_icon_folder_is_swept_even_when_nothing_is_written(tmp_path):
     assert unique_catalog_fixes.fixed_icon(source, fix, tmp_path / "fixed") == path and not rest.exists()
 
 
-# --- um ícone que não grava não derruba os outros ----------------------------------------------------------
+# --- failure to write one icon does not stop the others ----------------------------------------------------
 class Official:
-    """Catálogo oficial com `count` ícones; `net` e `disk` dizem o que falha (índice -> erro) e o que aconteceu."""
+    """Official catalog with `count` icons. `net` and `disk` specify what fails (index -> error) and what happened."""
 
     def __init__(self, tmp_path, monkeypatch, count: int, net=None, disk=None) -> None:
         self.downloads, self.written, net, disk = [], [], net or {}, disk or {}
@@ -288,17 +288,17 @@ def test_one_official_icon_that_cannot_be_written_does_not_stop_the_rest(tmp_pat
     assert o.catalog.sync() == 4 and o.written == [0, 2, 3, 4]
     assert len(caplog.records) == 1 and "001.png" in caplog.text and "PermissionError" in caplog.text and "13" in caplog.text
     o.disk.clear()
-    assert o.catalog.sync() == 1 and o.written[-1] == 1  # tentado de novo no próximo, e só ele
+    assert o.catalog.sync() == 1 and o.written[-1] == 1  # only this one is retried on the next sync
     assert o.downloads == [0, 1, 2, 3, 4, 1]
 
 
 def test_full_disk_stops_at_the_first_icon_and_says_so(tmp_path, monkeypatch, caplog):
-    """Com a gravação no except da rede, baixava os 300 e não dizia nada."""
+    """When writing was inside the network except block, it downloaded all 300 without saying anything."""
     o = Official(tmp_path, monkeypatch, 300, disk={k: FULL for k in range(300)})
     with pytest.raises(OSError, match="disco cheio"):
         o.catalog.sync()
     assert o.downloads == [0] and len(caplog.records) == 1 and str(errno.ENOSPC) in caplog.text
-    o = Official(tmp_path / "b", monkeypatch, 300, disk={7: FULL})  # encheu no meio
+    o = Official(tmp_path / "b", monkeypatch, 300, disk={7: FULL})  # disk filled up partway through
     with pytest.raises(OSError, match="disco cheio"):
         o.catalog.sync()
     assert o.downloads == list(range(8)) and o.written == list(range(7))
@@ -317,7 +317,7 @@ def test_only_failures_in_a_row_stop(tmp_path, monkeypatch, caplog):
 
 
 def test_network_failure_neither_stops_nor_counts_as_disk(tmp_path, monkeypatch, caplog):
-    net = {k: OSError(errno.ENOSPC, "erro da rede") for k in range(2, 290)}  # nem com o mesmo errno do disco
+    net = {k: OSError(errno.ENOSPC, "erro da rede") for k in range(2, 290)}  # even with the same disk errno
     o = Official(tmp_path, monkeypatch, 300, net=net, disk={0: DENIED, 1: DENIED})
     assert o.catalog.sync() == 10 and len(o.downloads) == 300 and len(caplog.records) == 2
 

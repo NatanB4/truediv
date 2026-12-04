@@ -1,4 +1,4 @@
-"""O que o CI roda: nada fica de fora calado (gatilhos do Windows, um resultado por hash, lista de testes do overlay)."""
+"""What CI runs: nothing is silently left out (Windows triggers, one result per hash, and overlay test list)."""
 from fnmatch import fnmatch
 import json
 from pathlib import Path
@@ -10,8 +10,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-# Documentação e configuração da raiz ficam fora dos gatilhos de execução do Windows.
-# Inclui documentos internos da raiz que acompanham o desenvolvimento.
+# Root documentation and configuration are excluded from the Windows run triggers.
+# This includes internal root documents that track development.
 NOT_WINDOWS = {"docs", "overlay", "AGENTS.md", "CLAUDE.md", "README.md", "LICENSE", "LICENSE-EXCEPTION", "README.pt-BR.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "Dockerfile", "railway.json",
                "ruff.toml", ".dockerignore", ".env.example", ".gitignore", ".github"}
 
@@ -30,13 +30,13 @@ def _tracked() -> list[str]:
 
 
 def _blocks(text: str, section: str) -> dict[str, str]:
-    """As chaves de primeiro nível de uma seção do YAML (`on`, `jobs`), qualquer que seja o nome, com o corpo de cada uma."""
+    """The top-level keys of a YAML section (`on`, `jobs`), whatever their names, with the body of each one."""
     body = re.search(rf"^{section}:\n((?:(?:[ #].*)?\n)+)", text, re.M)[1]
     parts = re.split(r"^  (?=[^\s#])", body, flags=re.M)[1:]
     return {re.match(r"""["']?([^"':]+)""", part)[1]: part.split("\n", 1)[1] for part in parts}
 
 
-# --- gatilhos ------------------------------------------------------------------------------------------
+# --- triggers ------------------------------------------------------------------------------------------
 def test_ci_runs_on_every_push_and_pull_request():
     on = _blocks(_workflow("ci.yml"), "on")
     assert set(on) == {"push", "pull_request"} and all(body.strip() == "" for body in on.values()), "sem filtro nenhum"
@@ -46,7 +46,7 @@ def test_windows_runs_on_main_on_pull_requests_and_by_hand():
     on = {k: [x.strip() for x in body.splitlines() if x.strip()] for k, body in _blocks(_workflow("windows.yml"), "on").items()}
     assert set(on) == {"push", "pull_request", "workflow_dispatch"} and on["workflow_dispatch"] == []
     assert on["push"][:2] == ["branches: [main]", "paths: &code"] and all(x.startswith('- "') for x in on["push"][2:])
-    assert on["pull_request"] == ["paths: *code"]  # os mesmos caminhos do push, de qualquer branch
+    assert on["pull_request"] == ["paths: *code"]  # the same paths as push, from any branch
 
 
 @pytest.mark.parametrize("name", ["ci.yml", "windows.yml"])
@@ -62,7 +62,7 @@ def test_job_of_any_name_is_seen(extra):
     assert "timeout-minutes" not in _blocks(text, "jobs")[extra.strip("'")]
 
 
-# --- gatilhos do Windows --------------------------------------------------------------------------------
+# --- Windows triggers ----------------------------------------------------------------------------------
 def test_every_root_entry_triggers_windows_or_is_declared_out():
     paths = re.findall(r'^\s+- "([^"]+)"(?:\s+#.*)?$', _workflow("windows.yml"), re.M)
     assert {"data/**", ".gitattributes", ".github/workflows/windows.yml"} <= set(paths)
@@ -71,9 +71,9 @@ def test_every_root_entry_triggers_windows_or_is_declared_out():
     assert root - covered - NOT_WINDOWS == set() and covered & NOT_WINDOWS == set()
 
 
-# --- um resultado por hash ------------------------------------------------------------------------------
+# --- one result per hash -------------------------------------------------------------------------------
 def _concurrency(name: str, event: str, ref: str, sha: str) -> tuple[str, bool]:
-    """(grupo, cancela o que está rodando?) que o GitHub calcularia: as expressões são só `&&`, `||` e `==`."""
+    """(group, cancel the in-progress run?) as GitHub would calculate it. Expressions only use `&&`, `||`, and `==`."""
     text = re.search(r"^concurrency:\n((?:  .+\n)+)", _workflow(name), re.M)[1]
     values = {"github.event_name": event, "github.ref": ref, "github.sha": sha}
 
@@ -92,7 +92,7 @@ def _concurrency(name: str, event: str, ref: str, sha: str) -> tuple[str, bool]:
 
 @pytest.mark.parametrize("name", ["ci.yml", "windows.yml"])
 def test_every_push_on_main_gets_its_own_result(name):
-    """Mesmo sem `cancel-in-progress`, o GitHub só guarda UMA execução à espera por grupo: a do meio era cancelada."""
+    """Even without `cancel-in-progress`, GitHub keeps only ONE pending run per group. The middle run was canceled."""
     groups = {_concurrency(name, "push", "refs/heads/main", sha)[0] for sha in ("a1", "b2", "c3")}
     assert len(groups) == 3
 
@@ -104,15 +104,15 @@ def test_manual_windows_runs_do_not_cancel_each_other():
 
 @pytest.mark.parametrize("name", ["ci.yml", "windows.yml"])
 def test_new_push_on_a_pull_request_cancels_the_old_one(name):
-    """Minuto de repositório privado: no PR, só o último hash importa."""
+    """Private repository minutes: in a PR, only the latest hash matters."""
     runs = {_concurrency(name, "pull_request", "refs/pull/1/merge", sha) for sha in ("a1", "b2")}
     assert len(runs) == 1 and runs.pop()[1] is True
 
 
-# --- minutos --------------------------------------------------------------------------------------------
+# --- minutes --------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("name", sorted(p.name for p in WORKFLOWS.glob("*.yml")))
 def test_every_job_has_a_short_timeout(name):
-    """Sem `timeout-minutes`, um teste travado gasta 360 minutos do repositório privado (o dobro no Windows)."""
+    """Without `timeout-minutes`, a hung test consumes 360 private repository minutes (twice that on Windows)."""
     jobs = _blocks(_workflow(name), "jobs")
     assert jobs
     for job, body in jobs.items():
@@ -120,9 +120,9 @@ def test_every_job_has_a_short_timeout(name):
         assert limit and int(limit[1]) <= 15, job
 
 
-# --- testes do overlay ----------------------------------------------------------------------------------
+# --- overlay tests --------------------------------------------------------------------------------------
 def test_every_overlay_test_file_is_in_the_npm_test_list():
-    """O `npm test` lista arquivo por arquivo: um `tools/*_test.mjs` fora da linha era ignorado sem aviso."""
+    """The `npm test` command lists files individually. A `tools/*_test.mjs` outside that line was silently ignored."""
     script = json.loads((ROOT / "overlay/package.json").read_text(encoding="utf-8"))["scripts"]["test"]
     listed = re.findall(r"\.\./tools/(\S+\.mjs)", script)
     on_disk = {p.name for p in (ROOT / "tools").glob("*_test.mjs")}

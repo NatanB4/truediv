@@ -1,4 +1,4 @@
-"""Um lote do Client.txt precisa sobreviver à próxima abertura do banco."""
+"""A Client.txt batch must survive the next database open."""
 
 from contextlib import closing
 from datetime import datetime, timedelta

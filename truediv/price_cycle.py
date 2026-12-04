@@ -1,7 +1,7 @@
-"""Ciclo de preços do motor: troca das cotações fora do mapa e atualização sob demanda.
+"""Engine price cycle: quote swaps outside maps and refresh on demand.
 
-Os downloads correm em threads (o laço dos feeds ou o pedido manual); a troca dos
-preços em uso acontece só no laço principal e só fora do mapa.
+Downloads run in threads (the feed loop or manual requests). Switching quotes in
+use happens only in the main loop and outside maps.
 """
 
 import logging
@@ -20,7 +20,7 @@ _LOG = logging.getLogger(__name__)
 
 MANUAL_GAP_SECONDS = 60
 COMMAND = "refresh_prices"
-AGE_SECONDS = 10.0  # de quanto em quanto tempo se confere se alguma cotação venceu
+AGE_SECONDS = 10.0  # How often to check whether any quote expired.
 _AGE_KEYS = ("state", "valid", "expired", "unverified", "rate", "community")
 
 
@@ -29,7 +29,7 @@ def _start_thread(target: Callable[[], None]) -> None:
 
 
 class ManualRefresh:
-    """Pedido manual de download dos feeds, com intervalo mínimo entre pedidos."""
+    """Manual feed download request, with a minimum interval between requests."""
 
     def __init__(self, feeds: dict[str, PolledFeed | None], clock: Callable[[], float] = time.monotonic,
                  spawn: Callable[[Callable[[], None]], None] = _start_thread) -> None:
@@ -41,7 +41,7 @@ class ManualRefresh:
         self._last: float | None = None
 
     def wait(self) -> int:
-        """Segundos até o próximo pedido manual valer (0: já pode)."""
+        """Seconds until the next manual request is allowed (0: allowed now)."""
         if self._last is None:
             return 0
         return max(0, ceil(MANUAL_GAP_SECONDS - (self.clock() - self._last)))
@@ -62,11 +62,11 @@ class ManualRefresh:
         statuses = {name: FAILED for name in self.feeds}
         try:
             for name, feed in self.feeds.items():
-                statuses[name] = feed.fetch()  # payload novo vai para a fila do feed; a troca fica com o motor
-        except Exception:  # noqa: BLE001 - não previsto (F8): pilha no log; o pedido termina como falha
+                statuses[name] = feed.fetch()  # New payload goes into the feed queue. The engine performs the swap.
+        except Exception:  # noqa: BLE001 - Log the unexpected error with its stack trace (F8) and mark the request as failed.
             _LOG.exception("Atualização manual das cotações falhou por erro inesperado.")
         finally:
-            self.results.put(statuses)  # sem isto o motor ficaria "baixando" para sempre
+            self.results.put(statuses)  # Without this the engine would stay "downloading" forever.
 
     def drain(self) -> list[dict[str, str]]:
         found = []
@@ -82,7 +82,7 @@ def _message(status: str, text: MessageText) -> dict:
 
 
 def outcome(statuses: dict[str, str], deferred: bool, has_quotes: bool) -> dict:
-    """Mensagem final de um pedido manual: atualizado, sem mudança (304) ou falhou."""
+    """Final message for a manual request: updated, unchanged (304), or failed."""
     failed = [name for name, status in statuses.items() if status == FAILED]
     if UPDATED in statuses.values():
         if failed:
@@ -103,7 +103,7 @@ def outcome(statuses: dict[str, str], deferred: bool, has_quotes: bool) -> dict:
 
 
 class PriceCycle:
-    """Aplica as cotações baixadas (só fora do mapa) e atende o "Atualizar preços"."""
+    """Applies downloaded quotes (outside maps only) and handles "Refresh prices"."""
 
     def __init__(self, catalog: FeedCatalog, ranges: QuoteRanges, community: CommunityDesk,
                  price_feed: PriceFeedClient | None, community_client: CommunityPriceClient | None,
@@ -119,18 +119,18 @@ class PriceCycle:
         self.log = log
         self.on_prices = on_prices
         self.manual = manual or ManualRefresh({"ninja": price_feed, "community": community_client})
-        # Muda a cada troca de cotação, faixa ou preço comunitário, e quando uma cotação vence (cache do histórico).
+        # Changes on each quote, range, or community price swap, and when a quote expires (history cache).
         self.version = 0
-        self._aged: dict | None = None  # última conferência da idade das cotações (`_check_age`)
+        self._aged: dict | None = None  # Last check of quote ages (`_check_age`).
         self._next_age = 0.0
-        # Quem lê o snapshot em cache de uma liga: o próprio feed ou, no modo sem rede, um cliente só de disco.
+        # Reads the cached snapshot for a league: the feed itself or, offline, a disk-only client.
         self.cache_reader = cache_reader or price_feed
 
     def tick(self, in_map: bool) -> list[dict]:
-        """Uma volta do laço principal; devolve os resultados de pedidos manuais para o overlay."""
+        """One main loop iteration. Returns manual request results for the overlay."""
         if self.price_feed and not in_map:
             prices = self.price_feed.take()
-            # Download de outra liga (pedido antes de o jogador trocar): nunca entra.
+            # A download for another league, requested before the player switched leagues, is never applied.
             if prices is not None and prices["league"] == self.price_feed.league:
                 self.use(prices)
                 self.log(message_text("engine.price.railway_updated", league=prices['league']))
@@ -150,15 +150,15 @@ class PriceCycle:
         return results
 
     def use(self, prices: dict) -> None:
-        """Põe um snapshot em uso: catálogo, faixas e leitores passam a olhar para as mesmas cotações."""
+        """Activates a snapshot so the catalog, ranges, and readers use the same quotes."""
         self.catalog.apply(prices)
         self.ranges.set_feed(prices)
         self.on_prices(prices)
         self.version += 1
 
     def switch(self, league: str) -> None:
-        """O jogador trocou de liga: nada da anterior fica valendo. Entra o snapshot em cache da nova,
-        se houver, e o download começa já (o que chegar entra pelo `tick`, fora do mapa)."""
+        """The player switched leagues, so nothing from the previous league remains valid. Use a cached snapshot for the new league
+        if present, and start downloading immediately. Apply what arrives via `tick` outside maps."""
         if self.cache_reader:
             self.cache_reader.set_league(league)
         self.catalog.use_league(league)
@@ -175,8 +175,8 @@ class PriceCycle:
             self.manual.spawn(lambda: [feed.fetch() for feed in feeds])
 
     def _check_age(self) -> None:
-        """Cotação que venceu com o motor aberto (sem rede): o que está em cache na tela é refeito, e o log diz
-        quantas venceram. O valor já não entra na soma desde que venceu, antes desta conferência."""
+        """A quote expired while the engine was open (offline). Rebuild the UI cache and log how many quotes
+        expired. The value has been excluded from the sum since it expired, even before this check."""
         if time.monotonic() < self._next_age:
             return
         self._next_age = time.monotonic() + AGE_SECONDS
@@ -196,14 +196,14 @@ class PriceCycle:
         return self.manual.request()
 
     def status(self) -> dict:
-        """Liga e data das cotações em uso, para o rodapé/Configurações do overlay.
+        """League and date of active quotes for the overlay footer and Settings.
 
-        `loaded`: há cotações da liga em uso carregadas (falso logo depois de trocar de liga, até baixar).
-        `categories`: a cotação mais nova de cada categoria; a data geral (`ninja_at`) é a da mais nova de
-        todas e esconderia uma categoria que ficou velha.
-        `quotes`: quantas cotações valem, venceram ou faltam, e desde quando (`FeedCatalog.validity`).
-        `updates`: aviso por fonte para o primeiro download, falha, espera por aplicação ou atualização desligada.
-        `community_expired`: as cotações comunitárias venceram e não decidem preço nenhum."""
+        `loaded`: quotes for the current league are loaded (false right after a league switch, until download).
+        `categories`: most recent quote per category. The overall date (`ninja_at`) is the latest of
+        all of them, which could hide a stale category.
+        `quotes`: counts of valid, expired, and missing quotes and when they reached that state (`FeedCatalog.validity`).
+        `updates`: notice per source for first download, failure, waiting to apply, or disabled updates.
+        `community_expired`: community quotes have expired and determine no prices."""
         snapshot = self.catalog.snapshot()
         ninja_at = snapshot.fetched_at or None
         community_at = self.community.updated_at
@@ -244,5 +244,5 @@ def _update_status(feed: PolledFeed | None, league: str, at: str | None) -> str 
 
 
 def _from_cache(feed: PolledFeed | None) -> bool:
-    """Sem download bem-sucedido nesta sessão, o que está em uso veio do cache."""
+    """Without a successful download this session, the active data came from the cache."""
     return feed is None or feed.last_status in (None, FAILED)

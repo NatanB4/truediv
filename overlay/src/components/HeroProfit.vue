@@ -6,12 +6,12 @@ import { injectReducedMotion, useBoom, useCountUp } from '../effects.js';
 import { signed } from '../format.js';
 import Uncertain from './Uncertain.vue';
 
-// Lucro do mapa com contagem animada e feedback por faixa dentro da mesma run.
+// Map profit with an animated count and feedback by range within the same run.
 const props = defineProps({
   value: { type: Number, default: 0 },
   reveal: { type: Object, default: null },
   celebrated: Boolean,
-  // O total de loot permite distinguir um drop de um ajuste no custo.
+  // The loot total distinguishes a drop from a cost adjustment.
   trigger: { type: Number, default: 0 },
   runKey: { type: [Number, String], default: null },
   icon: { type: String, default: null },
@@ -19,13 +19,13 @@ const props = defineProps({
   leading: { type: String, default: 'leading-none' },
   iconSize: { type: String, default: 'w-[22px] h-[22px] translate-y-px' },
   gap: { type: String, default: 'gap-1' },
-  // Mapa ativo sem loot lido: o saldo é só o custo de entrada, fica neutro (não é prejuízo).
+  // Active map with no loot read: the balance is just the entry cost and stays neutral (it is not a loss).
   pending: Boolean,
-  // Confiança do lucro do mapa: "~" (estimado) ou "?" (incompleto) junto do número.
+  // Map profit confidence: "~" (estimated) or "?" (incomplete) next to the number.
   confidence: { type: Object, default: null },
 });
 const target = computed(() => props.reveal?.value ?? props.value);
-// Outro mapa (runKey novo): o número salta, sem contar a partir do mapa anterior.
+// Another map (new runKey): the number jumps without counting from the previous map.
 const shown = useCountUp(
   () => target.value,
   () => props.reveal?.duration,
@@ -60,7 +60,7 @@ watch([jackpotReady, reducedMotion], ([ready, reduce], [wasReady]) => {
 watch(
   boom.particles,
   () => {
-    // Um ganho pode chegar enquanto a animação anterior ainda está ativa.
+    // A gain can arrive while the previous animation is still active.
     if (!boom.pulse.value && !boom.shake.value) return;
     const feedback = number.value?.getAnimations().find((animation) => animation.animationName === 'profit-feedback');
     if (feedback) feedback.currentTime = 0;

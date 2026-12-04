@@ -1,11 +1,11 @@
-// Preferências em duas janelas da mesma origem, sem uma apagar a escolha mais nova da outra. Cada chave leva a hora da
-// escolha (campo `_at`) e a mais nova vence, venha de que janela vier. Quem recebe o evento `storage` não regrava; quem muda
-// relê o que está gravado e grava só as chaves que mudou. Sem Vue nem DOM: testado em tools/settings_sync_cases.mjs.
+// Preferences in two windows of the same origin without either overwriting the other's newer choice. Each key carries its choice
+// timestamp (`_at`) and the newest wins regardless of window. The recipient of the `storage` event does not rewrite; the window making the change
+// rereads storage and writes only the keys it changed. No Vue or DOM: tested in tools/settings_sync_cases.mjs.
 const STAMPS = '_at';
 const object = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// O texto gravado vira objeto; corrompido, vazio ou de outro tipo abre como nada gravado.
+// Parse saved text into an object; corrupt, empty, or other types open as if nothing was saved.
 export function parseSaved(text) {
   try {
     return object(JSON.parse(text));
@@ -20,8 +20,8 @@ const stampOf = (doc, key) => {
 };
 const keysOf = (doc) => Object.keys(doc).filter((key) => key !== STAMPS);
 
-// O que está em `theirs` e vale mais que `ours`: escolha mais nova, ou campo que aqui não existe (inclusive de uma versão mais
-// nova do app). Empate na mesma hora: um critério fixo, para as duas janelas chegarem ao mesmo valor.
+// Values in `theirs` that take precedence over `ours`: a newer choice, or a field missing here (including from a newer
+// version of the app). Ties on timestamp use a fixed criterion so both windows arrive at the same value.
 function winner(ours, theirs, key) {
   if (!(key in theirs) || same(ours[key], theirs[key])) return key in theirs && stampOf(theirs, key) > stampOf(ours, key);
   const [mine, other] = [stampOf(ours, key), stampOf(theirs, key)];
@@ -29,7 +29,7 @@ function winner(ours, theirs, key) {
   return mine === 0 || JSON.stringify(theirs[key]) > JSON.stringify(ours[key]);
 }
 
-// `{ doc, taken }`: os dois juntos e as chaves que vieram de `theirs`.
+// `{ doc, taken }`: merged result and the keys taken from `theirs`.
 export function mergeSaved(ours, theirs) {
   const taken = keysOf(theirs).filter((key) => winner(ours, theirs, key));
   const doc = { ...ours, [STAMPS]: { ...object(ours[STAMPS]) } };
@@ -40,7 +40,7 @@ export function mergeSaved(ours, theirs) {
   return { doc, taken };
 }
 
-// Réplica desta janela. `storage`: { read(): texto, write(texto) }. `now`: ms.
+// This window's replica. `storage`: { read(): text, write(text) }. `now`: ms.
 export function createReplica(storage, now = Date.now) {
   let doc = parseSaved(storage.read());
 
@@ -48,7 +48,7 @@ export function createReplica(storage, now = Date.now) {
     try {
       storage.write(JSON.stringify(doc));
     } catch {
-      // Sem permissão de storage, segue só em memória.
+      // Without storage permission, continue in memory only.
     }
   }
   function take(theirs) {
@@ -58,8 +58,8 @@ export function createReplica(storage, now = Date.now) {
   }
   return {
     doc: () => doc,
-    // Escolhas desta janela ({ chave: valor }). `stamp` fixo: valor que perde de qualquer escolha (a migração dos padrões).
-    // Devolve as chaves que a outra janela tinha gravado nesse meio tempo.
+    // Choices from this window ({ key: value }). Fixed `stamp`: a value that loses to any choice (default migration).
+    // Return the keys the other window saved in the meantime.
     change(values, stamp = null) {
       const taken = take(parseSaved(storage.read()));
       const at = { ...object(doc[STAMPS]) };
@@ -69,8 +69,8 @@ export function createReplica(storage, now = Date.now) {
       write();
       return taken.filter((key) => !(key in values));
     },
-    // A outra janela gravou: devolve as chaves que passam a valer aqui. Só grava se ela não tinha visto uma escolha desta
-    // janela (as duas gravaram ao mesmo tempo): o conserto leva as duas escolhas e não volta como eco.
+    // The other window wrote: return the keys that now apply here. Write only if it had not seen a choice from this
+    // window (both wrote at the same time): the repair carries both choices and does not echo back.
     receive(text) {
       const taken = new Set([...take(parseSaved(text)), ...take(parseSaved(storage.read()))]);
       if (mergeSaved(parseSaved(storage.read()), doc).taken.length) write();

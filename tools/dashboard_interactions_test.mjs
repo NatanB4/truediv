@@ -1,12 +1,12 @@
-// QA dos comandos de sessão: travas de clique, fila do desfazer, fundo dos diálogos e pilha do Esc.
-// Rodar: node --test tools/dashboard_interactions_test.mjs
+// QA for session commands: click locks, the undo queue, dialog backdrops, and the Esc stack.
+// Run: node --test tools/dashboard_interactions_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import './rate_components.mjs'; // o Div/h nos componentes de verdade (roda junto: a lista de testes do package.json não muda)
+import './rate_components.mjs'; // Div/h in the real components (runs here so the package.json test list stays unchanged)
 import { createClickGuard, createPending } from '../overlay/src/dashboard/clickGuard.js';
 import { dialogStack, handFocus, tabStops, trapTarget, useBackdrop } from '../overlay/src/dashboard/dialog.js';
 import { popUndo, pushUndo, UNDO_KEEP } from '../overlay/src/dashboard/undoQueue.js';
-import './dashboard_action_locks.mjs'; // travas até a resposta e Desfazer (roda junto: a lista de testes do package.json não muda)
+import './dashboard_action_locks.mjs'; // locks until response and Undo (runs here so the package.json test list stays unchanged)
 import { DB_PROBLEM_EXIT, engineStatusStep, restartLeft } from '../overlay/src/engineHealth.js';
 import {
   SECTIONS,
@@ -27,12 +27,12 @@ test('C1: depois de excluir, os cliques do mesmo triplo clique são ignorados e 
   const time = clock();
   const guard = createClickGuard({ now: time.now, ms: 450 });
   assert.equal(guard.blocked(), false);
-  guard.hold(); // "Excluir sessão"
+  guard.hold(); // "Delete session"
   time.advance(40);
   assert.equal(guard.blocked(), true, '2º clique (40 ms) cai no "Continuar" de baixo: ignorado');
   time.advance(80);
   assert.equal(guard.blocked(), true, '3º clique (120 ms): ignorado');
-  guard.hold(); // a lista nova chegou e subiu embaixo do cursor: mais um instante
+  guard.hold(); // the new list arrived and moved up under the cursor: wait another moment
   time.advance(449);
   assert.equal(guard.blocked(), true);
   time.advance(2);
@@ -45,10 +45,10 @@ test('M8/M6: um pedido por vez até a resposta; sem resposta, o prazo libera e a
   const lock = createPending({ timeoutMs: 8000, onTimeout: () => timedOut++, timers });
   assert.equal(lock.start(), true, '1º clique manda');
   assert.equal(lock.start(), false, '2º clique (duplo clique) não manda de novo');
-  lock.done(); // o motor respondeu
+  lock.done(); // the engine responded
   assert.equal(lock.busy(), false);
   assert.equal(lock.start(), true);
-  timers.pending(); // motor parado: o prazo vence
+  timers.pending(); // engine stopped: the deadline expires
   assert.equal(timedOut, 1);
   assert.equal(lock.start(), true, 'depois do prazo dá para tentar de novo');
 });
@@ -60,18 +60,18 @@ test('A1: duas exclusões seguidas mantêm o desfazer da primeira; desfeita a ú
   state = pushUndo(state, exalted);
   assert.equal(state.current, exalted);
   assert.deepEqual(state.backlog, [chaos]);
-  state = popUndo(state); // "Desfazer" do Exalted
+  state = popUndo(state); // Undo for Exalted
   assert.equal(state.current, chaos, 'o Chaos volta para o aviso');
   state = popUndo(state);
   assert.deepEqual(state, { current: null, backlog: [] });
-  // O aviso da abertura tem desfazer ("Começar nova", resumedNotice.js) e não entra na fila: voltaria
-  // embaixo do cursor e começaria uma sessão nova.
+  // The startup notice has an undo action ("Começar nova", resumedNotice.js) and stays out of the queue: it would return
+  // under the cursor and start a new session.
   const opening = { text: 'Continuando a sessão "x", que teve mapa há pouco.', undo: { cmd: 'session_new' }, action: 'Começar nova', opening: true };
   assert.deepEqual(pushUndo({ current: opening, backlog: [] }, chaos).backlog, []);
-  // Desfazer absoluto (tablet) também não: só o "não foi drop" volta para o aviso.
+  // Absolute undo (tablet) stays out too: only "não foi drop" returns to the notice.
   const tablet = { text: 'Contagem zerada.', undo: { cmd: 'tablet_restore', id: 1, key: 'k', spent: 3 } };
   assert.deepEqual(pushUndo({ current: tablet, backlog: [] }, chaos).backlog, []);
-  // A fila guarda só as últimas.
+  // The queue only keeps the most recent entries.
   let many = { current: null, backlog: [] };
   for (let i = 0; i < UNDO_KEEP + 3; i++) many = pushUndo(many, { text: `${i}`, undo: { cmd: 'loot_restore', item_id: `${i}` } });
   assert.equal(many.backlog.length, UNDO_KEEP);
@@ -87,7 +87,7 @@ test('M1: o fundo só fecha com mousedown e click nele, e não logo depois de ab
   backdrop.click(on(self));
   assert.equal(closed, 0, '2º clique do duplo clique que abriu: não fecha');
   time.advance(500);
-  backdrop.mousedown(on({ inside: true })); // arrastou de dentro do painel e soltou no fundo
+  backdrop.mousedown(on({ inside: true })); // dragged from inside the panel and released on the backdrop
   backdrop.click(on(self));
   assert.equal(closed, 0);
   backdrop.mousedown(on(self));
@@ -168,7 +168,7 @@ test('fundo: arrastar de dentro para fora ou de fora para dentro não fecha', ()
   const gesture = (from, to) => {
     backdrop.mousedown(on(from));
     backdrop.mouseup(on(to));
-    backdrop.click(on(from === to ? from : self)); // o navegador manda o click no ancestral comum
+    backdrop.click(on(from === to ? from : self)); // the browser dispatches the click on the common ancestor
   };
   gesture(self, { inside: true });
   gesture({ inside: true }, self);
@@ -177,7 +177,7 @@ test('fundo: arrastar de dentro para fora ou de fora para dentro não fecha', ()
   assert.equal(closed, 1);
 });
 
-// Elemento de mentira com o que o `tabStops` lê.
+// Fake element with what `tabStops` reads.
 const element = (name, { tabIndex = 0, disabled = false, inert = false, hidden = false, ...rest } = {}) => ({
   name,
   tabIndex,
@@ -234,7 +234,7 @@ test('foco: fechado por baixo não rouba o foco e passa a origem adiante; por ci
   const receiptButton = el('Recibo');
   const settings = { origin: gear, holds: (target) => target === receiptButton };
   const receipt = { origin: receiptButton, holds: () => false };
-  handFocus(settings, new Set([receipt]), false); // Configurações fecham com o recibo por cima
+  handFocus(settings, new Set([receipt]), false); // Settings close with the receipt on top
   assert.deepEqual(focused, [], 'o foco fica no recibo');
   assert.equal(receipt.origin, gear, 'o recibo passa a devolver para a engrenagem');
   handFocus(receipt, new Set(), true);
@@ -255,7 +255,7 @@ test('fundo: o click precisa ser no próprio fundo, e um gesto fecha uma vez só
   backdrop.mouseup(on(self));
   backdrop.click(on({ inside: true }));
   assert.equal(closed, 0);
-  backdrop.click(on(self)); // sem mousedown novo
+  backdrop.click(on(self)); // without a new mousedown
   assert.equal(closed, 0, 'o gesto anterior acabou');
   backdrop.mousedown(on(self));
   backdrop.click(on(self));

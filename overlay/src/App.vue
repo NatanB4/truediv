@@ -28,9 +28,9 @@ import { useOverlayPointer } from './useOverlayPointer.js';
 import './components/overlay-v12.css';
 
 const api = window.truediv;
-// A borda do desenho é uma sombra de 1 px por fora da raiz: a janela tem essa folga em volta (m-px), senão ela é cortada.
+// The border is a 1 px shadow outside the root: the window has that padding around it (m-px), or the shadow gets clipped.
 const EDGE_PX = 1;
-const WINDOW_MIN_HEIGHT = 40; // electron/main.cjs, fit-size: com a fonte pequena sobra janela embaixo da barra mínima
+const WINDOW_MIN_HEIGHT = 40; // electron/main.cjs, fit-size: a small font leaves extra window space beneath the minimal bar
 const EMPTY_SESSION = {
   runs: 0,
   rate_divine: 0,
@@ -39,10 +39,10 @@ const EMPTY_SESSION = {
 };
 
 const settings = useSettings();
-// Movimento reduzido (sistema ou a chave do app) para todos os componentes do overlay.
+// Reduced motion (system setting or app toggle) for all overlay components.
 const reducedMotion = useReducedMotion(settings);
 provide(REDUCED_MOTION, reducedMotion);
-// Alto contraste do Windows (processo principal, nativeTheme): fundo preto opaco e texto claro.
+// Windows high contrast (main process, nativeTheme): opaque black background and light text.
 const highContrast = ref(false);
 
 const state = reactive({
@@ -68,7 +68,7 @@ const revelationKey = ref(0);
 const profitReveal = ref(null);
 const rateSnapshot = ref(null);
 const celebratedMap = ref(null);
-// Aviso curto no cabeçalho ao trocar de modo e erro relevante do motor numa linha.
+// Short header notice when switching modes and relevant engine error on one line.
 const modeToast = ref('');
 const warningEvent = ref(null);
 const warning = computed(() => engineMessageText(warningEvent.value));
@@ -76,11 +76,11 @@ let toastTimer = null;
 let warningTimer = null;
 let observer = null;
 
-// Mapa em foco no overlay: o ativo ou o último da sessão (inclusive no Hideout).
+// Map in focus in the overlay: the active map or last map of the session (including in the Hideout).
 const shownRun = computed(() => state.current || state.runs?.[0] || null);
 const strategy = computed(() => state.profiles.find((profile) => profile.id === state.active_profile) || null);
 const celebrated = computed(() => celebratedMap.value !== null && celebratedMap.value === shownRun.value?.started_at);
-// L16: motor parado, mudo ou sem log troca o status e marca os números como velhos.
+// L16: a stopped, silent, or logless engine changes the status and marks the numbers as stale.
 const engine = useEngineHealth(state);
 const statusText = computed(() => trackingStatus(state, engine.problem.value));
 const minimalBar = computed(() => mode.value === 'minimal' && !showSettings.value);
@@ -97,7 +97,7 @@ const {
   barBottom: bar.value?.barBottom() ?? header.value?.$el?.getBoundingClientRect().bottom ?? 0,
   windowBottom: root.value ? Math.max(WINDOW_MIN_HEIGHT, Math.ceil(root.value.scrollHeight + 2 * EDGE_PX)) : 0,
 }));
-// O mesmo fundo (opacidade e tema) vale nos três modos; no mínimo ele vai na barra.
+// The same background (opacity and theme) applies in all three modes. In minimal mode it goes on the bar.
 const background = computed(() => {
   const a = highContrast.value ? 1 : settings.value.opacity;
   if (highContrast.value) return { background: 'rgba(0,0,0,1)' };
@@ -105,9 +105,9 @@ const background = computed(() => {
     ? { background: `rgba(9, 9, 11, ${a})` }
     : { background: `linear-gradient(180deg, rgba(17, 22, 32, ${a}), rgba(10, 13, 20, ${a}))` };
 });
-// Breu: a revelação do loot tem prioridade sobre a fala.
+// Breu: the loot reveal takes priority over speech.
 const overlayVisible = useOverlayVisibility(api);
-// Fala espera a revelação do loot e a vez do guia da primeira sessão.
+// Speech waits until the loot reveal and the first-session guide have had their turns.
 const sessionId = computed(() => state.session_info?.id ?? null);
 const breuHere = computed(() => overlayVisible.value && mascotVisible(settings.value, sessionId.value) && settings.value.guide !== 'running');
 const mascot = useMascot(
@@ -117,7 +117,7 @@ const mascot = useMascot(
 );
 const breuVisible = computed(() => breuHere.value && Boolean(mascot.tip.value?.text) && !(minimalBar.value && revelation.value));
 const mascotShows = (kind) => breuVisible.value && mascot.tip.value.kind === kind;
-// Sons do Breu acompanham as falas.
+// Breu's sounds accompany his lines.
 const sound = createSoundPlayer(
   () => ({ enabled: settings.value.mascotSound, mascot: breuVisible.value, location: state.location }),
   () => settings.value.mascotVolume,
@@ -147,13 +147,13 @@ function revealLoot(result) {
   revelation.value = result;
   revelationKey.value += 1;
   profitReveal.value = { value: state.current?.profit_divine ?? 0, pulse: false };
-  // Cópia: o Div/h fica congelado no valor de antes até o fim da contagem.
+  // Copy: Div/h is frozen at its previous value until the count-up ends.
   rateSnapshot.value = { run: state.current && { ...state.current }, session: { ...state.session } };
 }
 
 function settleProfit(pulse) {
   profitReveal.value = { ...profitReveal.value, value: revelation.value.profit_divine, pulse };
-  // Jackpot fala junto com a revelação; o prejuízo fala só na troca de mapa (useMascot).
+  // Jackpot speech accompanies the reveal. Loss speech only plays when switching maps (useMascot).
   if (pulse) mascot.reportMapResult(state.current?.started_at ?? revelationKey.value, 'jackpot');
   rateSnapshot.value = null;
   if (pulse) celebratedMap.value = state.current?.started_at ?? null;
@@ -204,7 +204,7 @@ function fit() {
 onMounted(async () => {
   const saved = await api.getMode();
   mode.value = MODES.includes(saved) ? saved : 'extended';
-  // Modo trocado na dashboard (Configurações › Overlay): o main já redimensionou a janela.
+  // Mode changed in the dashboard (Settings › Overlay): the main process has already resized the window.
   api.onHighContrast((on) => (highContrast.value = on));
   api.onOverlayMode((next) => {
     if (MODES.includes(next)) mode.value = next;
@@ -216,7 +216,7 @@ onMounted(async () => {
       if (message.type === 'error') showWarning(message);
       return;
     }
-    // Sessão nova (ou outra sessão ativada) também apaga a revelação do mapa anterior.
+    // A new session (or switching to another session) also clears the previous map's reveal.
     if (message.location !== 'hideout' || message.session_info?.id !== state.session_info?.id) clearRevelation();
     if (message.current?.started_at !== state.current?.started_at) celebratedMap.value = null;
     trackGuideSession(settings.value, message);
@@ -224,7 +224,7 @@ onMounted(async () => {
   });
   api.command('state');
   window.addEventListener('mousemove', onMouseMove);
-  // Entrar e sair vêm do processo principal: a barra de arrastar engana mousemove e mouseleave.
+  // Enter and leave events come from the main process: the drag bar misleads mousemove and mouseleave.
   api.onOverlayHover((inside) => (inside ? (hovered.value = true) : leavePointer()));
   api.onOverlayBar((value) => (onBar.value = value));
   sendPointer();
@@ -371,7 +371,7 @@ watch(
           />
         </template>
       </OverlayStats>
-      <!-- Fala do Breu: linha própria, no fluxo (estendido e compacto). -->
+      <!-- Breu's speech has its own line in the flow (extended and compact). -->
       <div v-if="breuVisible" class="flex items-start gap-1.5 px-2 pt-1.5 pb-1">
         <Mascot v-bind="mascotProps" :pose="mascot.pose.value" talking />
         <MascotTip
@@ -386,7 +386,7 @@ watch(
       <LootList v-if="mode === 'extended'" :run="shownRun" />
     </template>
 
-    <!-- No mínimo a revelação entra logo abaixo da barra. -->
+    <!-- In minimal mode the reveal goes right below the bar. -->
     <LootRevelation
       v-if="revelation && minimalBar"
       :key="revelationKey"
@@ -397,7 +397,7 @@ watch(
       @done="clearRevelation"
     />
 
-    <!-- No mínimo a fala entra abaixo da barra, como a revelação (que tem prioridade). -->
+    <!-- In minimal mode speech goes below the bar, like the reveal (which takes priority). -->
     <div
       v-if="minimalBar && breuVisible"
       class="w-0 min-w-full mt-1.5 flex items-start gap-1.5 rounded-xl px-2 py-1.5 ring-1 ring-white/15 shadow-xl"

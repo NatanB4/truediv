@@ -1,16 +1,16 @@
 <script setup>
-// Botão ⓘ com popover: abre no clique, no Enter ou no Espaço; fecha com Esc, clique fora ou
-// outro clique no botão. Posição fixa, então não é cortado pela rolagem dos painéis.
+// ⓘ button with a popover: opens on click, Enter, or Space. Closes on Esc, outside click, or
+// another click on the button. Fixed position so scrolling within the panels does not clip it.
 import { nextTick, onBeforeUnmount, ref, useId } from 'vue';
 import { InformationCircleIcon } from '@heroicons/vue/16/solid';
 import { placePopover } from './popoverPlace.js';
 
 const props = defineProps({
   label: { type: String, required: true },
-  // [[termo, explicação]] ou texto simples.
+  // [[term, explanation]] or plain text.
   items: { type: Array, default: null },
   text: { type: String, default: '' },
-  // Função que devolve o elemento que o popover não pode tapar (o número que ele explica).
+  // Function returning the element the popover must not cover (the number it explains).
   keep: { type: Function, default: null },
 });
 
@@ -34,7 +34,7 @@ function place() {
 
 function onKey(event) {
   if (event.key !== 'Escape') return;
-  event.stopImmediatePropagation(); // Esc fecha só o popover, não o diálogo por baixo
+  event.stopImmediatePropagation(); // Esc closes only the popover, leaving the dialog underneath open.
   event.preventDefault();
   close();
   button.value?.focus();
@@ -42,7 +42,7 @@ function onKey(event) {
 function onPointer(event) {
   if (!panel.value?.contains(event.target) && !button.value?.contains(event.target)) close();
 }
-// A página rolou: o popover segue o botão; com o botão fora da janela, fecha.
+// Page scrolled: the popover follows the button. If the button moves outside the window, it closes.
 function onScroll() {
   if (!button.value) return close();
   const { top, bottom } = button.value.getBoundingClientRect();
@@ -95,7 +95,7 @@ onBeforeUnmount(close);
       class="ds12 fixed z-[80] px-3 py-3 rounded-lg bg-[#161b25] ring-1 ring-white/15 shadow-2xl text-[12px] leading-relaxed text-slate-300 normal-case tracking-normal font-normal whitespace-normal text-left"
       :style="style"
     >
-      <!-- A descrição do botão é este conteúdo: no diálogo, o leitor de tela leria só o aria-label. -->
+      <!-- This content is the button description. In the dialog, the screen reader would read only the aria-label. -->
       <dl v-if="items" :id="contentId" class="flex flex-col gap-2">
         <div v-for="[term, meaning] in items" :key="term">
           <dt class="inline font-semibold text-slate-100">{{ term }}:</dt>

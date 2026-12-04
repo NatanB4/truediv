@@ -47,7 +47,7 @@ test('overlay conserva os avisos de inventário e a dica de loot com o Breu desl
   });
   await view.state(41, { free_cells: 4, free_cells_at: 'leitura-1' });
   assert.equal(Boolean(view.line(/Inventário quase cheio/)), false);
-  assert.ok(view.line(/Abra o inventário no Hideout e espere/));
+  assert.ok(view.line(/Abra o inventário no Refúgio e espere/));
   await view.state(41, { free_cells: 3, free_cells_at: 'leitura-2' });
   assert.ok(view.line(/Inventário quase cheio/));
   await view.state(41, { free_cells: 3, location: 'map' });
@@ -123,7 +123,7 @@ for (const [window, control] of [
 const TEXT_GUIDE = [
   'Este guia mostra como acompanhar seu loot.',
   'Você pode pular quando quiser.',
-  'No Hideout, o TrueDiv lê seu inventário. Essa é a base.',
+  'No Refúgio, o TrueDiv lê seu inventário. Essa é a base.',
   'Loot é só o que entrar depois dela, durante o mapa.',
   'Sessão é um período de jogo que começa do zero.',
   'Estratégia é quanto custa entrar no mapa.',
@@ -248,7 +248,7 @@ test('espaço e base aparecem em texto durante o intervalo após a fala de sess�
   const reading = new Date().toISOString();
   await view.state(122, { free_cells: 3, free_cells_at: reading, baseline_read_at: reading, capture: { phase: 'base', at: reading } });
   assert.ok(view.notice('Inventário quase cheio. Esvazie'));
-  assert.ok(view.notice('Inventário lido no Hideout às'));
+  assert.ok(view.notice('Inventário lido no Refúgio às'));
 });
 
 test('Breu ligado fala da base sem duplicar o aviso; silêncio corta o áudio real e a base continua em texto', async (t) => {
@@ -259,12 +259,12 @@ test('Breu ligado fala da base sem duplicar o aviso; silêncio corta o áudio re
   const audio = view.audio.filter((sound) => !sound.paused);
   assert.equal(audio.length, 1, 'o toque da base realmente tocou');
   assert.ok(view.bubble());
-  assert.equal(Boolean(view.notice('Inventário lido no Hideout às')), false);
-  assert.equal(Boolean(view.line(/Abra o inventário no Hideout e espere/)), false);
+  assert.equal(Boolean(view.notice('Inventário lido no Refúgio às')), false);
+  assert.equal(Boolean(view.line(/Abra o inventário no Refúgio e espere/)), false);
   await view.click(view.bubble());
   assert.equal(audio[0].paused, true);
   assert.equal(Boolean(view.bubble()), false);
-  assert.ok(view.notice('Inventário lido no Hideout às'));
+  assert.ok(view.notice('Inventário lido no Refúgio às'));
   assert.equal(Boolean(view.pet()), false, 'o silêncio também esconde o Breu da dashboard');
   await view.state(132);
   assert.ok(view.pet(), 'o Breu volta na sessão seguinte');

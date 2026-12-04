@@ -1,6 +1,6 @@
-// Onde está o Client.txt do PoE 2: detecção só por leitura do registro e de caminhos conhecidos no disco
-// (nunca varre o disco inteiro, nunca escreve na pasta do jogo) e validação do arquivo escolhido.
-// Tudo com `fs` e `readRegistry` injetáveis: os testes (tools/client_log_test.mjs) usam um disco e um registro falsos.
+// Where PoE 2's Client.txt is located: detection only reads the registry and known paths on disk
+// (never scans the entire disk or writes to the game folder), and the selected file is validated.
+// Both `fs` and `readRegistry` are injectable: the tests (tools/client_log_test.mjs) use a fake disk and registry.
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,17 +8,17 @@ const path = require('node:path');
 const win = path.win32;
 const GAME = 'Path of Exile 2';
 const LOG_TAIL = ['logs', 'Client.txt'];
-// Nomes aceitos do log: o do cliente da GGG/Steam e o do cliente coreano (Kakao), na mesma pasta `logs`.
+// Accepted log names: the GGG/Steam client's and the Korean client's (Kakao), in the same `logs` folder.
 const LOG_NAMES = ['Client.txt', 'KakaoClient.txt'];
 const DEFAULT_LOG = 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2\\logs\\Client.txt';
 const DEFAULT_STEAM = 'C:\\Program Files (x86)\\Steam';
 const DETECT_MS = 2500;
-const STAT_CONCURRENCY = 3; // poucos stat ao mesmo tempo (o libuv tem 4 threads): um disco caído não trava os outros
-const ROOT_MS = 300; // prazo da raiz de cada disco nos caminhos comuns
+const STAT_CONCURRENCY = 3; // only a few concurrent stat calls (libuv has 4 threads): an unavailable drive cannot stall the others
+const ROOT_MS = 300; // deadline for each drive root when checking common paths
 const REG_MS = 1500;
-// Letras de disco testadas nos caminhos comuns (A: e B: ficam de fora: disquete).
+// Drive letters checked for common paths (A: and B: are skipped because they are floppy drives).
 const DRIVES = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => `${letter}:\\`);
-// Pastas do jogo relativas à raiz de cada disco: Steam (pasta padrão e bibliotecas) e cliente da GGG.
+// Game folders relative to each drive root: Steam (default folder and libraries) and the GGG client.
 const DRIVE_DIRS = [
   ['Program Files (x86)', 'Steam', 'steamapps', 'common', GAME],
   ['Program Files', 'Steam', 'steamapps', 'common', GAME],
@@ -34,24 +34,24 @@ const DRIVE_DIRS = [
 ];
 
 const key = (file) => win.normalize(file).toLowerCase();
-// Só disco local (`X:\`): um caminho UNC (`\\host\share`) vindo do VDF ou do registro faria o Windows mandar
-// credenciais NTLM para fora ao abrir o arquivo.
+// Local drives only (`X:\`): a UNC path (`\\host\share`) from the VDF or registry would make Windows send
+// NTLM credentials externally when opening the file.
 const isLocalPath = (file) => typeof file === 'string' && /^[A-Za-z]:\\/.test(win.normalize(file));
 const localPaths = (list) => (Array.isArray(list) ? list : []).filter(isLocalPath).map((file) => win.normalize(file));
 
-// Nome `Client.txt` (ou `KakaoClient.txt`, cliente coreano) é obrigatório; a pasta `logs` é só o lugar de
-// costume (aviso, não bloqueia).
+// The name `Client.txt` (or `KakaoClient.txt` for the Korean client) is required. The `logs` folder is only the
+// usual location (warn without blocking).
 function validateClientLog(file) {
   if (typeof file !== 'string' || !file.trim()) return { ok: false, error: 'name' };
   const name = win.basename(file).toLowerCase();
   if (!LOG_NAMES.some((allowed) => allowed.toLowerCase() === name)) return { ok: false, error: 'name' };
   const folder = win.dirname(file);
   if (win.basename(folder).toLowerCase() !== 'logs') return { ok: true, warning: 'folder' };
-  // logs dentro de "Path of Exile" (sem o 2): provavelmente o Client.txt do PoE 1. Avisa, mas aceita.
+  // logs inside "Path of Exile" (without the 2): likely the PoE 1 Client.txt. Warns but accepts it.
   return win.basename(win.dirname(folder)).toLowerCase() === 'path of exile' ? { ok: true, warning: 'game' } : { ok: true };
 }
 
-// libraryfolders.vdf: cada biblioteca tem `"path"  "D:\\SteamLibrary"` (barras escapadas).
+// libraryfolders.vdf: each library has `"path"  "D:\\SteamLibrary"` (escaped backslashes).
 function parseLibraryFolders(text) {
   const paths = [];
   for (const match of String(text || '').matchAll(/"path"\s+"((?:[^"\\]|\\.)*)"/gi)) {
@@ -64,7 +64,7 @@ function gameLog(dir) {
   return win.join(dir, ...LOG_TAIL);
 }
 
-// Pastas do jogo a conferir, sem repetição, na ordem: bibliotecas da Steam, instalação da GGG, caminhos comuns.
+// Game folders to check, without duplicates, in this order: Steam libraries, GGG installation, common paths.
 function gameDirs({ libraries = [], installs = [], drives = DRIVES }) {
   const dirs = [
     ...libraries.map((library) => win.join(library, 'steamapps', 'common', GAME)),
@@ -88,7 +88,7 @@ async function statOrNull(fsApi, file) {
   }
 }
 
-// Bibliotecas de todas as raízes da Steam (a própria raiz conta como biblioteca).
+// Libraries from all Steam roots (the root itself counts as a library).
 async function steamLibraries(fsApi, roots) {
   const libraries = [];
   for (const root of roots) {
@@ -96,13 +96,13 @@ async function steamLibraries(fsApi, roots) {
     try {
       libraries.push(...localPaths(parseLibraryFolders(await fsApi.readFile(win.join(root, 'steamapps', 'libraryfolders.vdf')))));
     } catch {
-      // raiz sem libraryfolders.vdf: fica só a pasta padrão
+      // root without libraryfolders.vdf: only the default folder remains
     }
   }
   return libraries;
 }
 
-// Roda as tarefas com no máximo `limit` ao mesmo tempo; depois do prazo (`stopped()`), não começa outras.
+// Runs up to `limit` tasks at a time. Once the deadline passes (`stopped()`), starts no more.
 async function pooled(items, limit, task, stopped) {
   const queue = [...items];
   const worker = async () => {
@@ -111,7 +111,7 @@ async function pooled(items, limit, task, stopped) {
   await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker));
 }
 
-// Raiz do disco com prazo curto: a que não responde a tempo conta como disco fora.
+// Short deadline for the drive root: a drive that fails to respond in time counts as unavailable.
 async function driveAlive(fsApi, drive) {
   let timer;
   const late = new Promise((resolve) => (timer = setTimeout(() => resolve(null), ROOT_MS)));
@@ -130,19 +130,19 @@ async function scan({ fsApi, readRegistry, drives, found, installs, stopped }) {
   const check = async (dir) => {
     if (await logAt(gameLog(dir))) return;
     if (!(await statOrNull(fsApi, dir))?.isDirectory()) return;
-    // Pasta do jogo existe: o outro nome só é conferido aqui (não dobra os stat nos caminhos que não existem).
+    // The game folder exists: only check the alternate name here (avoids doubling stat calls on nonexistent paths).
     const others = LOG_NAMES.filter((name) => name !== LOG_TAIL[1]);
     let any = false;
     for (const name of others) any = (await logAt(win.join(dir, LOG_TAIL[0], name))) || any;
-    if (!any) installs.push(dir); // jogo instalado, ainda sem log
+    if (!any) installs.push(dir); // game installed, no log yet
   };
   const registry = (await readRegistry().catch(() => null)) || {};
   const roots = localPaths([...(registry.steam || []), DEFAULT_STEAM]);
   const libraries = await steamLibraries(fsApi, roots);
-  // 1) O que o registro e o VDF apontam, direto (sem depender dos outros discos).
+  // 1) Paths from the registry and VDF directly (without waiting on the other drives).
   const known = gameDirs({ libraries, installs: localPaths(registry.installs), drives: [] });
   await pooled(known, STAT_CONCURRENCY, check, stopped);
-  // 2) Caminhos comuns, só nos discos cuja raiz respondeu a tempo.
+  // 2) Common paths, only on drives whose root responded in time.
   const live = [];
   await pooled(drives, STAT_CONCURRENCY, async (drive) => (await driveAlive(fsApi, drive)) && live.push(drive), stopped);
   const seen = new Set(known.map(key));
@@ -150,8 +150,8 @@ async function scan({ fsApi, readRegistry, drives, found, installs, stopped }) {
   await pooled(common, STAT_CONCURRENCY, check, stopped);
 }
 
-// Procura o Client.txt. Mais de um: fica o modificado por último. `installs`: pastas do jogo achadas sem o
-// Client.txt (o jogo nunca rodou ali). Passado o prazo, devolve o que achou até então.
+// Looks for Client.txt. If multiple files exist, keeps the most recently modified one. `installs`: game folders found without
+// Client.txt (the game never ran there). Returns whatever it found before the deadline.
 async function detectClientLog({ fs: fsApi = nodeFs, readRegistry = readWindowsRegistry, drives = DRIVES, timeoutMs = DETECT_MS } = {}) {
   const found = [];
   const installs = [];
@@ -164,7 +164,7 @@ async function detectClientLog({ fs: fsApi = nodeFs, readRegistry = readWindowsR
   return { path: best?.path || null, candidates: found.map((item) => item.path), installs: [...installs], timedOut };
 }
 
-// O libraryfolders.vdf tem poucos KB: um arquivo enorme no lugar dele não é lido para a memória.
+// libraryfolders.vdf is only a few KB: a huge file in its place is never read into memory.
 const SMALL_FILE_BYTES = 1024 * 1024;
 async function readSmallFile(file) {
   const { size } = await fs.promises.stat(file);
@@ -174,13 +174,13 @@ async function readSmallFile(file) {
 
 const nodeFs = { stat: (file) => fs.promises.stat(file), readFile: readSmallFile };
 
-// Pasta do Windows: o `windir` só vale se for `X:\Windows`; senão, C:\Windows (o ambiente não escolhe o exe).
+// Windows folder: `windir` is accepted only if it is `X:\Windows`; otherwise use C:\Windows (the environment cannot choose the exe).
 function windowsDir(env = process.env) {
   const dir = env.windir || env.WINDIR;
   return typeof dir === 'string' && /^[A-Za-z]:\\Windows$/i.test(dir) ? dir : 'C:\\Windows';
 }
 
-// reg.exe só lê. Saída: linhas `HKEY_...` (chave) e `    Nome    REG_SZ    Valor`.
+// reg.exe only reads. Output: `HKEY_...` (key) and `    Name    REG_SZ    Value` lines.
 function regQuery(args, run = execFile) {
   const reg = win.join(windowsDir(), 'System32', 'reg.exe');
   return new Promise((resolve) => {
@@ -210,7 +210,7 @@ const UNINSTALL = [
   'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
 ];
 
-// Raízes da Steam e pastas de instalação do PoE 2 (chaves de desinstalação com DisplayName exato).
+// Steam roots and PoE 2 install folders (uninstall keys with an exact DisplayName).
 async function readWindowsRegistry(run = execFile) {
   if (process.platform !== 'win32' && run === execFile) return { steam: [], installs: [] };
   const query = (args) => regQuery(args, run);

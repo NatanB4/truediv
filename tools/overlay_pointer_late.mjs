@@ -1,5 +1,5 @@
-// Caso importado por tools/capture_view_test.mjs: o mousemove que chega atrasado na página, depois do aviso de que o cursor
-// saiu (o Chromium o alinha ao quadro). electron/overlay-pointer.cjs e useOverlayPointer.js de verdade, ligados um no outro.
+// Case imported by tools/capture_view_test.mjs: mousemove arrives late on the page after notification that the cursor
+// left (Chromium aligns it to the frame). The real electron/overlay-pointer.cjs and useOverlayPointer.js, connected to each other.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
@@ -67,9 +67,9 @@ test('mousemove atrasado depois do aviso de saída: na volta, o botão recebe o 
       w.see(BUTTON);
       assert.equal(w.who(), 'app', `${name}, visita ${visit}`);
       w.put(...FAR);
-      w.pass(40); // o aviso de saída já chegou à página
+      w.pass(40); // the exit notification already reached the page
       w.world.hover.length = 0;
-      w.see(BUTTON); // e o mousemove de antes, só agora
+      w.see(BUTTON); // and the earlier mousemove only arrives now
       assert.deepEqual(w.world.hover, [false], 'a página é avisada de novo, uma vez: sem laço');
       assert.equal(w.page.hovered.value, false, 'e os botões apagam');
       assert.equal(w.who(), 'jogo');
@@ -77,7 +77,7 @@ test('mousemove atrasado depois do aviso de saída: na volta, o botão recebe o 
       assert.deepEqual(w.world.hover, [false]);
     }
     assert.ok(w.world.asked.length <= 8, `${name}: ${w.world.asked.length} mensagens`);
-    w.see(null); // fora da janela e fora de botão: nada a dizer
+    w.see(null); // outside the window and off a button: nothing to report
     assert.ok(w.world.asked.length <= 8 && w.world.hover.length === 1);
   }
 });
@@ -88,7 +88,7 @@ test('mousemove antes da ronda ver o cursor entrar: o botão segura, e sair dele
     w.start();
     w.put(160, -60);
     w.pass(60);
-    w.put(160, 100); // a ronda ainda não leu
+    w.put(160, 100); // polling has not read it yet
     w.world.hover.length = 0;
     w.see(BUTTON);
     assert.equal(w.who(), 'app', name);

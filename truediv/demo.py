@@ -1,7 +1,7 @@
-"""Motor falso para ver o overlay sem jogar: `TRUEDIV_DEMO=1 npm start`.
+"""Simulated engine for viewing the overlay without playing: `TRUEDIV_DEMO=1 npm start`.
 
-Usa as peças reais (RunTracker, CostDesk, Payloads) com um SQLite temporário e
-eventos simulados: uma volta sem drops e outra com loot, no mesmo mapa.
+Uses the real components (RunTracker, CostDesk, Payloads) with temporary SQLite and
+simulated events: one return with no drops and another with loot, on the same map.
 """
 
 from datetime import datetime, timedelta
@@ -50,9 +50,9 @@ PROFILE = {"name": T15_BREACH, "components": [
 ]}
 
 
-# Estoque do demo (W5): o inventário simulado tem exalts de sobra para a estratégia (4 por mapa),
-# então o estoque segue um roteiro próprio nas voltas ao Hideout: 3 mapas, 1 mapa, leitura parcial
-# (sem número) e 0 mapas. (segundos desde o início, exalts no inventário; None = leitura parcial)
+# Demo stock (W5): the simulated inventory has plenty of exalts for the strategy (4 per map),
+# so stock follows its own script on Hideout returns: 3 maps, 1 map, partial reading
+# (no number), and 0 maps. (seconds since start, exalts in inventory; None = partial reading)
 STOCK_SCRIPT = ((29, 2), (28, None), (17, 5), (0, 13))
 
 
@@ -63,7 +63,7 @@ def _demo_stock(elapsed: float, profile: dict | None, catalog, at: datetime) -> 
 
 
 def _demo_not_drop(command: str, message: dict, tracker: RunTracker, store: RunStore, payloads: Payloads) -> dict:
-    """ "Não foi drop" no demo: marca no tracker ou no banco temporário, como o motor real."""
+    """"Not a drop" in demo: flags the item in the tracker or temporary database, like the real engine."""
     started_at, seed, item_id = message.get("started_at"), message.get("seed"), message.get("item_id")
     run = next((r for r in tracker.runs if r.started_at.isoformat() == started_at and r.seed == seed), None)
     found = (run.loot, run.excluded) if run else store.run_loot(started_at, seed)
@@ -83,8 +83,8 @@ def _demo_not_drop(command: str, message: dict, tracker: RunTracker, store: RunS
 
 
 class DemoExtras:
-    """Faz o papel do leitor integrado no demo: alguns únicos e monetários fora do catálogo de moedas, com o
-    mesmo contrato do UniqueReader (label_items, label_item e describe), para ver o seletor da conferência."""
+    """Stands in for the integrated reader in demo: a few uniques and valuables outside the currency catalog, with the
+    same contract as UniqueReader (label_items, label_item, and describe), so the review picker can be viewed."""
 
     ITEMS = {"unique:Headhunter": ("Headhunter", "Uniques", 42.0),
              "unique:Astramentis": ("Astramentis", "Uniques", 3.5),
@@ -109,8 +109,8 @@ class DemoExtras:
 
 
 class DemoBackups(BackupMixin):
-    """Cópias do banco no demo: lista e "Fazer cópia agora" de verdade, na pasta do banco temporário (com 3
-    cópias de exemplo); a restauração só simula o aviso, porque o demo não reinicia."""
+    """Demo database backups: a real list and "Back up now" action in the temporary database folder (with 3
+    example backups). Restore only simulates the notice because demo does not restart."""
 
     def __init__(self, store: RunStore) -> None:
         self.store = store
@@ -136,19 +136,19 @@ class DemoBackups(BackupMixin):
                **say("engine.backup.demo_restored", at=chosen.at.astimezone().isoformat())})
 
 
-_answering: dict[str, str | None] = {"cmd": None}  # o comando em atendimento
+_answering: dict[str, str | None] = {"cmd": None}  # Command being handled.
 
 
 def _emit(message: dict) -> None:
     if message.get("type") == "error" and _answering["cmd"] is not None:
-        message = {**message, "cmd": _answering["cmd"]}  # como no motor: a tela sabe de qual pedido é a resposta
-    print(wire.dumps(message), flush=True)  # nunca Infinity/NaN (C2)
+        message = {**message, "cmd": _answering["cmd"]}  # As in the engine, the UI knows which request the response is for.
+    print(wire.dumps(message), flush=True)  # Never Infinity/NaN (C2).
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     folder = DemoFolder()
-    threading.Thread(target=sweep, daemon=True).start()  # pastas de demos que morreram sem apagar as suas
+    threading.Thread(target=sweep, daemon=True).start()  # Folders from demos that died without deleting their folders.
     store = RunStore(folder.path / DATABASE)
     try:
         return _demo(store)
@@ -158,8 +158,8 @@ def main() -> int:
 
 
 def _demo(store: RunStore) -> int:
-    # No demo as cotações são simuladas: o catálogo do repositório nunca vence. Com a validade normal (7 dias), o
-    # valor do Chaos virava 0 e a divisão abaixo derrubava o demo na partida.
+    # Demo quotes are simulated, so the repository catalog never expires. With normal expiry (7 days), the
+    # Chaos value became 0 and the division below crashed demo on startup.
     catalog = LocalCatalog(Path("data/cache"), stale_after_days=PRICES_NEVER_EXPIRE_DAYS)
     demo_backups = DemoBackups(store)
     desk = CostDesk(store, catalog)
@@ -170,7 +170,7 @@ def _demo(store: RunStore) -> int:
             ("chaos", "exalted", "divine", "faded-crisis-fragment", "ancient-crisis-fragment")}
 
     now = datetime.now().astimezone()
-    league = DemoLeague(catalog, now)  # liga em uso (sem confirmação) e a procedência de cada pilha (W7)
+    league = DemoLeague(catalog, now)  # Current league (unconfirmed) and provenance of each stack (W7).
 
     def inv(**quantities):
         return {key.replace("_", "-"): league.stack(key.replace("_", "-"), qty) for key, qty in quantities.items()}
@@ -187,15 +187,15 @@ def _demo(store: RunStore) -> int:
             loot["faded-crisis-fragment"] = Stack(1 + h % 2, unit["faded-crisis-fragment"])
         if h in (5, 8):
             loot["divine"] = Stack(1, unit["divine"])
-        if h == 1:  # mapa fechado com um único que o leitor não soube nomear (o jogador escolhe na dashboard)
+        if h == 1:  # Closed map with a unique the reader could not name (the player chooses on the dashboard).
             loot[UNIDENTIFIED_UNIQUE_KEY] = Stack(1, 0.0)
-        recent = h <= 6  # os mais antigos ficam como os de antes da W7: liga e procedência não registradas
+        recent = h <= 6  # Older maps stay like pre-W7 maps, with league and provenance unrecorded.
         old = Run(h, area, 100 + h, now - timedelta(hours=h), now - timedelta(hours=h, minutes=-5),
                   entries=1 + h % 2, deaths=int(h % 3 == 0), map_seconds=240 + 17 * h, cost=desk.active_cost(),
                   loot=league.reprice(loot) if recent else loot, area_level=79 + h % 2, loading_seconds=9.0 + h,
                   death_seconds=4.0 if h % 3 == 0 else 0.0, league=league.id if recent else None,
                   league_confirmed=recent)
-        if h == 2:  # mapa sem base: o loot ficou de fora até o jogador escolher uma leitura
+        if h == 2:  # Map without a baseline. Loot stays out until the player selects a reading.
             old.loot, old.missing_segments = {}, 1
         olds.append(old)
         store.save(old)
@@ -204,7 +204,7 @@ def _demo(store: RunStore) -> int:
     quality = DemoQuality(store, catalog, payloads, tracker, _emit)
     quality.community.pricing.reprice = league.reprice
     data = DemoData(quality.crops)
-    quality.unique_reader = DemoExtras()  # conferência com únicos e monetários extras (L17)
+    quality.unique_reader = DemoExtras()  # Review including uniques and extra valuables (L17).
     payloads.describe, payloads.label_items = quality.unique_reader.describe, quality.unique_reader.label_items
     notices = DemoNotices(store.db)
     quality.picks.add_pieces((olds[0].started_at.isoformat(), olds[0].seed), 1, [DEMO_UNIDENTIFIED])
@@ -216,19 +216,19 @@ def _demo(store: RunStore) -> int:
     tracker.feed(AreaGenerated(at(5), "HideoutRemidusMonastery_", 1, 65))
     tracker.feed(AreaLoaded(at(5), "HideoutRemidusMonastery_", 1))
     quality.read(inv(chaos=16, exalted=70, ancient_crisis_fragment=3), at(5), "volta")
-    quality.read(inv(chaos=16, exalted=66, ancient_crisis_fragment=1), at(3))  # gastou 2 fragmentos e 4 exalts
+    quality.read(inv(chaos=16, exalted=66, ancient_crisis_fragment=1), at(3))  # Used 2 fragments and 4 exalts.
     tracker.feed(AreaGenerated(at(2), "MapPit", 22, 79))
     tracker.feed(AreaLoaded(at(2), "MapPit", 22))
     commands: queue.Queue[dict] = queue.Queue()
-    new_sessions: dict[int, datetime] = {}  # sessão demo nova -> quando apareceu
+    new_sessions: dict[int, datetime] = {}  # New demo session -> when it appeared.
     pause_hideout = False
     sessions = DemoSessions(now)
     notices.seed_lost_return(olds[1], sessions.active)
-    sessions.open_prompt([payloads.record(r) for r in store.history()])  # pergunta da abertura, como no motor
+    sessions.open_prompt([payloads.record(r) for r in store.history()])  # Startup prompt, as in the engine.
     next_state = 0.0
-    threading.Thread(target=stdin_reader, args=(commands,), daemon=True).start()  # a mesma leitura do motor
+    threading.Thread(target=stdin_reader, args=(commands,), daemon=True).start()  # Same reading as in the engine.
     started = time.monotonic()
-    # First return has no drops. The second adds loot to the same map (com um único não identificado).
+    # First return has no drops. The second adds loot to the same map (including one unidentified unique).
     unidentified = {UNIDENTIFIED_UNIQUE_KEY: league.stack(UNIDENTIFIED_UNIQUE_KEY, 1)}
     steps = iter([
         (5, "HideoutRemidusMonastery_", 1, inv(chaos=16, exalted=66, ancient_crisis_fragment=1)),
@@ -236,7 +236,7 @@ def _demo(store: RunStore) -> int:
         (17, "HideoutRemidusMonastery_", 1, inv(chaos=21, exalted=72, ancient_crisis_fragment=1,
                                                 faded_crisis_fragment=1, divine=12) | league.rune(3) | unidentified),
         (26, "MapPit", 22, None),
-        # Volta e leitura no Hideout antes do Ice Cave: o mapa seguinte começa com base nova.
+        # Return and reading in the Hideout before Ice Cave. The next map starts with a new baseline.
         (28, "HideoutRemidusMonastery_", 1, inv(chaos=24, exalted=72, ancient_crisis_fragment=1,
                                                 faded_crisis_fragment=1, divine=12) | league.rune(3) | unidentified),
         (29, None, 0, inv(chaos=24, exalted=60, ancient_crisis_fragment=1, faded_crisis_fragment=1, divine=12)
@@ -249,14 +249,14 @@ def _demo(store: RunStore) -> int:
         if step and elapsed >= step[0]:
             _, area, seed, inventory = step
             clock = datetime.now().astimezone()
-            if area is None:  # inventário aberto no Hideout, sem trocar de área
+            if area is None:  # Inventory open in the Hideout without changing areas.
                 quality.read(inventory, clock)
                 step = next(steps, None)
                 continue
             tracker.feed(AreaGenerated(clock, area, seed, {"MapPit": 79, "MapIceCave": 80}.get(area, 65)))
             tracker.feed(AreaLoaded(clock, area, seed, 2.4))
             if inventory is not None:
-                # A segunda volta do Pit traz um item que o leitor não reconhece (recorte à vista).
+                # The second return from the Pit brings an item the reader does not recognize (crop visible).
                 loot = quality.read(inventory, clock, "volta", unknown=17 <= elapsed < 28)
                 run = tracker.current
                 if loot is not None and run:
@@ -274,10 +274,10 @@ def _demo(store: RunStore) -> int:
             everything = [quality._with_quality(payloads.record(r)) for r in store.history()]
             if command == "history":
                 session = message.get("session", sessions.active)
-                live = tracker if sessions.active == 1 else RunTracker()  # a sessão demo nova não tem os mapas simulados
+                live = tracker if sessions.active == 1 else RunTracker()  # The new demo session has none of the simulated maps.
                 page = quality.history_page(sessions.runs(session, everything), session, sessions.active, live,
                                             datetime.now().astimezone(), pause_hideout)
-                # TRUEDIV_DEMO_TOTAL simula um histórico maior que o limite (aviso "mostrando os N mais recentes").
+                # TRUEDIV_DEMO_TOTAL simulates a history larger than the limit (notice "showing the N most recent").
                 total = max(len(page["runs"]), int(os.environ.get("TRUEDIV_DEMO_TOTAL", "0") or 0))
                 _emit({"type": "history", "range": message.get("range"), "session": session, "total": total, **page})
             elif command == "stats":
@@ -304,7 +304,7 @@ def _demo(store: RunStore) -> int:
                 closing = sessions.active
                 if command != "sessions":
                     answer = sessions.handle("session_new" if command == "reset" else command, message)
-                    if answer:  # None: pergunta da abertura já respondida (duplo clique)
+                    if answer:  # None: startup prompt already answered (double click).
                         _emit(answer)
                 if sessions.active != closing and command in {"session_new", "reset", "session_open_choice"}:
                     found = quality.receipt_message("session_receipt", closing, sessions, everything, closed=True)
@@ -354,14 +354,14 @@ def _demo(store: RunStore) -> int:
                     _emit({"type": "error", **error.args[0].fields})
         _answering["cmd"] = None
         if time.monotonic() < next_state:
-            time.sleep(0.05)  # comandos atendidos logo; o estado sai a cada 1 s
+            time.sleep(0.05)  # Commands are handled immediately. State is published every 1 s.
             continue
         next_state = time.monotonic() + 1
         clock = datetime.now().astimezone()
-        # Sessão demo nova (vazia): o overlay e a dashboard não mostram os mapas simulados.
+        # New (empty) demo session: the overlay and dashboard do not show the simulated maps.
         shown = tracker if sessions.active == 1 else RunTracker()
         if shown is not tracker:
-            # Sessão nova no demo: a "primeira leitura" do inventário chega 3 s depois (fala do mascote).
+            # New session in demo: the inventory's "first reading" arrives 3 s later (mascot line).
             opened = new_sessions.setdefault(sessions.active, clock)
             if clock - opened >= timedelta(seconds=3):
                 shown.first_inventory_at = opened + timedelta(seconds=3)

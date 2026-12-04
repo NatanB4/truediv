@@ -41,7 +41,7 @@ Regras (correção da F7 da auditoria de 28/11/2026):
 - **Sem cotação oficial** (`only_source`): precisa de 8 redes, votos acima de
   100 div são descartados e, se o p75 passar de 4× o p25, não há consenso e o
   item não sai.
-- **Divine** é a unidade de preço e não recebe voto (`exchange:divine` volta 400).
+- A unidade de preço é **div** e o Divine Orb não recebe voto (`exchange:divine` volta 400).
 - **Limites:** por hora, em memória, 30 votos por instalação e 120 por rede;
   por dia, no SQLite (valem depois de um restart), 150 votos por instalação,
   300 por rede e no máximo 5 instalações distintas por rede.

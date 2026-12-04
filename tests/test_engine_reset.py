@@ -1,4 +1,4 @@
-"""O comando `reset` (nome antigo de "Começar nova sessão") publica na hora a sessão nova, limpa."""
+"""The `reset` command (old name for "Começar nova sessão") immediately publishes a clean new session."""
 
 from datetime import datetime, timedelta, timezone
 import queue
@@ -22,7 +22,7 @@ class _Costs:
 
 
 class FakeEngine(CommandsMixin, SessionsMixin):
-    """Só o que os comandos de sessão usam do `Engine`, com um SQLite de verdade."""
+    """Only what the session commands use from `Engine`, with real SQLite."""
 
     def __init__(self, tmp_path, tracker=None):
         self.store = RunStore(tmp_path / "truediv.db")
@@ -73,4 +73,4 @@ def test_reset_publishes_an_empty_session_right_away(tmp_path):
     force, session = engine.published[-1]
     assert force is True
     assert session["runs"] == 0 and session["loot_divine"] == 0
-    assert engine.tracker.last_inventory is None  # sessão nova não herda a grade da anterior
+    assert engine.tracker.last_inventory is None  # the new session does not inherit the previous grid

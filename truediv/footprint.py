@@ -1,15 +1,15 @@
-"""Experimento: se cada item recortado da grade é único, qual e quanto vale.
+"""Experiment: determine which grid crops are uniques, their identity, and their value.
 
-1. Lista curta e evidência por pixel (NCC alinhado com o ícone de cada candidata): `unique_art.UniqueArt`,
-   reexportada aqui com as constantes dela.
-2. Decisão pelo NCC absoluto da melhor candidata: >= UNIQUE_MIN único;
-   >= UNIQUE_MIN − AMBIGUOUS_BAND ambíguo; abaixo, não é único. Itens comuns ficam
-   bem abaixo porque a lista só tem artes de único e a arte do único é exclusiva.
-3. Nomes candidatos: artes com NCC até SAME_ART_GAP da melhor (tábuas únicas só
-   mudam o desenho do meio); o preço é o menor entre elas.
-4. Nome confiável (Piece.named): o único continua único, mas sai sem nome e sem valor ("único não
-   identificado") quando a arte não é forte (NCC < NAME_MIN) e uma arte de OUTRO nome fica a menos de
-   RIVAL_GAP. É a parte comum às duas que casou (a pedra das tábuas únicas), não o desenho.
+1. Shortlist and pixel evidence (NCC aligned to each candidate's icon): `unique_art.UniqueArt`,
+   re-exported here with its constants.
+2. Decide by the best candidate's absolute NCC: >= UNIQUE_MIN is unique,
+   >= UNIQUE_MIN − AMBIGUOUS_BAND is ambiguous, and lower scores are non-unique. Common items score
+   much lower because the shortlist contains only unique-item art, and unique art is exclusive.
+3. Candidate names: art with NCC within SAME_ART_GAP of the best (unique tablets differ
+   only in the center design). Use the lowest price among them.
+4. Reliable name (Piece.named): a unique stays unique but has no name or price ("unidentified
+   unique") when its art match is weak (NCC < NAME_MIN) and art with a DIFFERENT name is closer than
+   RIVAL_GAP. The shared portion matched (the stone on unique tablets), rather than the design.
 """
 
 from collections.abc import Callable
@@ -22,7 +22,7 @@ import numpy as np
 
 from .quote_age import AgedPrices
 from .segmenter import COLS, ROWS, DividerModel, Footprint
-from .unique_art import (  # noqa: F401  (reexportados: a lista curta e o NCC moram em unique_art.py)
+from .unique_art import (  # noqa: F401  (re-exports from unique_art.py, which owns shortlisting and NCC)
     CASCADE_MARGIN, CASCADE_MIN_CELLS, ENSEMBLE_CASCADE, ENSEMBLE_CASCADE_MIN, FEATURE_CACHE_SIZE, FILL_RADIUS,
     FUSED_CACHE_SIZE, OPEN_BELOW, RECALL_BLOCKED, SCORED_CACHE_SIZE, SKIP_MARGIN, TOOLTIP_COVER, TOOLTIP_MARGIN, TOP,
     WIDE, UniqueArt)
@@ -30,18 +30,18 @@ from .unique_match import Calibration
 
 __all__ = ["Footprint", "Piece", "UniqueArt", "UniquePrices", "Verdict", "draw", "identify", "segment"]
 
-UNIQUE_MIN = Calibration.load().unique_min  # NCC absoluto; calibrado no gabarito (unique_calibration.json)
-AMBIGUOUS_BAND = 0.05  # Com o veto monetário, 0,05 mostra menos dúvidas sem perder único
+UNIQUE_MIN = Calibration.load().unique_min  # Absolute NCC, calibrated against ground truth (unique_calibration.json).
+AMBIGUOUS_BAND = 0.05  # With the currency veto, 0.05 shows fewer ambiguous results without losing uniques.
 SAME_ART_GAP = 0.02
-# Nome não confiável: as duas condições juntas. Medido nas 599 peças com veredito de único dos conjuntos de
-# desenvolvimento e nos 439 inventários da paridade (2026-11-27): as 6 aparições da tábua única de arte fora do
-# catálogo (espiral com três pontos vermelhos; uma delas confirmada única pelo usuário no nativo inv11) têm NCC
-# 0,747–0,774 e rival a 0,000–0,032, e saíam como Wraeclast Besieged, Cruel Hegemony ou The Grand Project. Os
-# únicos certos com rival perto têm arte forte: Cruel Hegemony 0,842 (rival a 0,049) e Guiding Palm of the Heart
-# 0,898 (rival "Guiding Palm" a 0,033); só a regra da rival, sem o NCC, derrubava os dois (tentativa do r3).
-NAME_MIN = 0.80  # arte forte: o mesmo valor de hypotheses.STRONG_MIN
+# Unreliable name requires both conditions. Measured on the 599 pieces with a unique verdict from the development
+# sets and the 439 parity inventories (2026-11-27). The 6 appearances of the unique tablet whose art is outside the
+# catalog (spiral with three red dots, one confirmed unique by the user in native inv11) have NCC
+# 0.747–0.774 and a rival within 0.000–0.032, and were returned as Wraeclast Besieged, Cruel Hegemony, or The Grand Project.
+# Correct uniques with close rivals have strong art: Cruel Hegemony 0.842 (rival 0.049 away) and Guiding Palm of the Heart
+# 0.898 ("Guiding Palm" rival 0.033 away). The rival rule alone, without NCC, rejected both (r3 attempt).
+NAME_MIN = 0.80  # Strong art: same value as hypotheses.STRONG_MIN.
 RIVAL_GAP = 0.05
-SUGGESTIONS = 4  # nomes sugeridos para o único não identificado
+SUGGESTIONS = 4  # Suggested names for the unidentified unique.
 
 
 class Verdict(Enum):
@@ -53,14 +53,14 @@ class Verdict(Enum):
 @dataclass(frozen=True)
 class Piece:
     footprint: Footprint
-    names: tuple[str, ...]  # nomes de único candidatos (artes quase empatadas), do mais parecido
-    score: float  # NCC alinhado da melhor arte de único (−1 se não há candidata)
-    rival: float = -1.0  # NCC da melhor arte de único de outro nome (−1 se não há)
-    suggestions: tuple[str, ...] = ()  # nomes das artes avaliadas, da mais parecida (para o não identificado)
+    names: tuple[str, ...]  # Candidate unique names (near-tied art), closest first.
+    score: float  # Aligned NCC of the best unique art (−1 if no candidate).
+    rival: float = -1.0  # NCC of the best unique art with another name (−1 if none).
+    suggestions: tuple[str, ...] = ()  # Names of evaluated art, closest first (for unidentified uniques).
 
     @property
     def named(self) -> bool:
-        """O nome da melhor arte é confiável (ver NAME_MIN e RIVAL_GAP). Só faz sentido com veredito de único."""
+        """The best art's name is reliable (see NAME_MIN and RIVAL_GAP). Only meaningful with a unique verdict."""
         return self.score >= NAME_MIN or self.score - self.rival >= RIVAL_GAP
 
     @property
@@ -75,9 +75,9 @@ class Piece:
 
 
 def identify(grid: np.ndarray, found: list[Footprint], art: UniqueArt, on_piece=None) -> list[Piece]:
-    """`on_piece(peça)`: chamado assim que cada peça é decidida (o leitor dispara a 2ª
-    evidência dos candidatos a único em paralelo com o NCC das peças seguintes)."""
-    art.shortlists(grid, found)  # uma chamada da CNN para todos
+    """`on_piece(piece)`: called as soon as each piece is decided (the reader launches the second
+    evidence check for unique candidates in parallel with NCC for subsequent pieces)."""
+    art.shortlists(grid, found)  # One CNN call for all pieces.
     pieces = []
     for f in found:
         scored = art.best(grid, f)
@@ -98,8 +98,8 @@ def identify(grid: np.ndarray, found: list[Footprint], art: UniqueArt, on_piece=
 
 def segment(grid: np.ndarray, art: UniqueArt, divider: DividerModel | None = None,
             skip: frozenset = frozenset()) -> list[Piece]:
-    """Contorno (com a arte corrigindo itens partidos) e identificação. Células 1x1 em
-    `skip` (já reconhecidas pelo leitor de moedas) não passam pelo teste de único."""
+    """Segmentation (using art to fix split items) and identification. 1x1 cells in
+    `skip` (already recognized by the currency reader) skip the unique test."""
     divider = divider or DividerModel.load()
 
     def tested(found: list[Footprint]) -> list[Footprint]:
@@ -111,8 +111,8 @@ def segment(grid: np.ndarray, art: UniqueArt, divider: DividerModel | None = Non
 
 
 class UniquePrices:
-    """Cotação de cada nome de único a partir do feed (o menor preço entre as bases e
-    variantes com o mesmo nome; corrompidos e cotações velhas ficam de fora, `quote_age`)."""
+    """Feed quote for each unique name (lowest price across bases and variants with
+    the same name, excluding corrupted items and stale quotes, `quote_age`)."""
 
     def __init__(self, payload: dict, unique_names: dict[str, str], now: datetime | None = None,
                  moment: Callable[[], datetime | None] | None = None) -> None:
@@ -124,14 +124,14 @@ class UniquePrices:
 
     @property
     def by_name(self) -> dict[str, float]:
-        """As cotações que valem agora."""
+        """Currently valid quotes."""
         return self._prices.all_valid()
 
     def value(self, piece: Piece) -> float | None:
-        """Menor cotação entre os candidatos de um único confirmado; None se não houver, ou se o candidato
-        mais barato é um cuja cotação venceu (o preço de outro, mais caro, não vale por ele)."""
+        """Lowest quote among a confirmed unique's candidates. None if there is no quote or the cheapest candidate's quote
+        has expired (a more expensive candidate's price does not stand in for it)."""
         if piece.verdict is not Verdict.UNIQUE or not piece.named:
-            return None  # sem nome confiável não há cotação: o único não identificado fica sem valor
+            return None  # Without a reliable name there is no quote. An unidentified unique has no value.
         quotes = {n: self._prices.valid(n) for n in piece.names}
         best = min((v for v in quotes.values() if v is not None), default=None)
         expired = (self._prices.last(n) for n, v in quotes.items() if v is None)
@@ -139,8 +139,8 @@ class UniquePrices:
 
 
 def draw(grid: np.ndarray, pieces: list[Piece]) -> np.ndarray:
-    """Imagem de conferência: magenta = único, laranja = ambíguo, verde = outro item
-    grande, amarelo = 1x1. Cada item ganha um número (na ordem de `pieces`)."""
+    """Review image: magenta = unique, orange = ambiguous, green = other large
+    item, yellow = 1x1. Each item is numbered in `pieces` order."""
     colors = {Verdict.UNIQUE: (255, 0, 255), Verdict.AMBIGUOUS: (0, 140, 255)}
     out = grid.copy()
     h, w = grid.shape[:2]
@@ -153,6 +153,6 @@ def draw(grid: np.ndarray, pieces: list[Piece]) -> np.ndarray:
         cv2.rectangle(out, p0, p1, color, 2)
         scale = max(0.4, ch / 80)
         org = (p0[0] + 4, p0[1] + round(22 * scale / 0.6))
-        cv2.putText(out, str(n), org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 4)  # contorno preto: legível em qualquer arte
+        cv2.putText(out, str(n), org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 4)  # Black outline stays legible over any art.
         cv2.putText(out, str(n), org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, 2)
     return out

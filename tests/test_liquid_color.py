@@ -1,4 +1,4 @@
-"""Líquido de emoção trocado pela cor (truediv/liquid_color.py)."""
+"""Emotion liquid corrected by color (truediv/liquid_color.py)."""
 import cv2
 import numpy as np
 
@@ -9,7 +9,7 @@ YELLOW, RED, PINK = (40, 200, 230), (40, 40, 220), (180, 90, 230)  # BGR
 
 
 def _bottle(bgr):
-    """Frasco: fundo transparente, vidro cinza em cima e líquido colorido embaixo (mesma forma para todos)."""
+    """Flask: transparent background, gray glass above and colored liquid below (same shape for all)."""
     img = np.zeros((47, 47, 4), np.uint8)
     cv2.circle(img, (23, 27), 16, (*bgr, 255), -1)
     cv2.rectangle(img, (17, 4), (29, 14), (120, 120, 120, 255), -1)
@@ -42,7 +42,7 @@ def _region(color, row=3, col=0):
 def test_red_liquid_read_as_paranoia_becomes_diluted_ire_of_the_same_class(tmp_path):
     liquids = _reader(tmp_path)
     hit = liquids.confirm(_region(RED), "Liquid Paranoia")
-    assert hit is not None and hit.art.name == "Diluted Liquid Ire"  # nunca Potent (outra classe)
+    assert hit is not None and hit.art.name == "Diluted Liquid Ire"  # never Potent (a different class)
     assert liquids.confirm(_region(PINK), "Liquid Paranoia").art.name == "Diluted Liquid Guilt"
 
 

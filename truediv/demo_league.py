@@ -1,8 +1,8 @@
-"""Liga e procedência no modo demo (W7): o mesmo `state.league`, as datas por categoria e as
-pilhas com preço, fonte, data e taxa que o motor grava, com dados simulados.
+"""League and provenance in demo mode (W7): the same `state.league`, per-category dates, and stacks
+with price, source, date, and rate that the engine records, using simulated data.
 
-Mostra na tela: a liga em uso sem confirmação (até o jogador confirmar no cabeçalho), uma
-categoria de cotação velha, um item sem cotação e mapas antigos com a liga não registrada.
+Displays the current unconfirmed league (until the player confirms in the header), a category with
+stale prices, an item without a quote, and older maps for which no league was recorded.
 """
 
 from datetime import datetime, timedelta
@@ -25,27 +25,27 @@ class DemoLeague:
         self.now = now
         snapshot = catalog.snapshot()
         self.id, self.rate = snapshot.league, snapshot.exalted_per_divine
-        self.home = self.id  # a liga dos mapas e das estatísticas simulados: trocar de liga não muda a deles
-        self.chosen_at: str | None = None  # None: em uso sem confirmação
+        self.home = self.id  # League of the simulated maps and stats. Switching leagues does not change theirs.
+        self.chosen_at: str | None = None  # None: in use without confirmation.
         self.quoted_at = (now - timedelta(minutes=35)).isoformat()
-        # Uma runa do catálogo faz o papel de item sem cotação nesta liga (fora da soma, não 0).
+        # A rune from the catalog represents an item with no quote in this league (excluded from the sum, not counted as 0).
         self.unquoted = next((item.id for item in catalog.items() if item.category == "Runes"), None)
 
     def tag(self) -> tuple[str, bool]:
         return self.id, self.chosen_at is not None
 
     def stack(self, key: str, quantity: int) -> Stack:
-        """Pilha lida agora: com a cotação do catálogo e a procedência, como `Pricing.reprice` no motor."""
+        """Stack read now, with the catalog quote and provenance, as with the engine's `Pricing.reprice`."""
         item = self.catalog.get(key)
         unit = item.value_divine if item and key != self.unquoted else 0.0
         if not unit:
             return stamped(quantity, None, SOURCE_NONE, None, self.rate)
-        # Faixa larga de exemplo no Chaos Orb: mostra a barra baixa–média–alta e o preço "~".
+        # Example wide range for Chaos Orb. Shows the low–medium–high bar and the "~" price.
         band = {"low": unit * 0.8, "high": unit * 1.35, "range_source": "ninja_confidence"} if key == "chaos" else {}
         return stamped(quantity, unit, SOURCE_NINJA, self.quoted_at, self.rate, **band)
 
     def rune(self, quantity: int) -> Inventory:
-        """O item sem cotação do demo, para somar a uma leitura."""
+        """The demo's unquoted item, to add to a reading."""
         return {self.unquoted: self.stack(self.unquoted, quantity)} if self.unquoted else {}
 
     def reprice(self, inventory: Inventory) -> Inventory:
@@ -59,12 +59,12 @@ class DemoLeague:
         changed = league != self.id
         now = datetime.now().astimezone()
         self.id, self.chosen_at = league, now.isoformat()
-        if changed:  # como no motor: o mapa aberto é da liga anterior e fecha; o tracker recomeça fora do mapa
+        if changed:  # As in the engine, close the open map because it belongs to the old league. The tracker restarts outside the map.
             tracker.close_session(now)
             tracker.location, tracker.area, tracker.since = Location.UNKNOWN, None, None
             tracker.version += 1
             return {"type": "notice", **say("engine.league.demo_active", league=league)}
-        for run in tracker.runs:  # como no motor: vale para o mapa aberto e, se o jogador pedir, para os da sessão
+        for run in tracker.runs:  # As in the engine, applies to the open map and, if requested by the player, to maps in the session.
             if run.league == league and (run.ended_at is None or message.get("include_session") is True):
                 run.league_confirmed = True
         tracker.version += 1
@@ -83,23 +83,23 @@ class DemoLeague:
                 "session": [{"league": league, "maps": maps} for league, maps in counts.items()]}
 
     def buckets(self) -> list[dict]:
-        """`stats.leagues` do demo: os mapas recentes na liga em que o demo abriu e os antigos sem liga
-        registrada. Depois de uma troca, a liga nova aparece sem mapas (a dashboard põe a aba dela)."""
+        """Demo `stats.leagues`: recent maps in the launch league and older maps without a recorded league.
+        After a switch, the new league appears with no maps (the dashboard adds its tab)."""
         return [{"league": league, "runs": 6, "left_out": 0} for league in (self.home, None)]
 
     def periods(self, asked: object, periods: dict) -> dict:
-        """Estatísticas da liga pedida (sem pedido, a em uso): só a liga dos mapas simulados e a
-        "não registrada" têm o que mostrar; outra liga ainda não tem mapa nenhum."""
+        """Statistics for the requested league (current league if none requested). Only the simulated maps' league and
+        the "unrecorded" league have data. Another league has no maps yet."""
         shown = asked or self.id
         return periods if shown in (self.home, UNKNOWN) else {key: EMPTY_PERIOD for key in periods}
 
     def prices(self) -> dict:
-        """`state.prices` do demo: uma categoria (Runas) ficou velha e a data geral não mostraria isso."""
+        """Demo `state.prices`: one category (Runes) went stale, which the overall date would hide."""
         categories = [{"category": category, "quotes": 40,
                        "fetched_at": (self.now - timedelta(minutes=minutes)).isoformat()}
                       for category, minutes in _CATEGORIES]
         total = sum(1 for item in self.catalog.items() if item.id not in UNIT_IDS)
-        missing = int(self.unquoted is not None)  # a runa sem cotação do demo
+        missing = int(self.unquoted is not None)  # The demo's unquoted rune.
         quotes = {"state": "partial" if missing else "ok", "total": total, "valid": total - missing, "expired": 0,
                   "missing": missing, "unverified": 0, "expired_since": None, "newest_at": self.quoted_at,
                   "max_age_days": MAX_QUOTE_AGE.days, "rate": "ok", "rate_at": self.quoted_at}
@@ -111,5 +111,5 @@ class DemoLeague:
 
     @staticmethod
     def session_loot(runs: list, describe) -> list[dict]:
-        """Loot da sessão por item, um lote por cotação (como `LeagueMixin._session_loot`)."""
+        """Session loot by item, one batch per quote (as in `LeagueMixin._session_loot`)."""
         return describe(total((key, stack) for run in runs for key, stack in run.counted_loot.items()))

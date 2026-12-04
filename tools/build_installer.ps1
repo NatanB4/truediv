@@ -1,19 +1,19 @@
 ﻿<#
 .SYNOPSIS
-  Gera o instalador Windows do TrueDiv (NSIS): motor Python (PyInstaller, uma pasta) + overlay Electron.
+  Builds the TrueDiv Windows installer (NSIS): Python engine (PyInstaller, one folder) plus Electron overlay.
 .DESCRIPTION
-  Saída: overlay/release/TrueDiv-Setup-<versão>.exe (e overlay/release/win-unpacked para testar sem instalar).
-  Documentação: docs/instalador.md.
+  Output: overlay/release/TrueDiv-Setup-<version>.exe (and overlay/release/win-unpacked for testing without installing).
+  Documentation: docs/instalador.md.
 .PARAMETER ModelsDir
-  Pasta com os modelos de únicos já preparados (mobilenetv2-features.onnx, unique_head.npz,
-  unique_ensemble.npz, unique_ensemble_classes.json). Padrão: a semente versionada (seed/data/models).
+  Folder containing the prepared unique item models (mobilenetv2-features.onnx, unique_head.npz,
+  unique_ensemble.npz, unique_ensemble_classes.json). Defaults to the tracked seed (seed/data/models).
 .PARAMETER CatalogDir
-  Pasta data/cache/.cache com os catálogos de arte já baixados (bases, uniques, gems, official_money,
-  extra_arts). Padrão: a semente versionada (seed/data/cache/.cache).
+  The data/cache/.cache folder with the downloaded artwork catalogs (bases, uniques, gems, official_money,
+  extra_arts). Defaults to the tracked seed (seed/data/cache/.cache).
 .PARAMETER Python
-  Python 3.12+ usado para conferir a semente e criar a venv de build (padrão: o lançador "py -3").
+  Python 3.12+ verifies the seed and creates the build virtual environment. Defaults to the "py -3" launcher.
 .PARAMETER SeedOnly
-  Só confere os insumos e monta a semente em build/seed/data (não instala nada, não usa rede nem Node).
+  Only verify inputs and assemble the seed in build/seed/data. No installation, network access, or Node.
 #>
 param(
   [string]$ModelsDir,
@@ -32,15 +32,15 @@ $Seed = Join-Path $Build 'seed\data'
 $PyEnv = Join-Path $Build 'pyenv'
 $Overlay = Join-Path $Root 'overlay'
 $MODELS = 'mobilenetv2-features.onnx', 'unique_head.npz', 'unique_ensemble.npz', 'unique_ensemble_classes.json'
-# Catálogo de arte = arquivo-índice (o mesmo mapa está em tools/packaging/repo_seed.py).
+# Artwork catalog to index filename mapping, also used by tools/packaging/repo_seed.py.
 $CATALOGS = [ordered]@{
   bases = 'bases.json'; uniques = 'uniques.json'; gems = 'gem_index.json'
   official_money = 'static.json'; extra_arts = 'extra_arts.json'
 }
-# A semente só leva catálogo, ícones e modelos: qualquer outra extensão para o build.
+# The seed contains only catalogs, icons, and models. Any other extension stops the build.
 $SEED_EXTENSIONS = '.json', '.png', '.npz', '.onnx'
-# Nunca no pacote inteiro: segredos, bancos e diários do SQLite, logs, certificados, checkpoints e
-# configuração local de agentes.
+# Exclude secrets, SQLite databases and journals, logs, certificates, checkpoints, and
+# local agent configuration from the entire package.
 $FORBIDDEN_EXTENSIONS = '.db', '.db-wal', '.db-shm', '.db-journal', '.sqlite', '.sqlite3', '.jsonl', '.log',
   '.pt', '.pem', '.key', '.pfx', '.p12'
 $FORBIDDEN_NAMES = '.env*', 'credentials*', '*token*', 'settings.local.json'
@@ -67,13 +67,13 @@ foreach ($name in $CATALOGS.Keys) {
   Check (Test-Filled (Join-Path $folder $CATALOGS[$name])) "Índice do catálogo ausente ou vazio: $folder\$($CATALOGS[$name]) (passe -CatalogDir)."
   Check (Get-ChildItem -LiteralPath $folder -Recurse -File -Filter *.png | Select-Object -First 1) "Catálogo sem ícones: $folder (passe -CatalogDir)."
 }
-if ($UsesRepoSeed) { Invoke-Python @((Join-Path $Root 'tools\packaging\repo_seed.py'), 'check') }  # hash de cada arquivo da semente
+if ($UsesRepoSeed) { Invoke-Python @((Join-Path $Root 'tools\packaging\repo_seed.py'), 'check') }  # verify each seed file's hash
 if (-not $SeedOnly) { Check (Get-Command node -ErrorAction SilentlyContinue) 'Node.js não encontrado.' }
 
 Step 'Montando a semente (catálogo versionado + catálogos de arte + modelos)'
 $SeedRoot = Join-Path $Build 'seed'
 if (Test-Path $SeedRoot) { Remove-Item -LiteralPath $SeedRoot -Recurse -Force }
-# Só o catalog.json e os ícones de data/cache são do git; os de arte e os modelos vêm de $CatalogDir e $ModelsDir.
+# Only catalog.json and the icons under data/cache come from Git. Artwork and models come from $CatalogDir and $ModelsDir.
 $tracked = git -C $Root ls-files data/cache
 Check ($LASTEXITCODE -eq 0 -and $tracked) 'git ls-files data/cache falhou.'
 Check (-not (git -C $Root ls-files data/models data/cache/.cache)) 'data/models e data/cache/.cache não podem estar no git: a semente versionada fica em seed/.'
@@ -85,7 +85,7 @@ foreach ($rel in $tracked) {
 $artSeed = Join-Path $Seed 'cache\.cache'
 New-Item -ItemType Directory -Force $artSeed | Out-Null
 foreach ($name in $CATALOGS.Keys) { Copy-Item -LiteralPath (Join-Path $CatalogDir $name) (Join-Path $artSeed $name) -Recurse }
-$fixed = Join-Path $artSeed 'uniques\fixed'  # gerado em uso (só aparece com -CatalogDir de um data/ real)
+$fixed = Join-Path $artSeed 'uniques\fixed'  # generated at runtime (only present when -CatalogDir points to a live data/ folder)
 if (Test-Path -LiteralPath $fixed) { Remove-Item -LiteralPath $fixed -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $Seed 'models') | Out-Null
 foreach ($name in $MODELS) { Copy-Item -LiteralPath (Join-Path $ModelsDir $name) (Join-Path $Seed "models\$name") }
@@ -112,7 +112,7 @@ Invoke-Native $Py @('-m', 'PyInstaller', '--noconfirm', '--clean', '--log-level'
   '--distpath', (Join-Path $Build 'engine'), '--workpath', (Join-Path $Build 'pyinstaller'),
   (Join-Path $Root 'tools\packaging\truediv-engine.spec'))
 $EngineExe = Join-Path $Build 'engine\truediv-engine\truediv-engine.exe'
-$ErrorActionPreference = 'Continue'  # o uso sem argumentos escreve no stderr de propósito
+$ErrorActionPreference = 'Continue'  # running without arguments intentionally writes to stderr
 & $EngineExe 2>&1 | Out-Null
 $ErrorActionPreference = 'Stop'
 Check ($LASTEXITCODE -eq 2) "O motor empacotado não respondeu ao uso sem argumentos (código $LASTEXITCODE)."

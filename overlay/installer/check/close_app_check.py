@@ -1,7 +1,7 @@
-"""Prova das funções do close-app.nsh contra processos de mentira: nada é instalado e nenhuma janela abre.
+"""Check the close-app.nsh functions against dummy processes: nothing is installed and no window opens.
 
-Compila `harness.nsi` (só as funções) e `dummy.cs` numa pasta temporária, com o NSIS que o electron-builder já baixou.
-Só no Windows: python overlay/installer/check/close_app_check.py [pasta dos .nsh [partes]]
+Compile `harness.nsi` (functions only) and `dummy.cs` in a temporary directory, with the NSIS electron-builder already downloaded.
+Windows only: python overlay/installer/check/close_app_check.py [directory containing .nsh files [parts]]
 """
 import ctypes
 import os
@@ -51,7 +51,7 @@ def run(folder, close=True, appdata=None, path=""):
     env = {**os.environ, "TD_DIR": str(folder), "TD_OUT": str(out), "TD_CLOSE": "1" if close else "0", "TD_PATH": path}
     if appdata:
         env["APPDATA"] = str(appdata)
-    cwd = folder if Path(folder).is_dir() else WORK  # a pasta atual do processo não muda a resposta
+    cwd = folder if Path(folder).is_dir() else WORK  # the process's working directory does not change the result
     subprocess.run([str(harness), "/S"], env=env, timeout=600, creationflags=FLAGS, check=True, cwd=cwd)
     return dict(line.split("=") for line in out.read_text().split())
 
@@ -69,7 +69,7 @@ def show(name, ok, detail=""):
 
 
 def caminhos():
-    # Caminhos: completo ou não, inteiro, e a pasta de cima. O que não é completo nunca passa pela pasta atual do processo.
+    # Paths: whether fully qualified, the full path, and the parent. Non-fully-qualified paths never resolve against the process's working directory.
     for text, *expected in (("C:", "1", "C:", "C:"), ("C:\\x", "1", "C:\\x", "C:"), ("C:\\x\\..\\y\\", "1", "C:\\y", "C:\\x\\..\\y"), ("C:\\x\\y", "1", "C:\\x\\y", "C:\\x"),
                             ("C:x", "0", "C:x", "C:x"), ("x\\y", "0", "x\\y", "x"), ("x", "0", "x", "x"), ("\\\\s\\p", "1", "\\\\s\\p", "\\\\s\\p"),
                             ("\\\\s\\p\\x", "1", "\\\\s\\p\\x", "\\\\s\\p"), ("\\\\s", "1", "\\\\s", "\\\\s"), ("\\\\.\\C:\\x", "0", "\\\\.\\C:\\x", "\\\\.\\C:"),
@@ -84,7 +84,7 @@ def caminhos():
 def fechar():
     folder, clean = install("nada aberto")
     r = run(folder)
-    show("nada aberto: nem espera", r["antes"] == "0" and r["depois"] == "0" and int(r["ms"]) < 14000, r)  # o prazo do pedido é 15 s: não esperou
+    show("nada aberto: nem espera", r["antes"] == "0" and r["depois"] == "0" and int(r["ms"]) < 14000, r)  # the request timeout is 15 s: it did not wait
 
     folder, clean = install("educado")
     app = start(folder / "TrueDiv.exe")
@@ -144,7 +144,7 @@ def dados():
         r = run(path, close=False, appdata=roaming)
         show(f"pasta dos dados: {path.relative_to(WORK.parent)}", r["dados"] == expected, r["dados"])
 
-    # O mesmo lugar escrito de outro jeito: 8.3, barra no fim, .., /, UNC, prefixo \\?\ e junção.
+    # The same place written differently: 8.3, trailing slash, .., /, UNC, \\?\ prefix, and junction.
     player = WORK / "Roaming comprido do jogador"
     (player / "TrueDiv" / "data").mkdir(parents=True)
     unc = "\\\\localhost\\" + str(player / "TrueDiv").replace(":", "$", 1)
@@ -155,7 +155,7 @@ def dados():
             "barra no fim": f"{player / 'TrueDiv'}\\", "com ..": f"{player}\\x\\..\\TrueDiv", "barra normal": (player / "TrueDiv").as_posix(),
             "prefixo": f"\\\\?\\{player / 'TrueDiv'}", "maiúsculas": str(player / "TrueDiv").upper(), "junção": link, "dentro da junção": link / "x" / "y",
             "junção para dentro dos dados": deep / "x", "a pasta de cima, curta": short(player), "o disco": f"{player.drive}\\"}
-    if Path(unc).exists():  # compartilhamento administrativo: só existe para administrador
+    if Path(unc).exists():  # administrative share: only available to administrators
         ways |= {"UNC": unc, "UNC, subpasta que não existe": f"{unc}\\nova", "UNC com prefixo": "\\\\?\\UNC" + unc[1:]}
     else:
         print("pulado UNC (sem o compartilhamento administrativo)")
@@ -216,5 +216,5 @@ finally:
         if proc.poll() is None:
             proc.kill()
     time.sleep(1)
-    shutil.rmtree(WORK, ignore_errors=True)  # a pasta temporária que este script criou
+    shutil.rmtree(WORK, ignore_errors=True)  # the temporary directory created by this script
 raise SystemExit(1 if failures else 0)

@@ -1,4 +1,4 @@
-"""Base do Hideout acompanhada pelo Client.txt até a volta do primeiro mapa."""
+"""Follow the Hideout baseline through Client.txt to the first map's return."""
 
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -48,14 +48,14 @@ def test_first_map_keeps_the_hideout_base(tmp_path, monkeypatch, transition):
             SnapshotResult(), {"divine": Stack(5 if frame is B else 2, 1.0)}, 1.0))
         monkeypatch.setattr(engine_capture, "capture_grid", lambda *args: Capture(Outcome.CAPTURED, B))
 
-        # Dado que a primeira leitura completa no Hideout mostrou 2 divinas.
+        # Given that the first full Hideout read showed 2 divines.
         base = inventory_frame(items=[(0, 0), (0, 1), (2, 0)]) if transition == "fade_ao_fechar" else A
         show(engine, base, 0.5)
         before = messages[-1]["capture"]
         assert before["phase"] == "base" and before["reason"] is None
         base_id = engine.tracker._last_ref
 
-        # Quando o jogador entra, pode aparecer um tooltip em cima de uma célula vazia.
+        # When the player enters, a tooltip may appear over an empty cell.
         if transition == "tooltip_ao_sair":
             frame = A.copy()
             frame[:10, 20:30] = np.tile(np.array([25, 65], np.uint8), 50).reshape(10, 10, 1)
@@ -63,7 +63,7 @@ def test_first_map_keeps_the_hideout_base(tmp_path, monkeypatch, transition):
         if transition == "fade_ao_fechar":
             partial = SimpleNamespace(ready=False, missing=((0, 0), (0, 1), (2, 0)))
             monkeypatch.setattr(engine_capture, "art_report", lambda _: partial)
-            # Dois quadros quase iguais ainda mostram a grade, mas a arte já está apagando.
+            # Two nearly identical frames still show the grid, but the artwork is already fading.
             for opacity in (0.45, 0.44):
                 fading = np.rint(5 + (base.astype(float) - 5) * opacity).astype(np.uint8)
                 show(engine, fading, 0.15)
@@ -86,7 +86,7 @@ def test_first_map_keeps_the_hideout_base(tmp_path, monkeypatch, transition):
         engine._feed_log()
         engine.publish(force=True)
 
-        # Então a base usada é a mesma que o overlay mostrou, e a volta conta só a diferença.
+        # Then the applied baseline matches the overlay, and the return counts only the difference.
         state = messages[-1]
         assert state["location"] == "map" and state["capture"]["phase"] == "map"
         assert state["capture"]["reason"] is None

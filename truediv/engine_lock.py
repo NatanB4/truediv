@@ -1,4 +1,4 @@
-"""Trava de motor único, sem importar o motor: a recuperação do banco e o reparo da semente também a usam."""
+"""Single-engine lock without importing the engine. Database recovery and seed repair use it too."""
 
 import sys
 
@@ -7,11 +7,11 @@ _ERROR_ALREADY_EXISTS = 183
 
 
 class EngineLock:
-    """Trava de motor único (mutex nomeado do Windows, na sessão do usuário).
+    """Single-engine lock (named Windows mutex in the user session).
 
-    Dois motores mandavam a tecla do inventário ao mesmo tempo (um abria, o outro
-    fechava). O sistema solta o mutex quando o processo termina, mesmo se ele cair,
-    então não sobra trava presa.
+    Two engines used to send the inventory key at the same time (one opened it and the other
+    closed it). The system releases the mutex when the process exits, even after a crash,
+    so the lock cannot remain stuck.
     """
 
     def __init__(self, name: str | None = None):
@@ -20,7 +20,7 @@ class EngineLock:
 
     def acquire(self) -> bool:
         if sys.platform != "win32":
-            return True  # a captura (e a tecla) só existem no Windows
+            return True  # Capture and the keypress are available only on Windows.
         import ctypes
         from ctypes import wintypes
 
@@ -45,8 +45,8 @@ class EngineLock:
 
 
 def hold() -> EngineLock | None:
-    """A trava na mão de quem chama (que a solta no fim), ou `None` se o motor está aberto ou se ela não dá para pegar.
-    Segurar enquanto se mexe nos dados impede que o app abra no meio."""
+    """Returns the lock to the caller, which releases it when done, or `None` if the engine is running or the lock cannot be acquired.
+    Holding it while changing data prevents the app from starting partway through."""
     lock = EngineLock()
     try:
         return lock if lock.acquire() else None

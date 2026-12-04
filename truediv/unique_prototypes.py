@@ -1,11 +1,11 @@
-"""Protótipos para os únicos que entraram no catálogo depois do treino da cabeça.
+"""Prototypes for uniques added to the catalog after head training.
 
-A cabeça ArcFace (e as 3 cabeças do ensemble) só têm classe para as artes do treino: um
-único novo (ex.: Thunderstep) nunca entraria na lista curta. Sem treinar nada, cada arte nova
-ganha um protótipo calculado do próprio ícone: N exemplos sintéticos leves (os mesmos de
-`unique_ml.synthesize`: fundo, escala, deslocamento, brilho, sockets e JPEG), as mesmas
-características do MobileNetV2, projetadas em cada cabeça, média normalizada. Semente fixa
-pela arte: o mesmo ícone dá sempre o mesmo protótipo.
+The ArcFace head and the ensemble's 3 heads only have classes for training art, so a
+new unique (e.g. Thunderstep) would never make the shortlist. Without training anything, compute a
+prototype for each new artwork from the icon itself: N lightweight synthetic examples (same as in
+`unique_ml.synthesize`: background, scale, shift, brightness, sockets, and JPEG), the same
+MobileNetV2 features projected into each head, and a normalized average. Seed is fixed per
+artwork, so the same icon always produces the same prototype.
 """
 
 import os
@@ -20,22 +20,22 @@ from .image_file import read_image
 from .unique_catalog_fixes import fixed_icon, size_fixes
 from .unique_ml import synthesize
 
-N_SYNTH = 24  # exemplos sintéticos por arte nova
+N_SYNTH = 24  # Synthetic examples per new artwork.
 
 
 @dataclass
 class NewArt:
-    icon: str  # caminho relativo à pasta de cache, como em UniqueHead.icons
+    icon: str  # Path relative to the cache folder, as in UniqueHead.icons.
     path: Path
     names: list[str]
     size: tuple[int, int]
 
 
 def _relative(path: Path, cache: Path) -> str | None:
-    """Caminho do ícone relativo à pasta de cache. Primeiro sem resolver ligações: com uma subpasta do cache
-    ligada a outro lugar (junção `data/cache/.cache` de uma worktree), `resolve()` levava o ícone para fora da
-    pasta, nenhuma arte nova ganhava protótipo e os únicos novos sumiam sem aviso (14 artes; Thunderstep e The
-    Fallen Formation nas amostras de medição, medidos numa worktree de integração em 2026-11-27)."""
+    """Icon path relative to the cache folder. Try first without resolving links. With a cache subdirectory
+    linked elsewhere (a worktree's `data/cache/.cache` junction), `resolve()` moved the icon outside the
+    folder, no new art got prototypes, and new uniques disappeared silently (14 artworks, Thunderstep and The
+    Fallen Formation in measurement samples, measured in an integration worktree on 2026-11-27)."""
     for icon, root in ((Path(os.path.abspath(path)), Path(os.path.abspath(cache))), (path.resolve(), cache.resolve())):
         try:
             return icon.relative_to(root).as_posix()
@@ -46,8 +46,8 @@ def _relative(path: Path, cache: Path) -> str | None:
 
 def pending(known_icons: list[str], known_names: list[list[str]], catalog, cache: Path,
             skip: set[str] = frozenset()) -> tuple[list[NewArt], dict[int, list[str]]]:
-    """Artes do catálogo sem classe na cabeça (com o ícone já baixado) e nomes novos de artes
-    que a cabeça já conhece (o mesmo ícone com outro nome)."""
+    """Catalog artworks without a head class (with icon already downloaded), and new names for art
+    already known to the head (same icon under a different name)."""
     index = {icon: k for k, icon in enumerate(known_icons)}
     new: dict[str, NewArt] = {}
     renamed: dict[int, list[str]] = {}
@@ -62,11 +62,11 @@ def pending(known_icons: list[str], known_names: list[list[str]], catalog, cache
                 renamed.setdefault(k, []).append(item.name)
             continue
         if not path.exists():
-            continue  # o ícone ainda vai ser baixado: entra numa próxima rodada
+            continue  # Icon still pending download. It will be picked up in a later pass.
         art = new.setdefault(icon, NewArt(icon, path, [], (int(item.width), int(item.height))))
         if item.name not in art.names:
             art.names.append(item.name)
-    for fix in size_fixes():  # tamanho na grade corrigido (unique_catalog_fixes): a mesma arte, no quadro certo
+    for fix in size_fixes():  # Corrected grid size (unique_catalog_fixes): same artwork in the correct frame.
         sources = sorted({catalog.icon_path(i) for i in list(catalog.items.values()) if i.name == fix.name})
         for source in sources:
             if not source.exists():
@@ -90,22 +90,22 @@ def synthetic_examples(art: NewArt, n: int = N_SYNTH) -> list[np.ndarray]:
 
 
 def prototype(projected: np.ndarray) -> np.ndarray:
-    """Média normalizada dos exemplos já projetados numa cabeça."""
+    """Normalized average of examples already projected through a head."""
     mean = projected.mean(axis=0)
     return (mean / (np.linalg.norm(mean) + 1e-8)).astype(np.float32)
 
 
 @dataclass
 class Prototypes:
-    """Artes novas prontas para entrar: protótipo na cabeça do app e em cada cabeça do ensemble."""
+    """New artworks ready to add: a prototype in the app head and in each ensemble head."""
     arts: list[NewArt]
     renamed: dict[int, list[str]]
-    head: np.ndarray  # (artes novas, 256)
-    ensemble: list[np.ndarray] | None  # por cabeça: (artes novas, dimensão da cabeça)
+    head: np.ndarray  # (new artworks, 256).
+    ensemble: list[np.ndarray] | None  # Per head: (new artworks, head dimension).
 
 
 def build(arts: list[NewArt], renamed: dict[int, list[str]], head, ensemble, embedder) -> tuple[Prototypes, list[NewArt]]:
-    """Calcula os protótipos; devolve também as artes cujo ícone não serve (sem alfa)."""
+    """Computes the prototypes and also returns artwork whose icon is unusable (no alpha)."""
     ok, bad, heads, ens = [], [], [], []
     for art in arts:
         examples = synthetic_examples(art)
@@ -123,7 +123,7 @@ def build(arts: list[NewArt], renamed: dict[int, list[str]], head, ensemble, emb
 
 
 def extend_head(head, protos: Prototypes):
-    """Uma cabeça nova com as artes acrescentadas no fim (os índices antigos não mudam)."""
+    """New head with artworks appended at the end, preserving old indices."""
     names = [list(n) + protos.renamed.get(k, []) for k, n in enumerate(head.names)]
     if not protos.arts:
         return replace(head, names=names)

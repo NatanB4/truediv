@@ -1,6 +1,6 @@
-"""Mouse parado sobre um item (teste ao vivo de 2026-11-26 13:01): o tooltip cobre a grade, o teste
-de ícones não passa e a base ficava suja até o mapa. Agora o resto da grade é lido e as células
-cobertas reaproveitam a última leitura completa, salvo se a mexida passou por elas."""
+"""Mouse resting over an item (live test on 2026-11-26 13:01): the tooltip covers the grid, the icon check fails, and
+the baseline used to stay dirty until entry. Now the remaining grid is read, and covered cells reuse the last full
+read unless the change affected them."""
 
 from datetime import timedelta
 import json
@@ -36,14 +36,14 @@ def test_compose_reuses_covered_cells_and_refuses_pieces_across_the_border():
     pieces = covered_read.compose(now, last, covered, frozenset({(0, 1)}))
     assert covered_read.inventory_of(pieces, {}, {}) == {
         "vaal": Stack(3, 0.0), "divine": Stack(1, 0.0), "chaos": Stack(10, 0.0), "unique:Bow": Stack(1, 0.0)}
-    assert covered_read.compose(now, last, frozenset({(0, 0), (0, 1)}), frozenset()) is None  # o arco cruza
-    assert covered_read.compose(now, last, covered, frozenset({(3, 3)})) is None  # ilegível fora do tooltip
+    assert covered_read.compose(now, last, frozenset({(0, 0), (0, 1)}), frozenset()) is None  # the bow crosses the boundary
+    assert covered_read.compose(now, last, covered, frozenset({(3, 3)})) is None  # unreadable outside the tooltip
 
 
 def _grid_with_coins():
     for grid, coins in grids():
         busy = frozenset(cell_art(grid))
-        for i in coins:  # bloco 1x2 de moedas lidas, as duas ocupadas
+        for i in coins:  # 1x2 block of currency that was read, both cells occupied
             pair = {(i.row, i.col), (i.row, i.col + 1)}
             if pair <= busy and any((j.row, j.col) == (i.row, i.col + 1) for j in coins):
                 return grid, coins, busy, pair
@@ -56,12 +56,12 @@ def test_grid_with_a_tooltip_box_over_two_coins_reuses_them_from_the_last_read()
     (r, c), tip = min(pair), grid.astype(np.int16)
     y0, y1, x0, x1 = round(r * h / 5), round((r + 1) * h / 5), round(c * w / 12), round((c + 2) * w / 12)
     rng = np.random.default_rng(3)
-    tip[y0:y1, x0:x1] = tip[y0:y1, x0:x1] // 4 + rng.integers(0, 90, (y1 - y0, x1 - x0, 1))  # caixa escura com texto
+    tip[y0:y1, x0:x1] = tip[y0:y1, x0:x1] // 4 + rng.integers(0, 90, (y1 - y0, x1 - x0, 1))  # dark box with text
     tip = np.clip(tip, 0, 255).astype(np.uint8)
     covered = covered_read.covered_cells(tip, busy)
     assert pair <= covered
     last = return_view.pieces(SnapshotResult(items=coins), (), ())
-    now = [p for p in last if not p.cells & covered]  # o leitor lê o resto igual
+    now = [p for p in last if not p.cells & covered]  # the reader reads the rest the same way
     pieces = covered_read.compose(now, last, covered, frozenset())
     expected = {}
     for i in coins:
@@ -69,17 +69,17 @@ def test_grid_with_a_tooltip_box_over_two_coins_reuses_them_from_the_last_read()
     assert {k: s.quantity for k, s in covered_read.inventory_of(pieces, {}, {}).items()} == expected
 
 
-# Motor com leitor posicional falso sobre grades sintéticas (cantos tingidos = ocupada).
+# Engine with a fake positional reader over synthetic grids (tinted corners = occupied).
 CLOSED = np.zeros((262, 630, 3), np.uint8)
-BASE = frame(items=[(0, 0), (0, 1), (2, 0)])  # chaos (0,0), anel comum (0,1), vaal (2,0)
+BASE = frame(items=[(0, 0), (0, 1), (2, 0)])  # chaos (0,0), common ring (0,1), vaal (2,0)
 def paste(under, over):
-    """`over` (só as células que ele desenha) por cima de `under`."""
+    """`over` (only the cells it draws) over `under`."""
     return np.where(over != 20, over, under).astype(np.uint8)
 
 
-MOVED = paste(BASE, frame(items=[(3, 5)]))  # tirou um divine do baú para (3,5)
-TIP = paste(MOVED, frame(overlay=[(0, 0), (0, 1)]))  # mouse parado num item: tooltip sobre (0,0)-(0,1)
-STACKED = BASE.copy()  # somou na pilha de chaos em (0,0): só o canto do número muda
+MOVED = paste(BASE, frame(items=[(3, 5)]))  # took one divine from the stash into (3,5)
+TIP = paste(MOVED, frame(overlay=[(0, 0), (0, 1)]))  # mouse resting on an item: tooltip over (0,0)-(0,1)
+STACKED = BASE.copy()  # added to the chaos stack at (0,0): only the count corner changes
 STACKED[3:18, 3:20] = 230
 TIP2 = paste(STACKED, frame(overlay=[(0, 0), (0, 1)]))
 BASE_READ = (SnapshotResult(items=[coin(0, 0, "chaos", 10), coin(2, 0, "vaal", 3)]), (),
@@ -144,8 +144,8 @@ def back_with_base(e, monkeypatch):
 def test_1301_mouse_parked_on_an_item_after_moving_still_gives_a_fresh_base(eng, monkeypatch):
     back_with_base(eng, monkeypatch)
     show(eng, BASE, 0.3)
-    show(eng, MOVED, 0.1)  # tira um divine do baú (célula vazia) e já para o mouse num item
-    show(eng, TIP, 1.0)  # tooltip parado sobre (0,0)-(0,1): o resto é lido, as cobertas vêm da volta
+    show(eng, MOVED, 0.1)  # take a divine from the stash (empty cell) and immediately rest the mouse on an item
+    show(eng, TIP, 1.0)  # tooltip stays over (0,0)-(0,1): read the rest, and use the return for covered cells
     assert eng.tracker.last_inventory_fresh
     assert eng.tracker.last_inventory == {"chaos": Stack(10, 1.0), "vaal": Stack(3, 1.0), "divine": Stack(1, 1.0)}
     assert eng.capture_status["phase"] == "base"
@@ -154,31 +154,31 @@ def test_1301_mouse_parked_on_an_item_after_moving_still_gives_a_fresh_base(eng,
 def test_change_under_the_tooltip_asks_to_move_the_mouse_and_closing_dirties_the_base(eng, monkeypatch):
     back_with_base(eng, monkeypatch)
     show(eng, BASE, 0.3)
-    show(eng, STACKED, 0.1)  # somou chaos na pilha de (0,0)...
-    show(eng, TIP2, 1.0)  # ...e o tooltip cobre justo essa célula: não compõe
+    show(eng, STACKED, 0.1)  # added chaos to the stack at (0,0)...
+    show(eng, TIP2, 1.0)  # ...and the tooltip covers that exact cell: cannot compose the read
     assert eng.capture_status["phase"] == "pending" and eng.capture_status["reason"] == capture_status.MOUSE_OVER_ITEMS
-    show(eng, CLOSED, 0.5)  # fechou com o mouse ali: o quadro anotado suja a base
+    show(eng, CLOSED, 0.5)  # closed with the mouse there: the recorded frame dirties the baseline
     assert not eng.tracker.last_inventory_fresh
 
 
 def test_wait_lines_are_limited(eng, monkeypatch):
     eng.tracker.last_inventory_fresh = False
-    for step in range(100):  # 10 s de checagens a cada 0,1 s sem leitura, sempre o mesmo motivo
+    for step in range(100):  # 10 s of checks every 0.1 s without a read, always for the same reason
         eng._wait(200.0 + step * 0.1, "tooltip", [(0, 0)])
-    eng._wait(205.0, "tooltip", [(0, 1)])  # as células mudaram: linha nova (já passou 1 s)
-    for step in range(20):  # 2 s com o motivo trocando a cada checagem
+    eng._wait(205.0, "tooltip", [(0, 1)])  # cells changed: new line (1 s has elapsed)
+    for step in range(20):  # 2 s with a different reason on each check
         eng._wait(300.0 + step * 0.1, "not_stable" if step % 2 else "tooltip")
     lines = [json.loads(line) for line in eng.capture_log_path.read_text().splitlines()]
     waits = [(r["reason"], r["cells"]) for r in lines if r.get("event") == "wait"]
-    # mesmo motivo e células: 1 a cada 10 s; mudança: na hora, mas no máximo 1 por segundo
+    # same reason and cells: one every 10 s; changes: immediately, but at most one per second
     assert waits == [("tooltip", [[0, 0]]), ("tooltip", [[0, 1]]), ("tooltip", []), ("not_stable", [])]
 
 
-# Sondas da revisão do leitor (r7): passar o mouse por itens não é mexida; item novo sob o tooltip é.
-NEW = frame(items=[(0, 0), (0, 1), (2, 0), (0, 2)])  # ctrl-clique: divine do baú cai em (0,2), vazia
-TIPX = frame(items=[(2, 0)], overlay=[(0, 0), (0, 1), (0, 2)])  # tooltip de um item cobre (0,0)-(0,2)
+# Reader review probes (r7): hovering over items is no inventory change; a new item under the tooltip is.
+NEW = frame(items=[(0, 0), (0, 1), (2, 0), (0, 2)])  # ctrl-click: a divine from the stash lands in empty (0,2)
+TIPX = frame(items=[(2, 0)], overlay=[(0, 0), (0, 1), (0, 2)])  # an item's tooltip covers (0,0)-(0,2)
 TIPA = frame(items=[(2, 0)], overlay=[(0, 0), (0, 1)])
-TIPB = frame(items=[(0, 0)], overlay=[(0, 1), (1, 1), (2, 0), (2, 1)])  # mouse foi para outro item
+TIPB = frame(items=[(0, 0)], overlay=[(0, 1), (1, 1), (2, 0), (2, 1)])  # the mouse moved to another item
 READS.update({
     id(NEW): (SnapshotResult(items=[coin(0, 0, "chaos", 10), coin(2, 0, "vaal", 3), coin(0, 2, "divine", 1)]),
               (), ((Footprint(1, 0, 1, 1), True),)),
@@ -203,7 +203,7 @@ def test_sliding_between_items_then_mouse_off_keeps_the_base(eng, monkeypatch):
     show(eng, BASE, 0.3)
     show(eng, TIPA, 0.5)
     show(eng, TIPB, 0.5)
-    show(eng, BASE, 1.0)  # tira o mouse dos itens: grade igual à última leitura
+    show(eng, BASE, 1.0)  # move the mouse off the items: grid matches the last read
     assert eng.tracker.last_inventory_fresh, eng.capture_status
 
 
@@ -227,16 +227,16 @@ def test_fast_slide_then_stop_on_an_item_then_close_keeps_the_base(eng, monkeypa
 
 @pytest.mark.parametrize("added_item", [False, True], ids=["so_tooltip", "com_item_novo"])
 def test_sliding_from_a_read_tooltip_only_dirties_the_base_for_a_visible_change(eng, monkeypatch, added_item):
-    # Um equipamento ocupa as duas primeiras células. O primeiro tooltip esconde a peça inteira,
-    # o segundo cruza a borda e impede compor outra leitura.
+    # One piece of equipment occupies the first two cells. The first tooltip hides the entire piece,
+    # while the second crosses its edge and prevents composing another read.
     wide_piece = ((Footprint(0, 0, 2, 1), True),)
     first_tip = paste(BASE, frame(overlay=[(0, 0), (0, 1)]))
     second_tip = paste(BASE, frame(overlay=[(0, 1), (2, 0)]))
     y0, y1, x0, x1 = cell_box(0, 1)
     second_tip[y0:y1, x0:x1] = 12
-    second_tip[y0:y1, x0:x1:2] = 48  # a célula em comum também muda de texto
+    second_tip[y0:y1, x0:x1:2] = 48  # the shared cell's text changes too
     if added_item:
-        second_tip = paste(second_tip, frame(items=[(3, 5)]))  # item novo fora dos dois tooltips
+        second_tip = paste(second_tip, frame(items=[(3, 5)]))  # new item outside both tooltips
     monkeypatch.setitem(READS, id(BASE), (SnapshotResult(items=[coin(2, 0, "vaal", 3)]), (), wide_piece))
     monkeypatch.setitem(READS, id(first_tip), (SnapshotResult(items=[coin(2, 0, "vaal", 3)]), (), ()))
     monkeypatch.setitem(READS, id(second_tip), (SnapshotResult(), (), ()))
@@ -246,7 +246,7 @@ def test_sliding_from_a_read_tooltip_only_dirties_the_base_for_a_visible_change(
     assert base_id == 2 and eng.capture_status["phase"] == "base"
 
     show(eng, second_tip, 0.5)
-    assert eng.reads > reads and eng.read_ids == base_id  # tentou, mas não conseguiu compor
+    assert eng.reads > reads and eng.read_ids == base_id  # tried but could not compose a read
     assert eng.tracker.last_inventory_fresh is not added_item, eng.capture_status
     if added_item:
         assert (eng.capture_status["phase"], eng.capture_status["reason"], eng.capture_status["return_pending"]) == (
@@ -270,8 +270,8 @@ SAMPLE = Path(__file__).resolve().parents[1] / "data" / "samples" / "tooltip_ite
 
 
 def test_real_item_tooltip_print_hides_no_cell():
-    """Print real (1080p, fora do git) com o mouse sobre uma varinha: o tooltip do item fica acima
-    da grade e só a caixa de dicas (ALT/SHIFT) entra nela, sobre itens que seguem tingidos."""
+    """Real screenshot (1080p, outside git) with the mouse over a wand. The item tooltip sits above the grid, and
+    only the hints box (ALT/SHIFT) extends into it, over items that remain tinted."""
     if not SAMPLE.exists():
         pytest.skip("sem o print real do tooltip em data/samples")
     from truediv.capture_art import art_report
@@ -285,14 +285,14 @@ def test_real_item_tooltip_print_hides_no_cell():
     assert covered_read.covered_cells(grid, busy, art_report(grid).missing) <= set(art_report(grid).missing)
 
 
-# Revisão do leitor (r8): troca numa célula ocupada e laço de releitura.
-GONE = BASE.copy()  # tirou o chaos de (0,0) para o baú: a célula fica vazia lisa
+# Reader review (r8): replacement in an occupied cell and the reread loop.
+GONE = BASE.copy()  # moved the chaos from (0,0) to the stash: the cell is empty and flat
 GONE[0:52, 0:52] = 20
-SWAP = GONE.copy()  # um divine (arte clara, outra que a do chaos) cai em (0,0)
+SWAP = GONE.copy()  # a divine (bright artwork, different from chaos) lands at (0,0)
 SWAP[0:52, 0:52] = (60, 20, 15)
 SWAP[9:43, 9:43] = 200
 SWAP[20:32, 20:32] = 90
-TIPS = paste(SWAP, frame(overlay=[(0, 0), (0, 1)]))  # mouse parado: caixa sobre (0,0)-(0,1)
+TIPS = paste(SWAP, frame(overlay=[(0, 0), (0, 1)]))  # mouse still: box over (0,0)-(0,1)
 READS.update({
     id(GONE): (SnapshotResult(items=[coin(2, 0, "vaal", 3)]), (), ((Footprint(1, 0, 1, 1), True),)),
     id(SWAP): (SnapshotResult(items=[coin(0, 0, "divine", 1), coin(2, 0, "vaal", 3)]), (),
@@ -304,9 +304,9 @@ READS.update({
 def test_item_swapped_in_an_occupied_cell_then_covered_never_reuses_the_old_piece(eng, monkeypatch):
     back_with_base(eng, monkeypatch)
     show(eng, BASE, 0.3)
-    show(eng, GONE, 0.1)  # tira o chaos (a célula esvazia)...
-    show(eng, SWAP, 0.1)  # ...põe um divine no lugar...
-    show(eng, TIPS, 1.0)  # ...e para o mouse ali: tooltip cobre a célula trocada
+    show(eng, GONE, 0.1)  # remove the chaos (the cell empties)...
+    show(eng, SWAP, 0.1)  # ...put a divine in its place...
+    show(eng, TIPS, 1.0)  # ...and rest the mouse there: tooltip covers the changed cell
     assert eng.capture_status["reason"] == capture_status.MOUSE_OVER_ITEMS or "divine" in eng.tracker.last_inventory
     show(eng, CLOSED, 0.5)
     inventory = eng.tracker.last_inventory
@@ -315,8 +315,8 @@ def test_item_swapped_in_an_occupied_cell_then_covered_never_reuses_the_old_piec
 
 def test_partial_reread_of_the_same_grid_with_dirty_base_is_bounded(eng, monkeypatch):
     back_with_base(eng, monkeypatch)
-    eng.tracker.inventory_changed()  # base suja (ex.: mexida vista e desfeita)
+    eng.tracker.inventory_changed()  # dirty baseline (e.g. a change that was detected and then reversed)
     eng._assess = lambda f, result: Assessment(Quality.PARTIAL, blank=1)
     reads = eng.reads
-    show(eng, BASE, 3.0)  # grade igual à lida, leitura sempre parcial
+    show(eng, BASE, 3.0)  # grid matches the last read, but reads always stay partial
     assert eng.reads - reads <= 3

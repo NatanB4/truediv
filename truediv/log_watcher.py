@@ -1,7 +1,7 @@
-"""Eventos de área e morte do Client.txt do PoE 2, lidos de forma incremental.
+"""Area and death events from PoE 2 Client.txt, read incrementally.
 
-Em qualquer idioma do cliente: as linhas de área, cena e loading são fixas em inglês, e a de morte vem
-traduzida (frases em `truediv/log_phrases.py`)."""
+In every client language, area, scene, and loading lines are fixed in English. Death lines are
+translated (phrases in `truediv/log_phrases.py`)."""
 
 from collections import deque
 from dataclasses import dataclass, replace
@@ -34,16 +34,16 @@ def is_hideout(area: str) -> bool:
 
 
 def is_town(area: str) -> bool:
-    """Cidade (G1_town, G_Endgame_Town, P1_Town, Delirium_Act1Town...): tem baú e vendedor."""
+    """Town (G1_town, G_Endgame_Town, P1_Town, Delirium_Act1Town, and so on): has a stash and a vendor."""
     return "town" in area.lower()
 
 
-# Áreas que o jogo abre de dentro de um mapa e que voltam para ele (mesmo mapa, mesmo seed), só com os nomes
-# vistos assim no Client.txt real (2025-04 a 2026-11): Abyss_Depths1-3 e Abyss_Boss1-2 (Abismo),
-# Delirium_HungerBoss (Delírio), IncursionHub, IncursionHubEndgame, IncursionTemple e IncursionTemplePresent
-# (Incursão). Nome fora da lista segue como antes (outra área: a volta não se prova): falha fechado, e compra
-# ou baú nunca entram como loot. Abyss_Hub, Abyss_Intro e Abyss_Pinnacle aparecem no log, mas não depois de um
-# mapa: ficam fora.
+# Areas opened from inside a map that return to it (same map and seed), limited to names observed in
+# real Client.txt logs in this context (2025-04 to 2026-11): Abyss_Depths1-3 and Abyss_Boss1-2 (Abyss),
+# Delirium_HungerBoss (Delirium), IncursionHub, IncursionHubEndgame, IncursionTemple, and IncursionTemplePresent
+# (Incursion). A name outside the list works as before (another area, so the return cannot be proven). Fail closed so purchases
+# or stash items never count as loot. Abyss_Hub, Abyss_Intro, and Abyss_Pinnacle occur in the log, but not after a
+# map, so leave them out.
 SUBAREA_PREFIXES = ("Abyss_Depths", "Abyss_Boss", "Delirium_HungerBoss", "IncursionHub", "IncursionTemple")
 
 
@@ -52,30 +52,30 @@ def is_subarea(area: str) -> bool:
 
 
 def stays_inside(instance: tuple[str, int] | None, area: str, seed: int) -> bool:
-    """Ir de dentro da instância do mapa `instance` para `area` continua nela: o próprio mapa de novo (volta
-    da subárea, renascer depois de morrer, jogo reaberto no mapa) ou uma subárea dele."""
+    """Moving from map `instance` to `area` stays in that instance when entering the same map again (returning
+    from a subarea, respawning after death, or reopening the game on the map) or one of its subareas."""
     return instance is not None and ((area, seed) == instance or is_subarea(area))
 
 
 @dataclass(frozen=True)
 class AreaGenerated:
-    """O jogo começou a carregar uma área: a área anterior terminou aqui."""
+    """The game started loading an area. The previous area ended here."""
 
     at: datetime
     area: str
     seed: int
-    # Nível da área ("Generating level 79 ..."): nos mapas é o nível do mapa; o Hideout é sempre 65.
+    # Area level ("Generating level 79 ..."): the map level in maps. The Hideout is always 65.
     level: int | None = None
 
 
 @dataclass(frozen=True)
 class AreaLoaded:
-    """O loading da área terminou e o personagem está nela."""
+    """Area loading finished and the character is in the area."""
 
     at: datetime
     area: str
     seed: int
-    # Duração da tela de loading que o próprio jogo grava ("Duration = 9.65 seconds").
+    # Loading screen duration logged by the game itself ("Duration = 9.65 seconds").
     loading_seconds: float | None = None
 
 
@@ -85,7 +85,14 @@ class Death:
     name: str
 
 
-LogEvent = AreaGenerated | AreaLoaded | Death
+@dataclass(frozen=True)
+class GameExited:
+    """Client exit detected by the OS or by a PID change in the log."""
+
+    at: datetime
+
+
+LogEvent = AreaGenerated | AreaLoaded | Death | GameExited
 
 
 @dataclass(frozen=True)
@@ -96,13 +103,13 @@ class HideoutArrival:
 
 
 def _timestamp(text: str) -> datetime:
-    # O log grava a hora local sem fuso; astimezone() anexa o fuso local.
+    # The log records local time without a time zone. astimezone() attaches the local zone.
     return datetime.strptime(text, "%Y/%m/%d %H:%M:%S").astimezone()
 
 
-ENTRIES_KEPT = 32  # entradas em mapa guardadas (as mais recentes)
-MAX_LOADING_SECONDS = 900.0  # tela de loading mais longa que isto é linha corrompida: sem medida
-MAX_INTEGER = 2**63 - 1  # maior inteiro que o banco guarda: seed ou nível acima disto é linha corrompida
+ENTRIES_KEPT = 32  # Saved map entries (most recent).
+MAX_LOADING_SECONDS = 900.0  # A loading screen longer than this indicates a damaged line, so no measurement.
+MAX_INTEGER = 2**63 - 1  # Largest integer the database can store. A seed or level above it indicates a damaged line.
 
 
 def _loading(text: str) -> float | None:
@@ -116,21 +123,22 @@ class AreaWatcher:
         self.area = None
         self.scene = None
         self.loaded = False
+        self.loaded_at: datetime | None = None
         self.map_origin = None
         self.arrival: HideoutArrival | None = None
-        # Mapa cuja instância contém a área atual (o próprio mapa, ou o mapa de onde veio a subárea); None fora.
+        # Map whose instance contains the current area (the map itself or the parent of a subarea). None outside it.
         self.instance: tuple[str, int] | None = None
-        self._entering = False  # a área que carrega é uma entrada no mapa vinda de fora da instância dele
-        # Entradas em mapa (hora, área, seed) vistas neste processo do jogo, inclusive no histórico lido na
-        # abertura, e a hora da primeira linha lida: até onde esse histórico alcança.
+        self._entering = False  # The loading area is a map entry from outside its instance.
+        # Map entries (time, area, seed) seen in this game process, including in the history read on
+        # startup, and time of the first line read to show how far back that history goes.
         self.entries: deque[tuple[datetime, str, int]] = deque(maxlen=ENTRIES_KEPT)
         self.first_at: datetime | None = None
-        self.last_at: datetime | None = None  # hora da última linha do cliente
+        self.last_at: datetime | None = None  # Timestamp of the client's last line.
 
     def entries_in(self, shift: timedelta, now: datetime) -> list[tuple[datetime, str, int]]:
-        """As entradas em mapa do histórico, na linha do tempo de um mapa de antes de um salto do relógio (`now`: agora,
-        nela). As de antes de o relógio voltar ficam de fora: a hora delas é maior que a de uma linha posterior, ou cairia
-        no futuro."""
+        """Historical map entries on the timeline of a map opened before a clock jump (`now`: current time
+        on that timeline). Entries from before the clock moved backward are excluded because their timestamps exceed a later
+        line's timestamp or would be in the future."""
         found, limit = [], self.last_at
         for at, area, seed in reversed(self.entries):
             if at - shift > now or (limit is not None and at > limit):
@@ -145,7 +153,7 @@ class AreaWatcher:
             return None
         try:
             at = _timestamp(client[1])
-        except ValueError:  # hora impossível (linha corrompida ou cortada ao meio): a linha não vale
+        except ValueError:  # Impossible timestamp (damaged line or cut in half). Ignore the line.
             return None
         pid, message = int(client[2]), client[3]
         if pid != self.pid:
@@ -155,12 +163,13 @@ class AreaWatcher:
 
         area = _AREA.fullmatch(message)
         if area is not None and max(int(area[1]), int(area[3])) > MAX_INTEGER:
-            return None  # linha corrompida: o mapa não gravaria no banco
+            return None  # Damaged line. The map could not be saved to the database.
         if area is not None:
-            origin = self.instance if self.loaded else None  # de onde saiu: o mapa, ou o mapa da subárea
+            origin = self.instance if self.loaded else None  # Where the player left from: the map or the subarea's parent map.
             self.area = (area[2], int(area[3]))
             self.scene = None
             self.loaded = False
+            self.loaded_at = None
             self.arrival = None
             self.map_origin = origin
             self._entering = is_map(self.area[0]) and origin != self.area
@@ -174,7 +183,7 @@ class AreaWatcher:
             self.scene = scene[1]
             return None
 
-        name = death_name(message)  # a única linha que muda com o idioma do cliente (log_phrases.py)
+        name = death_name(message)  # The only line that changes with the client language (log_phrases.py).
         if name is not None:
             return Death(at, name)
 
@@ -182,6 +191,7 @@ class AreaWatcher:
         if self.area is None or self.loaded or loaded is None or loaded[1] != self.scene:
             return None
         self.loaded = True
+        self.loaded_at = at
         if self.map_origin and is_hideout(self.area[0]):
             self.arrival = HideoutArrival(pid, *self.map_origin)
         if self._entering:
@@ -189,18 +199,18 @@ class AreaWatcher:
         return AreaLoaded(at, *self.area, _loading(loaded[2]))
 
 
-REPLAY_MAX_BYTES = 256 * 1024  # histórico lido na abertura (e num arquivo recriado grande): só reconstrói o estado
+REPLAY_MAX_BYTES = 256 * 1024  # History read on startup or from a large recreated file only reconstructs state.
 _HEAD_BYTES = 64
 
 
 class ClientTail:
-    """Lê apenas bytes novos e conserva linhas incompletas entre polls.
+    """Reads only new bytes and retains incomplete lines between polls.
 
-    O histórico lido na abertura só reconstrói o estado: não gera eventos. O log pode sumir, ficar
-    bloqueado ou ser truncado/recriado com o jogo aberto: a falha vira `status` (para o overlay) em vez
-    de exceção, e um arquivo recriado pequeno é lido desde o começo sem zerar a transição em andamento
-    (ex.: saiu do mapa, o log foi recriado, chega a volta ao Hideout). A hora dos eventos ao vivo passa
-    pelo `LogClock`: hora absurda no log ou salto do relógio não estraga o tempo do mapa.
+    History read at startup only reconstructs state, without generating events. The log may disappear, get
+    locked, or be truncated or recreated with the game open. Failure becomes `status` (for the overlay) instead of
+    an exception. A small recreated file is read from the beginning without clearing the current transition
+    (e.g. the player left the map, the log was recreated, and the Hideout return arrives). Live event timestamps go
+    through `LogClock` so an implausible log time or a clock jump cannot distort map time.
     """
 
     def __init__(self, path: Path, clock: Callable[[], datetime] | None = None,
@@ -214,11 +224,11 @@ class ClientTail:
         self.head = b""
         self.partial = b""
         self.events: list[LogEvent] = []
-        self.ready = False  # já leu o arquivo uma vez (a abertura)
+        self.ready = False  # The file has been read once (at startup).
         self.status = "waiting"  # reading | missing | denied | error | waiting
-        self.since = self.clock()  # desde quando está no status atual
-        self.last_data_at: datetime | None = None  # última vez que chegaram bytes novos
-        self.bad_lines: dict[str, int] = {}  # linhas que o leitor não conseguiu tratar, por tipo de erro
+        self.since = self.clock()  # When the current status began.
+        self.last_data_at: datetime | None = None  # Last time new bytes arrived.
+        self.bad_lines: dict[str, int] = {}  # Lines the reader could not handle, by error type.
         self.poll(initial=True)
 
     def _set_status(self, status: str) -> None:
@@ -231,12 +241,13 @@ class ClientTail:
         except OSError as error:
             self._set_status("missing" if isinstance(error, FileNotFoundError)
                              else "denied" if isinstance(error, PermissionError) else "error")
-            return self.watcher.arrival  # falha passageira não apaga a volta em andamento
+            return self.watcher.arrival  # A transient failure does not clear the current return.
         self._set_status("reading")
         return self.watcher.arrival
 
     def _poll(self, *, initial: bool) -> None:
         self.times.tick()
+        previous_pid, previous_at = self.watcher.pid, self.watcher.last_at
         with self.path.open("rb") as stream:
             stat = fstat(stream.fileno())
             identity = (stat.st_dev, stat.st_ino)
@@ -250,7 +261,7 @@ class ClientTail:
                 if stream.tell():
                     stream.readline()
                 self.offset = stream.tell()
-            elif reset:  # truncado ou recriado: lê tudo desde o começo, mantendo o estado da transição
+            elif reset:  # Truncated or recreated. Read from the beginning and preserve transition state.
                 self.partial = b""
                 self.offset = 0
             if rebuild or reset:
@@ -268,22 +279,30 @@ class ClientTail:
             self.last_data_at = self.clock()
         *lines, self.partial = (self.partial + data).split(b"\n")
         for line in lines:
+            pid, last_at = self.watcher.pid, self.watcher.last_at
             try:
                 event = self.watcher.feed(line.rstrip(b"\r").decode("utf-8", errors="replace"))
-            except Exception as error:  # noqa: BLE001 - a pilha vai para o log (F8); a linha fica de fora, o tail segue
+            except Exception as error:  # noqa: BLE001 - Log the stack trace (F8), skip the line, and keep tailing.
                 self._bad_line(error)
                 continue
-            if event is not None and not rebuild:  # o histórico só reconstrói o estado: não gera eventos
-                self.events.append(replace(event, at=self.times.fix(event.at, reread=reset)))
+            if not rebuild:  # History only reconstructs state, without producing area events.
+                self._pid_change(pid, last_at)
+                if event is not None:
+                    self.events.append(replace(event, at=self.times.fix(event.at, reread=reset)))
         self.times.read()
         if rebuild:
             self.watcher.arrival = None
             self.events.clear()
+            self._pid_change(previous_pid, previous_at)
             self.times.history(self.watcher.last_at)
 
+    def _pid_change(self, previous: int | None, last_at: datetime | None) -> None:
+        if last_at is not None and self.watcher.pid is not None and previous != self.watcher.pid:
+            self.events.append(GameExited(self.times.fix(last_at, reread=True)))
+
     def _bad_line(self, error: Exception) -> None:
-        """Linha que o leitor do log não conseguiu tratar: a pilha vai para o log na primeira de cada tipo
-        de erro; as seguintes só somam (uma linha de contagem a cada 100), para não encher o log."""
+        """A line the log reader could not process. Logs a traceback for the first occurrence of each error
+        type. Later occurrences only increment a count (one count line every 100) to avoid filling the log."""
         kind = type(error).__name__
         count = self.bad_lines[kind] = self.bad_lines.get(kind, 0) + 1
         if count == 1:

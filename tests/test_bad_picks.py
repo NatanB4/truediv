@@ -1,5 +1,5 @@
-"""Nome de único e célula estragados no banco: o nome que não se lê é recusado (nunca entra na conta nem é regravado), e a
-célula de uma sessão excluída não fica para trás, marcando as outras."""
+"""Corrupted unique name and cell in the database. An unreadable name is rejected and never included in totals or
+written back. A cell from a deleted session is removed so it cannot flag other sessions."""
 
 from datetime import timedelta
 import json
@@ -18,7 +18,7 @@ from truediv.runs import Run
 
 FOO = "unique:Foo"
 NAME_REFUSED = "Não foi possível salvar o nome do único. Tente de novo."
-SOURCE = "CAST(replace(CAST({0} AS BLOB), CAST('\"s\": \"' AS BLOB), x'2273223a2022ff') AS TEXT)"  # byte ruim na fonte
+SOURCE = "CAST(replace(CAST({0} AS BLOB), CAST('\"s\": \"' AS BLOB), x'2273223a2022ff') AS TEXT)"  # invalid byte in the source
 
 
 class Uniques:
@@ -48,8 +48,8 @@ def errors(answer: list[dict]) -> list[str]:
 
 
 def named(world: World, prices=(5.0,), live: bool = True) -> Run:
-    """Um mapa fechado com 10 divines e um único por preço, todos já com o nome escolhido. Na leitura 1 as peças já
-    estavam na bolsa: escolhida como base, elas saem do loot."""
+    """A closed map with 10 divines and one unique at each price, all with names already selected. The pieces were
+    already in the inventory at read 1. Selecting that read as the baseline removes them from loot."""
     engine, start = world.engine, NOW - timedelta(hours=2)
 
     def move(minutes, area, seed):
@@ -100,7 +100,7 @@ BROKEN = [("item_id", END), ("stack_json", END), ("removed_json", END), ("stack_
           ("removed_json", "'{{'")]
 
 
-# N6: o nome que não se lê não entra na conta
+# N6: the unreadable name is excluded from totals
 @pytest.mark.parametrize("live", [True, False], ids=["no tracker", "no banco"])
 def test_good_names_follow_the_base_and_come_back(world, live):
     run = named(world, live=live)
@@ -139,8 +139,8 @@ def test_piece_with_replaced_text_is_refused(world, column):
 @pytest.mark.parametrize("live", [True, False], ids=["no tracker", "no banco"])
 @pytest.mark.parametrize("bad", [1, 2])
 def test_undo_never_takes_the_lot_of_the_other_piece(world, bad, live):
-    """Dois únicos de mesmo nome e preços diferentes: com a fonte trocada, a pilha guardada não casa com o lote dela, e o
-    desfazer tiraria o outro preço ou gravaria o texto trocado."""
+    """Two uniques with the same name and different prices. When the source is swapped, the stored stack does not match
+    its lot and undo would remove the other price or save the swapped text."""
     named(world, (5.0, 6.0), live)
     assert row(world)[1] == 21.0
     damage(world, "unique_picks", "stack_json", SOURCE, f"id = {bad}")
@@ -153,7 +153,7 @@ def test_undo_never_takes_the_lot_of_the_other_piece(world, bad, live):
     assert b"ufffd" not in row(world)[2]
 
 
-# N7: a célula estragada sai com a sessão dela
+# N7: the corrupted cell is removed with its session
 LOST = [("run_started_at", END), ("run_started_at", SEPARATOR), ("run_started_at", "'ontem'"), ("run_started_at", "''"),
         ("run_started_at", "CAST({0} AS BLOB)"), ("run_seed", "'x'")]
 
@@ -183,8 +183,8 @@ def test_deleting_the_session_of_the_cell_leaves_the_others_as_they_were(world, 
 @pytest.mark.parametrize("where", ["texto", "número", "real", "sessão da leitura", "mapa sem sessão"])
 @pytest.mark.parametrize("active", [True, False])
 def test_deleting_a_session_keeps_the_cell_of_a_map_of_another_one(world, where, active):
-    """O vínculo da célula com a leitura está errado e aponta para a sessão excluída; o mapa dela se lê e é de outra: a
-    célula é dele, e o "?" também."""
+    """The cell's link to its read is wrong and points to the deleted session. Its map is readable and belongs to another
+    session. The cell belongs to that map, as does the "?"."""
     first, second, _ = with_cell(world)
     world.activate(second if active else first)
     other, quality, db = world.maps[-1][1], world.engine.quality, world.engine.store.db
@@ -210,8 +210,8 @@ def test_deleting_a_session_keeps_the_cell_of_a_map_of_another_one(world, where,
 
 @pytest.mark.parametrize("column,how", [("run_started_at", END), ("run_seed", "'x'")])
 def test_deleting_a_session_takes_its_broken_cell_even_if_the_other_half_is_of_another_map(world, column, how):
-    """Sessão nova no mesmo mapa (o mesmo seed), ou dois mapas do mesmo instante: a metade que se lê não torna a célula
-    de outra sessão."""
+    """A new session on the same map (the same seed), or two maps at the same instant. The readable half does not assign
+    the cell to a different session."""
     first, second, run = with_cell(world)
     world.activate(second)
     db, other = world.engine.store.db, world.maps[-1][1]
@@ -226,7 +226,7 @@ def test_deleting_a_session_takes_its_broken_cell_even_if_the_other_half_is_of_a
 
 @pytest.mark.parametrize("active", [True, False])
 def test_deleting_a_session_keeps_the_broken_cell_of_another_one(world, active):
-    """A célula de mapa ilegível da sessão que fica continua deixando a sessão dela em "?"."""
+    """The remaining session's unreadable map cell keeps that session marked "?"."""
     first, second, _ = with_cell(world)
     world.activate(second if active else first)
     other = world.maps[-1][1]
@@ -247,7 +247,7 @@ def test_every_lost_cell_counts_once_however_many_times_it_is_asked(world):
     for column, how in (("status", "'pending'"), ("run_started_at", "'ontem'"), ("run_seed", "'x'")):
         damage(world, "unknown_cells", column, how)
     quality = world.engine.quality
-    for _ in range(3):  # cada mudança refaz a conta do zero
+    for _ in range(3):  # every change recalculates from scratch
         quality._changed()
         assert (quality.counts(), quality.lost_cells(first), quality.lost_cells(None)) == ({}, 3, 3)
     assert world.history(first)["totals"]["confidence"]["reasons"] == [{"code": "unknown_cells", "count": 3}]

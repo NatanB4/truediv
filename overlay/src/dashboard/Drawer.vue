@@ -1,15 +1,15 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Painel lateral da dashboard, abaixo do cabeçalho (h-12), que continua clicável.
-// Entra pela direita (envolva com <Transition name="drawer">); teclado e foco em dialog.js.
+// Dashboard side panel below the header (h-12), which stays clickable.
+// Slides in from the right (wrap with <Transition name="drawer">). Keyboard and focus are handled in dialog.js.
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
 import { useDialog } from './dialog.js';
 
 const props = defineProps({
   title: { type: String, required: true },
-  // Empurrando a área principal, o painel não é modal: sem fundo, o resto continua clicável.
+  // When it pushes the main area aside, the panel is non-modal: no backdrop, and the rest stays clickable.
   pushed: Boolean,
 });
 const emit = defineEmits(['close']);
@@ -20,7 +20,7 @@ useDialog(panel, { close: () => emit('close'), modal: () => !props.pushed });
 
 const backdrop = ref(null);
 
-// O que está sob o ponteiro, atravessando o fundo escuro (janela estreita).
+// What is under the pointer through the dark backdrop (narrow window).
 function underBackdrop(event) {
   if (!backdrop.value || event.target !== backdrop.value) return event.target;
   backdrop.value.style.pointerEvents = 'none';
@@ -29,21 +29,21 @@ function underBackdrop(event) {
   return below;
 }
 
-// Clique fora fecha, com ou sem fundo escuro. Exceções: outro item do loot (troca o item,
-// no clique) e diálogos ou popovers abertos (os do painel incluídos). A barra de arrastar
-// da janela não fecha: é a moldura do Windows e o clique não chega à página. Os botões
-// da barra (no-drag) fecham normalmente.
+// Clicking outside closes it, with or without a dark backdrop. Exceptions: another loot item (switches the item
+// on click) and open dialogs or popovers (including the panel's). The window drag bar
+// does not close it: it is the Windows frame, and the click never reaches the page. The buttons
+// in the bar (no-drag) close it as usual.
 function onPointerDown(event) {
   const target = underBackdrop(event);
   if (!target || panel.value?.contains(target)) return;
   if (target.closest('[data-item-row]')) return;
-  // "Não foi drop" e a confirmação dele: fechar aqui deslocaria o card antes do clique.
+  // "Not a drop" and its confirmation: closing here would shift the card before the click.
   if (target.closest('[data-not-drop], [data-not-drop-confirm] button')) return;
   if (target.closest('[role="dialog"], [role="tooltip"]')) return;
   emit('close');
 }
 
-// Janela estreita: o clique no fundo que caiu num item do loot abre esse item direto.
+// Narrow window: clicking the backdrop over a loot item opens that item directly.
 function onBackdrop(event) {
   if (props.pushed) return;
   const card = underBackdrop(event)?.closest('[data-not-drop], [data-not-drop-confirm] button, [data-item-row]');
@@ -89,8 +89,8 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onPointerDown, t
 </template>
 
 <style>
-/* Abertura: o painel desliza da direita e o fundo escurece. Entrada desacelera (250 ms) e saída
-   acelera e é mais curta (167 ms): tokens de movimento do Windows, definidos em .dash (style.css). */
+/* Opening: the panel slides in from the right and the backdrop darkens. Entry eases out (250 ms), and exit
+   eases in and is shorter (167 ms): Windows motion tokens, defined in .dash (style.css). */
 .drawer-enter-active {
   transition: background-color var(--motion-enter);
 }

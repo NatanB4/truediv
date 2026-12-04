@@ -1,6 +1,6 @@
-// Saídas do motor: frases da dashboard, guia do Breu e pergunta da sessão (revisão do encerramento).
-// Nenhum teste lê `.vue` nem fixa redação: as frases são conferidas por propriedade, com as constantes que as compõem.
-// Rodar: node --test tools/engine_exit_test.mjs
+// Engine exits: dashboard messages, Breu's guide, and session prompt (shutdown review).
+// No test reads `.vue` or hardcodes wording: messages are checked by property, using the constants that compose them.
+// Run: node --test tools/engine_exit_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClickGuard } from '../overlay/src/dashboard/clickGuard.js';
@@ -9,33 +9,33 @@ import { ENGINE_UNKNOWN, engineMessageStep, engineProblem, startupChecks } from 
 import { ADVICE, LABELS, engineDown, footerText, guideAllowed, problemText, sessionPromptView, trackingStatus, waitText } from '../overlay/src/engineTexts.js';
 import { DB_MESSAGE, screen, supervised, giveUp, neverStarts, crashes, ref, DB_PROBLEM_EXIT, MAX_FAILURES, MESSAGES } from './engine_exit_kit.mjs';
 
-// ---------- Propriedades das frases ----------
+// ---------- Message properties ----------
 
 const has = (text, part) => text.includes(part);
 const ADVICES = Object.values(ADVICE);
-// Só o que ainda vai tentar pode prometer: as frases do supervisor de quando há tentativa marcada, e a de um motor sem mensagem.
+// Only states that will keep trying can promise a retry: supervisor messages for a scheduled attempt and the message for a silent engine.
 const PROMISES = [MESSAGES.restarting, MESSAGES.starting, engineProblem({ engineStatus: 'stopped' }).detail];
 
-// Parou de vez e há botão: ele vem antes de qualquer conselho, e nada promete reinício.
+// The engine stopped for good and there is a button: it comes before any advice, and nothing promises a restart.
 function offersButton(text) {
   const button = text.indexOf(LABELS.retry);
   assert.ok(button >= 0, text);
   for (const advice of ADVICES) assert.ok(!has(text, advice) || text.indexOf(advice) > button, text);
   for (const promise of PROMISES) assert.ok(!has(text, promise), text);
 }
-// Ainda tentando (no texto da dashboard ou do overlay): sem botão e sem mandar reinstalar nem mexer no antivírus.
+// Still retrying (in the dashboard or overlay text): no button and no advice to reinstall or change antivirus settings.
 function stillTrying(text) {
   assert.ok(!has(text, LABELS.retry) && !has(text, LABELS.leave), text);
   for (const advice of ADVICES) assert.ok(!has(text, advice), text);
   assert.doesNotMatch(text, /reinstal|antiv[ií]rus/i);
 }
-// A pergunta da sessão só cita botão que existe naquele momento.
+// The session prompt only mentions a button that exists at that moment.
 function citesOnlyWhatExists({ text, proceed, retry }) {
   if (has(text, LABELS.leave)) assert.equal(proceed.label, LABELS.leave, text);
   if (has(text, LABELS.retry)) assert.ok(retry, text);
 }
 
-// ---------- Motor que desistiu, que não abre o banco e que ainda tenta ----------
+// ---------- Engine that gave up, cannot open the database, or is still trying ----------
 
 test('caiu várias vezes: o botão vem primeiro; fechar e reinstalar, só depois', () => {
   const h = supervised();
@@ -167,7 +167,7 @@ test('guia do Breu: espera o motor parado de vez e o que já esperava', () => {
   assert.equal(guideAllowed({ ...free, checkBlocking: true, running: true }), true, 'em andamento, não para pela verificação');
 });
 
-// ---------- Pergunta da sessão ----------
+// ---------- Session prompt ----------
 
 const stopped = (extra) => ({ ...ENGINE_UNKNOWN, status: 'stopped', ...extra });
 const PROMPT_STATES = {
@@ -217,7 +217,7 @@ test('pergunta da sessão: resposta enviada trava os dois botões; "tentar de no
   assert.deepEqual(retry, { label: LABELS.retrying, locked: true });
 });
 
-// A pergunta de verdade (useSessionPrompt) ligada a um supervisor de verdade.
+// The real prompt (useSessionPrompt) connected to a real supervisor.
 function promptOn(h, clock = { now: 0, pending: null }) {
   const engine = ref(ENGINE_UNKNOWN);
   const emitted = [];
@@ -225,7 +225,7 @@ function promptOn(h, clock = { now: 0, pending: null }) {
   const sync = () => {
     for (; seen < h.sent.length; seen += 1) engine.value = engineMessageStep(engine.value, h.sent[seen], 0).next;
   };
-  sync(); // a pergunta monta com o estado do motor já conhecido
+  sync(); // the prompt mounts with the engine state already known
   const prompt = useSessionPrompt({
     engine: () => engine.value,
     restarting: () => false,
@@ -258,7 +258,7 @@ test('depois de "Tentar de novo": o clique e o Esc que eram para sair nunca resp
   p.wait(1000);
   assert.ok(p.view.value.retry);
   h.supervisor.retry();
-  h.last().emit('spawn'); // 'running' com a pergunta velha ainda na tela
+  h.last().emit('spawn'); // 'running' with the old prompt still on the screen
   p.sync();
   p.wait(1000);
   p.startNew();
@@ -268,7 +268,7 @@ test('depois de "Tentar de novo": o clique e o Esc que eram para sair nunca resp
   await h.last().say({ type: 'state' });
   p.sync();
   p.wait(100);
-  p.proceed(); // clique em voo: o botão trocou de função embaixo do cursor
+  p.proceed(); // click in flight: the button changed function under the cursor
   p.startNew();
   assert.deepEqual(p.emitted, [['dismiss']]);
   p.wait(400);
@@ -286,7 +286,7 @@ test('duplo clique em "Agora não" com o motor voltando: o 2º não responde na 
   first.wait(1000);
   first.proceed();
   assert.deepEqual(first.emitted, [['dismiss']]);
-  await h.last().say({ type: 'state', session_prompt: { id: 1 } }); // a Dashboard monta outra pergunta
+  await h.last().say({ type: 'state', session_prompt: { id: 1 } }); // Dashboard mounts another prompt
   const second = promptOn(h, first.clock);
   second.wait(150);
   second.proceed();
@@ -335,7 +335,7 @@ test('um clique por resposta; o motor que cai no meio solta a trava e a resposta
   p.startNew();
   assert.deepEqual(p.emitted.at(-1), ['answer', 'new', false]);
   assert.ok(p.view.value.proceed.locked && p.view.value.fresh.locked);
-  p.clock.pending(); // 8 s sem resposta
+  p.clock.pending(); // 8 s without a response
   assert.ok(!p.view.value.proceed.locked && !p.view.value.fresh.locked, 'o botão volta a parecer disponível');
   p.proceed();
   assert.deepEqual(p.emitted.at(-1), ['answer', 'continue', false]);

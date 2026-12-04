@@ -1,4 +1,4 @@
-"""Gera os ícones do TrueDiv com `python tools/generate_app_icons.py`."""
+"""Generate the TrueDiv icons with `python tools/generate_app_icons.py`."""
 
 from pathlib import Path
 
@@ -9,7 +9,7 @@ ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
 def render_small_icon(mark: Image.Image) -> Image.Image:
-    # Remove seis linhas e seis colunas da arte de 22 px, preservando olhos e nariz.
+    # Remove six rows and six columns from the 22 px artwork, preserving the eyes and nose.
     columns = [x for x in range(mark.width) if x not in {1, 7, 10, 15, 18, 21}]
     rows = [y for y in range(mark.height) if y not in {5, 10, 12, 14, 16, 18}]
     icon = Image.new("RGBA", (16, 16))
@@ -21,7 +21,7 @@ def render_icon(mark: Image.Image, size: int) -> Image.Image:
     if size == 16:
         return render_small_icon(mark)
 
-    # Cada pixel ocupa um bloco inteiro e a margem transparente completa o tamanho pedido.
+    # Each pixel takes up a whole block and the transparent margin fills out the requested size.
     width = size // mark.width * mark.width
     art = mark.resize((width, width), Image.Resampling.NEAREST)
     margin = (size - width) // 2

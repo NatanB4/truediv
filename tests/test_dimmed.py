@@ -1,7 +1,7 @@
-"""Item esmaecido pelo filtro de busca do inventário (truediv/dimmed.py), em células sintéticas.
+"""Item dimmed by the inventory search filter (truediv/dimmed.py), in synthetic cells.
 
-O esmaecimento sintético usa o ajuste medido na amostra de medição (célula esmaecida contra a mesma moeda sem
-esmaecimento): ganho por canal ~0,17/0,22/0,25 (B/G/R) e fundo azul-marinho somado (~20/2,5/3)."""
+Synthetic dimming uses the adjustment measured in the measurement sample (dimmed cell vs. the same undimmed currency):
+per-channel gain ~0.17/0.22/0.25 (B/G/R) and an added navy-blue background (~20/2.5/3)."""
 from types import SimpleNamespace
 
 import cv2
@@ -21,7 +21,7 @@ def _dim(img: np.ndarray) -> np.ndarray:
 
 
 def _numeral_cell(strokes: int) -> np.ndarray:
-    """Arte escura texturizada com `strokes` traços I brancos encostados embaixo à direita."""
+    """Textured dark artwork with `strokes` white I strokes touching the bottom right."""
     rng = np.random.default_rng(strokes)
     cell = cv2.GaussianBlur(rng.integers(30, 160, (52, 52, 3), dtype=np.uint8), (5, 5), 0)
     for k in range(strokes):
@@ -39,7 +39,7 @@ def test_only_the_dimmed_cell_is_flagged():
 def test_numeral_of_a_dimmed_cell_is_read_after_brightening():
     for strokes in (2, 3):
         dimmed = _dim(_numeral_cell(strokes))
-        assert read_level(dimmed) is None  # o leitor de célula clara não lê o branco esmaecido
+        assert read_level(dimmed) is None  # the bright-cell reader does not read dimmed white
         assert numeral(dimmed, read_level) == strokes
 
 
@@ -52,10 +52,10 @@ def test_brighten_restores_the_art_contrast():
 
 
 def _icon():
-    """Arte com formas grandes, como os ícones (ruído fino some na triagem 24x24 depois do esmaecimento)."""
+    """Artwork with large shapes, like icons (fine noise disappears in 24x24 screening after dimming)."""
     rng = np.random.default_rng(7)
     rgb = cv2.GaussianBlur(rng.integers(0, 255, (47, 47, 3), dtype=np.uint8).astype(np.float32), (0, 0), 3)
-    rgb = cv2.normalize(rgb, None, 0, 255, cv2.NORM_MINMAX) * np.array([1.0, 0.6, 0.3], np.float32)  # orbe azul
+    rgb = cv2.normalize(rgb, None, 0, 255, cv2.NORM_MINMAX) * np.array([1.0, 0.6, 0.3], np.float32)  # blue orb
     return np.dstack([rgb.astype(np.uint8), np.full((47, 47), 255, np.uint8)])
 
 
@@ -88,7 +88,7 @@ def test_money_reader_sees_the_numeral_of_a_dimmed_cell(tmp_path):
     lit = reader.read(cell_region(_grid(_icon(), 2, 5, 3, dimmed=False), 2, 5))
     assert lit.art.name == "Perfect Orb of Testing"
     hit = reader.read(cell_region(_grid(_icon(), 2, 5, 3, dimmed=True), 2, 5))
-    assert reader.is_money_hit(hit) and hit.art.name == "Perfect Orb of Testing"  # antes: o membro mais baixo
+    assert reader.is_money_hit(hit) and hit.art.name == "Perfect Orb of Testing"  # previously: the lowest member
 
 
 def _item(name):
@@ -98,16 +98,16 @@ def _item(name):
 def test_prefer_dimmed_keeps_the_normal_reading_unless_the_family_agrees():
     base, greater, perfect, other = (_item(n) for n in ("Orb", "Greater Orb", "Perfect Orb", "Rune"))
     families = {i.id: {1: base, 2: greater, 3: perfect} for i in (base, greater, perfect)}
-    # sem leitura normal: vale a segunda, com o membro do romano
+    # no normal read: use the second, with the member selected by the Roman numeral
     assert prefer_dimmed((None, 0.5), (base, 0.9), families, lambda family: family.get(3)) == (perfect, 0.9)
-    # as duas na família: o romano da célula clara escolhe o membro
+    # both in the family: the bright cell's Roman numeral selects the member
     assert prefer_dimmed((base, 0.8), (base, 0.9), families, lambda family: family.get(2)) == (greater, 0.8)
-    # discordam fora da família: vale a de nota maior (Whetstone x Vaal Infuser na amostra de medição)
+    # disagreement across families: use the higher score (Whetstone x Vaal Infuser in the measurement sample)
     assert prefer_dimmed((base, 0.9), (other, 0.8), families, lambda family: family.get(3)) == (base, 0.9)
     assert prefer_dimmed((other, 0.8), (base, 0.9), families, lambda family: family.get(3)) == (perfect, 0.9)
-    # item sem família: fica a leitura normal
+    # item with no family: keep the normal read
     assert prefer_dimmed((other, 0.8), (other, 0.9), families, lambda family: family.get(3)) == (other, 0.8)
-    # tier fora da família do catálogo: nenhum item (o leitor monetário decide)
+    # tier outside the catalog family: no item (the monetary item reader decides)
     two = {i.id: {1: base, 3: perfect} for i in (base, perfect)}
     assert prefer_dimmed((None, 0.0), (base, 0.9), two, lambda family: family.get(2)) == (None, 0.0)
 
@@ -123,7 +123,7 @@ def test_dimmed_stack_reads_the_three_versions_and_caps_the_neutral_one():
     assert dimmed_stack(cell, read) == 1
     assert np.array_equal(calls[0][0], cell)
     assert np.array_equal(calls[1][0], brighten(cell)) and np.array_equal(calls[2][0], brighten(cell, neutral=True))
-    assert [m for _, m in calls] == [None, None, 2]  # a neutra lê no máximo 2 dígitos ("30" lido 311)
+    assert [m for _, m in calls] == [None, None, 2]  # the neutral view reads at most 2 digits ("30" read as 311)
 
 
 def test_dimmed_stack_keeps_the_reading_with_the_best_score():
@@ -133,23 +133,23 @@ def test_dimmed_stack_keeps_the_reading_with_the_best_score():
         it = iter((normal, colour, neutral))
         return lambda img, max_digits=None: next(it)
 
-    # na amostra de medição: a célula escura junta o 0 com a arte (29), a com cores perde o 0 (2), a neutra lê 20
+    # measurement sample: dark cell merges 0 with artwork (29), color view loses 0 (2), neutral view reads 20
     assert dimmed_stack(cell, reader((29, True, 0.667), (2, True, 0.874), (20, True, 0.901))) == 20
-    # Armourer's Scrap na amostra de medição: a haste do "1" engorda no corte baixo da célula escura e vira 4
+    # Armourer's Scrap in the measurement sample: the stem of "1" thickens at the dark cell's low cutoff and becomes 4
     assert dimmed_stack(cell, reader((4, True, 0.745), (1, True, 0.78), (1, True, 0.782))) == 1
-    # leitura normal certa e mais forte: fica
+    # keep the correct, stronger normal read
     assert dimmed_stack(cell, reader((40, True, 0.95), (4, True, 0.80), (1, False, 0.0))) == 40
-    # leitura sem nota suficiente não conta
+    # a read below the minimum score does not count
     assert dimmed_stack(cell, reader((1, False, 0.0), (30, True, 0.868), (311, False, 0.0))) == 30
     assert dimmed_stack(cell, reader((7, False, 0.610), (1, False, 0.0), (1, False, 0.0))) is None
-    # Uma única versão clareada com "1" pode ter preservado só a haste do número.
+    # A single brightened version with "1" may have preserved only the digit's stem.
     assert dimmed_stack(cell, reader((4, False, 0.62), (1, False, 0.0), (1, True, 0.70))) is None
     assert dimmed_stack(cell, reader((4, False, 0.62), (1, True, 0.71), (1, True, 0.70))) == 1
 
 
 def test_outside_twin_is_confirmed_on_the_brightened_dimmed_cell(tmp_path):
-    """Essência de fora do catálogo (verde) com a gêmea do catálogo (azul-esverdeada): o fundo azul do
-    esmaecimento puxa a célula crua para a do catálogo (amostra de medição: Haste lida como Sorcery)."""
+    """Out-of-catalog essence (green) with its catalog twin (blue-green). The blue dimming background pulls
+    the raw cell toward the catalog entry (measurement sample: Haste read as Sorcery)."""
     rng = np.random.default_rng(1)
     texture = cv2.GaussianBlur(rng.random((47, 47)).astype(np.float32), (7, 7), 0)
     texture = (texture - texture.min()) / np.ptp(texture)
@@ -168,10 +168,10 @@ def test_outside_twin_is_confirmed_on_the_brightened_dimmed_cell(tmp_path):
     icon = cv2.imread(str(arts[1].path))
     grid[y0:y0 + size, x0:x0 + size] = cv2.resize(icon, (size, size), interpolation=cv2.INTER_AREA)
     cy, cx, y1, x1 = round(4 * ch), round(4 * cw), round(5 * ch), round(5 * cw)
-    lighter = np.array([0.21, 0.36, 0.36], np.float32), np.array([29.0, 4.0, 4.0], np.float32)  # esmaecimento mais claro
+    lighter = np.array([0.21, 0.36, 0.36], np.float32), np.array([29.0, 4.0, 4.0], np.float32)  # lighter dimming
     grid[cy:y1, cx:x1] = np.clip(grid[cy:y1, cx:x1] * lighter[0] + lighter[1], 0, 255).astype(np.uint8)
     hit = twins.confirm(cell_region(grid, 4, 4), "Inside Essence")
-    assert hit is not None and hit.art.name == "Outside Essence"  # antes: None (ficava a do catálogo)
+    assert hit is not None and hit.art.name == "Outside Essence"  # previously: None (the catalog item stayed selected)
 
 
 class _NoCatalog:
@@ -180,7 +180,7 @@ class _NoCatalog:
 
 
 def _stub_reader(first, second, probe):
-    """InventoryReader sem catálogo com a 1ª leitura, a da célula clara e a sondagem do casamento fixas."""
+    """InventoryReader with no catalog and fixed first read, bright-cell read, and match probe."""
     from truediv.vision import InventoryReader
 
     reader = InventoryReader(_NoCatalog())
@@ -197,7 +197,7 @@ def _stub_reader(first, second, probe):
 
 
 def _dimmed_art():
-    """Célula esmaecida com arte de contraste alto (listras), como um ícone de verdade."""
+    """Dimmed cell with high-contrast artwork (stripes), like a real icon."""
     cell = np.zeros((52, 52, 3), np.uint8)
     cell[:, ::6] = (200, 160, 120)
     cell[:, 1::6] = (200, 160, 120)
@@ -207,8 +207,8 @@ def _dimmed_art():
 
 
 def test_confident_normal_reading_of_a_dimmed_cell_is_not_read_again():
-    """Leitura fora de família com nota >= DIM_RECHECK_BELOW fica como está, com a pilha dela (r2 relia toda célula
-    esmaecida: Vaal Orb 20 virava 2 e custava ~25 ms nos prints esmaecidos)."""
+    """Keep an out-of-family read scoring >= DIM_RECHECK_BELOW and its stack (r2 reread every dimmed
+    cell: Vaal Orb 20 became 2, costing ~25 ms on dimmed screenshots)."""
     vaal, other = _item("Vaal Orb"), _item("Chaos Orb")
     reader, calls = _stub_reader((vaal, 0.93, 20), (other, 0.99, 1), (other, 0.99, []))
     assert reader._read_occupied_cell(_dimmed_art(), False) == (vaal, 0.93, 20)
@@ -216,19 +216,19 @@ def test_confident_normal_reading_of_a_dimmed_cell_is_not_read_again():
 
 
 def test_weak_normal_reading_of_a_dimmed_cell_gives_way_to_a_better_bright_reading():
-    """Nota baixa (Whetstone lida como Vaal Infuser a 0,861): a célula clara lê outro item com nota maior."""
+    """Low score (Whetstone read as Vaal Infuser at 0.861): the bright cell reads a different item with a higher score."""
     infuser, whetstone = _item("Vaal Blacksmith's Infuser"), _item("Blacksmith's Whetstone")
     reader, calls = _stub_reader((infuser, 0.861, 1), (whetstone, 0.933, 1), (whetstone, 0.933, []))
     assert reader._read_occupied_cell(_dimmed_art(), False) == (whetstone, 0.933, 7)
-    # a célula clara confirma a leitura fraca: fica a primeira, sem a leitura completa
+    # bright cell confirms the weak read: keep the first without a full read
     reader, calls = _stub_reader((infuser, 0.84, 3), (infuser, 0.95, 1), (infuser, 0.95, []))
     assert reader._read_occupied_cell(_dimmed_art(), False) == (infuser, 0.84, 3)
     assert calls == ["lit", "probe"]
 
 
 def test_stacked_bright_reading_below_the_unstacked_minimum_is_kept():
-    """Scroll of Wisdom esmaecido de pilha 26 (amostra de medição): a célula clara lê 0,825, abaixo de 0,83, mas com 2 dígitos
-    na pilha; sem pilha de 2 dígitos a leitura fraca continua recusada (o falso de 0,77 vinha de um "1")."""
+    """Dimmed Scroll of Wisdom, stack 26 (measurement sample): the bright cell reads 0.825, below 0.83, but with a two-digit
+    stack. With no two-digit stack, the weak read is still rejected (the 0.77 false positive came from a "1")."""
     scroll = _item("Scroll of Wisdom")
     reader, _ = _stub_reader((None, 0.70, 1), (scroll, 0.825, 26), (scroll, 0.825, []))
     assert reader._read_occupied_cell(_dimmed_art(), False) == (scroll, 0.825, 7)
@@ -237,8 +237,8 @@ def test_stacked_bright_reading_below_the_unstacked_minimum_is_kept():
 
 
 def test_dimmed_unique_piece_is_judged_on_the_brightened_view_when_the_dark_one_fails():
-    """Temporalis 2x3 esmaecido (amostra de medição): a 2ª evidência (ensemble) recusa a arte escura; a vista clara só é
-    calculada nesse caso e decide."""
+    """Dimmed 2x3 Temporalis (measurement sample): the second evidence (ensemble) rejects the dark artwork.
+    The bright view is computed only in that case and decides the result."""
     from types import SimpleNamespace
 
     from truediv.pixel_cache import PixelLRU
@@ -251,7 +251,7 @@ def test_dimmed_unique_piece_is_judged_on_the_brightened_view_when_the_dark_one_
     crop[:, ::6] = (200, 160, 120)
     grid[0:157, 0:105] = _dim(crop)
     embedded = []
-    ensemble = SimpleNamespace(  # nota alta só para recorte claro
+    ensemble = SimpleNamespace(  # high score only for a bright crop
         fused=lambda sims, img, size: 1.0 if img.max() > 120 else FUSED_MIN - 1,
         similarities=lambda feats: feats)
     fake = SimpleNamespace(ensemble=ensemble, shortlists=lambda g, fs: None, _crop=UniqueArt._crop, _filled={},
@@ -261,12 +261,12 @@ def test_dimmed_unique_piece_is_judged_on_the_brightened_view_when_the_dark_one_
     assert embedded == [1]
     lit = np.full((262, 630, 3), 200, np.uint8)
     lit[:, ::3] = 250
-    assert UniqueArt.fused(fake, lit, Footprint(0, 0, 2, 3)) == 1.0 and embedded == [1]  # aceito na vista normal: sem CNN extra
+    assert UniqueArt.fused(fake, lit, Footprint(0, 0, 2, 3)) == 1.0 and embedded == [1]  # accepted in the normal view: no extra CNN
 
 
 def test_dimmed_piece_below_the_unique_minimum_is_rescored_on_the_bright_region():
-    """Temporalis/Hyrri's Ire 2x3 esmaecidos (numa amostra de desenvolvimento): NCC 0,65 na arte escura; as mesmas candidatas na
-    região clara. Peça que já passa no NCC não é recalculada."""
+    """Dimmed 2x3 Temporalis/Hyrri's Ire (in a development sample): NCC 0.65 on dark artwork, and the same candidates
+    in the bright region. A piece already passing NCC is not recomputed."""
     from types import SimpleNamespace
 
     from truediv.segmenter import Footprint
@@ -281,12 +281,12 @@ def test_dimmed_piece_below_the_unique_minimum_is_rescored_on_the_bright_region(
     fake = SimpleNamespace(matcher=matcher, _crop=UniqueArt._crop)
     f = Footprint(0, 0, 2, 3)
     assert UniqueArt._dimmed_scores(fake, grid, f, [(0.65, 7), (0.6, 3)]) == [(0.9, 7), (0.9, 3)]
-    assert UniqueArt._dimmed_scores(fake, grid, f, [(0.99, 7)]) == [(0.99, 7)]  # já passa no NCC de único: fica
+    assert UniqueArt._dimmed_scores(fake, grid, f, [(0.99, 7)]) == [(0.99, 7)]  # already passes unique NCC: keep it
 
 
 def test_grey_matcher_finds_the_colourless_item_the_colour_ncc_misses(tmp_path):
-    """Na amostra de medição: The Adorned e Ryslatha's Coil desenhados em cinza. O NCC em cor contra o ícone colorido cai; o
-    GreyMatcher (ícone em cinza) acha a arte certa entre as do tamanho, pela triagem grossa e pelo NCC fino."""
+    """In the measurement sample, The Adorned and Ryslatha's Coil are rendered in gray. Color NCC against the colored icon
+    drops. GreyMatcher (gray icon) finds the correct artwork among items of that size with coarse screening and fine NCC."""
     import cv2
 
     from truediv.unique_match import ArtMatcher, GreyMatcher, Region
@@ -297,13 +297,13 @@ def test_grey_matcher_finds_the_colourless_item_the_colour_ncc_misses(tmp_path):
         shade = cv2.GaussianBlur(rng.random((47, 47)).astype(np.float32), (9, 9), 0)
         shade = (shade - shade.min()) / np.ptp(shade)
         tint = cv2.GaussianBlur(rng.random((47, 47, 3)).astype(np.float32), (9, 9), 0)
-        tint = (tint - tint.min()) / np.ptp(tint)  # cor que não acompanha a luz: some no item em cinza
+        tint = (tint - tint.min()) / np.ptp(tint)  # color varying independently of light: disappears from the gray item
         rgba = np.dstack([255 * (0.4 * shade[:, :, None] + 0.6 * tint), np.full((47, 47), 255)]).astype(np.uint8)
         files.append(tmp_path / f"{k}.png")
         cv2.imwrite(str(files[-1]), rgba)
     matcher = ArtMatcher(files, np.ones((6, 2), int))
     grey = GreyMatcher(matcher)
-    drawn = cv2.cvtColor(matcher._template(4)[0], cv2.COLOR_BGR2GRAY)  # como o jogo desenha: só a luz
+    drawn = cv2.cvtColor(matcher._template(4)[0], cv2.COLOR_BGR2GRAY)  # how the game draws it: light only
     pixels = cv2.copyMakeBorder(cv2.cvtColor(drawn, cv2.COLOR_GRAY2BGR), 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(12, 12, 12))
     region = Region(pixels, np.zeros(pixels.shape[:2], bool))
     assert 4 in grey.shortlist(region, np.arange(6), 2)
@@ -312,25 +312,25 @@ def test_grey_matcher_finds_the_colourless_item_the_colour_ncc_misses(tmp_path):
 
 
 def test_dark_piece_under_a_tooltip_is_measured_outside_the_tooltip():
-    """Na amostra de medição: Atziri's Disdain escuro e em cinza, sobre o fundo vermelho de requisito não cumprido e com a caixa
-    ALT/SHIFT por cima. `is_dimmed` recusa (pixels claros da caixa e fundo vermelho); `is_dark` e `grey_art`
-    medem só a parte visível."""
+    """In the measurement sample, Atziri's Disdain is dark and gray over the red unmet-requirement background, with
+    the ALT/SHIFT box over it. `is_dimmed` rejects it (bright box pixels and red background). `is_dark` and
+    `grey_art` measure only the visible part."""
     from truediv.dimmed import grey_art, is_dark, is_dimmed
 
     rng = np.random.default_rng(5)
     cell = np.zeros((104, 104, 3), np.uint8)
-    cell[:] = (24, 25, 51)  # fundo vermelho escuro
+    cell[:] = (24, 25, 51)  # dark red background
     art = rng.integers(60, 120, (80, 80)).astype(np.uint8)
-    cell[12:92, 12:92] = art[:, :, None]  # arte em cinza
+    cell[12:92, 12:92] = art[:, :, None]  # gray artwork
     covered = np.zeros((104, 104), bool)
     covered[40:60, :] = True
     boxed = cell.copy()
-    boxed[40:60, :] = (150, 200, 220)  # caixa clara do tooltip
-    assert not is_dimmed(boxed)  # os pixels claros da caixa escondem a peça escura
+    boxed[40:60, :] = (150, 200, 220)  # bright tooltip box
+    assert not is_dimmed(boxed)  # the bright box pixels hide the dark piece
     visible = boxed.copy()
     visible[covered] = np.median(boxed[~covered], axis=0)
     assert is_dark(visible)
     assert grey_art(boxed, ~covered)
     coloured = boxed.copy()
     coloured[12:92, 12:92] = (art[:, :, None] * np.array([0.2, 0.6, 1.0])).astype(np.uint8)
-    assert not grey_art(coloured, ~covered)  # arte com cor: não é o item sem cor
+    assert not grey_art(coloured, ~covered)  # colored artwork: this is a different item from the colorless one

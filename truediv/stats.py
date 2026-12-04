@@ -1,42 +1,42 @@
-"""Estatísticas por mapa e por estratégia (Sprint 5), entregues no campo `stats` da dashboard.
+"""Map and strategy statistics (Sprint 5), delivered in the dashboard's `stats` field.
 
-Base: runs fechadas e lidas do SQLite, sem as de lucro "?" (G2 e G3, truediv/coverage.py e confidence.py):
-percentis, medianas e taxas saem dos mesmos mapas. As "?" vão contadas em `left_out`, e `rate_level` marca
-o lucro e as taxas como estimados ("approx") se algum mapa da linha é "~". Grupo em que só sobraram "?"
-continua na lista, com `runs` 0 e sem números. Lucro de uma run = loot − custo congelado na entrada.
+Basis: closed, read runs from SQLite, excluding "?" profit (G2 and G3, truediv/coverage.py and confidence.py).
+Percentiles, medians, and rates use the same maps. Count "?" maps in `left_out`, and set `rate_level` to mark
+profit and rates as estimated ("approx") if any map in the row is "~". A group containing only "?"
+stays on the list with `runs` 0 and no numbers. Run profit = loot − cost frozen on entry.
 
-Período: tudo é calculado para cada período do seletor da dashboard
-(`PERIODS`: sessão, hoje, 7 dias, 30 dias, tudo) e vai em `stats.periods[id]`.
-O recorte é pelo início da run; os limites de hoje/7 dias/30 dias são os mesmos
-do comando `history` (`period_starts`). A sessão é a do tracker atual: runs que
-começaram a partir do primeiro mapa dela.
+Period: compute everything for each period in the dashboard selector
+(`PERIODS`: session, today, 7 days, 30 days, all) and put it in `stats.periods[id]`.
+Select by run start time. Boundaries for today/7 days/30 days match the
+`history` command (`period_starts`). Use the current tracker session: runs that
+started from its first map onward.
 
-Grupo = mapa (área) × estratégia (perfil de custo). Por grupo: p25, p50 e p75
-do lucro (interpolação linear entre as posições ordenadas, como
-`numpy.percentile`), Div/h em mapa (lucro ÷ tempo em mapa) e Div/h com Hideout
-(lucro ÷ duração da run, do início até o próximo mapa ou o fim da sessão).
+Group = map (area) × strategy (cost profile). Per group: p25, p50, and p75
+of profit (linear interpolation between sorted positions, as in
+`numpy.percentile`), Div/h in maps (profit ÷ time in map), and Div/h with Hideout
+(profit ÷ run duration, from start until the next map or session end).
 
-Jackpot (outlier). Calculado só com as runs do período. Só grupos com pelo
-menos 5 runs no período marcam jackpot. Uma run é
-jackpot se cumprir ao menos uma regra:
-1. lucro > p75 + 3 × IQR do grupo (IQR = p75 − p25);
-2. um único item vale ≥ 50% do loot da run e ≥ 10× a mediana do loot bruto do
-   grupo (a mediana do loot, e não a do lucro, porque compara valor de item com
-   valor de item e não some quando o custo zera o lucro típico). Sem mediana
-   positiva, a regra 2 não se aplica.
-"Sem jackpot" (`base_p50`) é a mesma estatística calculada sem os jackpots.
+Jackpot (outlier). Calculated using only runs in the period. Only groups with
+at least 5 runs in the period flag jackpots. A run is a
+jackpot if it meets at least one rule:
+1. Profit > p75 + 3 × group IQR (IQR = p75 − p25).
+2. A single item is worth ≥ 50% of the run's loot and ≥ 10× the group's gross loot
+   median (use loot median instead of profit median because it compares item value with
+   item value and does not vanish when cost cancels typical profit). Without a positive
+   median, rule 2 does not apply.
+"Without jackpots" (`base_p50`) is the same statistic computed without jackpots.
 
-Estratégias = perfis de custo. O jackpot vale o que o grupo do mapa marcou: uma
-run é jackpot na estratégia se foi jackpot no seu mapa.
+Strategies are cost profiles. Jackpot status follows the map group. A run is a
+strategy jackpot if it was a jackpot for its map.
 
-A sessão atual (`session_stats`) segue a regra única de `truediv/coverage.py`: as taxas
-deixam de fora só os mapas "?" (lucro e tempo dos mesmos mapas) e o tempo de sessão é a soma
-das janelas dos mapas, sem o tempo com o motor fechado.
+The current session (`session_stats`) follows the single rule in `truediv/coverage.py`: rates
+only exclude "?" maps (profit and time come from the same maps), and session time is the sum
+of map windows, excluding time the engine was closed.
 
-Pausa do Hideout (configuração `pause_hideout` no SQLite, padrão desligada):
-ligada, o tempo da sessão e o Div/h com Hideout descontam o tempo parado no Hideout;
-o Div/h em mapa não muda. Runs gravadas antes da coluna `hideout_seconds` têm
-0 s de Hideout e não mudam com a pausa.
+Hideout pause (`pause_hideout` SQLite setting, off by default):
+when enabled, subtract idle Hideout time from session time and Div/h with Hideout.
+Div/h in maps stays the same. Runs saved before the `hideout_seconds` column have
+0 s of Hideout time and are unaffected by pausing.
 """
 
 from dataclasses import dataclass
@@ -55,16 +55,16 @@ from truediv.store import ANY_LEAGUE, RunStore
 
 PAUSE_SETTING = "pause_hideout"
 MIN_JACKPOT_RUNS = 5
-MIN_OVERALL_RUNS = 5  # mesma amostra mínima dos grupos: abaixo disto a faixa geral vem null
+MIN_OVERALL_RUNS = 5  # Same minimum sample as the groups. Below it, the overall range is null.
 IQR_FACTOR = 3.0
 ITEM_LOOT_SHARE = 0.5
 ITEM_MEDIAN_FACTOR = 10.0
 NO_PROFILE_NAME = "Sem estratégia"
-PERIODS = ("session", "today", "week", "month", "all")  # ids do seletor da dashboard (RANGES)
+PERIODS = ("session", "today", "week", "month", "all")  # Dashboard selector IDs (RANGES).
 
 
 def period_starts(now: datetime) -> dict[str, datetime]:
-    """Início de hoje, 7 dias e 30 dias; fonte única para `history` e para as estatísticas."""
+    """Start times for today, 7 days, and 30 days. Single source for `history` and statistics."""
     return {
         "today": now.replace(hour=0, minute=0, second=0, microsecond=0),
         "week": now - timedelta(days=7),
@@ -73,7 +73,7 @@ def period_starts(now: datetime) -> dict[str, datetime]:
 
 
 def percentile(values: list[float], q: float) -> float | None:
-    """Percentil `q` (0–100) com interpolação linear; None sem valores."""
+    """Percentile `q` (0–100) with linear interpolation. None without values."""
     if not values:
         return None
     ordered = sorted(values)
@@ -95,13 +95,13 @@ class Sample:
     map_seconds: float
     total_seconds: float
     hideout_seconds: float
-    area_level: int | None = None  # nível do mapa (None nas runs antigas)
-    level: Level = Level.FIRM  # nível do lucro ("firme", "~" ou "?"; run_level.py)
+    area_level: int | None = None  # Map level (None in older runs).
+    level: Level = Level.FIRM  # Profit level ("firm", "~", or "?", run_level.py).
     cost_unpriced: bool = False
 
     @property
     def counts(self) -> bool:
-        """Entra nos números; a run "?" só é contada em `left_out`."""
+        """Counts in the figures. A "?" run is counted only in `left_out`."""
         return self.level is not Level.UNKNOWN
 
     @property
@@ -113,7 +113,7 @@ class Sample:
 
 
 def _profile(cost, profiles: list[dict]) -> tuple[int | None, str | None]:
-    """Perfil da run: pelo id; runs antigas sem id usam o nome se ele for único."""
+    """Run profile by ID. Older runs without an ID use the name if it is unique."""
     if cost is None:
         return None, None
     names = {profile["id"]: profile["name"] for profile in profiles}
@@ -130,7 +130,7 @@ def samples(records: list[dict], profiles: list[dict]) -> list[Sample]:
     result = []
     for record in records:
         values = [qty * unit for qty, unit in record["loot"].values()]
-        ended = aware(record["ended_at"]) if record["ended_at"] else None  # sem fim: é uma run "?"
+        ended = aware(record["ended_at"]) if record["ended_at"] else None  # Without an end time, this is a "?" run.
         window = coverage.window_seconds(aware(record["started_at"]), ended, record["map_seconds"])
         cost = record["cost"]
         profile_id, profile_name = _profile(cost, profiles)
@@ -144,7 +144,7 @@ def samples(records: list[dict], profiles: list[dict]) -> list[Sample]:
 
 
 def jackpots(group: list[Sample]) -> set[str]:
-    """`started_at` das runs jackpot do grupo (regras no docstring do módulo)."""
+    """`started_at` of jackpot runs in the group (rules in the module docstring)."""
     if len(group) < MIN_JACKPOT_RUNS:
         return set()
     profits = [sample.profit for sample in group]
@@ -166,8 +166,8 @@ def _counted(group: list[Sample]) -> list[Sample]:
 
 
 def _rates(group: list[Sample], pause_hideout: bool) -> dict:
-    """As taxas de um grupo, o tempo que divide cada uma (a tela mostra "—" nos primeiros minutos), a marca delas e
-    quantos "?" ficaram de fora."""
+    """Group rates, time used as each denominator (the UI shows "—" in the first few minutes), their flags, and
+    how many "?" maps were excluded."""
     counted = _counted(group)
     profit = sum(sample.profit for sample in counted)
     map_seconds = sum(sample.map_seconds for sample in counted)
@@ -190,7 +190,7 @@ def _group_by(items: list[Sample], key: Callable[[Sample], tuple]) -> dict[tuple
 
 
 def overall(items: list[Sample]) -> dict:
-    """Faixa do lucro de todos os mapas do período (card "Lucro típico por mapa")."""
+    """Profit range of all maps in the period ("Typical profit per map" card)."""
     counted = _counted(items)
     profits = [sample.profit for sample in counted]
     enough = len(profits) >= MIN_OVERALL_RUNS
@@ -200,8 +200,8 @@ def overall(items: list[Sample]) -> dict:
 
 
 def group_stats(records: list[dict], profiles: list[dict], pause_hideout: bool) -> dict:
-    """`by_map`, `strategies` e `overall` do contrato. `records`: todas as runs, com o nível do lucro em `level`
-    (`RunStore.stats_records`); sem ele a run conta."""
+    """Contract fields `by_map`, `strategies`, and `overall`. `records`: all runs, with profit level in `level`
+    (`RunStore.stats_records`). Without a level, count the run."""
     items = samples(records, profiles)
     by_map, flagged = [], set()
     for (area, level, profile_id), group in _group_by(items, lambda s: (s.area, s.area_level, s.profile_id)).items():
@@ -232,8 +232,8 @@ def group_stats(records: list[dict], profiles: list[dict], pause_hideout: bool) 
         })
     by_map.sort(key=lambda row: (row["area_name"], row["area_level"] or 0, row["profile_name"] or ""))
     strategies.sort(key=lambda row: (-row["runs"], row["profile_name"]))
-    # F4, F9 e F10 (módulos próprios): por nível, "ainda é ruído?" e para onde vai o tempo.
-    # O mesmo teste de intervalo decide os três vereditos (estratégia, mapa e nível).
+    # F4, F9, and F10 (separate modules): by level, "is it still noise?", and where time goes.
+    # The same interval test decides all three verdicts (strategy, map, and level).
     levels = level_stats.by_level(items, pause_hideout)
     return {"by_map": by_map, "strategies": strategies, "overall": overall(items),
             "by_level": levels, "noise": noise.verdict(strategies), "map_noise": noise.map_verdict(by_map),
@@ -241,12 +241,12 @@ def group_stats(records: list[dict], profiles: list[dict], pause_hideout: bool) 
             "time": time_split.time_split(records, pause_hideout)}
 
 
-from truediv import level_stats, noise, time_split  # noqa: E402 - usam Sample e percentile daqui
+from truediv import level_stats, noise, time_split  # noqa: E402 - These modules use Sample and percentile from this module.
 
 
 def period_stats(records: list[dict], profiles: list[dict], pause_hideout: bool,
                  now: datetime, session_started: datetime | None) -> dict:
-    """`by_map` e `strategies` de cada período; o jackpot de um período usa só as runs dele."""
+    """`by_map` and `strategies` for each period. A period's jackpot uses only its own runs."""
     starts: dict[str, datetime | None] = {**period_starts(now), "session": session_started}
     dated = [(aware(record["started_at"]), record) for record in records]
     result = {}
@@ -254,7 +254,7 @@ def period_stats(records: list[dict], profiles: list[dict], pause_hideout: bool,
         since = starts.get(period)
         if period == "all":
             chosen = records
-        elif since is None:  # sessão sem mapa ainda
+        elif since is None:  # The session has no maps yet.
             chosen = []
         else:
             chosen = [record for started, record in dated if started >= since]
@@ -263,14 +263,14 @@ def period_stats(records: list[dict], profiles: list[dict], pause_hideout: bool,
 
 
 def session_stats(tracker: RunTracker, now: datetime, pause_hideout: bool) -> dict:
-    """Tempo e taxas da sessão atual; a pausa só tira o Hideout do tempo total."""
+    """Time and rates for the current session. Pausing only subtracts Hideout time from the total."""
     totals = coverage.totals(coverage.tracker_figures(tracker, now), pause_hideout)
     return {
         "seconds": totals["real_seconds"],
         "seconds_map": totals["map_seconds"],
         "div_per_hour_map": totals["rate_map"],
         "div_per_hour_real": totals["rate_real"],
-        # O que sustenta as taxas: a marca, o tempo dos mesmos mapas (com a pausa) e quantos entraram e ficaram de fora.
+        # What supports the rates: the flag, time from the same maps (with pause), and counts included and excluded.
         "rate_level": totals["rate_level"],
         "rate_map_seconds": totals["rate_map_seconds"],
         "rate_real_seconds": totals["rate_real_seconds"],
@@ -279,17 +279,17 @@ def session_stats(tracker: RunTracker, now: datetime, pause_hideout: bool) -> di
 
 
 class StatsDesk:
-    """Guarda a configuração e recalcula os períodos só quando uma run fecha, algo muda ou vira a hora.
+    """Stores settings and recalculates periods only when a run closes, something changes, or the hour turns over.
 
-    A virada da hora no cache faz "hoje" trocar à meia-noite e as janelas de 7 e
-    30 dias andarem com atraso de no máximo 1 h. Os períodos são de uma sessão do
-    jogador (ou de todas, com `session_id` None); o período "session" só existe
-    na sessão ativa (as runs do tracker atual).
+    Hourly cache turnover makes "today" switch at midnight and moves the 7-day and
+    30-day windows with at most 1 h of delay. Periods are for one player session
+    (or all sessions with `session_id` None). The "session" period exists only
+    for the active session (runs from the current tracker).
     """
 
     def __init__(self, store: RunStore) -> None:
         self.store = store
-        self._cache: dict[tuple, tuple[tuple, dict]] = {}  # (sessão, liga) → (chave, períodos)
+        self._cache: dict[tuple, tuple[tuple, dict]] = {}  # (session, league) → (key, periods)
         self._leagues: dict[int | None, tuple[tuple, list[dict]]] = {}
 
     @property
@@ -309,8 +309,8 @@ class StatsDesk:
 
     def periods(self, session_id: int | None, tracker: RunTracker, now: datetime, active: bool,
                 pause: bool | None = None, league: object = ANY_LEAGUE) -> dict:
-        """`league`: só os mapas daquela liga (`store.league_filter`). Medianas e comparações nunca
-        juntam ligas: cada uma é uma economia."""
+        """`league`: only maps from the given league (`store.league_filter`). Medians and comparisons never
+        combine leagues because each has its own economy."""
         pause = self.pause_hideout if pause is None else pause
         closed = sum(1 for run in tracker.runs if run.ended_at is not None)
         started = tracker.session_started if active else None
@@ -325,9 +325,9 @@ class StatsDesk:
         return cached[1]
 
     def leagues(self, session_id: int | None, tracker: RunTracker) -> list[dict]:
-        """Ligas com mapas fechados na sessão (ou em todas), para a dashboard oferecer as estatísticas de cada
-        uma; `league` None = mapas sem liga registrada. `runs` são os que contam e `left_out`, os de lucro "?":
-        a liga que só tem mapas "?" continua na lista, com `runs` 0."""
+        """Leagues with closed maps in the session (or across all sessions), so the dashboard can offer statistics for each.
+        `league` None means maps without a recorded league. `runs` counts included maps and `left_out` counts "?" profit maps.
+        A league containing only "?" maps remains listed with `runs` 0."""
         key = (id(tracker), sum(1 for run in tracker.runs if run.ended_at is not None))
         cached = self._leagues.get(session_id)
         if cached is None or cached[0] != key:

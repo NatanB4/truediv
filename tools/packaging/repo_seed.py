@@ -1,12 +1,12 @@
-"""Semente versionada (`seed/`): o que um clone precisa e o app não baixa sozinho em uso.
+"""Versioned seed (`seed/`): what a clone needs and the app does not download itself at runtime.
 
-    python tools/packaging/repo_seed.py check                  confere o conteúdo com o seed/manifest.json
-    python tools/packaging/repo_seed.py refresh --source DATA  atualiza a partir de uma pasta data/ (só leitura nela)
+    python tools/packaging/repo_seed.py check                  check the contents against seed/manifest.json
+    python tools/packaging/repo_seed.py refresh --source DATA  update from a data/ directory (read-only there)
 
-`seed/data` repete os caminhos de `data/` e leva só os 4 modelos em uso e os 5 catálogos de arte (índice JSON e
-ícones PNG). Banco, capturas, cotações, checkpoints, `fixed/` (gerado em uso) e temporários ficam de fora. O
-`refresh` é cumulativo, como os catálogos: acrescenta e atualiza, nunca tira. Quem usa a semente:
-`truediv/dev_seed.py` (clone) e `tools/build_installer.ps1` (instalador).
+`seed/data` mirrors the paths under `data/` and includes only the 4 models in use and the 5 artwork catalogs (JSON index and
+PNG icons). The database, captures, prices, checkpoints, `fixed/` (generated at runtime), and temporary files are excluded.
+`refresh` is cumulative, like the catalogs: it adds and updates and never removes anything. The seed is used by
+`truediv/dev_seed.py` (clone) and `tools/build_installer.ps1` (installer).
 """
 
 import argparse
@@ -19,7 +19,7 @@ import seed_sync  # noqa: E402
 
 SEED = Path(__file__).resolve().parents[2] / "seed"
 MODELS = ("mobilenetv2-features.onnx", "unique_head.npz", "unique_ensemble.npz", "unique_ensemble_classes.json")
-# catálogo: (arquivo-índice, pasta dos ícones). O build_installer.ps1 tem a mesma lista (o teste confere).
+# catalog: (index file, icon directory). build_installer.ps1 has the same list (the test checks it).
 CATALOGS = {"bases": ("bases.json", "icons"), "uniques": ("uniques.json", "icons"), "gems": ("gem_index.json", "art"),
             "official_money": ("static.json", "icons"), "extra_arts": ("extra_arts.json", "icons")}
 REQUIRED = [f"models/{name}" for name in MODELS] + [f"cache/.cache/{name}/{index}" for name, (index, _) in CATALOGS.items()]
@@ -27,7 +27,7 @@ _PNG_START, _PNG_END = b"\x89PNG\r\n\x1a\n", b"IEND\xaeB`\x82"
 
 
 def allowed(rel: str) -> bool:
-    """Só os modelos em uso, os índices e os ícones PNG dos catálogos."""
+    """Only the models in use, the indexes, and the catalogs' PNG icons."""
     parts = rel.split("/")
     if rel in REQUIRED:
         return True
@@ -50,7 +50,7 @@ def _files(data: Path) -> dict[str, Path]:
 
 
 def problems(seed: Path = SEED) -> list[str]:
-    """O que está errado na semente (vazio: tudo certo)."""
+    """What is wrong with the seed (empty: all good)."""
     manifest = seed_sync.load_manifest(seed / seed_sync.MANIFEST_NAME)
     if manifest is None:
         return [f"{seed_sync.MANIFEST_NAME} ausente ou ilegível"]
@@ -68,7 +68,7 @@ def problems(seed: Path = SEED) -> list[str]:
 
 
 def refresh(source: Path, seed: Path = SEED) -> list[str]:
-    """Copia de `source` (uma pasta data/) o que mudou e regrava o manifesto. Devolve o que foi copiado."""
+    """Copy what changed from `source` (a data/ directory) and rewrite the manifest. Return what was copied."""
     wanted = [source / "models" / name for name in MODELS]
     for name, (index, icons) in CATALOGS.items():
         folder = source / "cache" / ".cache" / name

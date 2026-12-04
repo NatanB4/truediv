@@ -1,4 +1,4 @@
-// Disco, processo principal e diálogo de mentira dos testes do Client.txt (client_log_test.mjs). Não é um teste.
+// Fake disk, main process, and dialog for the Client.txt tests (client_log_test.mjs). This is a test helper.
 import path from "node:path";
 import { createRequire } from "node:module";
 
@@ -8,7 +8,7 @@ const win = path.win32;
 const GAME = "Path of Exile 2";
 const steamLog = (library) => win.join(library, "steamapps", "common", GAME, "logs", "Client.txt");
 
-// Disco falso: arquivos { caminho: { mtimeMs, size, content } } e pastas (as pastas-pai dos arquivos existem).
+// Fake disk: files { caminho: { mtimeMs, size, content } } and folders (parent folders of files exist).
 function fakeFs(files = {}, dirs = []) {
   const norm = (p) => win.normalize(p).toLowerCase();
   const fileMap = new Map(Object.entries(files).map(([p, info]) => [norm(p), info]));
@@ -16,7 +16,7 @@ function fakeFs(files = {}, dirs = []) {
   for (const p of [...Object.keys(files), ...dirs]) {
     for (let d = win.dirname(p); ; d = win.dirname(d)) {
       dirSet.add(norm(d));
-      if (d === win.dirname(d)) break; // a raiz do disco também existe
+      if (d === win.dirname(d)) break; // the drive root also exists
     }
   }
   const missing = () => Object.assign(new Error("ENOENT"), { code: "ENOENT" });
@@ -39,7 +39,7 @@ function fakeFs(files = {}, dirs = []) {
   };
 }
 
-// Processo principal falso para o client-log-setup.
+// Fake main process for client-log-setup.
 function setup({ settings = {}, detect, files = {}, env = {}, pick = null, demo = false, restarted = () => true, stat } = {}) {
   const handlers = {};
   const saved = { ...settings };
@@ -63,7 +63,7 @@ function setup({ settings = {}, detect, files = {}, env = {}, pick = null, demo 
     },
     restartEngine: () => {
       calls.restart += 1;
-      return restarted(); // false: o Windows negou encerrar o motor
+      return restarted(); // false: Windows refused to stop the engine
     },
     send: (channel, payload) => calls.sent.push([channel, payload]),
     env,

@@ -1,4 +1,4 @@
-"""F10: capturas da prova cega protegidas por padrão e nada apagado sem confirmação (retention + DataMixin)."""
+"""F10: blind evaluation captures are protected by default, and nothing is deleted without confirmation (retention + DataMixin)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -39,11 +39,11 @@ def test_preview_counts_pairs_maps_sessions_and_dates(tmp_path):
     preview = retention.capture_preview(store.db, captures, None, NOW)
     assert preview["files"] == len(files) == 4
     assert preview["captures"] == 3, "PNG + JSON da mesma volta contam como uma captura"
-    assert preview["runs"] == 2 and preview["sessions"] == 2  # o seed 99 não tem run dona
+    assert preview["runs"] == 2 and preview["sessions"] == 2  # seed 99 has no owning run
     assert preview["oldest"] == min(f.at for f in files).isoformat()
     assert preview["newest"] == max(f.at for f in files).isoformat()
     by_age = retention.capture_preview(store.db, captures, 1, NOW)
-    assert by_age["captures"] == 1 and by_age["sessions"] == 1  # só a do mapa de dois dias atrás
+    assert by_age["captures"] == 1 and by_age["sessions"] == 1  # only the one from the map two days ago
     assert retention.capture_preview(store.db, captures, 0, NOW)["files"] == 0
     assert retention.capture_preview(None, tmp_path / "vazia", None, NOW) == {
         "captures": 0, "files": 0, "runs": 0, "sessions": 0, "oldest": None, "newest": None}
@@ -77,7 +77,7 @@ def test_clear_asks_first_and_deletes_only_with_confirm(tmp_path):
     assert preview["type"] == "capture_preview" and preview["action"] == "clear"
     assert preview["captures"] == 2 and preview["protected"] is True
     assert all(f.exists() for f in files)
-    data._data_command("captures_clear", {"confirm": "true"})  # só o booleano vale
+    data._data_command("captures_clear", {"confirm": "true"})  # only the boolean is accepted
     assert all(f.exists() for f in files)
     data._data_command("captures_clear", {"confirm": True, "mark": preview["mark"]})
     assert not any(f.exists() for f in files)
@@ -89,14 +89,14 @@ def test_retention_with_protection_saves_without_deleting(tmp_path):
     data._data_command("data_retention_set", {"days": 7})
     assert data.sent[-1]["type"] == "data_usage" and data.sent[-1]["retention_days"] == 7 and data.sent[-1]["protected"] is True
     assert all(f.exists() for f in files)
-    data._prune_captures()  # abertura do motor
+    data._prune_captures()  # engine startup
     assert all(f.exists() for f in files)
 
 
 def test_unprotected_retention_and_turning_protection_off_ask_first(tmp_path):
     data = Data(tmp_path)
     files = old_captures(data)
-    data._data_command("data_retention_set", {"days": 7})  # protegida: salva sem apagar
+    data._data_command("data_retention_set", {"days": 7})  # protected: save without deleting
     data._data_command("capture_protect_set", {"on": False})
     assert data.sent[-1]["type"] == "capture_preview" and data.sent[-1]["action"] == "unprotect"
     assert data.sent[-1]["days"] == 7 and data.sent[-1]["captures"] == 2
@@ -105,7 +105,7 @@ def test_unprotected_retention_and_turning_protection_off_ask_first(tmp_path):
     assert data.sent[-1]["protected"] is False and not any(f.exists() for f in files)
 
     more = old_captures(data)
-    data._data_command("data_retention_set", {"days": 0})  # guardar tudo: nada a apagar, salva direto
+    data._data_command("data_retention_set", {"days": 0})  # keep everything: nothing to delete, save immediately
     assert data.sent[-1]["type"] == "data_usage"
     data._data_command("data_retention_set", {"days": 14})
     assert data.sent[-1]["type"] == "capture_preview" and data.sent[-1]["action"] == "retention"
@@ -141,9 +141,9 @@ def test_session_delete_needs_confirm_when_captures_would_go(tmp_path):
     preview = [m for m in engine.emitted if m["type"] == "session_forget_preview"][-1]
     assert preview["again"] is True and preview["captures"] == 1 and preview["protected"] is False
     assert sessions.get(first) is not None and shot.exists()
-    engine.send(cmd="session_delete", id=first, confirm="true", protected=False)  # só o booleano vale
+    engine.send(cmd="session_delete", id=first, confirm="true", protected=False)  # only the boolean is accepted
     assert sessions.get(first) is not None and shot.exists()
-    engine.send(cmd="session_delete", id=first, confirm=True, protected=True, mark=preview["mark"])  # a confirmação mostrou "ficam"
+    engine.send(cmd="session_delete", id=first, confirm=True, protected=True, mark=preview["mark"])  # the confirmation displayed "ficam"
     assert sessions.get(first) is not None and shot.exists(), "proteção mudou no meio: pergunta de novo"
     engine.send(cmd="session_delete", id=first, confirm=True, protected=False, mark=preview["mark"])
     assert sessions.get(first) is None and not shot.exists()
@@ -151,7 +151,7 @@ def test_session_delete_needs_confirm_when_captures_would_go(tmp_path):
 
 def test_protected_session_delete_without_files_to_go_also_needs_confirm(tmp_path):
     engine, first, shot, sessions = _session_with_capture(tmp_path)
-    engine.send(cmd="session_delete", id=first)  # proteção ligada e sem recortes: nada de arquivo sai, mas os mapas sim
+    engine.send(cmd="session_delete", id=first)  # protection enabled with no crops: no files are removed, but the maps are
     assert sessions.get(first) is not None and shot.exists()
     engine.send(cmd="session_delete", id=first, confirm=True, mark=engine._forget_preview(first)["mark"])
     assert sessions.get(first) is None and shot.exists()

@@ -16,7 +16,7 @@ MESSAGES = {
     "engine.quality.cell_unpriced": "{name} confirmado. Sem cotação para somar ao lucro.",
     "engine.quality.choose_item": "Escolha o item na lista do catálogo.",
     "engine.quality.choose_previous_read": "Escolha uma das leituras de antes deste mapa.",
-    "engine.quality.choose_waystone_level": "Escolha um tier de Waystone na lista do catálogo.",
+    "engine.quality.choose_waystone_level": "Escolha um nível da Pedra-guia na lista do catálogo.",
     "engine.quality.confirm_consumed_item": "Confirme a quantidade do item indicado para o consumo.",
     "engine.quality.confirm_consumption": "Confirme a quantidade para recalcular o consumo.",
     "engine.quality.confirm_dismiss": "Confirme para marcar que essa célula não conta.",

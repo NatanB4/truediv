@@ -1,5 +1,5 @@
-// Quem pode usar cada canal do ipcMain. Canal sem regra não é registrado (o app nem abre, e o teste falha) e mensagem de
-// fora da janela certa é descartada. Só vale a página do app, no frame principal da janela.
+// Who may use each ipcMain channel. A channel with no rule is never registered (the app fails to open and the test fails), and messages
+// from the wrong window are discarded. Only the app page in the window's main frame is accepted.
 const { pathToFileURL } = require('node:url');
 
 const DASHBOARD = ['dashboard'];
@@ -7,17 +7,17 @@ const OVERLAY = ['overlay'];
 const ANY_WINDOW = ['overlay', 'dashboard'];
 
 const CHANNELS = {
-  'engine-command': ANY_WINDOW, // cada comando ainda tem a sua regra em engine-commands.cjs
+  'engine-command': ANY_WINDOW, // each command still has its own rule in engine-commands.cjs
   'engine-restart': DASHBOARD,
   'open-dashboard': ANY_WINDOW,
   'show-overlay': DASHBOARD,
-  'overlay-visible': ANY_WINDOW, // o overlay só esconde
+  'overlay-visible': ANY_WINDOW, // the overlay only hides
   'overlay-pointer': OVERLAY,
   'overlay-interactive': OVERLAY,
   'overlay-corner': ANY_WINDOW,
   'set-mode': ANY_WINDOW,
   'fit-size': OVERLAY,
-  // O overlay não tem ícone na barra de tarefas: minimizado pela página, não teria como voltar.
+  // The overlay has no taskbar icon: if minimized by the page, there would be no way to restore it.
   minimize: DASHBOARD,
   'toggle-maximize': DASHBOARD,
   close: DASHBOARD,
@@ -34,31 +34,31 @@ const CHANNELS = {
   'save-csv': DASHBOARD,
 };
 
-// URL sem o `#dashboard`, na forma que o Chromium mostra; no Windows, maiúscula e minúscula são o mesmo arquivo.
+// URL without `#dashboard` in the form Chromium displays; on Windows, uppercase and lowercase refer to the same file.
 function bare(url) {
   try {
     const { href } = new URL(url);
     const file = href.split(/[?#]/)[0];
     return process.platform === 'win32' ? file.toLowerCase() : file;
   } catch {
-    return null; // não é uma URL
+    return null; // invalid URL
   }
 }
 
-// Endereço do index.html. As janelas são abertas com ele (o `loadFile` do Electron não escapa o `%` da pasta).
+// Address of index.html. Windows open with it (Electron's `loadFile` does not escape `%` in the folder).
 const pageUrl = (page) => pathToFileURL(page).href;
 
-// A URL é o index.html do app? Compara endereços, não caminhos: pasta com %, # ou acento, e pasta de rede.
+// Is the URL the app's index.html? Compares URLs instead of paths: folder with %, #, or an accent, and network folder.
 function isPage(url, page) {
   const found = bare(url);
   return found !== null && found === bare(pageUrl(page));
 }
 
-// `page`: caminho do index.html. `refused(texto)`: registro do que foi descartado.
+// `page`: path to index.html. `refused(text)`: logs what was discarded.
 function createIpcGuard({ ipcMain, getOverlay, getDashboard, page, refused = () => {} }) {
   const owns = (target, sender) => Boolean(target && !target.isDestroyed() && target.webContents === sender);
 
-  // 'overlay', 'dashboard' ou null (outra página, um iframe ou uma janela que já fechou).
+  // 'overlay', 'dashboard', or null (another page, an iframe, or an already closed window).
   function from(event) {
     const frame = event?.senderFrame;
     if (!frame || frame.parent || !isPage(frame.url, page)) return null;
@@ -87,7 +87,7 @@ function createIpcGuard({ ipcMain, getOverlay, getDashboard, page, refused = () 
         if (allowed(channel, event)) handler(event, ...args);
       });
     },
-    // Recusado responde null: a página não fica esperando para sempre.
+    // Refusals return null so the page does not wait forever.
     handle(channel, handler) {
       needsRule(channel);
       ipcMain.handle(channel, (event, ...args) => (allowed(channel, event) ? handler(event, ...args) : null));
@@ -95,7 +95,7 @@ function createIpcGuard({ ipcMain, getOverlay, getDashboard, page, refused = () 
   };
 }
 
-// No máximo um aviso por minuto para o mesmo texto: uma página em laço não enche o log.
+// At most one warning per minute for the same text: a page in a loop cannot fill the log.
 function createRefusalLog(log, now = Date.now) {
   const last = new Map();
   return (text) => {

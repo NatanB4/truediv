@@ -1,4 +1,4 @@
-"""Geometria e detecção da grade 12x5 do inventário do PoE 2."""
+"""Geometry and detection of the PoE 2 12x5 inventory grid."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -20,7 +20,7 @@ _MIN_ROW_DIVIDERS = 2
 
 
 def grid_rect_for(width: int, height: int) -> GridRect:
-    """Escala pela altura da captura e mede a posição a partir da borda direita."""
+    """Scales by capture height and measures position from the right edge."""
     scale = height / _REFERENCE_HEIGHT
     grid_width = round(INVENTORY_RECT.width * scale)
     grid_height = round(INVENTORY_RECT.height * scale)
@@ -31,7 +31,7 @@ def grid_rect_for(width: int, height: int) -> GridRect:
 
 
 def grid_rect_for_image(path: str | Path, *, align: bool = False) -> GridRect:
-    """Calcula a grade pelo cabeçalho; com align, confere as divisórias nos pixels."""
+    """Calculates the grid from the header. With align, also checks the dividers in the image pixels."""
     with Image.open(path) as image:
         rect = grid_rect_for(*image.size)
         if not align:
@@ -45,7 +45,7 @@ def grid_rect_for_image(path: str | Path, *, align: bool = False) -> GridRect:
 
 
 def grid_horizontal_margin(rect: GridRect, frame_width: int) -> int:
-    """Folga de até 1/8 de célula de cada lado, dentro da janela."""
+    """Up to 1/8 of a cell of extra space on each side, within the window."""
     return min(round(rect.width / (8 * rect.cols)), rect.left, frame_width - rect.left - rect.width)
 
 
@@ -61,8 +61,8 @@ def _visible_dividers(
     width = gray.shape[1]
     for index in range(1, count):
         edge = round(index * width / count)
-        # A divisória é mais clara que os pixels dos dois lados. A busca
-        # tolera o arredondamento das células e pequenos desvios na captura.
+        # The divider is brighter than the pixels on either side. The search
+        # tolerates cell rounding and small offsets in the capture.
         offsets = np.arange(max(flank, edge - search), min(width - flank, edge + search + 1))
         if np.any(_divider_coverage(gray, offsets, flank, contrast) >= coverage):
             visible += 1
@@ -70,7 +70,7 @@ def _visible_dividers(
 
 
 def inventory_horizontal_shift(frame_bgr: np.ndarray, margin: int) -> int:
-    """Deslocamento que as divisórias sustentam na grade com folga dos dois lados."""
+    """Offset supported by the dividers in the grid with extra space on either side."""
     if not margin:
         return 0
     width = frame_bgr.shape[1] - 2 * margin
@@ -79,7 +79,7 @@ def inventory_horizontal_shift(frame_bgr: np.ndarray, margin: int) -> int:
     offsets = np.arange(-margin, margin + 1)
     edges = margin + np.rint(np.arange(1, INVENTORY_RECT.cols) * width / INVENTORY_RECT.cols).astype(int)
     flank = max(1, round(3 * scale))
-    # Renderizando 346 artes a 1080p, todas mantêm NCC >= 0,83 a ±3 px. A ±4 px, 79 a 92 caem abaixo.
+    # With 346 icons rendered at 1080p, all retain NCC >= 0.83 at ±3 px. At ±4 px, 79 to 92 fall below it.
     coverage = _divider_coverage(gray, edges[:, None] + offsets, flank, _DIVIDER_CONTRAST)
     nominal = (coverage[:, np.abs(offsets) <= flank] >= _DIVIDER_COVERAGE).any(axis=1)
     strong = coverage.max(axis=1) >= _DIVIDER_COVERAGE
@@ -89,7 +89,7 @@ def inventory_horizontal_shift(frame_bgr: np.ndarray, margin: int) -> int:
     peaks = offsets[coverage[strong].argmax(axis=1)]
     shift = round(float(np.median(peaks)))
     agree = np.abs(peaks - shift) <= max(1, round(scale))
-    # Até duas divisórias fortes podem divergir; as escondidas não votam.
+    # Up to two strong dividers can disagree. Hidden dividers do not vote.
     min_agree = max(_MIN_COL_DIVIDERS, len(peaks) - 2)
     if abs(shift) <= flank or agree.sum() < min_agree:
         return 0
@@ -101,10 +101,10 @@ def inventory_horizontal_shift(frame_bgr: np.ndarray, margin: int) -> int:
 
 
 def inventory_is_open(grid_bgr: np.ndarray, *, thumbnail: bool = False) -> bool:
-    """Confirma divisórias nos dois eixos do recorte retornado por grid_rect_for."""
+    """Confirms dividers on both axes of the crop returned by grid_rect_for."""
     gray = cv2.cvtColor(grid_bgr, cv2.COLOR_BGR2GRAY)
     if thumbnail:
-        # A redução e o JPEG diluem o contraste e a espessura das divisórias.
+        # Downscaling and JPEG reduce divider contrast and thickness.
         search, flank, contrast, coverage = 1, 2, 4, 0.24
         min_cols, min_rows = 6, 2
     else:

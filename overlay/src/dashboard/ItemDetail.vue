@@ -18,11 +18,11 @@ const props = defineProps({
 });
 const emit = defineEmits(['close', 'suggest']);
 
-const MAX_PRICE = 100_000; // mesmo teto do motor e do servidor
+const MAX_PRICE = 100_000; // Same limit as the engine and server.
 const DECIMAL = /^\d+([.,]\d+)?$/;
 
-// Preço digitado e não enviado fica guardado por item enquanto a janela estiver aberta:
-// fechar o painel (clique fora, Esc) não perde o voto em silêncio.
+// A price typed but not submitted is saved per item while the window is open:
+// closing the panel (outside click, Esc) does not silently lose the vote.
 const DRAFTS = 'truediv.priceDrafts';
 const drafts = () => {
   try {
@@ -42,7 +42,7 @@ watch(price, (value) => saveDraft(props.item.id, value));
 const kind = ref('estimate');
 const sending = ref(false);
 const invalid = ref('');
-// M5 (QA de abuso da interface): sem resposta do motor (parado, reiniciando), o envio não fica preso em "Enviando…".
+// M5 (UI abuse QA): with no response from the engine (stopped, restarting), submission does not get stuck on "Sending…".
 const SEND_TIMEOUT_MS = 10000;
 const timedOut = ref('');
 let sendTimer = null;
@@ -57,10 +57,10 @@ const feedback = computed(() => (props.result?.item_id === props.item.id ? props
 watch(feedback, (value) => {
   if (!value) return;
   stopSending();
-  timedOut.value = ''; // a resposta chegou: o aviso de prazo não fica junto dela
+  timedOut.value = ''; // The response arrived: the timeout notice does not remain alongside it.
   if (value.ok) price.value = '';
 });
-// Trocar de item traz o rascunho dele (ou nada) e volta ao campo de preço.
+// Switching items brings back that item's draft (or nothing) and returns focus to the price field.
 watch(
   () => props.item.id,
   (id) => {
@@ -72,13 +72,13 @@ watch(
   },
 );
 
-// O valor do loot é o gravado na hora da leitura (W7): preço, fonte, data da cotação e taxa Ex/Div de
-// cada lote. As cotações de agora aparecem à parte, só para comparar e sugerir preço.
+// Loot value is what was recorded at the time of the reading (W7): price, source, price date, and Ex/Div rate for
+// each batch. Current prices appear separately, only for comparison and price suggestions.
 const unpriced = computed(() => isUnpriced(props.item));
-// Único a confirmar (o leitor não teve certeza do nome): sem preço até o jogador escolher o nome no mapa.
+// Unique pending confirmation (the reader was unsure of the name): unpriced until the player chooses the name in the map.
 const unidentified = computed(() => props.item.id === 'unique_unidentified');
 const partial = computed(() => partlyUnpriced(props.item));
-const MAX_LINES = 6; // a soma de um período pode ter muitas cotações: mostra as primeiras e diz quantas faltam
+const MAX_LINES = 6; // A period's total can have many prices. Show the first few and say how many are left.
 const lines = computed(() => quoteLines(props.item, div));
 const rangePos = computed(() => {
   const { low, mid, high } = props.item;

@@ -1,30 +1,31 @@
-"""Volta pendente na primeira escolha de liga (nenhuma → A).
+"""Pending return when selecting a league for the first time (none → A).
 
-O mapa saiu sem liga escolhida e a captura da volta ainda não foi lida quando o jogador escolhe a liga. A
-volta vai para o tracker novo e é lida como a de qualquer mapa: as quantidades ficam, sem cotação (o mapa
-não tinha liga, e as cotações em uso já são as da escolhida), e o mapa fecha logo depois da leitura. Loot
-todo sem cotação deixa o lucro "?" (`confidence.MOSTLY_UNPRICED`), fora das taxas, nunca 0.
+The map was played without a selected league, and the return capture is unread when the player selects one. The
+return moves to the new tracker and is read like any map return. Keep the quantities without quotes (the map
+had no league, and the active quotes now belong to the selected league), and close the map after the reading. Loot
+that is entirely unpriced gives "?" profit (`confidence.MOSTLY_UNPRICED`), excluded from rates and never 0.
 
-Na troca de uma liga para outra nada é levado: trocar de liga é trocar de personagem, e a bolsa lida
-depois pode ser a de outro. A entrada fica marcada, sem loot (engine_league.py).
+Nothing carries over when switching from one league to another. Changing leagues means changing characters, so the
+inventory read afterward may belong to someone else. The entry is flagged without loot (engine_league.py).
 """
 
 from truediv.quotes import SOURCE_NONE, Inventory, stamped
 
-# O que a volta precisa para ser lida: se ainda espera e se ainda se prova, a base da entrada (grade,
-# contornos, referência e hora), a entrada no mapa, a última falha e o relógio do trecho no Hideout.
-# A base da próxima entrada e a referência do consumo ficam para trás: são grades de antes da escolha.
+# What the return needs to be read: whether it is pending and still provable, the entry baseline (grid,
+# outlines, reference, and time), the map entry, the last failure, and the clock for the Hideout segment.
+# The next entry's baseline and the consumption reference are left behind because they are grids from before selection.
 _RETURN = ("_awaiting_return", "_return_clean", "_entry_baseline", "_entry_baseline_ref", "entry_base_at",
-           "_entry_spots", "_entry_pending_quantities", "_entered_at", "last_failure", "since", "_heading", "clock_shift")
+           "_entry_spots", "_entry_pieces", "_entry_pending_quantities", "_partial_loot", "_entered_at",
+           "last_failure", "since", "_heading", "clock_shift")
 
 
 def carry(old, new) -> None:
-    """Leva a volta pendente de `old` para `new` (os dois `RunTracker`, `new` já com os mapas de `old`)."""
+    """Moves a pending return from `old` to `new` (both `RunTracker` instances, with `old`'s maps already in `new`)."""
     for name in _RETURN:
         setattr(new, name, getattr(old, name))
     new.carried = old.current
 
 
 def without_quotes(loot: Inventory) -> Inventory:
-    """O loot com as quantidades lidas e sem cotação nenhuma."""
+    """Loot with the quantities read and no quotes at all."""
     return {key: stamped(stack.quantity, None, SOURCE_NONE) for key, stack in loot.items()}

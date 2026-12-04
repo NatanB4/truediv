@@ -1,5 +1,5 @@
-"""Aba Drops (frente 2 de 30/11): mapa parcial não vira "nenhum mapa fechado". O motor manda quantos mapas
-ficaram de fora da tabela e por quê, e o que está sem cotação não aparece como valor 0."""
+"""Drops tab (30/11 workstream 2): a partial map does not become "no closed maps". The engine reports how many maps
+were left out and why, and unpriced items do not show as value 0."""
 
 from datetime import timedelta
 import json
@@ -35,7 +35,7 @@ def counts(found):
 
 
 def test_three_partial_maps_are_counted_instead_of_vanishing(tmp_path):
-    """O caso do diagnóstico: 3 mapas fechados, todos parciais. A tabela fica vazia, e agora o motor diz por quê."""
+    """Diagnostic case: 3 closed maps, all partial. The table is empty, and the engine now says why."""
     store = RunStore(tmp_path / "t.db")
     for seed in (1, 2, 3):
         save(store, seed, missing=1, area="MapPit" if seed < 3 else "MapIceCave")
@@ -51,7 +51,7 @@ def test_each_reason_is_separate_and_the_scope_is_the_same_of_the_table(tmp_path
     save(store, 1)
     save(store, 2, missing=2)
     current = save(store, 3, closed=False)
-    save(store, 4, closed=False)  # ficou aberto: o motor fechou sem encerrá-lo
+    save(store, 4, closed=False)  # left open: the engine closed without ending it
     save(store, 5, league=RITES)
     save(store, 6, league=None, missing=1)
     save(store, 7, session=2)
@@ -59,15 +59,15 @@ def test_each_reason_is_separate_and_the_scope_is_the_same_of_the_table(tmp_path
     start = (T0 - timedelta(days=1)).isoformat()
     assert counts(left_out(store, start, 1, ALDUR, (current, 3))) == (1, 1, 1, 1, 1, 1)
     assert counts(left_out(store, None, 1, ALDUR, (current, 3))) == (2, 1, 1, 1, 1, 1)
-    assert counts(left_out(store, start, None, ALDUR)) == (2, 1, 0, 2, 1, 1)  # sem mapa em andamento
+    assert counts(left_out(store, start, None, ALDUR)) == (2, 1, 0, 2, 1, 1)  # no map in progress
     assert counts(left_out(store, start, 1, RITES, (current, 3))) == (1, 0, 0, 0, 4, 1)
-    assert counts(left_out(store, start, 1, None, (current, 3))) == (0, 1, 0, 0, 5, 0)  # "sem liga registrada"
+    assert counts(left_out(store, start, 1, None, (current, 3))) == (0, 1, 0, 0, 5, 0)  # "no league recorded"
     assert counts(left_out(store, start, 1, ANY_LEAGUE, (current, 3))) == (2, 2, 1, 1, 0, 0)
     assert counts(left_out(store, (T0 + timedelta(days=9)).isoformat(), None, ALDUR)) == (0,) * 6
 
 
 def test_counted_is_always_the_number_of_maps_of_the_table(tmp_path):
-    """Oráculo: os mesmos mapas contados um a um em Python, e a soma fecha com todos os mapas do escopo."""
+    """Oracle: count the same maps one by one in Python, with the total matching every map in scope."""
     store, rnd, rows = RunStore(tmp_path / "t.db"), random.Random(7), []
     for seed in range(1, 161):
         entry = {"league": rnd.choice([ALDUR, ALDUR, RITES, None]), "missing": rnd.choice([0, 0, 1, 3]),
@@ -94,13 +94,13 @@ def test_the_answer_of_the_command_carries_the_counts(tmp_path, server):
     engine = LeagueEngine(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
     engine.download()
-    engine.enter(1)  # primeiro mapa da sessão, sem a base lida: fica parcial
+    engine.enter(1)  # first map of the session with no baseline read: stays partial
     engine.leave(chaos=5)
-    engine.play(2, {"chaos": 5}, {"chaos": 9})  # e este continua aberto no Hideout
+    engine.play(2, {"chaos": 5}, {"chaos": 9})  # and this one stays open in the Hideout
     [answer] = engine.send(cmd="map_drops", range="all", session=engine.session_id)
     assert answer["maps"] == [] and answer["league"] == ALDUR
     assert counts(answer["outside"]) == (0, 1, 1, 0, 0, 0)
-    engine.enter(3)  # o mapa 2 fecha
+    engine.enter(3)  # map 2 closes
     engine._persist()
     [answer] = engine.send(cmd="map_drops", range="all", session=engine.session_id)
     assert counts(answer["outside"]) == (1, 1, 1, 0, 0, 0) and [m["runs"] for m in answer["maps"]] == [1]

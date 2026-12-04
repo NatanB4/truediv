@@ -1,8 +1,8 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// L1: tecla do inventário configurável à mão. O TrueDiv só envia a tecla depois que o jogador
-// confirma que ela abre o inventário no jogo dele; nunca envia Esc ou Enter. Não lê os arquivos do jogo.
+// L1: manually configurable inventory key. TrueDiv sends the key only after the player
+// confirms that it opens the inventory in their game. It never sends Esc or Enter. It does not read the game files.
 import { computed, ref, useId } from 'vue';
 import { inventoryKeyName } from '../engineHealth.js';
 import { keyRiskAcknowledgement } from '../keyRisk.js';
@@ -23,20 +23,20 @@ const confirmed = ref(false);
 const name = computed(() => inventoryKeyName(typed.value));
 const canSave = computed(() => Boolean(name.value) && confirmed.value);
 
-// Pressionar a tecla no campo também vale (Tab e Esc seguem o comportamento normal da janela).
-// Modificadores e teclas mortas não viram texto (B6 do QA de abuso da interface: o campo ficava "Shift" ou "Dead"), e
-// Ctrl/⌘ + tecla segue o normal (colar, copiar); o valor colado passa pela mesma validação.
+// Pressing the key in the field also works (Tab and Esc keep their normal window behavior).
+// Modifiers and dead keys do not become text (B6 from UI abuse QA: the field would end up as "Shift" or "Dead"), and
+// Ctrl/⌘ + key works as usual (paste, copy). Pasted values go through the same validation.
 const IGNORED = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Dead', 'Process', 'Unidentified']);
 function onKey(event) {
-  // Ctrl/⌘ + tecla segue o normal (colar); AltGr chega como Ctrl + Alt no Windows e passa pela regra abaixo.
+  // Ctrl/⌘ + key works as usual (paste). AltGr arrives as Ctrl + Alt on Windows and goes through the rule below.
   const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey;
   if (event.key === 'Tab' || event.key === 'Escape' || shortcut) return;
   event.preventDefault();
   if (IGNORED.has(event.key)) return;
   if (event.key === 'Backspace' || event.key === 'Delete') typed.value = '';
   else if (inventoryKeyName(event.key)) typed.value = inventoryKeyName(event.key);
-  else if (event.key.length === 1) typed.value = event.key; // caractere inválido: o aviso explica
-  // Setas, PageUp e outras teclas com nome: não viram texto ("Arr", "Pag").
+  else if (event.key.length === 1) typed.value = event.key; // Invalid character: the notice explains why.
+  // Arrow keys, PageUp, and other named keys do not become text ("Arr", "Pag").
 }
 function save() {
   if (!canSave.value) return;
@@ -71,7 +71,7 @@ function save() {
         ><template v-if="!name">{{ t('dashboard.inventoryKeySection.useLetterNumberF1F12') }}</template></span
       >
     </div>
-    <!-- Vale para quem vai ligar e para quem já tem a tecla salva: fica junto dos dois botões. -->
+    <!-- Applies both to players about to enable it and to players with the key already saved. Stays next to both buttons. -->
     <KeyRiskNotice :id="riskId" />
     <label :for="confirmId" class="flex items-start gap-2 text-[12px] text-slate-300">
       <input :id="confirmId" v-model="confirmed" type="checkbox" class="mt-0.5" :aria-describedby="riskId" />

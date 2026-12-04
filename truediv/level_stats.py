@@ -1,9 +1,9 @@
-"""Lucro por nível da área (F4): responde "nível 80 compensa mais que 79?" juntando todos os mapas.
+"""Profit by area level (F4): answers "is level 80 more profitable than 79?" across all maps.
 
-Nível vem do `Generating level N` do `Client.txt` (nos mapas, o nível do mapa;
-o tier do waystone é o nível − 64). Runs gravadas antes da medida ficam no
-grupo `level: None` ("nível ?"), no fim da lista. As runs de lucro "?" ficam fora dos números e contam em
-`left_out`, como nas outras estatísticas (stats.py).
+Level comes from `Generating level N` in `Client.txt` (for maps, this is the map level.
+Waystone tier is level − 64). Runs saved before level was measured go in the
+`level: None` group ("level ?") at the end of the list. Runs with "?" profit are excluded from the figures and counted in
+`left_out`, as in the other stats (stats.py).
 """
 
 from truediv.noise import p50_interval

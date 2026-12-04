@@ -1,9 +1,9 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// W6: verificação ao abrir a dashboard. Aberta, mostra só o que precisa de ação, cada linha com o
-// botão que resolve; o resto vira um resumo ("4 em dia · 1 aguardando") com "Ver tudo".
-// Esperar o jogo ou o motor não é problema: fica no resumo.
+// W6: dashboard startup check. When open, it shows only what needs action, each row with a
+// button to resolve it. The rest becomes a summary ("4 up to date · 1 waiting") with "View all".
+// Waiting for the game or engine is expected and stays in the summary.
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { CheckCircleIcon, ExclamationTriangleIcon, MinusCircleIcon } from '@heroicons/vue/16/solid';
 import { startupChecks } from '../engineHealth.js';
@@ -14,11 +14,11 @@ import KeyRiskNotice from './KeyRiskNotice.vue';
 
 const props = defineProps({
   live: { type: Object, required: true },
-  // A faixa da liga (LeagueBanner) está à vista: a linha da liga sai daqui para não repetir o pedido.
+  // The league banner (LeagueBanner) is visible, so remove the league row here to avoid repeating the request.
   leagueInBanner: Boolean,
 });
-// `blocking`: há problema à vista (o guia do Breu espera, uma coisa pedindo atenção por vez).
-// `log-blocking`: o passo do Client.txt está à vista (o guia do Breu não roda por cima dele).
+// `blocking`: a problem is visible (Breu's guide waits, with one item asking for attention at a time).
+// `log-blocking`: the Client.txt step is visible (Breu's guide does not run over it).
 const emit = defineEmits(['open-settings', 'refresh-prices', 'blocking', 'log-blocking']);
 
 const api = window.truediv;
@@ -28,7 +28,7 @@ const note = ref('');
 const showAll = ref(false);
 const hidden = ref(false);
 const noteEl = ref(null);
-// Client.txt que não existe (ou vazio): o passo de primeiro uso (ClientLogSetup) toma o lugar da linha.
+// Missing (or empty) Client.txt: the first-use step (ClientLogSetup) replaces the row.
 const clientLog = useClientLog();
 const logNeed = computed(() => clientLogNeed(clientLog.status.value));
 
@@ -36,7 +36,7 @@ async function measure() {
   display.value = (await api.displayCheck?.()) || null;
 }
 onMounted(measure);
-// O overlay pode ter sido mostrado ou movido pelos botões: mede de novo quando o estado chega.
+// The overlay may have been shown or moved with the buttons: measure again when the state arrives.
 watch(() => props.live.alive, measure);
 
 const rows = computed(() =>
@@ -63,7 +63,7 @@ watch(
   (on) => emit('log-blocking', on),
   { immediate: true },
 );
-// O cartão do Client.txt conta como um ponto a resolver no cabeçalho.
+// The Client.txt card counts as an item to resolve in the header.
 const problemCount = computed(() => problems.value.length + (logNeed.value ? 1 : 0));
 
 async function act(action) {
@@ -78,7 +78,7 @@ async function act(action) {
   setTimeout(measure, 300);
 }
 
-// Resposta do passo do Client.txt. Se ele sumiu (arquivo achado), o foco vem para a mensagem.
+// Response from the Client.txt step. If the step disappears (file found), move focus to the message.
 async function setupNote(message) {
   note.value = message;
   await nextTick();

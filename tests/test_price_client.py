@@ -12,7 +12,7 @@ from truediv.price_client import (FeedCatalog, ItemQuote, LeagueIndexClient, Pri
                                   legacy_auto_snapshot)
 
 NOW = datetime.now(UTC)
-CACHED = (NOW - timedelta(days=2)).isoformat()  # data do catálogo em cache
+CACHED = (NOW - timedelta(days=2)).isoformat()  # cached catalog date
 URL = "https://feed.example.com"
 
 
@@ -42,7 +42,7 @@ def test_feed_replaces_quoted_prices_and_keeps_local_ones_in_the_same_league():
     catalog.apply(payload())
     assert catalog.get("chaos").value_divine == 0.07
     assert catalog.get("chaos").value_exalted == pytest.approx(28.0)
-    assert catalog.get("rare-thing").value_divine == 2.0  # sem cotação nova: mantém a local
+    assert catalog.get("rare-thing").value_divine == 2.0  # no new quote: keep the local one
     assert catalog.snapshot().exalted_per_divine == 400.0
 
 
@@ -57,7 +57,7 @@ def test_other_league_never_reuses_local_prices():
     catalog = FeedCatalog(Local())
     catalog.apply(payload(league="Forbidden Rites"))
     assert catalog.get("chaos").value_divine == 0.07
-    assert catalog.get("rare-thing").value_divine == 0.0  # preço de outra liga não serve
+    assert catalog.get("rare-thing").value_divine == 0.0  # a price from another league does not qualify
 
 
 @pytest.mark.parametrize("url", ["http://feed.example.com", "https://user@example.com", "https://feed.example.com/?x=1"])
@@ -96,7 +96,7 @@ def test_sync_caches_and_revalidates_with_etag(tmp_path, monkeypatch):
     monkeypatch.setattr(feed_http, "urlopen", fake_urlopen)
     client = PriceFeedClient(URL, "Runes of Aldur", tmp_path)
     assert client.sync()["league"] == "Runes of Aldur"
-    assert client.sync() is None  # 304: mantém o cache
+    assert client.sync() is None  # 304: keep cache
     assert sent[1].get("If-none-match") == '"v1"'
     reopened = PriceFeedClient(URL, "Runes of Aldur", tmp_path)
     assert reopened.cached()["league"] == "Runes of Aldur" and reopened.etag == '"v1"'
@@ -111,7 +111,7 @@ def test_sync_rejects_snapshot_from_another_league(tmp_path, monkeypatch):
     assert client.cached() is None
 
 
-# W7/L8: a liga é sempre pedida pelo nome; o app nunca aceita a que o servidor escolher.
+# W7/L8: always request the league by name; the app never accepts a server-selected league.
 @pytest.mark.parametrize("league", ["auto", "", "   ", "x" * 101, 7])
 def test_client_never_asks_for_an_automatic_league(league, tmp_path):
     with pytest.raises(ValueError, match="liga"):
@@ -138,9 +138,9 @@ def test_changing_the_league_changes_url_and_cache_and_drops_the_old_download(tm
     monkeypatch.setattr(feed_http, "urlopen", fake_urlopen)
     client = PriceFeedClient(URL, "Forbidden Rites", tmp_path)
     assert client.fetch() == "updated" and client.etag == '"Forbidden Rites"'
-    client.set_league("Runes of Aldur")  # o download de Forbidden Rites ainda estava na fila
+    client.set_league("Runes of Aldur")  # the Forbidden Rites download was still queued
     assert client.take() is None and client.etag is None and client.last_status is None
-    assert client.cached() is None  # o cache da outra liga não serve para esta
+    assert client.cached() is None  # the other league's cache cannot be used for this one
     assert client.fetch() == "updated" and client.take()["league"] == "Runes of Aldur"
     assert asked == [URL + "/prices.json?league=Forbidden+Rites", URL + "/catalog.json",
                      URL + "/prices.json?league=Runes+of+Aldur"]
@@ -152,23 +152,23 @@ def test_download_that_finishes_after_a_league_change_is_validated_against_the_l
     client = PriceFeedClient(URL, "Forbidden Rites", tmp_path)
 
     def slow_urlopen(request, timeout):
-        client.set_league("Runes of Aldur")  # o jogador troca de liga no meio do download
+        client.set_league("Runes of Aldur")  # the player switches leagues during download
         return Response(json.dumps(payload(league="Forbidden Rites")).encode(), '"old"')
 
     monkeypatch.setattr(feed_http, "urlopen", slow_urlopen)
-    assert client.sync()["league"] == "Forbidden Rites"  # gravado no cache da liga que foi pedida
-    assert client.etag is None and client.cached() is None  # e não vira ETag nem cache da liga nova
+    assert client.sync()["league"] == "Forbidden Rites"  # saved in the cache for the requested league
+    assert client.etag is None and client.cached() is None  # and does not become the new league's ETag or cache
 
 
 def test_catalog_in_another_league_starts_without_any_quote():
-    """Liga escolhida diferente da do catálogo em cache: preço de outra economia nunca entra."""
+    """Selected league differs from the cached catalog's league. Prices from another economy are never used."""
     catalog = FeedCatalog(Local("Runes of Aldur"), "Forbidden Rites")
     assert catalog.snapshot() == PriceSnapshot("Forbidden Rites", "", 0.0, "")
     assert catalog.get("chaos").value_divine == 0.0 and catalog.quote("chaos") == ItemQuote(None, "none")
     catalog.apply(payload(league="Forbidden Rites"))
     assert catalog.quote("chaos") == ItemQuote(0.07, "ninja", NOW.isoformat())
-    assert catalog.quote("rare-thing").value is None  # sem cotação nessa liga: não herda a de Aldur
-    catalog.use_league("Runes of Aldur")  # voltar para a liga do cache: vale o cache, não o snapshot da outra
+    assert catalog.quote("rare-thing").value is None  # no quote in this league: do not inherit Aldur's
+    catalog.use_league("Runes of Aldur")  # switch back to the cached league: use its cache, not the other league's snapshot
     assert catalog.get("chaos").value_divine == 0.13 and catalog.quote("chaos").source == "catalog"
     assert catalog.quote("unknown-item") is None
 
@@ -180,8 +180,8 @@ def test_quote_says_where_each_value_came_from_and_zero_is_a_price():
         "a": {"item_id": "exchange:chaos", "value_divine": 0.0, "fetched_at": NOW.isoformat()},
         "b": {"item_id": "exchange:rare-thing", "value_divine": 9.0, "fetched_at": old.isoformat()},
     }))
-    assert catalog.quote("chaos") == ItemQuote(0.0, "ninja", NOW.isoformat())  # cotado a 0: é preço, não ausência
-    # cotação vencida no feed: fica a do catálogo em cache, com a data dela
+    assert catalog.quote("chaos") == ItemQuote(0.0, "ninja", NOW.isoformat())  # quoted at 0: a price, not missing
+    # expired feed quote: keep the cached catalog quote and its date
     assert catalog.quote("rare-thing") == ItemQuote(2.0, "catalog", CACHED)
 
 
@@ -224,7 +224,7 @@ def test_category_dates_come_from_the_snapshot_and_are_empty_for_an_old_one():
     assert catalog.categories == []
     catalog.apply(dated)
     assert [row["category"] for row in catalog.categories] == ["Currency", "Fragments", "Nova", "UniqueCharms"]
-    catalog.apply(payload())  # snapshot de servidor antigo: sem o campo
+    catalog.apply(payload())  # snapshot from an old server without the field
     assert catalog.categories == [] and category_dates({"categories": []}) == []
 
 
@@ -245,7 +245,7 @@ def test_league_index_is_cached_validated_and_quiet_when_the_server_is_old(tmp_p
         raise HTTPError(request.full_url, 404, "Not Found", {}, io.BytesIO())
 
     monkeypatch.setattr(feed_http, "urlopen", missing)
-    assert LeagueIndexClient(URL, tmp_path / "old").fetch() == "unchanged"  # servidor de antes da W7
+    assert LeagueIndexClient(URL, tmp_path / "old").fetch() == "unchanged"  # server predating W7
     for broken in ({"schema_version": 2, "leagues": []}, {"schema_version": 1, "leagues": [{"id": "auto"}]},
                    {"schema_version": 1, "leagues": [{"id": "A", "fetched_at": "ontem"}]}):
         monkeypatch.setattr(feed_http, "urlopen", lambda request, timeout, b=broken: Response(json.dumps(b).encode(), '"x"'))
@@ -253,7 +253,7 @@ def test_league_index_is_cached_validated_and_quiet_when_the_server_is_old(tmp_p
 
 
 def test_legacy_automatic_cache_tells_which_league_the_app_was_using(tmp_path, monkeypatch):
-    """Antes da W7 o app pedia `/prices.json` sem liga e usava a que viesse, sem dizer qual."""
+    """Before W7, the app requested `/prices.json` without a league and used whatever arrived without saying which league."""
     assert legacy_auto_snapshot(URL, tmp_path) is None
     from hashlib import sha256
 
@@ -263,7 +263,7 @@ def test_legacy_automatic_cache_tells_which_league_the_app_was_using(tmp_path, m
     old = payload(league="Forbidden Rites")
     path.write_text(json.dumps({"etag": '"v"', "payload": old}), encoding="utf-8")
     assert legacy_auto_snapshot(URL, tmp_path)["league"] == "Forbidden Rites"
-    # Só serve de cotação para a mesma liga, e passa pela validação de um download.
+    # It only serves as a quote for the same league and goes through download validation.
     assert PriceFeedClient(URL, "Forbidden Rites", tmp_path).accept(old) == old
     assert PriceFeedClient(URL, "Runes of Aldur", tmp_path).accept(old) is None
     assert PriceFeedClient(URL, None, tmp_path).accept(old) is None
@@ -291,11 +291,11 @@ def test_newest_row_of_an_item_wins_and_the_count_ignores_corrupted_uniques():
     assert catalog.get("chaos").value_divine == 0.07
     state = catalog.validity()
     assert (state["state"], state["total"], state["valid"], state["expired"]) == ("partial", 4, 2, 2)
-    assert state["expired_since"] == (older + timedelta(days=7)).isoformat()  # a primeira que venceu
+    assert state["expired_since"] == (older + timedelta(days=7)).isoformat()  # first one to expire
 
 
 def test_changing_league_drops_everything_of_the_previous_snapshot(monkeypatch):
-    ahead = NOW + timedelta(hours=20)  # o servidor está 20 h à frente do PC: a idade se mede pela hora dele
+    ahead = NOW + timedelta(hours=20)  # the server is 20 h ahead of the PC: measure age by server time
     quotes = {str(n): {"item_id": key, "value_divine": 1.0, "fetched_at": NOW.isoformat(), "source": source}
               for n, (key, source) in enumerate([("exchange:chaos", "manual"), ("unique:a", "ninja")])}
     snapshot = {**payload(quotes=quotes), "fetched_at": ahead.isoformat(),
@@ -303,11 +303,11 @@ def test_changing_league_drops_everything_of_the_previous_snapshot(monkeypatch):
     catalog = FeedCatalog(Local())
     catalog.apply(snapshot)
     assert catalog.moment() == ahead and catalog.validity()["total"] == 3 and len(catalog.categories) == 1
-    assert catalog.quote("chaos").source == "manual"  # preço fixo do catálogo do servidor
+    assert catalog.quote("chaos").source == "manual"  # fixed price from the server catalog
     catalog.use_league("Forbidden Rites")
     assert catalog.moment() < ahead - timedelta(hours=19) and catalog.categories == []
     state = catalog.validity()
-    assert (state["total"], state["missing"], state["newest_at"]) == (2, 2, None)  # nem o único da outra liga conta
+    assert (state["total"], state["missing"], state["newest_at"]) == (2, 2, None)  # even the unique from the other league does not count
 
 
 def test_state_is_not_ok_when_the_rate_expired_even_with_every_quote_in_date():

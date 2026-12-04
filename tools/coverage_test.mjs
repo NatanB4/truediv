@@ -1,21 +1,34 @@
-// Testes da regra única dos números na interface (overlay/src/coverage.js). Rodar: node --test tools/coverage_test.mjs
+// Tests for the single rule governing numbers in the UI (overlay/src/coverage.js). Run: node --test tools/coverage_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { costOnly, coverageNote, rateBlocked, rateTotals, ratePartial, rateWaiting } from '../overlay/src/coverage.js';
+import { setLanguage } from '../overlay/src/i18n/index.js';
 
 const run = (state, profit, seconds, loot = []) => ({ state, profit_divine: profit, seconds, loot, active: state === 'waiting' });
 
 test('mapa aberto depois de uma volta lida sem drops é zero confirmado, não "em andamento"', () => {
-  // Antes a tela olhava `active && !loot.length`: o mapa ainda aberto no Hideout com diff vazio parecia pendente.
+  // The UI used to check `active && !loot.length`: the map still open while in the Hideout looked pending when the diff was empty.
   const emptyDiff = { ...run('confirmed', -0.3, 600), active: true };
   assert.equal(costOnly(emptyDiff), false);
   assert.equal(costOnly(run('waiting', -0.3, 120)), true);
 });
 
-import './period_totals_checks.mjs'; // os números da vista Mapas, na mesma execução
-import './rate_contract.mjs'; // o Div/h e o selo: as regras e o contrato com o motor
-import './run_check_cases.mjs'; // o que o "Conferir o lucro" diz do mapa
-import './seal_text_cases.mjs'; // o que o selo do conjunto e o aviso de cobertura dizem
+test('Div/h explica uma leitura parcial nos três idiomas', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [language, label] of [
+    ['pt-BR', 'Lucro parcial: faltou uma leitura completa, então o mapa fica fora do Div/h'],
+    ['en', 'Partial profit: a complete inventory capture was missing, so the map is excluded from Div/h'],
+    ['ja', '部分的な利益：完全な読み取りがなかったため、このマップは Div/h の対象外です'],
+  ]) {
+    setLanguage(language);
+    assert.equal(rateBlocked(run('partial', 3, 600)), label);
+  }
+});
+
+import './period_totals_checks.mjs'; // the numbers in the Maps view in the same run
+import './rate_contract.mjs'; // Div/h and the badge: the rules and the contract with the engine
+import './run_check_cases.mjs'; // what "Review profit" says about the map
+import './seal_text_cases.mjs'; // what the group badge and the coverage notice say
 
 test('reentrada com loot da entrada anterior mostra o lucro lido até aqui', () => {
   assert.equal(costOnly(run('waiting', 2.1, 900, [{ id: 'divine' }])), false);

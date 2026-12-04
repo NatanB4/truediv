@@ -1,4 +1,4 @@
-// Testes do custo por uso de tablets e waystones (overlay/src/costs.js). Rodar: node --test tools/costs_test.mjs
+// Tests for cost per use of tablets and waystones (overlay/src/costs.js). Run: node --test tools/costs_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cacheCatalog, componentPrice, componentUnpriced, costUnpricedText, sourceText, tabletKey, useText, usesLeft } from '../overlay/src/costs.js';
@@ -9,7 +9,7 @@ const TABLET = { kind: 'tablet', label: 'Breach Tablet', price: 2, unit: 'div', 
 test('a linha do mapa diz de onde veio o preço e qual uso do tablet', () => {
   assert.equal(sourceText({ source: 'cache' }), 'cotação do cache');
   assert.equal(sourceText({ source: 'manual' }), 'preço informado');
-  assert.equal(sourceText({}), null); // custo gravado antes da fonte
+  assert.equal(sourceText({}), null); // cost saved before the source
   assert.equal(useText({ use: 3, uses: 10 }), 'uso 3 de 10');
   assert.equal(useText({ use: null, uses: 10 }), null);
 });
@@ -31,21 +31,21 @@ test('sem cotação ou sem a taxa Ex/Div o componente fica fora do custo: não c
   ]);
   const quotes = new Map([['tablet:Breach', { value_divine: 0.5 }]]);
   const waystone = { kind: 'manual', label: 'Waystone', price: 60, unit: 'ex', quantity: 1 };
-  assert.equal(componentPrice(waystone, new Map(), 0).perUse, 0); // antes: 60 ex viravam 60 div
+  assert.equal(componentPrice(waystone, new Map(), 0).perUse, 0); // before: 60 ex became 60 div
   assert.equal(componentUnpriced(waystone, catalog, new Map(), 0), true);
   assert.equal(componentUnpriced(waystone, catalog, new Map(), 400), false);
   assert.equal(componentUnpriced({ ...waystone, unit: 'div' }, catalog, new Map(), 0), false);
-  assert.equal(componentUnpriced({ ...TABLET, unit: 'ex' }, catalog, quotes, 0), false); // a cotação do cache já é em div
+  assert.equal(componentUnpriced({ ...TABLET, unit: 'ex' }, catalog, quotes, 0), false); // the cached price is already in div
   assert.equal(componentUnpriced({ kind: 'catalog', item_id: 'chaos', quantity: 4 }, catalog, quotes, 400), false);
   assert.equal(componentUnpriced({ kind: 'catalog', item_id: 'rune', quantity: 1 }, catalog, quotes, 400), true);
-  assert.equal(componentUnpriced({ kind: 'catalog', item_id: '', quantity: 1 }, catalog, quotes, 400), false); // ainda sem item escolhido
+  assert.equal(componentUnpriced({ kind: 'catalog', item_id: '', quantity: 1 }, catalog, quotes, 400), false); // no item selected yet
   assert.equal(costUnpricedText(0), '');
   assert.equal(costUnpricedText(1), '1 item sem cotação agora: fora do custo (não custa 0)');
   assert.equal(costUnpricedText(2), '2 itens sem cotação agora: fora do custo (não custam 0)');
 });
 
 test('usos decimais gravados: a tela conta e cobra pela parte inteira, como o motor (F16)', () => {
-  // 10 div e 2,5 usos: o motor conta ciclos de 2 mapas; a tela mostrava 4,0 por mapa (8 de 10 no ciclo).
+  // 10 div and 2.5 uses: the engine counts 2-map cycles; the UI showed 4.0 per map (8 out of 10 in the cycle).
   const decimal = { ...TABLET, item_id: undefined, price: 10, uses: 2.5 };
   assert.equal(componentPrice(decimal, new Map(), 500).perUse, 5);
   assert.equal(componentPrice({ ...decimal, uses: 1.9 }, new Map(), 500).perUse, 10);
@@ -54,7 +54,7 @@ test('usos decimais gravados: a tela conta e cobra pela parte inteira, como o mo
   assert.equal(componentPrice({ ...decimal, item_id: 'tablet:Breach' }, quotes, 500).perUse, 1.5);
   assert.equal(usesLeft({ uses: 2.5, uses_spent: 0 }), 2);
   assert.equal(usesLeft({ uses: 2.5, uses_spent: 2 }), 0);
-  assert.equal(componentNeedsFix(decimal), false); // não some nem vira "sem cotação": o motor segue cobrando
+  assert.equal(componentNeedsFix(decimal), false); // does not disappear or become "unpriced": the engine keeps charging
 });
 
 test('usos do tablet atual e chave igual à do motor', () => {
@@ -81,8 +81,8 @@ test('só tablets e waystones do catálogo ampliado servem de cotação', () => 
 test("C2: componente fora do teto ou com valor que não é número pede correção e fica sem cotação", () => {
   const manual = { kind: "manual", label: "W", unit: "ex", price: 10, quantity: 1 };
   assert.equal(componentNeedsFix(manual), false);
-  assert.equal(componentNeedsFix({ ...manual, price: 1e308 }), true); // gravado antes do teto (o motor manteve o valor)
-  assert.equal(componentNeedsFix({ ...manual, price: null, invalid: true }), true); // o não finito chega como null
+  assert.equal(componentNeedsFix({ ...manual, price: 1e308 }), true); // saved before the cap (the engine kept the value)
+  assert.equal(componentNeedsFix({ ...manual, price: null, invalid: true }), true); // the non-finite value arrives as null
   assert.equal(componentNeedsFix({ ...manual, quantity: COST_LIMITS.quantity + 1 }), true);
   assert.equal(componentNeedsFix({ ...manual, unit: "div", price: COST_LIMITS.price.div + 1 }), true);
   assert.equal(componentNeedsFix({ kind: "tablet", label: "T", unit: "div", price: 1, quantity: 1, uses: 0 }), true);

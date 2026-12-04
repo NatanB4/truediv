@@ -1,5 +1,5 @@
-"""Leitura ou célula estragada no banco (truediv/quality_store.py): a leitura que não se lê é recusada com erro tratado (o
-loot de um mapa nunca sai de texto trocado, a abertura nunca cai), e a célula que não se lê conta como à vista."""
+"""A corrupted read or cell in the database (truediv/quality_store.py). An unreadable read is rejected with a handled
+error (map loot never comes from altered text, and startup never crashes). An unreadable cell counts as visible."""
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -22,9 +22,9 @@ from truediv.store import RunStore
 REFUSED = "Não foi possível salvar a conferência. Tente de novo."
 END = "CAST(CAST({0} AS BLOB) || x'ff' AS TEXT)"
 MIDDLE = "CAST(CAST(substr({0}, 1, 5) AS BLOB) || x'ff' || CAST(substr({0}, 7) AS BLOB) AS TEXT)"
-# Dentro do JSON: com o byte trocado, ele ainda se leria, com outro item.
+# Inside the JSON: with the byte changed, it would still parse, but with a different item.
 INSIDE = "CAST(replace(CAST({0} AS BLOB), CAST('divine' AS BLOB), x'646976ff6e65') AS TEXT)"
-SEPARATOR = "CAST(replace(CAST({0} AS BLOB), CAST('T' AS BLOB), x'ff') AS TEXT)"  # o Python aceita qualquer um na data
+SEPARATOR = "CAST(replace(CAST({0} AS BLOB), CAST('T' AS BLOB), x'ff') AS TEXT)"  # Python accepts either one in the date
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def world(tmp_path, monkeypatch):
 
 
 def played(world: World, minutes_ago: int = 120, end: bool = True) -> Run:
-    """Um mapa com a volta lida, as bases possíveis e uma célula a conferir, pelo caminho do motor."""
+    """A map with its return read, the possible baselines, and a cell to review, through the engine path."""
     engine, start = world.engine, NOW - timedelta(minutes=minutes_ago)
 
     def move(minutes: float, area: str, seed: int) -> None:
@@ -61,7 +61,7 @@ def played(world: World, minutes_ago: int = 120, end: bool = True) -> Run:
     run = engine.tracker.runs[-1]
     engine.quality.add_unknowns(back, key_of(run), 1, [(0, 0, 1, "x.png")])
     if end:
-        move(10, "MapCrypt", 8)  # outro mapa: o primeiro fecha
+        move(10, "MapCrypt", 8)  # another map closes the first one
         move(11, HIDEOUT, 1)
         read(12, 20, "volta")
     return run
@@ -88,7 +88,7 @@ READS = [("inventory_json", END), ("inventory_json", MIDDLE), ("inventory_json",
          ("loot_json", INSIDE), ("entered_at", END), ("at", END), ("at", MIDDLE), ("at", SEPARATOR)]
 
 
-# N2, N3 e M1: nada se calcula nem se corrige com uma leitura que não se lê
+# N2, N3 and M1: an unreadable read cannot be used for calculations or corrections
 @pytest.mark.parametrize("column,how", READS)
 @pytest.mark.parametrize("live", [True, False], ids=["no tracker", "no banco"])
 def test_read_that_does_not_read_is_refused_and_the_loot_stays(world, column, how, live):
@@ -128,7 +128,7 @@ def test_base_that_does_not_read_is_not_offered(world, column, how):
 
 
 def test_previous_return_that_does_not_read_leaves_no_base(world):
-    """O começo do contexto da entrada é a volta anterior: com a hora dela trocada, qualquer base serviria."""
+    """The entry context starts at the previous return. With that timestamp changed, any baseline would qualify."""
     run = played(world)
     quality, db = world.engine.quality, world.engine.store.db
     entry = quality.entries((key := world.engine.tracker.runs[-1].started_at.isoformat(), 8))[0]
@@ -159,7 +159,7 @@ def test_app_opens_with_the_open_map_of_a_crash_and_a_read_that_does_not_read(wo
     damage(world, "inventory_reads", column, how)
     before = stored(world)
     world.engine.store.close()
-    world.engine = _engine(tmp_path)  # o motor caiu com o mapa aberto e abriu de novo
+    world.engine = _engine(tmp_path)  # the engine crashed with the map open and started again
     assert [found.seed for found in world.engine.tracker.runs] == [run.seed]
     assert world.engine.tracker.runs[0].ended_at is None and stored(world) == before, "não conferido: fica como estava"
     ask(world, cmd="session_new")
@@ -169,7 +169,7 @@ def test_app_opens_with_the_open_map_of_a_crash_and_a_read_that_does_not_read(wo
 
 @pytest.mark.parametrize("how", [END, SEPARATOR, "'ontem'", "CAST({0} AS BLOB)"])
 def test_last_read_that_does_not_read_is_refused_and_the_app_opens(world, tmp_path, how):
-    """Só a hora da leitura solta de depois da volta está estragada: as entradas do mapa se leem."""
+    """Only the timestamp of the standalone read after the return is corrupted. The map's inputs are readable."""
     run = played(world, end=False)
     quality, session = world.engine.quality, world.engine.session_id
     late = quality.add_read(NOW - timedelta(minutes=100), "passiva", session, {"divine": Stack(12, 1.0)})
@@ -185,7 +185,7 @@ def test_last_read_that_does_not_read_is_refused_and_the_app_opens(world, tmp_pa
 @pytest.mark.parametrize("value", ["x", math.inf, 1e12, 1e14, -1e14, 1e15])
 @pytest.mark.parametrize("column", ["map_seconds", "hideout_seconds", "loading_seconds", "death_seconds"])
 def test_app_opens_with_a_time_that_does_not_fit_in_a_date(world, tmp_path, column, value):
-    """Finito não basta: somado ao início do mapa, o tempo estoura o calendário. É campo ilegível, como o infinito."""
+    """Even a finite duration can exceed the calendar range when added to the map's start. It is unreadable like infinity."""
     run = played(world, end=False)
     poison(world, run, column, value)
     world.engine.store.close()
@@ -203,13 +203,13 @@ def test_time_up_to_the_ceiling_is_still_a_time(world):
         assert world.history(first)["totals"]["runs"] == kept
 
 
-# N4: a célula que não se lê nunca deixa o lucro firme
+# N4: an unreadable cell always keeps profit from being firm
 UNREAD = {"pending": "'pending'", "status trocado": END, "status desconhecido": "'xyz'", "status vazio": "''",
           "status BLOB": "CAST('labeled' AS BLOB)", "status de outra caixa": "'LABELED'"}
 
 
 def levels(world: World, session: int, seed: int = 5002) -> list[str]:
-    """O selo do mapa, do período (hoje e tudo), do recibo e do overlay (quando a sessão é a ativa)."""
+    """The badge for the map, period (today and all time), receipt, and overlay (when the session is active)."""
     page, receipt = world.history(session), world.send(cmd="session_receipt", session=session)
     found = [next(run for run in page["runs"] if run["seed"] == seed)["confidence"]["level"]]
     found += [world.history(scope, period)["totals"]["confidence"]["level"] for scope in (session, "all")
@@ -271,7 +271,7 @@ def test_cell_without_a_map_counts_in_the_set_of_its_session(world, known, activ
     totals = world.history(first)["totals"]
     assert totals["confidence"]["reasons"] == [{"code": "unknown_cells", "count": 1}]
     assert (totals["unreadable"], totals["runs"]) == (0, 4), "nenhum mapa sai da soma por causa dela"
-    # a que nem a sessão se sabe conta em todas; a outra, só na dela
+    # one has no known session and counts in all of them; the other counts only in its own
     assert world.history(second)["totals"]["confidence"]["level"] == ("firm" if known else "unknown")
     assert [world.engine.quality.lost_cells(scope) for scope in (first, second, None)] == [1, int(not known), 1]
 
@@ -297,16 +297,16 @@ def test_healthy_cells_of_two_reads_of_the_same_map_add_up(world):
     assert world.engine.quality.counts()[key_of(run)] == {"pending": 0, "labeled": 3, "dismissed": 0}
 
 
-# N5: com a data de um mapa ilegível, não se sabe de quem são as capturas do seed dele
+# N5: an unreadable map date leaves ownership of captures for that seed unknown
 @pytest.mark.parametrize("bad", [None, "x", "9999-12-31T23:59:59-12:00", b"2026-11-30T10:12:00-03:00",
                                  bytearray(b"2026-11-30\xff10:12:00+00:00"), bytearray(b"2026-11-30T10:12:00+00:00\xff")])
 @pytest.mark.parametrize("column", ["started_at", "ended_at"])
 @pytest.mark.parametrize("broken,gone", [(2, 1), (1, 2)])
 def test_capture_of_a_seed_with_an_unreadable_date_has_no_owner(tmp_path, column, bad, broken, gone):
-    """`broken`: a sessão do mapa de data ilegível; `gone`: a que o jogador exclui."""
+    """`broken`: the session of the map with the unreadable date. `gone`: the session the player deletes."""
     store, start = RunStore(tmp_path / "t.db"), datetime(2026, 11, 30, 10, tzinfo=timezone.utc)
     QualityStore(store.db)
-    for session, minute in ((1, 0), (2, 7)):  # sessão nova no mesmo mapa: o mesmo seed
+    for session, minute in ((1, 0), (2, 7)):  # new session on the same map, with the same seed
         at = start + timedelta(minutes=minute)
         store.save(Run(1, "MapPit", 7, at, at + timedelta(minutes=5), map_seconds=300.0), session)
     if bad is not None:
@@ -317,7 +317,7 @@ def test_capture_of_a_seed_with_an_unreadable_date_has_no_owner(tmp_path, column
     crops.mkdir()
     captures.mkdir()
     files = []
-    for minute in (4, 10):  # uma captura de cada mapa
+    for minute in (4, 10):  # one capture per map
         files.append(captures / (start + timedelta(minutes=minute)).strftime("%Y%m%dT%H%M%S_000000Z_7.png"))
         files[-1].write_bytes(b"x")
     preview = retention.forget_preview(store.db, gone, crops, captures)

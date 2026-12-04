@@ -1,8 +1,8 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Pergunta da abertura do app: continuar a sessão anterior ou começar uma nova, zerada.
-// Foco inicial e Esc ficam no caminho seguro (continuar); Tab fica preso no diálogo.
+// App startup prompt: continue the previous session or start a new one from zero.
+// Initial focus and Esc take the safe path (continue). Tab stays trapped in the dialog.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import LocalizedText from '../components/LocalizedText.vue';
 import { REASONS } from '../confidence.js';
@@ -12,22 +12,22 @@ import { useSessionPrompt } from './useSessionPrompt.js';
 import { sessionName } from './sessions.js';
 
 const props = defineProps({
-  // Dados da sessão anterior vindos do motor.
+  // Previous session data from the engine.
   prompt: { type: Object, required: true },
-  // Estado do motor (useEngineHealth). Sem motor que responda, o diálogo não vira beco sem saída: o botão principal e o Esc
-  // saem sem responder, e "Tentar de novo" aparece quando o supervisor desistiu (engineTexts.js, sessionPromptView).
+  // Engine state (useEngineHealth). Without a responsive engine the dialog is not a dead end: the main button and Esc
+  // exit without an answer, and "Try again" appears when the supervisor gives up (engineTexts.js, sessionPromptView).
   engine: { type: Object, required: true },
   restarting: Boolean,
 });
 const emit = defineEmits(['answer', 'retry', 'dismiss']);
-// `remember`: caixa "Não perguntar de novo". `view`: aviso e botões.
+// `remember`: "Don't ask again" checkbox. `view`: notice and buttons.
 const { remember, view, proceed, startNew, release } = useSessionPrompt({ engine: () => props.engine, restarting: () => props.restarting, emit });
 onBeforeUnmount(release);
 
 const panel = ref(null);
 const titleId = useId();
 const textId = useId();
-// Desistiu com o foco num botão travado: o foco vai para a saída.
+// Gave up with focus on a blocked button: move focus to the exit.
 const retryButton = ref(null);
 watch(
   () => props.engine.gaveUp,

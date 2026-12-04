@@ -1,4 +1,4 @@
-"""Cinza e saturação do canto reaproveitados entre as tentativas de corte (stack_glyphs.CornerPlanes)."""
+"""Reuse corner grayscale and saturation across threshold attempts (stack_glyphs.CornerPlanes)."""
 import cv2
 import numpy as np
 
@@ -16,7 +16,7 @@ def _cell(seed=3):
 def test_planes_match_the_crop_computed_alone_at_any_size():
     cell = _cell()
     planes = CornerPlanes(cell)
-    for roi_h, roi_w in ((15, 13), (22, 41), (50, 54), (3, 3)):  # o 3º passa do canto guardado: refaz maior
+    for roi_h, roi_w in ((15, 13), (22, 41), (50, 54), (3, 3)):  # the third extends past the cached corner: recompute a larger crop
         roi = np.ascontiguousarray(cell[:roi_h, :roi_w])
         gray, sat = planes.get(roi_h, roi_w)
         assert np.array_equal(gray, cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY))

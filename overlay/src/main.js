@@ -4,10 +4,10 @@ import Dashboard from './dashboard/Dashboard.vue';
 import { language, t } from './i18n/index.js';
 import { useSettings } from './settings.js';
 import './style.css';
-import './ds12.css'; // depois do style.css: é o CSS do designer que vale em caso de empate
+import './ds12.css'; // after style.css: the designer's CSS wins ties
 import './profit-effects.css';
 
-// A mesma página serve o overlay e a dashboard (index.html#dashboard).
+// The same page serves the overlay and the dashboard (index.html#dashboard).
 const isDashboard = window.location.hash === '#dashboard';
 useSettings();
 watchEffect(() => {

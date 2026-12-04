@@ -1,4 +1,4 @@
-// Casos importados por tools/quotes_test.mjs: onde o popover do ⓘ abre (overlay/src/dashboard/popoverPlace.js).
+// Cases imported by tools/quotes_test.mjs: where the ⓘ popover opens (overlay/src/dashboard/popoverPlace.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { placePopover } from '../overlay/src/dashboard/popoverPlace.js';

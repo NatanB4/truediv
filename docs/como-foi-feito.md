@@ -1,6 +1,6 @@
 # Como o TrueDiv foi feito
 
-[English](how-it-was-built.md)
+[English](how-it-was-built.md) | Português | [日本語](how-it-was-built.ja.md)
 
 O TrueDiv foi *vibe coded*. As IAs escreveram o código. Eu jogo Path of Exile 2
 e defini o produto, as regras de captura e o que podia entrar no lançamento.
@@ -80,7 +80,7 @@ Comparei as abordagens do MrW Overlay e do Juice Journal (ambos de código abert
   ausência de dígito e leitura incerta. Sem dígito, a quantidade é 1. Para itens empilháveis, incerteza
   ou moldes incompletos deixam a quantidade pendente. Deixo os ambíguos fora do lucro para conferência.
 - **Cache exato.** Uso BLAKE2b de 128 bits sobre os pixels dos quais o resultado depende, em um LRU
-  limitado e seguro para threads. A maior parte da grade fica igual entre o hideout e a volta do mapa,
+  limitado e seguro para threads. A maior parte da grade fica igual entre o Refúgio e a volta do mapa,
   então reaproveito resultados idênticos aos do recálculo.
 - **Tooltip.** Reaproveito peças ocultas da última leitura completa se nenhuma mudança real foi detectada
   nessas células e nenhuma peça cruza a borda da área coberta. Sem essa evidência, o overlay pede para tirar o mouse de cima dos itens.

@@ -1,4 +1,4 @@
-"""O demo (`TRUEDIV_DEMO=1 npm start`) abre num clone, mesmo com o catálogo do repositório já vencido."""
+"""The demo (`TRUEDIV_DEMO=1 npm start`) opens in a clone even when the repository's catalog has expired."""
 
 import json
 import os
@@ -25,7 +25,7 @@ def test_demo_starts_and_shows_values_whatever_the_catalog_age(tmp_path, age):
     process = subprocess.Popen([sys.executable, "-u", "-m", "truediv.demo"], cwd=tmp_path, text=True, encoding="utf-8",
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONIOENCODING": "utf-8",
-                                    # o demo cria pastas temporárias: ficam na do teste, não no %TEMP% do usuário
+                                    # the demo creates temporary folders in the test's folder, outside the user's %TEMP%
                                     "TEMP": str(tmp_path), "TMP": str(tmp_path), "TMPDIR": str(tmp_path)})
     guard = Timer(60, process.kill)
     guard.start()
@@ -40,7 +40,7 @@ def test_demo_starts_and_shows_values_whatever_the_catalog_age(tmp_path, age):
     finally:
         guard.cancel()
     assert process.returncode == 0, errors
-    runs, totals = messages["history"]["runs"], messages["history"]["totals"]  # os totais do período, como no motor (G1)
+    runs, totals = messages["history"]["runs"], messages["history"]["totals"]  # the period totals, as in the engine (G1)
     live = totals["open"]
     assert live and live["seed"] == runs[0]["seed"] and runs[0]["active"], "o mapa em andamento vem à parte dos totais"
     assert totals["runs"] + 1 == len(runs) == messages["history"]["total"]
@@ -49,7 +49,7 @@ def test_demo_starts_and_shows_values_whatever_the_catalog_age(tmp_path, age):
     assert totals["known"] == len(messages["state"]["runs"]) and totals["active"] == messages["state"]["session_info"]["id"]
     assert any(item["value_divine"] for item in messages["catalog"]["items"])
     assert any(run["loot_divine"] for run in messages["history"]["runs"])
-    assert not list(tmp_path.glob("truediv-demo-*"))  # a pasta temporária desta execução sai com ele
+    assert not list(tmp_path.glob("truediv-demo-*"))  # this run's temporary folder is deleted when the demo exits
 
 
 def _demo(tmp_path):
@@ -63,7 +63,7 @@ def _demo(tmp_path):
 
 
 def _answers(process, *kinds):
-    """As mensagens até chegarem todas as pedidas."""
+    """The messages until all requested ones arrive."""
     found = {}
     while not set(kinds) <= found.keys() and (line := process.stdout.readline()):
         message = json.loads(line)
@@ -123,7 +123,7 @@ def test_line_that_is_not_a_command_does_not_bring_the_demo_down(tmp_path, bad):
     try:
         process.stdin.write(bad + "\n" + json.dumps({"cmd": "history"}) + "\n")
         process.stdin.flush()
-        assert "history" in _answers(process, "history")  # o comando seguinte é atendido
+        assert "history" in _answers(process, "history")  # the next command gets handled
         _, errors = process.communicate(json.dumps({"cmd": "quit"}) + "\n")
     finally:
         guard.cancel()
@@ -159,14 +159,14 @@ def test_demo_that_is_killed_leaves_one_folder_and_the_next_one_does_not_touch_i
     guard.start()
     try:
         assert "state" in _answers(first, "state")
-        mine, = tmp_path.glob("truediv-demo-*")  # antes: quatro pastas por execução
+        mine, = tmp_path.glob("truediv-demo-*")  # previously: four folders per run
         later = os.stat(mine).st_mtime + demo_folder.GRACE_SECONDS + 60
-        assert demo_folder.sweep(tmp_path, later) == 0 and (mine / "demo.db").exists()  # viva: ninguém apaga
+        assert demo_folder.sweep(tmp_path, later) == 0 and (mine / "demo.db").exists()  # live: nobody deletes it
         first.kill()
         first.wait(30)
-        assert mine.exists()  # morta à força, não apagou a sua
+        assert mine.exists()  # force-killed, so it did not delete its own folder
         deadline = time.monotonic() + 20
-        while mine.exists() and time.monotonic() < deadline:  # o antivírus pode estar com um arquivo do que acabou de morrer
+        while mine.exists() and time.monotonic() < deadline:  # antivirus may still hold a file of the process that just died
             demo_folder.sweep(tmp_path, later)
             time.sleep(0.1)
         assert not mine.exists()

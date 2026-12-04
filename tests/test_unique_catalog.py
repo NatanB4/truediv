@@ -13,7 +13,7 @@ def png(width_px, height_px):
     return header + width_px.to_bytes(4, "big") + height_px.to_bytes(4, "big") + b"x" * 8
 
 
-PNG = png(94, 47)  # 2x1, como a Mageblood
+PNG = png(94, 47)  # 2x1, like Mageblood
 
 
 def icon(name, w, h, host="web.poecdn.com", realm="poe2"):
@@ -65,7 +65,7 @@ def test_parse_keeps_only_valid_uniques():
 def test_sync_is_cumulative_and_revalidates_with_etag(tmp_path, monkeypatch):
     responses = [
         Response(json.dumps(catalog(MAGEBLOOD, KAOM)).encode(), '"v1"'),
-        Response(json.dumps(catalog(KAOM)).encode(), '"v2"'),  # Mageblood sumiu do feed
+        Response(json.dumps(catalog(KAOM)).encode(), '"v2"'),  # Mageblood disappeared from the feed
     ]
     sent = []
 
@@ -79,7 +79,7 @@ def test_sync_is_cumulative_and_revalidates_with_etag(tmp_path, monkeypatch):
     uniques = UniqueCatalog("https://feed.example.com", tmp_path)
     assert uniques.sync() == 2
     assert uniques.sync() == 0
-    assert "unique:Mageblood Utility Belt" in uniques.items  # cumulativo: não some
+    assert "unique:Mageblood Utility Belt" in uniques.items  # cumulative: it stays
     assert uniques.sync() == 0 and sent[-1].get("If-none-match") == '"v2"'
     reopened = UniqueCatalog("https://feed.example.com", tmp_path)
     assert len(reopened.items) == 2 and reopened.etag == '"v2"'
@@ -98,13 +98,13 @@ def test_icons_are_png_only_and_downloaded_once(tmp_path, monkeypatch):
     monkeypatch.setattr("truediv.unique_catalog._ICON_PAUSE", 0)
     uniques = UniqueCatalog("https://feed.example.com", tmp_path)
     uniques.sync()
-    assert uniques.fetch_missing_icons() == (1, 1)  # Kaom veio como HTML: recusado
+    assert uniques.fetch_missing_icons() == (1, 1)  # Kaom came as HTML: rejected
     mageblood = uniques.items["unique:Mageblood Utility Belt"]
     assert uniques.icon_path(mageblood).read_bytes() == PNG
     assert [item.name for item in uniques.missing_icons()] == ["Kaom's Heart"]
     before = len(calls)
     uniques.fetch_missing_icons()
-    assert sum("Mageblood" in url for url in calls[before:]) == 0  # já em cache
+    assert sum("Mageblood" in url for url in calls[before:]) == 0  # already cached
 
 
 def test_catalog_url_must_be_https(tmp_path):
@@ -114,12 +114,12 @@ def test_catalog_url_must_be_https(tmp_path):
 
 def test_art_size_wins_when_the_link_disagrees(tmp_path, monkeypatch):
     apep = {"id": "unique:Apep", "name": "Apep's Supremacy", "base_type": "Shield",
-            "category": "UniqueArmours", "icon": icon("Apep", 2, 3)}  # o link diz 2x3
+            "category": "UniqueArmours", "icon": icon("Apep", 2, 3)}  # the link says 2x3
 
     def fake_urlopen(request, timeout):
         if request.full_url.endswith("catalog.json"):
             return Response(json.dumps(catalog(apep)).encode(), '"v1"')
-        return Response(png(94, 94))  # a arte é 2x2
+        return Response(png(94, 94))  # artwork is 2x2
 
     monkeypatch.setattr(feed_http, "urlopen", fake_urlopen)
     monkeypatch.setattr("truediv.unique_catalog._ICON_PAUSE", 0)
@@ -128,7 +128,7 @@ def test_art_size_wins_when_the_link_disagrees(tmp_path, monkeypatch):
     uniques.fetch_missing_icons()
     assert (uniques.items["unique:Apep"].width, uniques.items["unique:Apep"].height) == (2, 2)
     reopened = UniqueCatalog("https://feed.example.com", tmp_path)
-    assert reopened.items["unique:Apep"].height == 2  # salvo
+    assert reopened.items["unique:Apep"].height == 2  # saved
 
 
 def test_only_poe2_items_enter_the_catalog():

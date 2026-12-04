@@ -1,5 +1,5 @@
-"""As taxas da sessão com o banco travado: o nível de cada mapa (run_level.py) sai do que já foi lido, sem tocar no banco,
-e o que não foi lido nunca conta como firme."""
+"""Session rates with the database locked: each map's level (run_level.py) uses already-read data without touching the
+database, and unread data never counts as firm."""
 
 from datetime import timedelta
 
@@ -16,7 +16,7 @@ from truediv.runs import Stack
 
 
 def rates(engine):
-    """O que a tela recebe agora: a marca da taxa, quantos mapas entram nela e quantos "?" ficam de fora."""
+    """What the screen now receives: the rate badge, how many maps qualify, and how many "?" maps are excluded."""
     session = shown(engine)[1]["session"]
     return session["rate_level"], session["coverage"]["counted"], session["coverage"]["left_out"]
 
@@ -38,7 +38,7 @@ def test_known_levels_stay_in_the_rates_while_the_database_is_locked(tmp_path):
     engine.store.db.execute("DELETE FROM unknown_cells")
     engine.store.db.commit()
     engine.quality._changed()
-    assert rates(engine) == ("firm", 2, 0)  # livre, o nível volta a sair do banco
+    assert rates(engine) == ("firm", 2, 0)  # once unlocked, level comes from the database again
     engine.store.close()
 
 
@@ -53,7 +53,7 @@ def test_state_before_the_capture_reads_nothing_even_with_cells_to_read_again(tm
 
 def test_rate_is_not_firm_while_what_was_written_last_is_not_read(tmp_path):
     engine = opened(tmp_path, FIRM, UNREAD)
-    engine.quality._changed()  # uma gravação que deu certo, e o banco trava antes de ser lido de novo
+    engine.quality._changed()  # successful write, then the database locks before it is read again
     lock = Lock(tmp_path)
     assert rates(engine) == ("approx", 1, 1)
     lock.release()

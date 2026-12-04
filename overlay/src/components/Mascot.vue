@@ -1,9 +1,9 @@
 <script setup>
-// Breu, o gatinho das dicas: pixel art 24x24 animada pelos quadros em src/assets/mascot/.
-// O texto fica no MascotTip.
-// Quem decide o quadro é o mascot-player.js (repouso, laço do estado, micro, ociosos, reações,
-// transições e eventos); aqui só ligamos as props nele e pintamos o sprite. Não há animação em
-// CSS: entre um quadro e outro a página fica parada de verdade.
+// Breu, the tip kitten: 24x24 pixel art animated by the frames in src/assets/mascot/.
+// The text lives in MascotTip.
+// mascot-player.js picks the frame (rest, state loop, micro gestures, idle gestures, reactions,
+// transitions, and events). Here we only wire up the props and draw the sprite. There is no CSS
+// animation: the page stays completely still between frames.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { MASCOT_POSES } from '../mascot.js';
 import { injectReducedMotion } from '../effects.js';
@@ -11,32 +11,32 @@ import { useSettings } from '../settings.js';
 import { BLINK_STAGES, FRAME_COUNT, frameName } from '../mascot-gestures.js';
 import { createMascotPlayer } from '../mascot-player.js';
 
-// Um evento montado junto com o componente (o Breu muda de lugar ao falar) ainda toca.
+// An event mounted along with the component (Breu moves when speaking) still plays.
 const CUE_FRESH_MS = 1_500;
 
 const props = defineProps({
   pose: { type: String, default: 'idle' },
-  // Só escala inteira (24 px × escala): 2 = 48 px no overlay, 3 = 72 px em destaque.
+  // Integer scaling only (24 px × scale): 2 = 48 px in the overlay, 3 = 72 px when featured.
   scale: { type: Number, default: 2 },
-  // Gesto pedido: { gesture, key, at } (evento da fala, reação ou guia).
+  // Requested gesture: { gesture, key, at } (speech, reaction, or guide event).
   cue: { type: Object, default: null },
-  // Balão na tela: sem micro nem gesto ocioso.
+  // Speech bubble on screen: no micro or idle gestures.
   talking: Boolean,
-  // Jogador no mapa: só a pose parada do estado. Nada de laço, gesto ou transição; ele pisca.
+  // Player in a map: only the still pose for the state. No loop, gesture, or transition. He blinks.
   calm: Boolean,
-  // Quadro parado no lugar do laço do estado (ex.: `ok` no último passo do guia).
+  // Still frame in place of the state loop (e.g. `ok` on the last guide step).
   still: { type: String, default: null },
 });
 const state = computed(() => (MASCOT_POSES.includes(props.pose) ? props.pose : 'idle'));
-// Movimento reduzido: preferência do sistema ou a chave "Movimento: Reduzido". O overlay
-// fornece as duas pelo App.vue; a dashboard não fornece, então a chave também é lida daqui.
+// Reduced motion: system preference or the "Motion: Reduced" toggle. The overlay
+// provides both via App.vue. The dashboard does not, so the toggle is also read here.
 const injected = injectReducedMotion();
 const settings = useSettings();
 const reducedMotion = computed(() => injected.value || settings.value.motion === 'reduced');
 
-// Pixel nítido em qualquer DPI (125%, 150%): cada pixel da arte vira um número inteiro de
-// pixels da tela. Em 125% e escala 2, 48 px CSS seriam 2,5 pixels de tela por pixel da arte;
-// arredondamos para 3 e o tamanho em CSS fica 72 / 1,25 = 57,6 px.
+// Sharp pixels at any DPI (125%, 150%): each art pixel becomes a whole number of
+// screen pixels. At 125% and scale 2, 48 CSS px would be 2.5 screen pixels per art pixel;
+// we round to 3 and the CSS size becomes 72 / 1.25 = 57.6 px.
 const dpr = ref(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
 const size = computed(() => {
   const devicePixels = Math.max(1, Math.round(Math.max(1, Math.round(props.scale)) * dpr.value));
@@ -44,10 +44,10 @@ const size = computed(() => {
 });
 const onResize = () => (dpr.value = window.devicePixelRatio || 1);
 
-// ---- Tocador ----
+// ---- Player ----
 const frame = ref(0);
-const blink = ref(0); // estágio das pálpebras (0 = olho aberto)
-const playing = ref(null); // nome do gesto tocando
+const blink = ref(0); // Eyelid stage (0 = eye open)
+const playing = ref(null); // Name of the gesture playing
 const player = createMascotPlayer({
   onFrame(index) {
     frame.value = index;
@@ -56,12 +56,12 @@ const player = createMascotPlayer({
   onBlink: (stage) => (blink.value = stage),
 });
 
-// Janela escondida (dashboard minimizada): sem laço e sem agenda até voltar.
+// Hidden window (dashboard minimized): no loop or scheduling until it comes back.
 const hidden = ref(typeof document !== 'undefined' && document.hidden);
 const onVisibility = () => (hidden.value = document.hidden);
 const flags = computed(() => ({ calm: props.calm, talking: props.talking, reduced: reducedMotion.value, hidden: hidden.value, still: props.still }));
 watch(flags, (value) => player.setFlags(value));
-// Troca de pose (dormir, acordar) e gesto novo (fala, reação, guia).
+// Pose change (sleep, wake) and new gesture (speech, reaction, guide).
 watch(
   () => [state.value, props.cue?.key],
   ([pose, key], [, prevKey]) => player.update(pose, key && key !== prevKey ? props.cue?.gesture : null),
@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
   player.stop();
 });
 
-// A pré-visualização toca qualquer gesto direto.
+// The preview plays any gesture directly.
 defineExpose({ play: (name) => player.play(name) });
 
 const style = computed(() => ({
@@ -102,10 +102,10 @@ const style = computed(() => ({
   ></span>
 </template>
 
-<!-- Um quadro do sprite por vez, por background-position; nada de keyframes. -->
+<!-- One sprite frame at a time via background-position. No keyframes. -->
 <style scoped>
 .mascot {
-  --mascot-size: 48px; /* o componente troca pelo tamanho nítido no DPI atual */
+  --mascot-size: 48px; /* The component switches to the size that stays sharp at the current DPI. */
   --mascot-frame: 0;
   position: relative;
   display: inline-block;
@@ -116,7 +116,7 @@ const style = computed(() => ({
   background-position: calc(var(--mascot-size) * -1 * var(--mascot-frame)) 0;
   image-rendering: pixelated;
 }
-/* Piscar: as pálpebras (três estágios lado a lado) por cima do quadro, sem parar a cauda. */
+/* Blinking: eyelids (three stages side by side) over the frame without stopping the tail. */
 .mascot.is-blinking::after {
   content: '';
   position: absolute;

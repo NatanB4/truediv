@@ -6,7 +6,7 @@ from truediv.segmenter import COLS, EDGES, ROWS, SPLIT_GAP, Footprint
 
 
 class _HypArt:
-    """Arte falsa do 2º passo: margem da CNN, NCC e cobertura de texto por retângulo."""
+    """Fake artwork for step 2: CNN margin, NCC, and text coverage by rectangle."""
 
     def __init__(self, margins, nccs, covers=None):
         self.margins, self.nccs, self.covers, self.cnn = margins, nccs, covers or {}, []
@@ -33,11 +33,11 @@ def _busy(*cells):
 
 
 def _glued_1x1(ncc, own_margin=0.2, parent_margin=-0.12):
-    """Único 1x1 em (0,0) juntado ao vizinho de baixo numa peça 1x2 cuja cabeça dá como comum
-    (margem da peça-mãe abaixo de PARENT_MARGIN, como Nocturne e Snakepit na amostra de medição)."""
+    """1x1 unique at (0,0) merged with the neighbor below into a 1x2 whose head calls it common
+    (parent piece margin below PARENT_MARGIN, like Nocturne and Snakepit in the measurement sample)."""
     parent, hyp = Footprint(0, 0, 1, 2), Footprint(0, 0, 1, 1)
     logits = {e: -8.0 for e in EDGES}
-    logits[("h", 0, 0)] = 3.0  # divisa juntada por erro
+    logits[("h", 0, 0)] = 3.0  # boundary incorrectly joined
     art = _HypArt({parent: parent_margin, hyp: own_margin}, {hyp: ncc})
     return hy.neighbor_hypotheses(None, art, _busy((0, 0), (1, 0)), logits, [parent], {},
                                   [Piece(parent, ("x",), 0.1)], frozenset())
@@ -45,21 +45,21 @@ def _glued_1x1(ncc, own_margin=0.2, parent_margin=-0.12):
 
 def test_strong_art_passes_the_parent_and_own_margins():
     assert hy.PARENT_MARGIN > -0.12 > hy.STRONG_PARENT and hy.STRONG_MARGIN < -0.05 < hy.HYPOTHESIS_MARGIN
-    for kw in ({}, {"own_margin": -0.05}):  # peça-mãe "comum" e margem própria negativa (Glowswarm)
+    for kw in ({}, {"own_margin": -0.05}):  # "common" parent piece and negative own margin (Glowswarm)
         refined = _glued_1x1(hy.STRONG_MIN + 0.02, **kw)
         assert refined is not None and Footprint(0, 0, 1, 1) in refined
 
 
 def test_weak_art_stays_blocked_by_the_margins():
-    assert _glued_1x1(hy.STRONG_MIN - 0.03) is None  # NCC comum (>= HYPOTHESIS_MIN) não basta sem a margem
-    assert _glued_1x1(0.99, own_margin=hy.STRONG_MARGIN - 0.01) is None  # a CNN não pôs a arte na lista
-    assert _glued_1x1(0.99, parent_margin=hy.STRONG_PARENT - 0.01) is None  # peça-mãe claramente comum
-    assert _glued_1x1(hy.HYPOTHESIS_MIN + 0.01, parent_margin=0.0) is not None  # caminho comum, igual a antes
+    assert _glued_1x1(hy.STRONG_MIN - 0.03) is None  # regular NCC (>= HYPOTHESIS_MIN) is insufficient without the margin
+    assert _glued_1x1(0.99, own_margin=hy.STRONG_MARGIN - 0.01) is None  # the CNN did not shortlist the artwork
+    assert _glued_1x1(0.99, parent_margin=hy.STRONG_PARENT - 0.01) is None  # clearly common parent piece
+    assert _glued_1x1(hy.HYPOTHESIS_MIN + 0.01, parent_margin=0.0) is not None  # common path, as before
 
 
 def _joined_with_text(cover, parent=0.05):
-    """Item 2x1 em cima juntado pelo solver com a linha de baixo (Temporalis: texto por cima da
-    faixa, folga 3,9 acima de SPLIT_GAP). Devolve (hipóteses comuns, as de arte forte, o retângulo)."""
+    """Top 2x1 item merged with the lower row by the solver (Temporalis: text over the strip, gap
+    3.9 above SPLIT_GAP). Return (ordinary hypotheses, strong-art hypotheses, rectangle)."""
     piece, top, strip = Footprint(0, 0, 2, 2), Footprint(0, 0, 2, 1), Footprint(0, 1, 2, 1)
     logits = {e: -10.0 for e in EDGES}
     logits[("v", 0, 0)], logits[("v", 1, 0)] = 1.0, 1.0
@@ -70,19 +70,19 @@ def _joined_with_text(cover, parent=0.05):
 
 
 def test_gap_opens_only_for_a_piece_minus_a_covered_strip():
-    """A faixa coberta dispensa a folga: com a peça-mãe sem cara de comum a hipótese é comum (amostra de medição: Ingenuity,
-    NCC 0,795 e margem própria 0,30, ficava abaixo de STRONG_MIN); com a peça-mãe comum, só a arte forte."""
+    """The covered strip waives the gap. When the parent piece does not look common, use the ordinary hypothesis
+    (measurement sample: Ingenuity, NCC 0.795 and own margin 0.30, below STRONG_MIN). With a common parent, use strong artwork only."""
     common, strong, top = _joined_with_text(0.5)
     assert top in common and top not in strong
     common, strong, top = _joined_with_text(0.5, parent=(hy.PARENT_MARGIN + hy.STRONG_PARENT) / 2)
     assert top not in common and top in strong
-    common, strong, top = _joined_with_text(0.0)  # faixa sem texto: item comum 2x2 de verdade
+    common, strong, top = _joined_with_text(0.0)  # strip without text: real 2x2 common item
     assert top not in common and top not in strong
 
 
 def _staff_with_text(cover):
-    """Item 1x4 (Dusk Vigil na amostra de medição): a caixa "ALT Inspect" por cima faz a divisa de baixo
-    parecer interna (6,9, acima de SPLIT_MAX) e o solver junta o item com a moeda embaixo."""
+    """1x4 item (Dusk Vigil in the measurement sample). The overlapping "ALT Inspect" box makes the bottom boundary
+    look internal (6.9, above SPLIT_MAX), and the solver joins the item to the currency below."""
     from truediv.segmenter import SPLIT_MAX
     piece, staff = Footprint(0, 0, 1, 5), Footprint(0, 0, 1, 4)
     logits = {e: -10.0 for e in EDGES}
@@ -97,17 +97,17 @@ def _staff_with_text(cover):
 def test_text_on_the_hypothesis_lifts_the_cut_limit_only_for_strong_art():
     common, strong, staff = _staff_with_text(0.075)
     assert staff not in common and staff in strong
-    common, strong, staff = _staff_with_text(0.0)  # sem texto: a divisa forte vale como antes
+    common, strong, staff = _staff_with_text(0.0)  # no text: strong boundary counts as before
     assert staff not in common and staff not in strong
 
 
 def _three_pieces():
-    """Item 2x3 partido pelo solver em 3 peças, uma atravessando a borda de baixo (Geofri's
-    Sanctuary na amostra de medição: 1x2 + 1x3 + 1x2 com a divisa fraca 0,28). (peças, divisas, item)."""
+    """2x3 item split by the solver into 3 pieces, one crossing the bottom edge (Geofri's Sanctuary in the
+    measurement sample: 1x2 + 1x3 + 1x2 with the weak boundary 0.28). (pieces, boundaries, item)."""
     a, b, c = Footprint(0, 0, 1, 2), Footprint(1, 0, 1, 3), Footprint(0, 2, 1, 2)
     logits = {e: -10.0 for e in EDGES}
     logits[("h", 0, 0)], logits[("h", 0, 1)], logits[("h", 1, 1)] = 3.0, 8.0, 5.0
-    logits[("h", 2, 0)] = 0.3  # divisa fraca: o pedaço de baixo da peça c sai fácil
+    logits[("h", 2, 0)] = 0.3  # weak boundary: easily trim the bottom of piece c
     logits[("v", 0, 0)], logits[("v", 1, 0)], logits[("v", 2, 0)] = 9.0, -3.0, 0.2
     logits[("h", 1, 0)] = -0.2
     return [a, b, c], logits, Footprint(0, 0, 2, 3)
@@ -125,20 +125,20 @@ def test_three_pieces_only_as_strong_hypothesis():
 
 
 def test_three_pieces_use_the_union_floor():
-    """O item partido em 3 volta com o limiar da união (UNIQUE_MIN), abaixo de STRONG_MIN."""
+    """Recover the item split in 3 at the merge threshold (UNIQUE_MIN), below STRONG_MIN."""
     from truediv.footprint import UNIQUE_MIN
     pieces, logits, item = _three_pieces()
     for ncc, ok in ((UNIQUE_MIN + 0.05, True), (UNIQUE_MIN - 0.01, False)):
         bonus = hy.hypothesis_bonus(None, _art3(pieces, item, ncc), logits, pieces,
                                     [Piece(p, ("x",), 0.1) for p in pieces], frozenset())
         assert (item in bonus) is ok
-    assert UNIQUE_MIN + 0.05 < hy.STRONG_MIN  # sem a regra, este NCC não bastava
+    assert UNIQUE_MIN + 0.05 < hy.STRONG_MIN  # without this rule, the NCC was insufficient
 
 
 def test_covered_strip_lets_the_art_decide_when_the_cnn_discards_the_unique():
-    """Na amostra de medição: Kalandra's Touch 1x1 juntado à célula de cima, que está debaixo do tooltip. A CNN descarta (margem
-    −0,356) e a hipótese nem chegava ao NCC. Só nessa hipótese (peça menos faixa coberta) a arte decide sozinha,
-    com STRONG_MIN e COVERED_LEAD; sem a faixa coberta, nada muda."""
+    """In the measurement sample, 1x1 Kalandra's Touch was joined to the cell above, which is under the tooltip.
+    The CNN rejects it (margin −0.356), so the hypothesis never reached NCC. In this hypothesis alone (piece minus covered strip),
+    the artwork decides alone using STRONG_MIN and COVERED_LEAD. Without the covered strip, nothing changes."""
     parent, hyp, strip = Footprint(0, 0, 1, 2), Footprint(0, 1, 1, 1), Footprint(0, 0, 1, 1)
     logits = {e: -8.0 for e in EDGES}
     logits[("h", 0, 0)] = 2.5
@@ -157,5 +157,5 @@ def test_covered_strip_lets_the_art_decide_when_the_cnn_discards_the_unique():
 
     bonus, asked = run(0.4)
     assert hyp in bonus and asked == [(hyp, hy.STRONG_MIN, hy.COVERED_LEAD)]
-    bonus, asked = run(0.0)  # sem texto por cima da faixa: a margem da CNN continua barrando
+    bonus, asked = run(0.0)  # no text over the strip: the CNN margin still blocks it
     assert hyp not in bonus and asked == []

@@ -1,9 +1,9 @@
 import { clock } from './format.js';
 import { t } from './i18n/index.js';
-// Estado da captura do inventário (motor: state.capture), em texto curto para o overlay e a
-// dashboard. Fases: base (inventário lido no Hideout), reading (lendo a volta), waiting (volta
-// esperando o jogo voltar ao foco), done (volta lida), failed (não leu: motivo e o que fazer) e
-// pending (entrada sem leitura) e map (base da entrada atual).
+// Inventory capture status (engine: state.capture), in short text for the overlay and
+// dashboard. Phases: base (inventory read in Hideout), reading (reading the return), waiting (return
+// waiting for game focus), done (return read), failed (read failed: reason and next step),
+// pending (entry without a read), and map (baseline for the current entry).
 
 export const BASE_LABEL = {
   get none() {
@@ -28,7 +28,7 @@ export function inventoryAlmostFull(state, limit) {
   );
 }
 
-// Motivo da falha → o que aconteceu e o que o jogador faz. Código desconhecido: o texto do motor.
+// Failure reason → what happened and what the player should do. Unknown code: use the engine's text.
 export const REASONS = {
   get no_focus() {
     return [t('overlay.capture.gameLostFocus'), t('overlay.capture.openInventoryHideout')];
@@ -76,7 +76,13 @@ export const REASONS = {
     return [t('overlay.capture.returnItemsUnconfirmed'), t('overlay.capture.keepInventoryStillReturningMap')];
   },
   get mouse_over_items() {
-    return [t('overlay.capture.mouseOverItemsChanged'), t('overlay.capture.leaveInventoryStillSMoveMouse')];
+    return [t('overlay.capture.tooltipCoveredCells'), t('overlay.capture.leaveInventoryStillSMoveMouse')];
+  },
+  get tooltip_covered() {
+    return [t('overlay.capture.tooltipCoveredCells'), t('overlay.capture.tooltipReadAction')];
+  },
+  get tooltip_partial() {
+    return REASONS.tooltip_covered;
   },
   get game_unfocused() {
     return [t('overlay.capture.gameLostFocus'), t('overlay.capture.returnGameHideout')];
@@ -89,8 +95,11 @@ export const REASONS = {
 const count = (value) => (Array.isArray(value) ? value.length : Number(value) || 0);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-// Há uma volta esperando leitura? Só o `return_pending` do motor responde (sem ele: não há).
+// Is a return awaiting a read? Only the engine's `return_pending` answers (absent means no).
 export const returnPending = (capture) => capture?.return_pending === true;
+export const hasTooltipReason = (capture) => ['tooltip_covered', 'tooltip_partial'].includes(capture?.reason);
+
+const tooltipSummary = (capture) => t(capture.reason === 'tooltip_partial' ? 'overlay.capture.tooltipPartial' : 'overlay.capture.tooltipReturnUnread');
 
 export function reasonOf(capture) {
   const known = REASONS[capture?.reason];
@@ -98,10 +107,10 @@ export function reasonOf(capture) {
   return { what: capture?.reason || t('overlay.capture.unknownReason'), todo: t('overlay.capture.openInventoryHideout') };
 }
 
-// { tone, text, short, action, detail }: tone = quiet (cinza), busy (lendo), good (verde),
-// warn (âmbar) ou bad (vermelho). `short` cabe na barra mínima e no chip da dashboard (≤ 24
-// caracteres nos tons calmos; falha e pendência trocam o motivo pela ação).
-// `stale` é histórico da run. A fase `map` descreve a base da entrada atual.
+// { tone, text, short, action, detail }: tone = quiet (gray), busy (reading), good (green),
+// warn (amber), or bad (red). `short` fits the minimal bar and dashboard chip (≤ 24
+// characters for calm tones; failures and pending reads show the action in place of the reason).
+// `stale` is run history. The `map` phase describes the baseline for the current entry.
 export function captureView(capture, { stale = false } = {}) {
   if (!capture?.phase) return null;
   const items = count(capture.items);
@@ -135,7 +144,7 @@ export function captureView(capture, { stale = false } = {}) {
     };
   }
   if (capture.phase === 'waiting') {
-    // Sem limite de tempo e sem tecla: lê quando o jogo voltar ao foco (ou o jogador abrir o inventário).
+    // No timeout or keypress: read when the game regains focus (or the player opens the inventory).
     return {
       tone: 'busy',
       text: t('overlay.capture.returnCaptureWaitingGame'),
@@ -174,8 +183,22 @@ export function captureView(capture, { stale = false } = {}) {
       detail: t('overlay.capture.capturePendingWhatDo', { what, todo }),
     };
   }
+  if (capture.phase === 'pending' && hasTooltipReason(capture) && (!returnPending(capture) || capture.reason === 'tooltip_partial')) {
+    const text = tooltipSummary(capture);
+    if (!returnPending(capture)) {
+      return { tone: 'warn', text, short: text, detail: t('overlay.capture.tooltipProfitRemainsPartial') };
+    }
+    const { what, todo } = reasonOf(capture);
+    return {
+      tone: 'warn',
+      text,
+      short: text,
+      action: todo,
+      detail: t('overlay.capture.tooltipProfitPartial', { what, todo }),
+    };
+  }
   if (capture.phase === 'pending' && capture.reason === 'mouse_over_items' && !returnPending(capture)) {
-    // O tooltip cobre células que mudaram: só dá para confirmar a base com o mouse fora dos itens.
+    // The tooltip covers cells that changed: the baseline can only be confirmed with the mouse off the items.
     const { what, todo } = reasonOf(capture);
     return {
       tone: 'warn',
@@ -186,7 +209,7 @@ export function captureView(capture, { stale = false } = {}) {
     };
   }
   if (capture.phase === 'pending' && ['unread_items', 'blank_cells'].includes(capture.reason) && !returnPending(capture)) {
-    // Só a base saiu suja (item no cursor, em movimento ou sob o tooltip): nada se perdeu ainda.
+    // Only the baseline was dirty (item on cursor, moving, or under the tooltip): nothing has been lost yet.
     const n = Math.max(1, uncertain);
     const what = n === 1 ? t('overlay.capture.oneItemWasnTRead') : t('overlay.capture.itemsWerenTRead', { n });
     const todo = t('overlay.capture.leaveInventoryStillSMoveMouse');
@@ -204,7 +227,7 @@ export function captureView(capture, { stale = false } = {}) {
       return {
         tone: 'warn',
         text: t('overlay.capture.capturePending', { what }),
-        short: t('overlay.capture.yetCapturedOpenInventory'),
+        short: capture.reason === 'tooltip_covered' ? t('overlay.capture.tooltipPendingMoveMouse') : t('overlay.capture.yetCapturedOpenInventory'),
         action: todo,
         detail: t('overlay.capture.capturePendingLootRemainsIncompleteUntil', { what, todo }),
       };
@@ -259,7 +282,15 @@ export function captureView(capture, { stale = false } = {}) {
   }
   if (capture.phase === 'base') {
     const at = clock(capture.at || capture.base_at);
-    // Base nova, mas a volta anterior ficou de fora (sem base ou não conferida): aviso, sem esconder a base.
+    if (hasTooltipReason(capture)) {
+      return {
+        tone: 'warn',
+        text: t('overlay.capture.nextMap2', { fresh: BASE_LABEL.fresh }),
+        short: tooltipSummary(capture),
+        detail: t('overlay.capture.tooltipProfitRemainsPartial'),
+      };
+    }
+    // New baseline, but the previous return was omitted (no baseline or unverified): warn while still showing the baseline.
     const previous = ['no_base', 'return_mismatch', 'return_unproven'].includes(capture.reason);
     if (previous) {
       const { what } = reasonOf(capture);
@@ -281,7 +312,7 @@ export function captureView(capture, { stale = false } = {}) {
   return null;
 }
 
-// O overlay só mostra o status da leitura quando há problema, pendência, base antiga ou espera de foco.
+// The overlay shows read status only for a problem, pending read, old baseline, or wait for focus.
 export function captureAlert(capture, options) {
   const view = captureView(capture, options);
   return Boolean(view && (['warn', 'bad'].includes(view.tone) || capture?.phase === 'waiting'));

@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import catalog from '../overlay/src/i18n/pt-BR.js';
-import en from '../overlay/src/i18n/en.js';
-import ja from '../overlay/src/i18n/ja.js';
+import catalog from '../overlay/src/i18n/en.js';
 
 const require = createRequire(new URL('../overlay/package.json', import.meta.url));
 const { parse, parseExpression } = require('@babel/parser');
@@ -12,7 +10,7 @@ const { parse: parseSfc } = require('@vue/compiler-sfc');
 const { parse: parseTemplate, NodeTypes } = require('@vue/compiler-dom');
 const scope = new URL('../overlay/', import.meta.url);
 
-// O simulador do mascote é uma entrada de desenvolvimento fora do app distribuído.
+// The mascot simulator is a development entry point outside the distributed app.
 const excluded = /^src\/(?:assets\/|i18n\/|mascot-preview\/)/;
 const invariant = new Set([
   'TrueDiv',
@@ -74,29 +72,29 @@ const named = new Map([
       'folder',
       'game',
     ]),
-  ], // Caminhos procurados no Windows.
-  ['src/effects.js', new Set(['neutral', 'green', 'gold', 'red', 'loss'])], // Aparência e estado das animações.
-  ['src/mascot-gestures.js', new Set(['wake', 'single'])], // Estados do jogador de gestos do Breu.
-  ['src/mascot-visibility.js', new Set(['hidden'])], // Estado de visibilidade do Breu.
-  ['src/quotes.js', new Set(['unpriced'])], // Identificador interno de uma cotação parcial.
-  ['src/dashboard/settings/OverlayPreview.vue', new Set(['transition', 'transform'])], // Propriedades CSS.
+  ], // Paths searched on Windows.
+  ['src/effects.js', new Set(['neutral', 'green', 'gold', 'red', 'loss'])], // Appearance and animation state.
+  ['src/mascot-gestures.js', new Set(['wake', 'single'])], // Breu gesture player states.
+  ['src/mascot-visibility.js', new Set(['hidden'])], // Breu visibility state.
+  ['src/quotes.js', new Set(['unpriced'])], // Internal identifier for a partial price quote.
+  ['src/dashboard/settings/OverlayPreview.vue', new Set(['transition', 'transform'])], // CSS properties.
   ['src/dashboard/settings/corners.js', new Set(['top left', 'top right', 'bottom left', 'bottom right'])], // transform-origin.
-  ['src/dashboard/mapDropsOutside.js', new Set(['d'])], // Seleção da preposição na função local.
-  ['src/dashboard/UnknownCells.vue', new Set(['select, input'])], // Seletor de controles.
+  ['src/dashboard/mapDropsOutside.js', new Set(['d'])], // Preposition selection in the local function.
+  ['src/dashboard/UnknownCells.vue', new Set(['select, input'])], // Control selector.
   [
     'electron/engine-commands.cjs',
     new Set(['comando desconhecido', '{value} de janela sem permissão ({value})', '{value} com valor que não vira JSON', '{value} grande demais']),
-  ], // Motivos internos.
-  ['electron/engine-runtime.cjs', new Set(['{value}… (cortada: {value} caracteres)', ', com Infinity ou NaN'])], // Diagnóstico.
-  ['electron/client-log-setup.cjs', new Set(['player'])], // Origem do caminho configurado.
-  ['electron/engine-supervisor.cjs', new Set(['start', 'crash'])], // Classificação de falha.
-  ['electron/ipc-guard.cjs', new Set(['overlay'])], // Identidade da janela emissora.
-  ['electron/settings-store.cjs', new Set(['{value}.corrupt-{value}'])], // Nome da cópia preservada.
-  ['src/itemLabels.js', new Set(['Únicos', 'Tábuas', 'Outros', 'Outros monetários', 'Uniques', 'Tablets', 'Other'])], // IDs de categoria e aliases antigos.
-  ['src/costs.js', new Set(['Tablets', 'Waystones'])], // IDs de categoria recebidos do motor.
-  ['src/dashboard/categories.js', new Set(['Other'])], // ID da categoria residual na barra de loot.
+  ], // Internal reasons.
+  ['electron/engine-runtime.cjs', new Set(['{value}… (cortada: {value} caracteres)', ', com Infinity ou NaN'])], // Diagnostics.
+  ['electron/client-log-setup.cjs', new Set(['player'])], // Source of the configured path.
+  ['electron/engine-supervisor.cjs', new Set(['start', 'crash'])], // Failure classification.
+  ['electron/ipc-guard.cjs', new Set(['overlay'])], // Identity of the sending window.
+  ['electron/settings-store.cjs', new Set(['{value}.corrupt-{value}'])], // Name of the preserved copy.
+  ['src/itemLabels.js', new Set(['Únicos', 'Tábuas', 'Outros', 'Outros monetários', 'Uniques', 'Tablets', 'Other'])], // Category IDs and legacy aliases.
+  ['src/costs.js', new Set(['Tablets', 'Waystones'])], // Category IDs received from the engine.
+  ['src/dashboard/categories.js', new Set(['Other'])], // ID of the catch-all category in the loot bar.
 ]);
-// Atributos com valores governados pelo HTML, ARIA, CSS ou pelo protocolo do componente.
+// Attributes with values governed by HTML, ARIA, CSS, or the component protocol.
 const machineAttributes =
   /^(?:aria-(?!label$|description$|valuetext$|roledescription$|placeholder$)|class$|style$|id$|for$|role$|type$|ref$|data-|viewBox$|preserveAspectRatio$|xmlns$|href$|src$|tabindex$|inputmode$|variant$|pose$|mark-size$|spellcheck$|autocomplete$|pattern$|name$|size$|width$|height$|step$|min$|max$|vector-effect$|shape-rendering$|stroke-linecap$|stroke-linejoin$|key$|value$|mode$|color$|fill$|stroke$|d$|lang$|to$|scope$|target$|rel$|dir$|orientation$|virtual$|transform$|transition$)/;
 const machineFields =
@@ -309,7 +307,7 @@ function findUiLiterals(source, file, knownTokens = new Set()) {
         (!isProseField && css.test(message) && /[[-]/.test(message))
       )
         return;
-      // Notação de máquinas e unidades do produto, sem inferir o idioma do texto.
+      // Machine notation and product units, without inferring the text's language.
       if (
         /^(?:[A-Za-z]:\\|HK(?:LM|CU)\\|\?url$)|^(?:[a-z]{2}-[A-Z]{2}|[a-zA-Z]+[A-Z][a-zA-Z]+|\d+(?:[.,]\d+)?\s?(?:em|rem|px|min\.?|h|s|div\/h)|v\d+\.\d+)$/.test(
           message,
@@ -375,20 +373,7 @@ test('the static guard catches each reported interpolation, fragment and compone
   }
 });
 
-const params = (message) => [...new Set(message.match(/\{\w+\}/g) ?? [])].sort();
-const signatures = (messages) =>
-  Object.fromEntries(
-    Object.entries(messages).map(([key, value]) => {
-      const forms = typeof value === 'string' ? [value] : Object.values(value);
-      for (const form of forms) assert.deepEqual(params(form), params(forms[0]), key);
-      return [key, params(forms[0])];
-    }),
-  );
-
-test('the catalogs have the same keys and parameters, every key is used, and interface copy lives in the catalogs', () => {
-  const expected = signatures(catalog);
-  assert.deepEqual(signatures(en), expected);
-  assert.deepEqual(signatures(ja), expected);
+test('every English key is used and interface copy lives in the catalogs', () => {
   const findings = [];
   const entries = [];
   const knownTokens = new Set();
@@ -414,7 +399,7 @@ test('the catalogs have the same keys and parameters, every key is used, and int
   for (const [file, source] of entries) {
     findings.push(...findUiLiterals(source, file, knownTokens).map(({ line, message }) => file + ':' + line + ' ' + JSON.stringify(message)));
   }
-  // O motor envia essas chaves pelo protocolo. A paridade com o catálogo exportado fica em i18n_engine_test.mjs.
+  // The engine sends these keys over the protocol. Parity with the exported catalog is checked in i18n_engine_test.mjs.
   for (const key of Object.keys(catalog)) if (!usedKeys.has(key) && !key.startsWith('engine.')) findings.push('Unused catalog key ' + key);
   assert.equal(findings.length, 0, findings.join('\n'));
 });

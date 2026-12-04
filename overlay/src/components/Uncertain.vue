@@ -4,11 +4,11 @@ import { t } from '../i18n/index.js';
 import { computed } from 'vue';
 import { confidenceTitle, prefixOf, suffixOf } from '../confidence.js';
 
-// Número de lucro com a marca de confiança: "~" antes da estimativa e "?" depois do
-// incompleto. O lucro incompleto nunca aparece como se fosse exato.
+// Profit number with its confidence marker: "~" before the estimate and "?" after the
+// incomplete value. Incomplete profit never looks exact.
 const props = defineProps({
   confidence: { type: Object, default: null },
-  // Tamanho do "?": legível em número pequeno (mín. 12 px); número grande pode pedir menor.
+  // Size of the "?": legible next to a small number (min. 12 px). A large number may need a smaller marker.
   markSize: { type: String, default: 'max(12px, 0.75em)' },
 });
 const prefix = computed(() => prefixOf(props.confidence));

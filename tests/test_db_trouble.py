@@ -1,4 +1,4 @@
-"""Cada problema do banco ou do disco tem o nome dele: travado, cheio, sem acesso e corrompido são coisas diferentes."""
+"""Every database or disk problem has its own name: locked, full, inaccessible, and corrupt are distinct."""
 
 import sqlite3
 
@@ -51,12 +51,12 @@ def test_disk_full_is_seen_through_the_error_that_wraps_it():
         assert disk_full(error)
     assert not disk_full(db_backup.BackupError("cópia não feita"))
     handle_full = OSError(22, "Invalid argument")
-    handle_full.winerror = 39  # ERROR_HANDLE_DISK_FULL: o Python não o traduz para ENOSPC
+    handle_full.winerror = 39  # ERROR_HANDLE_DISK_FULL: Python does not translate it to ENOSPC
     assert disk_full(handle_full)
 
 
 def test_real_sqlite_errors_are_sorted_by_their_code(tmp_path):
-    """Os erros de verdade, não só os textos: travado, cheio, corrompido, sem arquivo e só leitura."""
+    """The actual errors, beyond the text: locked, full, corrupt, missing file, and read-only."""
     path = tmp_path / "x.db"
     db = sqlite3.connect(path)
     db.execute("CREATE TABLE t (a)")

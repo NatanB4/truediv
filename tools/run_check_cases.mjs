@@ -1,5 +1,5 @@
-// O que o "Conferir o lucro" diz do mapa (overlay/src/dashboard/runCheck.js). Importado por tools/coverage_test.mjs. Que o motor
-// produz o mapa firme esperando a volta, com a base à mão ou com a célula rotulada: tests/test_waiting_check.py.
+// What "Review profit" says about the map (overlay/src/dashboard/runCheck.js). Imported by tools/coverage_test.mjs. Proof that the engine
+// produces the confirmed map while waiting for return, with a manual baseline or a labeled cell: tests/test_waiting_check.py.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rateWaiting, inSeal } from '../overlay/src/coverage.js';

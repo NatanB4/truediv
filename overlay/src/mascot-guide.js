@@ -1,5 +1,5 @@
-// Regras do guia da primeira sessão (docs/mascote-guia.md): testes em
-// tools/mascot_guide_test.mjs. O componente fica em dashboard/MascotGuide.vue.
+// First-session guide rules (docs/mascote-guia.md): tests in
+// tools/mascot_guide_test.mjs. The component is in dashboard/MascotGuide.vue.
 import { t } from './i18n/index.js';
 import { GUIDE_STEPS } from './mascot-texts.js';
 import { mascotVisible } from './mascot-visibility.js';
@@ -10,14 +10,14 @@ export function guideCanRun({ guide, location, sessionId }) {
   return guide !== 'done' && location !== 'map' && Number.isInteger(sessionId);
 }
 
-// A primeira sessão conta mesmo com a dashboard fechada. A pergunta de abertura ainda não confirma a sessão.
+// The first session counts even with the dashboard closed. The startup prompt does not confirm the session yet.
 export function trackGuideSession(settings, { session_info, session_prompt }) {
   const id = session_info?.id;
   if (session_prompt || !Number.isInteger(id)) return;
   settings.mascotFirstSessionId ??= settings.guideSessionId ?? id;
   if (id !== settings.mascotFirstSessionId) settings.mascotFirstSessionEnded = true;
 
-  // Se o guia já abriu, a sessão em que ele estava também define quando encerrá-lo.
+  // If the guide has already opened, the session it was in also determines when to close it.
   if (settings.guide !== 'done' && settings.guideSessionId != null && id !== settings.guideSessionId) {
     settings.guide = 'done';
     settings.guideStep = 0;
@@ -37,7 +37,7 @@ export function guideLine(settings, sessionId, step, line) {
   return t(plainKey ?? entry.lineKeys[line]);
 }
 
-// Próxima posição: [passo, balão] ou null no fim.
+// Next position: [step, bubble] or null at the end.
 export function guideNext(step, line) {
   const lines = GUIDE_STEPS[step]?.lineKeys.length || 0;
   if (line + 1 < lines) return [step, line + 1];
@@ -45,7 +45,7 @@ export function guideNext(step, line) {
   return null;
 }
 
-// Elemento apontado: `data-guide` do balão, com o substituto quando o alvo não existe na tela.
+// Targeted element: the bubble's `data-guide`, with the fallback when the target is absent from the screen.
 export function guideTarget(step, line, exists = () => true) {
   const entry = GUIDE_STEPS[step];
   const target = entry?.targets[line] ?? null;
@@ -53,7 +53,7 @@ export function guideTarget(step, line, exists = () => true) {
   return target && exists(target) ? target : null;
 }
 
-// Rótulo do botão principal.
+// Primary button label.
 export function guideNextLabel(step, line) {
   return guideNext(step, line) ? t('dashboard.mascot.next') : t('dashboard.mascot.finish');
 }

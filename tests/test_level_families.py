@@ -1,7 +1,7 @@
-"""Itens "(Level N)" de ícone igual no leitor de moedas (truediv/level_families.py; B1 da revisão de 28/11).
+"""Same-icon "(Level N)" items in the currency reader (truediv/level_families.py; B1 of the 28/11 review).
 
-Thaumaturgic Flux: os níveis têm o mesmo ícone, e o leitor escolhia um nível qualquer, que mudava com a
-posição na bolsa. Aqui, com ícones sintéticos idênticos e o romano desenhado em traços I no canto."""
+Thaumaturgic Flux levels share an icon, and the reader chose an arbitrary level that changed with inventory
+position. Here use identical synthetic icons and a Roman numeral drawn with I strokes in the corner."""
 from pathlib import Path
 
 import cv2
@@ -13,7 +13,7 @@ from truediv.dimmed import is_dimmed
 from truediv.level_families import cheapest, level_of, pick
 from truediv.vision import InventoryReader, VisionConfig
 
-RECT = GridRect(left=0, top=0, width=630, height=262)  # células de ~52 px, como um print 1080p
+RECT = GridRect(left=0, top=0, width=630, height=262)  # ~52 px cells, as in a 1080p screenshot
 
 
 def _flux_icon() -> np.ndarray:
@@ -32,7 +32,7 @@ def _other_icon() -> np.ndarray:
 
 
 def _catalog(tmp_path: Path, levels: dict[int, float]) -> tuple[FakeCatalog, np.ndarray]:
-    """Um item por nível (mesmo ícone, arquivos diferentes, preços diferentes) e um item de outra arte."""
+    """One item per level (same icon, different files and prices) and an item with different artwork."""
     icon = _flux_icon()
     items = [CatalogItem(f"flux-{n}", f"Synthetic Flux (Level {n})", "Expedition",
                          _save_rgba(tmp_path / f"flux-{n}.png", icon), price, price * 100)
@@ -49,7 +49,7 @@ def _cell_box(row: int, col: int) -> tuple[int, int, int, int]:
 
 
 def _draw_numeral(img: np.ndarray, row: int, col: int, strokes: int) -> None:
-    """`strokes` traços I brancos (3 px, folga de 2 px) encostados embaixo à direita, como em test_roman."""
+    """`strokes` white I strokes (3 px, 2 px spacing) touching the bottom right, as in test_roman."""
     y0, y1, x0, x1 = _cell_box(row, col)
     h, w = y1 - y0, x1 - x0
     top, bottom, right = y0 + round(h * 0.65), y0 + round(h * 0.87), x0 + round(w * 0.92)
@@ -70,7 +70,7 @@ def _read(reader: InventoryReader, img: np.ndarray) -> dict[tuple[int, int], str
 
 
 def test_level_is_read_from_the_numeral_in_any_position(tmp_path):
-    # o mais caro primeiro no catálogo: a ordem não pode decidir (antes, o argmax pegava o primeiro empatado)
+    # most expensive first in the catalog: order cannot decide (argmax previously picked the first tie)
     catalog, icon = _catalog(tmp_path, {3: 2.67, 2: 0.04})
     reader = InventoryReader(catalog, VisionConfig())
     first = _read(reader, _inventory(icon, {(0, 1): 2, (3, 9): 3}))
@@ -83,7 +83,7 @@ def test_unreadable_numeral_takes_the_cheapest_level(tmp_path):
     catalog, icon = _catalog(tmp_path, {3: 2.67, 2: 0.04})
     result = InventoryReader(catalog, VisionConfig()).read(_inventory(icon, {(1, 4): 0, (4, 0): 0}), RECT)
     assert {i.item_id for i in result.items} == {"flux-2"}
-    assert result.total_divine == 2 * 0.04  # erra para menos, nunca para mais
+    assert result.total_divine == 2 * 0.04  # err low, never high
 
 
 def test_level_outside_the_catalog_is_left_for_the_money_reader(tmp_path):
@@ -108,7 +108,7 @@ def test_dimmed_cell_picks_the_member_by_the_numeral(tmp_path):
     assert is_dimmed(cell)
     family = reader._tier_family["flux-2"]
     assert reader._family_member(family, cell).id == "flux-2"
-    # sem romano legível na célula esmaecida: o mais barato
+    # no legible Roman numeral on the dim cell: cheapest
     blank = np.clip(_inventory(icon, {(1, 1): 0})[y0:y1, x0:x1].astype(np.float32) * [0.17, 0.22, 0.25]
                     + [20.0, 2.5, 3.0], 0, 255).astype(np.uint8)
     assert reader._family_member(family, blank).id == "flux-2"
@@ -120,6 +120,6 @@ def test_pick_rules():
     assert pick(members, 20, price) == "L20"
     assert pick(members, None, price) == "L18"
     assert pick(members, 9, price) is None
-    assert cheapest({15: "b", 12: "a"}, lambda _: 0.0) == "a"  # empate (sem cotação): o menor nível
+    assert cheapest({15: "b", 12: "a"}, lambda _: 0.0) == "a"  # tie (unpriced): lowest level
     assert level_of("Thaumaturgic Flux (Level 17)") == 17
     assert level_of("Greater Chaos Orb") is None

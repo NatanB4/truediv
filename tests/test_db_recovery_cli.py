@@ -1,4 +1,4 @@
-"""Comandos empacotados com o banco em uso por outro processo ou realmente corrompido."""
+"""Packaged commands when another process uses the database or the database really is corrupt."""
 
 from contextlib import ExitStack, contextmanager
 from importlib import import_module
@@ -46,7 +46,7 @@ def _locked(path, share, size=8):
             yield
         finally:
             try:
-                holder.communicate(timeout=5)  # fecha o stdin para o filho soltar a trava
+                holder.communicate(timeout=5)  # close stdin so the child releases the lock
             except subprocess.TimeoutExpired:
                 holder.kill()
                 holder.communicate()
@@ -59,7 +59,7 @@ def run_command(tmp_path, monkeypatch, capsys):
     packaging = Path(__file__).resolve().parents[1] / "tools" / "packaging"
     monkeypatch.syspath_prepend(str(packaging))
     entry = import_module("engine_entry")
-    monkeypatch.chdir(tmp_path)  # o caminho relativo do executável fica dentro do cenário sintético
+    monkeypatch.chdir(tmp_path)  # the executable's relative path stays inside the synthetic scenario
     monkeypatch.setattr(entry, "_reconfigure_streams", lambda: None)
     monkeypatch.setattr(engine_lock, "hold", lambda: SimpleNamespace(release=lambda: None))
 

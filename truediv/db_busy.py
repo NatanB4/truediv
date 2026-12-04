@@ -1,35 +1,35 @@
-"""Banco que não dá para usar agora: em uso por outro programa, sem acesso ou com erro de leitura e gravação.
+"""Database currently unavailable: in use by another program, inaccessible, or reporting an I/O error.
 
-Na partida o motor espera. Se um erro de acesso escapar, `DB_BUSY_EXIT` mantém a espera no Electron.
-Falhas de leitura repetidas na partida podem acionar o diagnóstico do `db_recovery` após checar as travas.
+On startup, the engine waits. If an access error escapes, `DB_BUSY_EXIT` keeps Electron waiting.
+Repeated read failures on startup can trigger `db_recovery` diagnostics after checking locks.
 """
 
 import errno
 from pathlib import Path
 import sys
 
-DB_BUSY_EXIT = 77  # o processo principal reconhece: espera o banco e tenta de novo
+DB_BUSY_EXIT = 77  # The main process recognizes this code. Waits for the database and tries again.
 READ_ERRORS = ("SQLITE_IOERR_READ", "SQLITE_IOERR_SHORT_READ")
 READ_ATTEMPTS = 8
 _UNAVAILABLE = ("SQLITE_BUSY", "SQLITE_LOCKED", "SQLITE_CANTOPEN", "SQLITE_IOERR", "SQLITE_READONLY", "SQLITE_PERM",
                 "SQLITE_PROTOCOL")
-_READABLE = ("SQLITE_READONLY", "SQLITE_PERM")  # não deixa gravar, mas o diagnóstico lê: ele decide antes da espera
+_READABLE = ("SQLITE_READONLY", "SQLITE_PERM")  # Prevents writes but permits the diagnostic read, which decides before the wait.
 _WINDOWS_LOCK_ERRORS = (32, 33)  # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
 
 
 def unavailable(error: BaseException | None) -> bool:
-    """O erro é de acesso ao banco. Pelo erro que aconteceu, e não por uma sondagem depois: a trava só de escrita deixa
-    ler, e a que acabou de sair pareceria queda do motor."""
+    """The error concerns database access. Use the actual error because a later probe can read through a write-only
+    lock, and a lock that was just released would look like an engine crash."""
     return (getattr(error, "sqlite_errorname", None) or "").startswith(_UNAVAILABLE)
 
 
 def held(error: BaseException | None) -> bool:
-    """Indisponível e o diagnóstico não merece fé: o `quick_check` chama de corrompido um trecho preso por outro programa."""
+    """Unavailable with an unreliable diagnosis: `quick_check` reports a portion locked by another program as corrupt."""
     return unavailable(error) and not error.sqlite_errorname.startswith(_READABLE)
 
 
 def probe_exclusive(path: Path) -> None:
-    """Testa acesso exclusivo imediato sem gravar. Se outro processo impedir a sonda, lança BlockingIOError."""
+    """Tests immediate exclusive access without writing. Raises BlockingIOError if another process prevents the probe."""
     if sys.platform == "win32":
         import ctypes
         from ctypes import wintypes
@@ -39,7 +39,7 @@ def probe_exclusive(path: Path) -> None:
                                        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
         kernel.CreateFileW.restype = wintypes.HANDLE
         kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-        # GENERIC_READ, sem compartilhamento, OPEN_EXISTING.
+        # GENERIC_READ, no sharing, OPEN_EXISTING.
         handle = kernel.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)
         if handle == wintypes.HANDLE(-1).value:
             error = ctypes.WinError(ctypes.get_last_error())
@@ -55,6 +55,6 @@ def probe_exclusive(path: Path) -> None:
         try:
             fcntl.lockf(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except PermissionError as error:
-            if error.errno == errno.EACCES:  # lockf pode sinalizar conflito com EACCES ou EAGAIN
+            if error.errno == errno.EACCES:  # lockf may report lock contention as EACCES or EAGAIN.
                 raise BlockingIOError(errno.EAGAIN, "arquivo em uso") from error
             raise

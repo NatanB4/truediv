@@ -1,13 +1,13 @@
-"""Parte do `Engine` que grava as leituras e guarda o que não gravou (banco travado ou disco cheio).
+"""The part of `Engine` that saves readings and retains failed writes (locked database or full disk).
 
-A leitura da volta, as células não reconhecidas dela, os únicos a confirmar e o loot do mapa entram numa
-transação só. Com o banco travado por outro programa, ou o disco cheio, a leitura fica na memória (`LateRead`) e
-entra na próxima gravação que der certo, na ordem em que foi feita e com a ligação ao mapa: sem isso o loot
-gravava sem a leitura que o explica, e a entrada voltava marcada como não lida na abertura seguinte (QA do motor, A2). A própria `LateRead` é a `ref` da grade no tracker enquanto não tem id no banco. Enquanto a leitura
-de uma volta espera, o mapa dela também espera: nunca um sem o outro.
+The return reading, its unrecognized cells, uniques to confirm, and the map's loot are saved in one
+transaction. While another program locks the database or the disk is full, the reading stays in memory (`LateRead`) and
+is included in the next successful write, in reading order and linked to the map. Without this, loot was
+saved without its supporting reading, and the entry became unread on next launch (engine QA, A2). `LateRead` itself is the grid's tracker `ref` until a database ID exists. While a return
+reading is waiting, its map also waits. They are never saved independently.
 
-O custo da entrada também vem do banco: sem ele, o mapa novo não abria. Vale a última estratégia lida, com a
-contagem dos tablets gravada depois; sem nenhuma lida, o custo entra como "sem cotação".
+Entry cost also comes from the database. Without it, the new map used to fail to open. Use the last strategy read, with
+tablet counts saved later. If no strategy has been read, cost goes in as "unquoted".
 """
 
 from dataclasses import dataclass, field, replace
@@ -26,13 +26,13 @@ from truediv.quality_store import RunKey
 from truediv.runs import Inventory, ReturnRead, Run
 from truediv.unknown_cells import UnknownCell, new_in_map, save_crop, unknown_cells
 
-LATE_KEPT = 300  # leituras esperando o banco; acima disto saem as passivas mais velhas que nenhum mapa usa
+LATE_KEPT = 300  # Readings waiting for the database. Above this limit, discard the oldest passive readings that no map uses.
 COST_UNREAD = "Custo não lido (banco travado)"
 
 
-@dataclass(eq=False)  # a identidade é a `ref` da grade no tracker
+@dataclass(eq=False)  # Identity is the grid's `ref` in the tracker.
 class LateRead:
-    """Uma leitura que espera o banco. `id`: já tem linha (só falta a ligação com o mapa)."""
+    """Reading waiting for the database. `id` means it already has a row and only needs the map link."""
 
     at: datetime
     source: str
@@ -43,18 +43,18 @@ class LateRead:
     grid_height: int
     id: int | None = None
     back: ReturnRead | None = None
-    fresh: tuple[UnknownCell, ...] = ()  # células novas no mapa, decididas na hora da volta
+    fresh: tuple[UnknownCell, ...] = ()  # New cells in the map, determined on return.
     unnamed: tuple[UnidentifiedUnique, ...] = ()
     quantities: dict[str, str] = field(default_factory=dict)
 
 
 class KnownStrategy:
-    """O que o `CostDesk` lê do banco na entrada de um mapa, guardado do último estado completo da tela."""
+    """What `CostDesk` reads from the database on map entry, retained from the last complete UI state."""
 
     def __init__(self, store) -> None:
         self.kept = {key: store.setting(key) for key in ("active_profile", "tablet_uses")}
         self.found = store.profiles()
-        self.changed: dict[str, str] = {}  # contagem dos tablets por gravar
+        self.changed: dict[str, str] = {}  # Tablet counts still to save.
 
     def setting(self, key: str) -> str | None:
         return self.kept.get(key)
@@ -67,12 +67,12 @@ class KnownStrategy:
 
 
 def ref_id(ref: object) -> object:
-    """Id no banco da `ref` de uma grade (a da leitura que esperou só existe depois de gravada)."""
+    """Database ID for a grid's `ref`. A delayed reading has one only after it is saved."""
     return ref.id if isinstance(ref, LateRead) else ref
 
 
 class LateReadsMixin:
-    """Usa `quality`, `recent_unknowns`, `crops`, `picks`, `store`, `tracker`, `session_id` e `log` do `Engine`."""
+    """Uses `quality`, `recent_unknowns`, `crops`, `picks`, `store`, `tracker`, `session_id`, and `log` from `Engine`."""
 
     _strategy: KnownStrategy | None = None
 
@@ -81,7 +81,7 @@ class LateReadsMixin:
         return self.__dict__.setdefault("_late_queue", [])
 
     def _db_failed(self, where: str, error: Exception) -> None:
-        """A gravação falhou: desfaz a transação, abre o intervalo da tela e avisa com o nome certo do problema."""
+        """Save failed. Roll back the transaction, start the UI interval, and report the problem by its proper name."""
         self._undo()
         trouble, guard = getattr(self, "db_trouble", None), getattr(self, "_engine_guard", None)
         if trouble is not None:
@@ -93,13 +93,13 @@ class LateReadsMixin:
         try:
             self.store.db.rollback()
         except sqlite3.Error:
-            pass  # a conexão já está sem transação aberta
+            pass  # The connection already has no open transaction.
 
-    # Leitura
+    # Reading.
     def _record_read(self, frame: np.ndarray, result: SnapshotResult, inventory: Inventory, source: str,
                      at: datetime, *, skip: frozenset[tuple[int, int]] = frozenset(),
                      quantities: dict[str, str] | None = None) -> object | None:
-        """Grava a leitura antes do tracker: o id dela (ou a `LateRead`, se o banco não gravou) vai como `ref`."""
+        """Saves the reading before the tracker. Its ID (or `LateRead` if the database write failed) becomes the `ref`."""
         try:
             cells = unknown_cells(frame, result, skip=skip)
         except (OSError, ValueError) as error:
@@ -108,7 +108,7 @@ class LateReadsMixin:
         read = LateRead(at, source, self.session_id, inventory, cells, tuple(getattr(self, "_last_unidentified", ())),
                         int(frame.shape[0]), quantities=quantities or {})
         quiet = getattr(self, "db_quiet", None)
-        if self._late_reads or (quiet is not None and quiet()):  # há leitura esperando: esta entra depois dela
+        if self._late_reads or (quiet is not None and quiet()):  # Another reading is queued. This one goes after it.
             return self._keep_late(read)
         try:
             self._insert_read(read)
@@ -120,9 +120,9 @@ class LateReadsMixin:
     def _insert_read(self, read: LateRead) -> None:
         read.id = self.quality.add_read(read.at, read.source, read.session_id, read.inventory, quantities=read.quantities)
         if getattr(self, "picks", None) is not None:
-            self._keep_unidentified(read.id, read.pieces)  # únicos não identificados desta leitura (UniquesMixin)
+            self._keep_unidentified(read.id, read.pieces)  # Unidentified uniques from this reading (UniquesMixin).
         self.recent_unknowns.keep(read.id, read.cells)
-        self._grid_heights = {read.id: read.grid_height}  # só a da última leitura importa
+        self._grid_heights = {read.id: read.grid_height}  # Only the latest reading matters.
 
     def _keep_late(self, read: LateRead) -> LateRead:
         queue = self._late_reads
@@ -138,22 +138,22 @@ class LateReadsMixin:
         return read
 
     def _after_read(self, ref: object | None) -> None:
-        """Volta de mapa: a ligação da leitura com a entrada, as células não reconhecidas novas e o
-        loot do mapa entram numa transação só (o commit é o do `RunStore.save`). Uma queda no meio
-        deixa a entrada sem ligação, e ela é marcada como não lida quando a sessão volta a ser a
-        ativa (`_settle_open_run`); nunca fica "lida" sem o loot ou sem o aviso dos itens não lidos."""
+        """Map return: the link from the reading to the entry, the new unrecognized cells, and
+        map loot all go into one transaction (committed by `RunStore.save`). A crash partway through
+        leaves the entry unlinked, and it is marked unread when its session becomes active again
+        (`_settle_open_run`). It never stays marked "read" without loot or the unread-items notice."""
         back = self.tracker.last_return
         if ref is None or back is None:
             return
         fresh = self._fresh_cells(ref, back)
-        if isinstance(ref, LateRead):  # entra com a leitura, na próxima gravação (`_persist`)
+        if isinstance(ref, LateRead):  # Goes in with the reading on the next write (`_persist`).
             ref.back, ref.fresh, ref.unnamed = back, tuple(fresh), tuple(self._fresh_unnamed(ref, back))
             return
         back = replace(back, base_ref=ref_id(back.base_ref))
         try:
             self._write_return(ref, back, fresh, self._grid_height(ref),
                                lambda: self._add_unidentified(ref, back), lambda: self._save_run(back.run))
-        except Exception as error:  # noqa: BLE001 - banco, disco ou dado (previstos) ou não previsto (F8, com a pilha)
+        except Exception as error:  # noqa: BLE001 - Handle expected database, disk, or data errors and log unexpected errors with a stack trace (F8).
             if passes(error):
                 unnamed = tuple(self._fresh_unnamed(ref, back))
                 self._db_failed("conferência da volta", error)
@@ -169,7 +169,7 @@ class LateReadsMixin:
         return self.__dict__.get("_grid_heights", {}).get(read_id, 0)
 
     def _fresh_cells(self, ref: object, back: ReturnRead) -> list[UnknownCell]:
-        if back.base_ref is None:  # sem base não dá para saber o que é novo; o mapa já fica "?"
+        if back.base_ref is None:  # Without a baseline we cannot tell what is new. The map is already marked "?".
             return []
 
         def cells(read: object) -> list[UnknownCell]:
@@ -177,7 +177,7 @@ class LateReadsMixin:
         after, before = cells(ref), cells(back.base_ref)
         fresh = new_in_map([c for c in after if c.pending_item_id is None],
                            [c for c in before if c.pending_item_id is None])
-        # Uma diferença por item: usa o recorte da volta se houver, ou o da base.
+        # One difference per item: use the return crop if available, otherwise the baseline crop.
         crops = {c.pending_item_id: c for c in (*before, *after) if c.pending_item_id}
         for index, (key, name) in enumerate(back.pending.items()):
             fresh.append(crops.get(key) or UnknownCell(-1, index, None, None, None, pending_item_id=key, name=name))
@@ -194,7 +194,7 @@ class LateReadsMixin:
 
     def _write_return(self, read_id: int, back: ReturnRead, fresh, grid_height: int, unnamed, save) -> None:
         self.quality.link_return(read_id, back, commit=False)
-        # O campo inteiro existente guarda 0 para quantidade pendente; a conferência o recebe como null.
+        # The existing integer field stores 0 for a pending quantity. Review receives it as null.
         cells = []
         for index, cell in enumerate(fresh):
             name = f"{read_id}_{cell.row}_{cell.col}"
@@ -214,7 +214,7 @@ class LateReadsMixin:
             self.quality.wrote((back.run.started_at.isoformat(), back.run.seed), len(cells))
 
     def _save_run(self, run: Run) -> None:
-        """Grava o mapa e, com ele, o que estiver na transação aberta (o commit é o do `RunStore.save`)."""
+        """Saves the map and anything in the open transaction with it (committed by `RunStore.save`)."""
         self._save_reviewable_run(run, self.session_id)
 
     def _save_reviewable_run(self, run: Run, session_id: int | None) -> None:
@@ -234,15 +234,15 @@ class LateReadsMixin:
 
     def _evidence_lost(self, back: ReturnRead | None, error: Exception) -> None:
         self._undo()
-        if back is not None and back.base_fresh:  # sem a evidência a entrada não fica lida (a sem base já está marcada)
+        if back is not None and back.base_fresh:  # Without evidence, the entry does not count as read (an entry without a baseline is already flagged).
             back.run.missing_segments += 1
         self.tracker.version += 1
         detail = "" if isinstance(error, (sqlite3.Error, OSError, ValueError)) else "\n" + stack(error)
         self.log(f"Conferência da volta não gravada: {type(error).__name__}. Entrada marcada.{detail}", show=False)
 
-    # O que ficou esperando
+    # Pending writes.
     def _flush_late(self, *, strict: bool = False) -> bool:
-        """Grava o que esperava o banco, na ordem. False: ainda não deu (travado ou cheio); nada saiu da fila."""
+        """Saves pending database writes in order. False if still blocked (locked or full), with nothing removed from the queue."""
         strategy = self._strategy
         if strategy is not None and strategy.changed:
             try:
@@ -260,7 +260,7 @@ class LateReadsMixin:
             late = queue[0]
             try:
                 self._write_late(late)
-            except Exception as error:  # noqa: BLE001 - o que passa espera; o resto marca a entrada, com a pilha
+            except Exception as error:  # noqa: BLE001 - Defer transient failures. Flag the entry for other failures and log the stack trace.
                 if passes(error):
                     if strict:
                         self._undo()
@@ -283,21 +283,21 @@ class LateReadsMixin:
                            lambda: self._save_reviewable_run(back.run, late.session_id))
 
     def _late_cells(self, key: RunKey) -> int:
-        """Células não reconhecidas de um mapa que ainda esperam o banco."""
+        """Unrecognized cells from a map that are still waiting for the database."""
         return sum(len(late.fresh) for late in self._late_reads
                    if late.back is not None and (late.back.run.started_at.isoformat(), late.back.run.seed) == key)
 
     def _forget_waiting(self, session_id: int) -> None:
-        """Sessão excluída pelo jogador: o que esperava o banco nela não volta a ser gravado."""
+        """Session deleted by the player. Its pending writes will not be saved later."""
         self._late_reads[:] = [late for late in self._late_reads if late.session_id != session_id]
         unsaved = self.__dict__.get("_unsaved") or {}
         self._unsaved = {key: value for key, value in unsaved.items() if value[1] != session_id}
 
-    # Custo da entrada
+    # Entry cost.
     def _map_cost(self) -> RunCost | None:
-        """Custo do mapa novo (`CostDesk.entry_cost`). Sem o banco, o da última estratégia lida."""
+        """Cost of the new map (`CostDesk.entry_cost`). Without database access, use the last strategy read."""
         quiet = getattr(self, "db_quiet", None)
-        waiting = self._strategy is not None and self._strategy.changed  # usos que o banco ainda não tem: conta na memória
+        waiting = self._strategy is not None and self._strategy.changed  # Count uses that the database does not have yet in memory.
         if not waiting and (quiet is None or not quiet()):
             try:
                 return self.costs.entry_cost()

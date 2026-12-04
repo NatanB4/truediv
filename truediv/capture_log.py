@@ -1,8 +1,8 @@
-"""Registro das tentativas de captura: uma linha JSON por volta, em data/capture_log.jsonl.
+"""Log of capture attempts: one JSON line per return, in data/capture_log.jsonl.
 
-Serve para medir a confiabilidade da captura com dados reais (motivo de cada falha,
-teclas enviadas, tempos e o que a leitura achou). Só números, códigos e nomes de item:
-caminhos de arquivo viram "<path>" e imagens ou objetos que não são JSON viram null.
+Measures capture reliability with real data (the reason for each failure,
+keypresses sent, timings, and what the reader found). Includes only numbers, codes, and item names.
+File paths become "<path>", and images and non-JSON objects become null.
 """
 
 from datetime import UTC, datetime
@@ -16,7 +16,7 @@ import threading
 import numpy as np
 
 LOG_PATH = Path("data/capture_log.jsonl")
-MAX_BYTES = 2_000_000  # ao passar disso o arquivo vira capture_log.jsonl.1 (um só backup)
+MAX_BYTES = 2_000_000  # Above this size, the file becomes capture_log.jsonl.1 (one backup only).
 _MAX_TEXT = 200
 _MAX_ITEMS = 200
 _PATH = re.compile(r"([A-Za-z]:[\\/])|(^[\\/])|([\\/](Users|home)[\\/])", re.IGNORECASE)
@@ -35,7 +35,7 @@ def _clean(value, depth: int = 0):
     if isinstance(value, str):
         return "<path>" if _PATH.search(value) else value[:_MAX_TEXT]
     if depth >= 4 or isinstance(value, np.ndarray | bytes | bytearray):
-        return None  # imagens e binários nunca vão para o registro
+        return None  # Images and binary data never go into the log.
     if isinstance(value, dict):
         return {str(k)[:_MAX_TEXT]: _clean(v, depth + 1) for k, v in list(value.items())[:_MAX_ITEMS]}
     if isinstance(value, list | tuple | set):
@@ -44,7 +44,7 @@ def _clean(value, depth: int = 0):
 
 
 def write(record: dict, path: Path | None = None) -> None:
-    """Acrescenta `record` (uma tentativa) ao registro. Falha de disco nunca derruba a captura."""
+    """Appends `record` (one attempt) to the log. A disk failure never brings capture down."""
     target = Path(path) if path is not None else LOG_PATH
     line = json.dumps({"logged_at": datetime.now(UTC).isoformat(timespec="milliseconds"), **_clean(record)},
                       ensure_ascii=False, separators=(",", ":"))

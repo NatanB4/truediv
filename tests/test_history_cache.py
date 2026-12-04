@@ -11,7 +11,7 @@ T0 = datetime(2026, 11, 24, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
 
 
 class _Counting:
-    """Payloads.record contado: diz quantas runs foram montadas de novo."""
+    """Instrumented Payloads.record: reports how many runs were rebuilt."""
 
     def __init__(self) -> None:
         self.built: list[str] = []
@@ -37,7 +37,7 @@ def test_history_builds_each_run_once_and_matches_the_store(tmp_path):
     assert everything == [build.payloads.record(r) for r in store.history()]
     assert [r["name"] for r in cache.runs((T0 - timedelta(hours=1)).isoformat())] == ["Ice Cave"]
     cache.runs(None)
-    assert build.built == ["MapIceCave", "MapPit"]  # períodos e pedidos seguintes saem do cache
+    assert build.built == ["MapIceCave", "MapPit"]  # periods and later requests come from cache
 
 
 def test_history_rebuilds_only_the_run_that_changed_in_the_store(tmp_path):
@@ -47,7 +47,7 @@ def test_history_rebuilds_only_the_run_that_changed_in_the_store(tmp_path):
     store.save(live)
     cache.runs(None)
 
-    live.loot, live.ended_at = {"divine": Stack(3, 1.0)}, T0 + timedelta(minutes=5)  # o mapa terminou
+    live.loot, live.ended_at = {"divine": Stack(3, 1.0)}, T0 + timedelta(minutes=5)  # the map ended
     store.save(live)
     assert store.set_run_cost(live.started_at.isoformat(), 7, RunCost("custom", [CostLine("Waystone", 1, 0.5)]))
     runs = cache.runs(None)
@@ -63,7 +63,7 @@ def test_history_rebuilds_everything_when_the_token_changes(tmp_path):
     store.save(Run(1, "MapPit", 9, T0, T0 + timedelta(minutes=5)))
     cache.runs(None)
     cache.runs(None)
-    version[0] += 1  # cotação nova, fonte de preço trocada ou catálogo de únicos carregado
+    version[0] += 1  # new quote, changed price source, or loaded unique catalog
     cache.runs(None)
     assert build.built == ["MapPit", "MapPit"]
 
@@ -81,7 +81,7 @@ def test_payloads_resolve_each_icon_once_and_retry_missing_ones(tmp_path):
             return Item() if key == "chaos" else None
 
     payloads = Payloads(Catalog())
-    assert payloads.icon("chaos") is None  # ícone ainda não baixado: tenta de novo depois
+    assert payloads.icon("chaos") is None  # icon not downloaded yet: retry later
     icon.write_bytes(b"png")
     assert payloads.icon("chaos") == Path(icon).resolve().as_uri()
     payloads.icon("chaos")

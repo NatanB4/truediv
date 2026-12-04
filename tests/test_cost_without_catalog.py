@@ -1,4 +1,4 @@
-"""Estratégia com item que o catálogo não tem (catálogo fora do ar ou incompleto): o custo é desconhecido, não ausente."""
+"""Strategy with an item missing from the catalog (catalog down or incomplete): the cost is unknown, not absent."""
 
 from datetime import timedelta
 import json
@@ -32,7 +32,7 @@ def test_item_that_is_not_in_the_catalog_is_unpriced_and_never_left_out(catalog,
 
 
 def test_map_played_without_the_catalog_is_marked_and_is_never_firm(tmp_path, monkeypatch):
-    monkeypatch.setattr("test_late_read.CACHE", tmp_path / "cache")  # não existe: o motor sobe sem catálogo
+    monkeypatch.setattr("test_late_read.CACHE", tmp_path / "cache")  # does not exist: the engine starts without a catalog
     engine = open_engine(tmp_path)
     engine.store.db.execute("INSERT INTO cost_profiles (id, name, profile_json) VALUES (1, 'Completa', ?)",
                             (json.dumps({k: v for k, v in PROFILE.items() if k != "id"}),))

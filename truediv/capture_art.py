@@ -1,20 +1,20 @@
-"""Confere se os ícones do inventário terminaram de carregar (grade 12x5 recortada).
+"""Checks whether the inventory icons have finished loading (cropped 12x5 grid).
 
-Depois de um loading o jogo desenha primeiro o fundo tingido das células ocupadas,
-os encaixes de gema, o número da pilha e o texto de tier ("XIV"); a arte dos itens
-chega depois, item a item. Uma célula ocupada conta como "com arte" quando sobra
-desenho depois de tirar esses enfeites. Célula com texto e sem arte é item ainda
-carregando. Célula lisa só é aceita como parte de um item grande (o cabo de um cajado
-não cobre todas as células): o contorno dos itens (DividerModel) a põe na mesma peça de
-uma célula com arte, ligada por divisas internas com logit > LINK_LOGIT, e a parte lisa
-não pode ser uma faixa inteira da borda da peça (isso é um item sem ícone que o contorno
-juntou ao vizinho com arte: 1x1 + 1x1 vira 1x2, 1x3 + 1x3 vira 2x3). O jogo desenha a
-divisória da grade também dentro do item, então a divisória sozinha não separa itens.
+After loading, the game draws the tinted background of occupied cells, gem sockets,
+the stack count, and tier text ("XIV") first. Item art
+appears later, one item at a time. An occupied cell counts as having art when
+some image detail remains after these decorations are removed. A cell with text but no art is
+still loading. A plain cell is accepted only as part of a large item (a staff shaft
+does not fill every cell). The item outline (DividerModel) puts it in the same piece as
+a cell with art, connected by internal boundaries with logit > LINK_LOGIT, and the plain part
+cannot span an entire edge strip of the piece (that is an item without an icon that the outline
+joined to its neighbor with art: 1x1 + 1x1 becomes 1x2, and 1x3 + 1x3 becomes 2x3). The game draws
+the grid divider inside items too, so the divider alone does not separate items.
 
-Calibrado com inventários rotulados em 1080p: 66/66 completas aceitas e 0/11
-incompletas. Incompletas sintéticas (peças inteiras do contorno trocadas por células
-reais sem ícone, com o texto mantido): 0/1188 aceitas; com uma única peça apagada, 4/1040,
-todas com a célula apagada sem tingido (igual a uma célula vazia, defeito do gerador).
+Calibrated with labeled 1080p inventories: 66/66 complete and 0/11 incomplete
+inventories accepted. For synthetic incomplete inventories (whole outlined pieces replaced with
+real iconless cells, preserving the text), 0/1188 were accepted. With just one piece erased, 4/1040 were accepted,
+all with an erased cell lacking tint (the same as an empty cell due to a generator defect).
 """
 
 from dataclasses import dataclass
@@ -27,19 +27,19 @@ from truediv.divider import DividerModel
 from truediv.grid_shapes import Edge, Footprint
 from truediv.segmenter import solve
 
-REF_W, REF_H = 630, 262  # grade do inventário em 1080p: limiares em pixels desta escala
-_MARGIN = 4  # divisórias e moldura da célula ficam fora da conta
-_TINTED = 10  # fundo de célula ocupada é tingido (azul/vermelho); o vazio é cinza
-_ART_DIFF = 25  # pixel de arte: canal a mais de 25 níveis do fundo (cabo escuro e fino ainda conta)
-ART_MIN = 0.01  # célula sem arte: menos de 1% de pixels de arte (as sem ícone reais ficam abaixo)
-MAX_BLANK = 0.30  # completas têm até 17% de células lisas; incompletas, de 65% a 100%
-_GLYPH_AREA, _GLYPH_SIDE = 90, 16  # um algarismo ou letra do texto, não um pedaço de arte
-_TEXT_PIXELS = 10  # pixels de letra alta numa célula sem arte: item ainda sem ícone
-# Encaixe de gema vazio: aro claro e sem cor entre r=14 e 18 px, miolo escuro e cinza.
+REF_W, REF_H = 630, 262  # Inventory grid at 1080p. Pixel thresholds are at this scale.
+_MARGIN = 4  # Exclude the dividers and cell frame.
+_TINTED = 10  # Occupied cells have tinted backgrounds (blue/red). Empty ones are gray.
+_ART_DIFF = 25  # Art pixel: a channel more than 25 levels from the background (a thin dark shaft still counts).
+ART_MIN = 0.01  # Cell without art: less than 1% art pixels (real cells without icons fall below that).
+MAX_BLANK = 0.30  # Complete grids have up to 17% plain cells, and incomplete grids have 65% to 100%.
+_GLYPH_AREA, _GLYPH_SIDE = 90, 16  # A digit or letter from the text, rather than a piece of art.
+_TEXT_PIXELS = 10  # Tall letter pixels in a cell with no art indicate an item without an icon yet.
+# Empty gem socket: a bright, colorless ring between r=14 and 18 px, with a dark gray center.
 _RING_CONTRAST, _RING_CHROMA, _CORE_GRAY, _CORE_CHROMA = 35, 45, 22, 12
 _SOCKET_RADIUS = 21
-# Divisa interna que liga a célula lisa à arte do mesmo item: partes lisas reais de itens
-# grandes ficam em 2,5-2,6; uma célula sem ícone colada a outro item, até ~1,8.
+# Internal boundary connecting a plain cell to art from the same item. Genuine plain parts of large
+# items score 2.5–2.6, while a cell without an icon joined to another item scores up to ~1.8.
 LINK_LOGIT = 1.0
 
 
@@ -66,7 +66,7 @@ def _cell_bounds():
 
 
 def _text_zones() -> tuple[np.ndarray, np.ndarray]:
-    """Cantos onde ficam o número da pilha (topo esquerdo) e o tier em algarismo romano."""
+    """Corners containing the stack count (top left) and the Roman numeral tier."""
     stack = np.zeros((REF_H, REF_W), bool)
     tier = np.zeros_like(stack)
     for _, (y0, y1, x0, x1) in _cell_bounds():
@@ -98,10 +98,10 @@ def _tall(mask: np.ndarray) -> np.ndarray:
 
 @dataclass(frozen=True)
 class ArtReport:
-    busy: int  # células ocupadas (fundo tingido)
-    blank: int  # ocupadas sem arte, explicadas ou não
-    missing: tuple[tuple[int, int], ...]  # (linha, coluna) das ocupadas sem arte e sem explicação
-    stack_missing: int = 0  # células sem arte com contador branco visível
+    busy: int  # Occupied cells (tinted background).
+    blank: int  # Occupied cells without art, explained or unexplained.
+    missing: tuple[tuple[int, int], ...]  # (row, column) of occupied cells with no art and no explanation.
+    stack_missing: int = 0  # Cells without art that show a white counter.
 
     @property
     def ratio(self) -> float:
@@ -113,7 +113,7 @@ class ArtReport:
 
 
 def _overlays(img: np.ndarray, i16: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Máscara dos enfeites (encaixes vazios, número da pilha, tier) e das letras altas."""
+    """Mask for decorations (empty sockets, stack count, tier) and tall letters."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     chroma = (i16.max(axis=2) - i16.min(axis=2)).astype(np.float32)
     contrast = cv2.filter2D(gray, -1, _RING) - np.maximum(cv2.filter2D(gray, -1, _INNER),
@@ -121,8 +121,8 @@ def _overlays(img: np.ndarray, i16: np.ndarray) -> tuple[np.ndarray, np.ndarray,
     sockets = ((contrast > _RING_CONTRAST) & (cv2.filter2D(chroma, -1, _RING) < _RING_CHROMA)
                & (cv2.filter2D(gray, -1, _CORE) < _CORE_GRAY) & (cv2.filter2D(chroma, -1, _CORE) < _CORE_CHROMA))
     blue, green, red = i16[..., 0], i16[..., 1], i16[..., 2]
-    red_text = _glyphs((red > 140) & (red - np.maximum(blue, green) > 90))  # "XIV" em vermelho
-    white_text = _glyphs((i16.min(axis=2) > 150) & _ZONES)  # pilha e tier em branco
+    red_text = _glyphs((red > 140) & (red - np.maximum(blue, green) > 90))  # "XIV" in red.
+    white_text = _glyphs((i16.min(axis=2) > 150) & _ZONES)  # Stack count and tier in white.
     hidden = cv2.dilate(sockets.astype(np.uint8), _disk(_SOCKET_RADIUS)) > 0
     hidden |= cv2.dilate((red_text | white_text).astype(np.uint8), _disk(3)) > 0
     white_letters = _tall(white_text)
@@ -142,7 +142,7 @@ def _reference(frame: np.ndarray) -> np.ndarray:
 
 
 def art_report(frame: np.ndarray) -> ArtReport:
-    """Decide se a grade está completa: `ready` só sem célula ocupada sem arte explicada."""
+    """Determines whether the grid is complete. `ready` requires every occupied cell without art to be accounted for."""
     img = _reference(frame)
     busy, logits = _divider().predict(img)
     cells, stack_missing = _cell_art(img)
@@ -150,7 +150,7 @@ def art_report(frame: np.ndarray) -> ArtReport:
 
 
 def cell_art(frame: np.ndarray) -> dict[tuple[int, int], tuple[int, bool, bool]]:
-    """(linha, coluna) das células ocupadas -> (canal do tingido, tem arte, tem texto alto)."""
+    """(row, column) of occupied cells -> (tint channel, has art, has tall text)."""
     return _cell_art(_reference(frame))[0]
 
 
@@ -172,14 +172,14 @@ def _cell_art(img: np.ndarray) -> tuple[dict[tuple[int, int], tuple[int, bool, b
         cells[key] = (int(np.argmax(color)), has_art, has_text)
         if not has_art and has_text:
             counter = stack_letters[y0:y1, x0:x1]
-            # O contador fica afastado da borda, ao contrário de fragmentos de armas longas.
+            # The counter sits away from the edge, unlike parts of long weapons.
             if not (counter[:m].any() or counter[:, :m].any()) and int(counter.sum()) >= _TEXT_PIXELS:
                 stack_missing += 1
     return cells, stack_missing
 
 
 def _edge_strips(piece: Footprint) -> list[set[tuple[int, int]]]:
-    """Faixas inteiras da borda da peça: n linhas de cima ou de baixo, n colunas de um lado."""
+    """Full edge strips of the piece: n rows from the top or bottom, or n columns from one side."""
     rows = range(piece.row, piece.row + piece.height)
     cols = range(piece.col, piece.col + piece.width)
     strips = []
@@ -192,10 +192,10 @@ def _edge_strips(piece: Footprint) -> list[set[tuple[int, int]]]:
 
 def _explain(cells: dict[tuple[int, int], tuple[int, bool, bool]], pieces: list[Footprint],
              logits: dict[Edge, float], stack_missing: int = 0) -> ArtReport:
-    """Célula sem arte fica sem explicação se tem texto ou se nenhuma célula com arte da
-    mesma peça se liga a ela por divisas internas fortes."""
+    """A cell without art is unexplained if it has text or no cell with art from the
+    same piece connects to it through strong internal boundaries."""
     blank = {k for k, v in cells.items() if not v[1]}
-    missing = {k for k in blank if cells[k][2]}  # texto sem ícone: item carregando
+    missing = {k for k in blank if cells[k][2]}  # Text without an icon means the item is loading.
     for piece in pieces:
         members = [(r, c) for r in range(piece.row, piece.row + piece.height)
                    for c in range(piece.col, piece.col + piece.width) if (r, c) in cells and (r, c) not in missing]
@@ -220,10 +220,10 @@ def _explain(cells: dict[tuple[int, int], tuple[int, bool, bool]], pieces: list[
 
 
 def blank_ratio(frame: np.ndarray) -> float:
-    """Fração das células ocupadas sem arte (o leitor passivo compara com MAX_BLANK)."""
+    """Fraction of occupied cells without art (the passive reader compares this with MAX_BLANK)."""
     return art_report(frame).ratio
 
 
 def icons_ready(frame: np.ndarray) -> bool:
-    """Nenhuma célula ocupada sem arte explicada e no máximo MAX_BLANK de células lisas."""
+    """No unexplained occupied cells without art and at most MAX_BLANK plain cells."""
     return art_report(frame).ready

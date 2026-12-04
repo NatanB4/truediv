@@ -1,18 +1,18 @@
-"""Leitor monetário ampliado (determinístico, sem ML), em cascata depois do leitor de moedas.
+"""Extended currency reader (deterministic, no ML), run after the currency catalog reader.
 
-Lê só as células 1x1 que o leitor de moedas do app não reconheceu e que não viraram
-único: tábuas, waystones (por tier) e os demais monetários 1x1 do RePoE PoE 2.
-Na medição com o gabarito nativo: monetárias 69/69, 0 falsos (equipamento,
-dúvidas, gemas e únicos), 12–16 ms por célula (tools/unique_experiment/exp_money/).
+Reads only 1x1 cells the app currency reader did not recognize and that were not
+identified as uniques: tablets, waystones by tier, and other 1x1 valuables from RePoE PoE 2.
+Measured against the native ground truth: 69/69 valuables, 0 false matches (equipment,
+ambiguous items, gems, or uniques), 12–16 ms per cell (tools/unique_experiment/exp_money/).
 
-Cada célula é comparada por NCC com dois grupos de artes:
-  monetário = catálogo do app + monetários 1x1 do RePoE (waystones, tábuas, ...)
-  outro     = equipamento 1x1 (anéis, amuletos, frascos utilitários, jewels) e únicos 1x1
-É monetária se passa o piso de NCC e tem folga sobre a melhor arte do outro grupo.
-Dois estágios: triagem em 24x24 contra o catálogo inteiro (uma multiplicação de
-matrizes, NCC mascarado pela alfa do ícone, com desfoque antes de reduzir) e NCC
-alinhado em resolução cheia (±2 px) nas melhores. Os cantos com
-número (pilha; usos da tábua / tier) ficam fora da comparação.
+Each cell is compared by NCC with two groups of art:
+  currency = app catalog + 1x1 valuables from RePoE (waystones, tablets, and so on)
+  other    = 1x1 equipment (rings, amulets, utility flasks, jewels) and 1x1 uniques
+A match counts as currency if it passes the NCC minimum and beats the highest non-currency NCC score by the required margin.
+Two stages: 24x24 screening against the entire catalog (one matrix multiplication,
+NCC masked by the icon's alpha, with blur before downscaling), then aligned
+full-resolution NCC (±2 px) for the strongest candidates. Corners with numbers
+(stack, tablet uses, or tier) are kept out of the comparison.
 """
 
 import re
@@ -38,33 +38,33 @@ from .unique_match import TOOLTIP_COVER
 from .dimmed import DIM_COARSE_MIN, brighten, is_dimmed, numeral
 from .segmenter import COLS, ROWS
 
-SCALE = 1.076  # 1x1: px de arte por célula / 47 px do ícone (medido nas capturas nativas)
+SCALE = 1.076  # 1x1: pixels of art in the cell / 47 px in the icon (measured on native captures).
 COARSE = 24
-BLUR = 2.5  # sigma (px nativos) do desfoque antes da triagem: a arte pode vir ~2 px fora do centro
-PAD = 2  # px nativos de folga em volta da célula (deslocamento de ±2 px)
-TOP = 8  # candidatas da triagem que vão para o NCC fino (mais 6 de cada grupo)
+BLUR = 2.5  # Blur sigma (native px) before screening. Art can be ~2 px off center.
+PAD = 2  # Native pixels of padding around the cell (±2 px shift).
+TOP = 8  # Screened candidates that advance to fine NCC (plus 6 from each group).
 MONEY_MIN = 0.6
-# Folga contra equipamento: falsos até 0,074 no desenvolvimento e acertos a partir
-# de 0,23 no catálogo renderizado.
+# Required lead over equipment: false matches up to 0.074 in development and correct matches
+# from 0.23 in the rendered catalog.
 MONEY_EQUIPMENT_LEAD = 0.10
 WAYSTONE = re.compile(r"^Waystone \(Tier (\d+)\)$")
-GEM_VETO, GEM_VETO_MARGIN = 0.80, 0.05  # gema real: 0,89–0,93; único/moeda real com gema: <= 0,67
-TWIN_MAIN_TIE = 0.005  # empate do NCC principal entre gêmeos (ver _main_tie)
+GEM_VETO, GEM_VETO_MARGIN = 0.80, 0.05  # Actual gem: 0.89–0.93. Actual unique or currency against a gem: <= 0.67.
+TWIN_MAIN_TIE = 0.005  # Main NCC tie between twins (see _main_tie).
 WAYSTONE_TIE = 0.05
-WAYSTONE_MIN = 0.45  # segunda chance com arte do próprio tier e a mesma folga contra equipamento
+WAYSTONE_MIN = 0.45  # Second chance using the tier's own art and the same lead over equipment.
 POE1_CLASSES = {"AtlasUpgradeItem", "Incubator", "DelveSocketableCurrency", "DelveStackableSocketableCurrency",
                 "IncursionItem", "UniqueFragment", "GiftBox", "Microtransaction", "UncutSupportGem_OLD"}
-POE1_ART = ("/Currency/Delve/", "/Currency/Strongholds/", "/Currency/Vial")  # fósseis/ressonadores, Atlas, vials
+POE1_ART = ("/Currency/Delve/", "/Currency/Strongholds/", "/Currency/Vial")  # Fossils/resonators, Atlas, vials.
 
 
 def _poe1_legacy(base) -> bool:
-    """Item do PoE 1 que o RePoE do PoE 2 ainda lista: classe legada ou arte de pasta do PoE 1."""
+    """PoE 1 item still listed in PoE 2 RePoE: legacy class or art in a PoE 1 folder."""
     url = str(getattr(base, "icon_url", ""))
     return base.item_class in POE1_CLASSES or any(part in url for part in POE1_ART)
 
 
 EQUIPMENT_CLASSES = {"Ring", "Amulet", "UtilityFlask", "Jewel"}
-# Classes do RePoE que nunca vão para o inventário de um jogador do PoE 2 atual.
+# RePoE classes that never appear in a current PoE 2 player's inventory.
 SKIP_CLASSES = {"HeistContract", "HeistBlueprint", "HeistEquipmentReward", "PinnacleKey_OLD",
                 "UncutSkillGem_OLD", "UncutReservationGem_OLD", "ArchnemesisMod", "DivinationCard",
                 "IncursionArm", "IncursionLeg", "InstanceLocalItem", "MemoryLine"}
@@ -73,19 +73,19 @@ SKIP_CLASSES = {"HeistContract", "HeistBlueprint", "HeistEquipmentReward", "Pinn
 @dataclass(frozen=True)
 class Art:
     name: str
-    money: bool  # False: equipamento, único ou gema (só servem para não confundir)
+    money: bool  # False: equipment, unique, or gem (used only to avoid confusion).
     kind: str  # Currency, Tablet, Waystone, Ring, Unique...
     path: Path
-    item_id: str | None = None  # id do catálogo do app, quando houver
+    item_id: str | None = None  # App catalog ID, if available.
 
 
 @dataclass(frozen=True)
 class MoneyHit:
     art: Art
-    score: float  # NCC da melhor arte monetária
-    other: float  # NCC da melhor arte não monetária
-    gem: float = -1.0  # NCC da melhor gema (veto de gema no teste de único)
-    tier_checked: bool = False  # numeral corroborado pelo NCC da arte da waystone local
+    score: float  # NCC of the best currency art.
+    other: float  # NCC of the best non-currency art.
+    gem: float = -1.0  # NCC of the best gem (gem veto in the unique test).
+    tier_checked: bool = False  # Numeral corroborated by NCC against local waystone art.
 
     @property
     def passes_art_floor(self) -> bool:
@@ -97,17 +97,17 @@ class MoneyHit:
 
 
 def money_arts(currency_items, bases=None, uniques=None, extra: list[Art] = (), official: list[Art] | None = None) -> list[Art]:
-    """Catálogo do leitor: UM ícone por nome monetário, o oficial do trade (money_catalog)
-    quando existe; moedas do app, artes extras do feed, 1x1 do RePoE e únicos 1x1 completam.
+    """Reader catalog: ONE icon per currency name, using the official trade icon (money_catalog)
+    when available. The app's currencies, extra feed art, RePoE 1x1 items, and 1x1 uniques fill gaps.
 
-    `official=None` lê o cache oficial ao lado do cache das bases (sem cache: lista vazia,
-    e o catálogo fica como antes). Gemas que têm versão monetária oficial (Lineage, Uncut)
-    não entram como gema não monetária: nunca vetam a si mesmas."""
+    `official=None` reads the official cache next to the base cache. Without it, use an empty list
+    and the prior catalog. Gems with official currency versions (Lineage, Uncut) are
+    excluded from non-currency gems so they never veto themselves."""
     if official is None:
         official = _cached_official(bases)
     if not any(a.kind == "Gem" for a in extra):
-        # gemas de habilidade/suporte/meta como NÃO monetárias (concorrentes): o engine já as
-        # passa em `extra`; os outros chamadores (medidas, ferramentas) ganham o mesmo catálogo
+        # Skill/support/meta gems as NON-currency competitors. The engine already passes them
+        # in `extra`. Other callers (measurements, tools) get the same catalog.
         extra = list(extra) + _cached_gems(bases)
     arts = [Art(i.name, True, i.category, i.icon_path, i.id) for i in currency_items if i.icon_path.exists()]
     arts += list(extra)
@@ -121,9 +121,9 @@ def money_arts(currency_items, bases=None, uniques=None, extra: list[Art] = (), 
             if b.item_class in EQUIPMENT_CLASSES:
                 arts.append(Art(b.name, False, b.item_class, path))
             elif not b.is_equipment and not _poe1_legacy(b):
-                # o RePoE do PoE 2 ainda traz itens do PoE 1 (watchstones, voidstones, fósseis,
-                # Vial of the Ritual...): só serviam de alvo para falso (prova cega: Cobalt
-                # Watchstone em célula vazia)
+                # PoE 2 RePoE still contains PoE 1 items (watchstones, voidstones, fossils,
+                # Vial of the Ritual, and so on). They only produced false matches (blind test: Cobalt
+                # Watchstone in an empty cell).
                 kind = {"Map": "Waystone", "TowerAugmentation": "Tablet"}.get(b.item_class, b.item_class)
                 arts.append(Art(b.name, True, kind, path))
     if uniques is not None:
@@ -135,9 +135,9 @@ def money_arts(currency_items, bases=None, uniques=None, extra: list[Art] = (), 
         ids = {a.name: a.item_id for a in arts if a.money and a.item_id}
         names = {a.name for a in official}
         stems = {a.name.split(":")[0] for a in official if ":" in a.name}  # "Zarokh's Reliquary Key: X"
-        # monetário com o mesmo nome do oficial = o mesmo item: a deduplicação visual abaixo
-        # tira a mesma arte e mantém uma arte OUTRA (waystone novo); gema não monetária com
-        # nome oficial sai (Lineage nunca veta a si mesma)
+        # Currency art with the same name as the official one represents the same item. Visual deduplication below
+        # removes duplicate art and keeps DIFFERENT art (new waystone). Non-currency gems with
+        # an official name are removed, so Lineage never vetoes itself.
         arts = [Art(a.name, True, a.kind, a.path, ids.get(a.name) or a.item_id) for a in official] + [
             a for a in arts if a.name not in stems and not (not a.money and a.name in names)]
     arts = [a for a in arts if not a.name.startswith("[DNT")]
@@ -149,8 +149,8 @@ def money_arts(currency_items, bases=None, uniques=None, extra: list[Art] = (), 
         if key not in repeated:
             out.append(a)
             continue
-        # mesmo nome em várias fontes: fica a primeira (oficial) e as artes OUTRAS do mesmo
-        # item (ex.: waystone de arte antiga e nova); a mesma arte repetida sai
+        # When sources share a name, keep the first (official) and DIFFERENT art for the same
+        # item (e.g. old and new waystone art). Remove repeated copies of the same art.
         img = _rgba(a.path)
         t = thumb_rgba(img) if img is not None else None
         if t is None or any(float(t @ k) >= SAME_ART for k in kept.get(key, [])):
@@ -164,7 +164,7 @@ def _cached_gems(bases) -> list[Art]:
     directory = getattr(bases, "directory", None)
     if directory is None:
         return []
-    from .gem_arts import GemArtLibrary  # import tardio: gem_arts importa Art daqui
+    from .gem_arts import GemArtLibrary  # Late import because gem_arts imports Art from here.
 
     return GemArtLibrary(Path(directory).parent.parent).arts()
 
@@ -173,25 +173,25 @@ def _cached_official(bases) -> list[Art]:
     directory = getattr(bases, "directory", None)
     if directory is None:
         return []
-    from .money_catalog import OfficialMoneyCatalog  # import tardio: money_catalog importa Art daqui
+    from .money_catalog import OfficialMoneyCatalog  # Late import because money_catalog imports Art from here.
 
     return OfficialMoneyCatalog(Path(directory).parent.parent).arts()
 
 
 def exchange_id(name: str) -> str:
-    """Id de troca do poe.ninja a partir do nome ("Vaal Siphoner" → "exchange:vaal-siphoner")."""
+    """poe.ninja exchange ID from the name ("Vaal Siphoner" → "exchange:vaal-siphoner")."""
     return "exchange:" + re.sub(r"[^a-z0-9]+", "-", name.lower().replace("'", "")).strip("-")
 
 
 class MoneyPrices:
-    """Cotações do feed por id (menor entre variantes, como as raridades das tábuas; corrompidos ficam de fora).
-    `value` (para somar) só usa as que valem na hora da consulta (`quote_age`); `tie` (para desempatar a leitura)
-    é a conta congelada na troca do snapshot: as que valiam naquele momento."""
+    """Feed quotes by ID (lowest among variants, such as tablet rarities, excluding corrupted items).
+    `value` (for sums) uses only quotes valid at lookup (`quote_age`). `tie` (for reading tie-breaks)
+    is frozen on snapshot switch using quotes valid at that moment."""
 
     def __init__(self, payload: dict, names: dict[str, str] | None = None, now: datetime | None = None,
                  moment: Callable[[], datetime | None] | None = None) -> None:
-        """`names`: id → nome do catálogo extra; agrega também por nome (raridades de
-        uma tábua com ids diferentes ficam com o menor preço do tipo)."""
+        """`names`: ID → extra catalog name. Also aggregate by name (rarities of a tablet with
+        different IDs use the lowest price for that type)."""
         names = names or {}
         self._ids, self._names = AgedPrices(now, moment), AgedPrices(now, moment)
         for row in payload.get("quotes", {}).values():
@@ -205,14 +205,14 @@ class MoneyPrices:
         self._tie_ids, self._tie_names = self._ids.since(cutoff), self._names.since(cutoff)
 
     def value(self, art: Art) -> float:
-        """Cotação da arte: pelo nome no catálogo extra, pelo id ou pelo nome no poe.ninja; 0 se não houver."""
+        """Quote for the art, using the extra catalog name, ID, or poe.ninja name. 0 if none exists."""
         return self.quote(art) or 0.0
 
     def quote(self, art: Art) -> float | None:
         return self._find(art, self._names.valid, self._ids.valid)
 
     def tie(self, art: Art) -> float | None:
-        """Valor para desempatar na leitura, congelado na troca do snapshot; None se não havia."""
+        """Reading tie-break value frozen on snapshot switch. None if there was no quote."""
         return self._find(art, self._tie_names.get, self._tie_ids.get)
 
     @staticmethod
@@ -226,7 +226,7 @@ class MoneyPrices:
 
 
 def corner_mask(h: int, w: int) -> np.ndarray:
-    """True = pixel usado. Fora: canto superior esquerdo (pilha) e inferior direito (usos/tier)."""
+    """True = pixel is used. Excludes upper-left (stack) and lower-right (uses or tier) corners."""
     m = np.ones((h, w), bool)
     m[: round(h * 0.38), : round(w * 0.42)] = False
     m[round(h * 0.62):, round(w * 0.55):] = False
@@ -245,8 +245,8 @@ def _rgba(path: Path) -> np.ndarray | None:
 
 
 def _ncc(dot: np.ndarray, total: np.ndarray, squares: np.ndarray, n: np.ndarray) -> np.ndarray:
-    """NCC fino de cada janela x modelo, máximo sobre as janelas. Janela sem variância (célula
-    lisa, vazia) dá 0: antes a divisão por ~1e-6 explodia (NCC 48) e qualquer arte passava."""
+    """Fine NCC for each window × template, maximized across windows. A window with no variance (plain
+    or empty cell) gives 0. Division by ~1e-6 previously blew up (NCC 48) and passed any art."""
     spread = np.sqrt(np.maximum(squares - total * total / n, 0))
     ncc = np.where(spread > FLAT_SPREAD, dot / np.maximum(spread, 1e-6), 0.0)
     return ncc.max(axis=0)
@@ -277,13 +277,13 @@ class MoneyReader:
                     self.rune_outlines[a.path] = outline_thumb_rgba(rgba)
             resized = cv2.resize(rgba, (self.size, self.size), interpolation=cv2.INTER_AREA)
             t = resized.astype(np.float32)
-            # NCC fino: modelo inteiro achatado, centrado e normalizado dentro da máscara
+            # Fine NCC: full template flattened, centered, and normalized within the mask.
             m3 = np.repeat(((t[:, :, 3] > 160) & fine_mask)[:, :, None], 3, axis=2).ravel()
             tv = t[:, :, :3].ravel()
             tc = np.where(m3, tv - tv[m3].mean() if m3.any() else 0.0, 0.0).astype(np.float32)
             fine_t.append(tc / (np.linalg.norm(tc) + 1e-6))
             fine_m.append(m3)
-            # triagem: NCC mascarado pela alfa do próprio ícone (o fundo não conta), em 24x24
+            # Screening: 24x24 NCC masked by the icon's own alpha (background is excluded).
             soft = cv2.GaussianBlur(resized, (0, 0), BLUR)
             small = cv2.resize(soft, (COARSE, COARSE), interpolation=cv2.INTER_AREA).astype(np.float32)
             w = ((small[:, :, 3] > 128) & cm)[:, :, None].repeat(3, axis=2).ravel().astype(np.float32)
@@ -309,7 +309,7 @@ class MoneyReader:
             if a.money:
                 self._money_by_name.setdefault(a.name, []).append(k)
         money = [a for a in self.arts if a.money]
-        self.by_name = {a.name: a for a in reversed(money)}  # a primeira (oficial) vence
+        self.by_name = {a.name: a for a in reversed(money)}  # The first one (official) wins.
         self.variants = VariantResolver([(a.name, a.path) for a in money], thumbs) if refine else None
         self.twins = TwinTieBreaker(money, thumbs) if refine else None
         self.waystone_idx: dict[int, list[int]] = {}
@@ -319,7 +319,7 @@ class MoneyReader:
                 self.waystone_idx.setdefault(int(m.group(1)), []).append(k)
 
     def _coarse(self, inners: list[np.ndarray]) -> np.ndarray:
-        """NCC mascarado em 24x24 de cada célula contra o catálogo inteiro (multiplicações de matrizes)."""
+        """24x24 masked NCC of each cell against the entire catalog (matrix multiplications)."""
         x = np.stack([cv2.resize(cv2.GaussianBlur(i, (0, 0), BLUR), (COARSE, COARSE), interpolation=cv2.INTER_AREA)
                       .astype(np.float32).ravel() for i in inners])
         sx, sxx = x @ self.w.T, (x * x) @ self.w.T
@@ -327,11 +327,11 @@ class MoneyReader:
         return (x @ self.tc.T) / (self.tnorm * np.sqrt(var))
 
     def read_many(self, regions: list[np.ndarray]) -> list[MoneyHit | None]:
-        """Várias células de uma vez (cell_region de cada). Célula esmaecida pelo filtro de busca
-        (dimmed.py): lida também com o brilho de volta, e a segunda leitura vale quando acha monetário que
-        a primeira não achou, o mesmo item com o romano à vista, ou nota maior. Célula lisa (sem arte) não é
-        comparada, e a leitura monetária fraca de uma célula vazia com uma tecla de tooltip por cima não vale
-        (cell_cover.py): saem None."""
+        """Multiple cells in one batch (cell_region of each). For a cell dimmed by the search filter
+        (dimmed.py), also read with brightness restored. The second reading wins if it finds currency the
+        first missed, the same item with a visible Roman numeral, or a higher score. Skip comparing plain cells (no art), and
+        reject a weak currency reading in an empty cell with a tooltip key drawn over it
+        (cell_cover.py). Both return None."""
         cells = [r[PAD:r.shape[0] - PAD, PAD:r.shape[1] - PAD] for r in regions]
         art = [i for i, cell in enumerate(cells) if not flat_cell(cell)]
         out: list[MoneyHit | None] = [None] * len(regions)
@@ -345,13 +345,13 @@ class MoneyReader:
             s = self.size
             coarse = self._coarse([b[(b.shape[0] - s) // 2:(b.shape[0] - s) // 2 + s,
                                      (b.shape[1] - s) // 2:(b.shape[1] - s) // 2 + s] for b in bright])
-            # célula escura sem esmaecimento (pedaço de equipamento, item escuro) quase nunca parece um
-            # monetário na triagem: o NCC fino (~3 ms por célula) só roda nas que parecem (dimmed.py)
+            # A non-dimmed dark cell (part of equipment or a dark item) almost never looks like currency
+            # during screening. Run fine NCC (~3 ms per cell) only when it does (dimmed.py).
             keep = [k for k, row in enumerate(coarse) if row[self.is_money].max() >= DIM_COARSE_MIN]
             hits = self._read_regions([bright[k] for k in keep], coarse[keep]) if keep else []
             for k, hit in zip(keep, hits):
                 out[dim[k]] = self._prefer_bright(out[dim[k]], hit)
-            for i in dim:  # o romano vale também sem o NCC fino da célula clara (triagem baixa)
+            for i in dim:  # Accept the Roman numeral even without fine NCC of the brightened cell (low screening score).
                 out[i] = self._numeral_dimmed(out[i], cells[i])
         for i in art:
             hit = out[i]
@@ -361,7 +361,7 @@ class MoneyReader:
         return out
 
     def _numeral_dimmed(self, hit: MoneyHit | None, cell: np.ndarray) -> MoneyHit | None:
-        """Membro da família pelo romano da célula esmaecida com o brilho de volta (branco neutro)."""
+        """Family member from the Roman numeral in the brightened, dimmed cell (neutral white)."""
         if not self.is_money_hit(hit) or not self.variants or hit.art.name not in self.variants.family:
             return hit
         members = self.variants.family[hit.art.name]
@@ -381,8 +381,8 @@ class MoneyReader:
         return bright if bright.art.name in family.values() else first
 
     def _read_regions(self, regions: list[np.ndarray], coarse: np.ndarray | None = None) -> list[MoneyHit | None]:
-        """NCC fino nas candidatas da triagem: produto = X·t, soma = X·m, quadrados = (X∘X)·m,
-        ncc = produto / desvio. `coarse`: a triagem já calculada (uma linha por região)."""
+        """Fine NCC for screened candidates: product = X·t, sum = X·m, squares = (X∘X)·m,
+        ncc = product / deviation. `coarse`: precomputed screening results (one row per region)."""
         if not regions or not self.is_money.any():
             return [None] * len(regions)
         s = self.size
@@ -391,9 +391,9 @@ class MoneyReader:
         out = []
         for region, c in zip(regions, self._coarse(inners) if coarse is None else coarse):
             cand = list(np.argsort(-c)[:TOP])
-            cand += list(np.argsort(-np.where(self.is_money, c, -9))[:6])  # os dois grupos sempre chegam ao NCC fino
+            cand += list(np.argsort(-np.where(self.is_money, c, -9))[:6])  # Both groups always reach fine NCC.
             cand += list(np.argsort(-np.where(~self.is_money, c, -9))[:6])
-            if self.is_gem.any():  # as gemas mais parecidas sempre chegam ao NCC fino (veto de gema)
+            if self.is_gem.any():  # The closest gem matches always reach fine NCC (gem veto).
                 cand += list(np.argsort(-np.where(self.is_gem, c, -9))[:4])
             ks = np.array(list(dict.fromkeys(int(k) for k in cand)))
             windows = sliding_window_view(region.astype(np.float32), (s, s, 3))[:, :, 0].reshape(-1, s * s * 3)
@@ -408,14 +408,14 @@ class MoneyReader:
         return out
 
     def _refine(self, hit: MoneyHit, region: np.ndarray) -> MoneyHit:
-        """Depois do NCC: gêmeos (emblema do canto), variante pelo algarismo romano e tier
-        do waystone (money_variants); sem moeda, a segunda chance do waystone."""
+        """After NCC: twins (corner emblem), variant by Roman numeral, and waystone tier
+        (money_variants). Without currency, give the waystone a second chance."""
         cell = region[PAD:region.shape[0] - PAD, PAD:region.shape[1] - PAD]
         if not self.is_money_hit(hit):
             return self._waystone_second_chance(hit, region, cell)
         art = self.twins.resolve(hit.art, region, self.size) if self.twins else hit.art
         if art is not hit.art and not self._main_tie(region, hit.art.name, art.name):
-            art = hit.art  # a comparação principal separa os dois: o emblema não manda
+            art = hit.art  # The main comparison separates the two, so the emblem does not decide.
         if self.variants:
             art = self.by_name.get(self.variants.resolve(art.name, cell), art)
         if self.waystone_idx and WAYSTONE.match(art.name):
@@ -423,7 +423,7 @@ class MoneyReader:
         return MoneyHit(art, hit.score, hit.other, hit.gem) if art is not hit.art else hit
 
     def _waystone_tier(self, art: Art, score: float, region: np.ndarray, cell: np.ndarray) -> Art:
-        """O numeral desempata artes próximas. Sem numeral, só um empate entre tiers exige conferência."""
+        """The numeral breaks ties between similar artwork. Without a numeral, only a tie between tiers requires review."""
         level = read_level(cell)
         current = int(WAYSTONE.match(art.name).group(1))
         if level is None:
@@ -436,19 +436,19 @@ class MoneyReader:
         return art
 
     def _main_tie(self, region: np.ndarray, winner: str, rival: str) -> bool:
-        """O desempate pelo emblema só vale quando o NCC principal (cantos mascarados) não
-        distingue os gêmeos. Chaves de relicário: diferença <= 0,0014 (o emblema fica no
-        canto mascarado). Omen of Bartering x Recombination (artes de fontes diferentes):
-        0,018, e o principal acerta."""
+        """The emblem breaks a tie only when main NCC (masked corners) cannot distinguish the
+        twins. Reliquary keys: difference <= 0.0014 (emblem in the masked
+        corner). Omen of Bartering vs. Recombination (art from different sources):
+        0.018, and the main comparison is correct."""
         own = [k for k, a in enumerate(self.arts) if a.money and a.name == winner]
         other = [k for k, a in enumerate(self.arts) if a.money and a.name == rival]
         return bool(own and other) and self._fine(region, other) >= self._fine(region, own) - TWIN_MAIN_TIE
 
     def _waystone_second_chance(self, hit: MoneyHit, region: np.ndarray, cell: np.ndarray) -> MoneyHit:
-        """Célula sem moeda com algarismo de tier no canto: compara direto com as artes daquele
-        tier (antiga e nova). A arte com tentáculos fica em 0,49–0,60 em print pequeno/JPEG e às
-        vezes nem chega ao NCC fino pela triagem. Exige WAYSTONE_MIN e a folga usual contra
-        arte não monetária (gemas com algarismo ficam em 0,8–0,9)."""
+        """Cell without currency but with a tier numeral in the corner. Compare directly against that tier's art
+        (old and new). Tentacle art scores 0.49–0.60 in a small screenshot or JPEG and sometimes
+        fails screening before fine NCC. Requires WAYSTONE_MIN and the usual lead over
+        non-currency art (gems with numerals score 0.8–0.9)."""
         if not self.waystone_idx:
             return hit
         level = read_level(cell)
@@ -460,7 +460,7 @@ class MoneyReader:
 
     def read_covered_waystone(self, hit: MoneyHit, region: np.ndarray,
                               occlusion: Callable[[], np.ndarray]) -> MoneyHit:
-        """Relê uma waystone parcialmente coberta, mantendo o piso e a folga contra outras artes."""
+        """Rereads a partially covered waystone, retaining the minimum score and lead over other art."""
         cell = region[PAD:-PAD, PAD:-PAD]
         level = read_level(cell)
         rows = self.waystone_idx.get(level)
@@ -478,7 +478,7 @@ class MoneyReader:
         scores = visible_scores(region, blocked, self.size, self.fine_t, self.fine_m)
         winner = rows[int(np.argmax(scores[rows]))]
         competitors = np.where(self.is_money, scores, -1.0)
-        for family in self.waystone_idx.values():  # o numeral decide o tier dentro da família
+        for family in self.waystone_idx.values():  # The numeral decides the tier within the family.
             competitors[family] = -1.0
         score = float(scores[winner])
         if score < float(competitors.max()) + MONEY_EQUIPMENT_LEAD:
@@ -488,7 +488,7 @@ class MoneyReader:
         return visible if self.is_money_hit(visible) else hit
 
     def _fine(self, region: np.ndarray, ks: list[int]) -> float:
-        """Melhor NCC fino da região contra as artes `ks` (mesma conta do read_many)."""
+        """Best fine NCC of the region against artworks `ks` (same calculation as read_many)."""
         return self._fine_best(region, ks)[0]
 
     def _fine_best(self, region: np.ndarray, ks: list[int]) -> tuple[float, int]:
@@ -497,7 +497,7 @@ class MoneyReader:
         return float(ncc[i]), int(ks[i])
 
     def fine_scores(self, region: np.ndarray, ks: list[int]) -> np.ndarray:
-        """NCC fino da região contra cada arte `ks` (mesma conta do read_many), na ordem de `ks`."""
+        """Fine NCC of the region against each artwork in `ks` (same calculation as read_many), in `ks` order."""
         s = self.size
         ks = np.array(ks)
         windows = sliding_window_view(region.astype(np.float32), (s, s, 3))[:, :, 0].reshape(-1, s * s * 3)
@@ -506,15 +506,15 @@ class MoneyReader:
         return _ncc(dot, total, squares, self.fine_n[ks])
 
     def gem_beats(self, region: np.ndarray, name: str) -> bool:
-        """Veto para a leitura do catálogo de moedas (que roda antes e não conhece gemas):
-        True se uma gema de habilidade/suporte (não monetária) bate a célula claramente
-        melhor que todas as artes com esse nome. Ex.: gema de suporte lida como runa."""
+        """Veto for the currency catalog reading (which runs first and does not know about gems):
+        True if a non-currency skill/support gem matches the cell clearly better than
+        all art with that name. Example: a support gem read as a rune."""
         return self.gem_beats_many([region], [name])[0]
 
     def gem_beats_many(self, regions: list[np.ndarray], names: list[str]) -> list[bool]:
-        """gem_beats de várias células de uma vez (cell_region de cada + nome lido pelo
-        catálogo). A triagem grossa roda só contra as artes de gema, numa multiplicação para
-        todas as células; o NCC fino é o mesmo de antes. Resultado idêntico ao de uma por vez."""
+        """gem_beats for multiple cells at once (cell_region of each plus the name read by
+        the catalog). Coarse screening runs only against gem art, with one multiplication for
+        all cells. Fine NCC is unchanged. Results match those from checking one cell at a time."""
         out = [False] * len(regions)
         if not regions or not self.is_gem.any():
             return out
@@ -532,7 +532,7 @@ class MoneyReader:
         return out
 
     def _coarse_rows(self, inners: list[np.ndarray], rows: np.ndarray) -> np.ndarray:
-        """_coarse restrita às artes `rows` (mesma conta, menos colunas)."""
+        """_coarse restricted to artworks `rows` (same calculation, fewer columns)."""
         x = np.stack([cv2.resize(cv2.GaussianBlur(i, (0, 0), BLUR), (COARSE, COARSE), interpolation=cv2.INTER_AREA)
                       .astype(np.float32).ravel() for i in inners])
         w, tc = self.w[rows], self.tc[rows]
@@ -541,7 +541,7 @@ class MoneyReader:
         return (x @ tc.T) / (self.tnorm[rows] * np.sqrt(var))
 
     def read(self, region: np.ndarray) -> MoneyHit | None:
-        """region: célula 1x1 com PAD px de folga (cell_region). None se o catálogo não tem monetário."""
+        """region: 1x1 cell with PAD px of padding (cell_region). None if the catalog has no currency art."""
         return self.read_many([region])[0]
 
     def is_money_hit(self, hit: MoneyHit | None) -> bool:

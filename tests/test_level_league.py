@@ -1,5 +1,5 @@
-"""O selo da lista e o nível das taxas dizem o mesmo da liga de um mapa (truediv/league_open.py): sem liga, de antes da W7,
-sem confirmar, e quando a data de "desde quando se joga sem liga" muda ou ainda não foi gravada."""
+"""List badge and rate level agree about the map's league (truediv/league_open.py): absent, before W7, unconfirmed,
+and when the "playing without a league since" date changes or has not been saved yet."""
 
 from datetime import timedelta, timezone
 
@@ -8,7 +8,7 @@ import pytest
 from history_world import NOW, World, freeze
 from test_league import ALDUR, LeagueEngine
 from test_engine_resilience import _engine
-from test_league_first_open import server, unchosen  # noqa: F401 - fixtures do PC sem liga escolhida
+from test_league_first_open import server, unchosen  # noqa: F401 - fixtures for a PC with no league selected
 from test_rate_rule import LEAGUE, add, free, mapa, priced
 from truediv import history_cache
 from truediv.costs import CostLine, RunCost
@@ -16,8 +16,8 @@ from truediv.quotes import Stack
 from truediv.run_level import LEVEL, LiveLevels, live_level
 
 TYPED = RunCost("profile", [CostLine("Taxa", 1, 0.5, None, "manual")], "Farm", 1)
-# O que o mapa tem, o nível dele se a liga é certa, e se o loot inteiro tem a procedência gravada (sem liga, isso prova que
-# o mapa é de depois do registro dela).
+# Map contents, its level with a known league, and whether all loot has saved provenance (without a league, this proves
+# the map is from after league recording).
 LOOTS = {
     "loot vazio": ({}, {}, "firm", False), "só custo digitado": ({}, {"cost": TYPED}, "firm", False),
     "com procedência": ({"a": priced(3)}, {}, "firm", True), "sem procedência": ({"a": Stack(3, 0.5)}, {}, "firm", False),
@@ -42,7 +42,7 @@ def world(tmp_path, monkeypatch):
 
 
 def build(world: World) -> tuple[int, dict]:
-    """Uma sessão com um mapa de cada tipo em cada situação de liga; {seed: (mapa, nível sem a dúvida da liga, prova)}."""
+    """A session with one map of each type for each league situation. {seed: (map, level without league uncertainty, evidence)}."""
     session, made = world.session("A"), {}
     for league, confirmed in LEAGUES.values():
         for loot, extra, level, proof in LOOTS.values():
@@ -52,8 +52,8 @@ def build(world: World) -> tuple[int, dict]:
 
 
 def expect(made: dict, since) -> dict[int, str]:
-    """A regra, à mão: a dúvida é a liga sem confirmar ou, sem liga, o mapa de quando já se jogava sem escolher uma, pela data
-    ou pelo loot inteiro com procedência. Ela tira o mapa dos firmes."""
+    """The rule by hand: uncertainty means unconfirmed league or, without a league, a map from when the player already played
+    without choosing, based on the date or provenance for all loot. This removes the map from the firm set."""
     def doubt(run, proof) -> bool:
         return not run.league_confirmed if run.league else proof or (since is not None and run.started_at >= since)
 
@@ -73,7 +73,7 @@ def assert_agree(world: World, session: int, made: dict, since) -> None:
     }
     for where, levels in found.items():
         assert levels == expected, where
-    shown = state(world)  # o overlay só traz os últimos mapas, e o selo da sessão é o de todos
+    shown = state(world)  # the overlay includes only the latest maps, and the session badge covers them all
     assert {run["seed"]: run["confidence"]["level"] for run in shown["runs"]}.items() <= expected.items()
     counts = [list(expected.values()).count(level) for level in ("firm", "approx", "unknown")]
     for mark in (shown["confidence"], world.history(session)["totals"]["confidence"]):
@@ -86,8 +86,8 @@ def state(world: World) -> dict:
 
 
 def test_seal_and_rates_agree_on_the_league_of_every_map(world):
-    """Desde quando: nunca, no futuro, desde o último mapa, um segundo depois de um do meio, desde ele e de antes de todos
-    (a data só anda para trás: é o relógio atrasado que a muda com o motor aberto)."""
+    """Since when: never, in the future, since the last map, one second after a middle map, since that map, and before them
+    all (the date only moves backward: a slow clock changes it while the engine is open)."""
     session, made = build(world)
     starts = sorted(run.started_at for run, *_ in made.values())
     middle = starts[len(starts) // 2]
@@ -95,7 +95,7 @@ def test_seal_and_rates_agree_on_the_league_of_every_map(world):
     for since in (NOW + timedelta(days=1), starts[-1], middle + timedelta(seconds=1), middle, starts[0] - timedelta(days=1)):
         world.without_league_since(since)
         assert_agree(world, session, made, since)
-    world.without_league_since(middle)  # o relógio voltou ao certo: vale a mais antiga
+    world.without_league_since(middle)  # the clock returned to the correct time: keep the earlier date
     assert_agree(world, session, made, starts[0] - timedelta(days=1))
 
 
@@ -124,7 +124,7 @@ def test_statistics_are_redone_when_the_date_changes(world):
 
 
 def test_seal_and_rates_agree_before_the_date_is_saved(world):
-    """O banco recusou gravar a data: o motor sabe dela, e o selo e as taxas também."""
+    """The database refused to save the date. The engine knows it, and so do the badge and rates."""
     session, made = build(world)
     middle = sorted(run.started_at for run, *_ in made.values())[7]
     world.engine.store.db.execute("PRAGMA query_only = ON")
@@ -150,7 +150,7 @@ def test_date_saved_in_another_time_zone_is_the_same_instant(world):
 
 
 def test_rates_without_the_engine_use_the_date_that_is_saved(world):
-    """Banco aberto sem o `LeagueDesk`: vale o gravado, também no mapa lido agora."""
+    """Database opened without `LeagueDesk`: the saved value applies, including to the map just read."""
     session, made = build(world)
     middle = sorted(run.started_at for run, *_ in made.values())[12]
     world.without_league_since(middle)
@@ -169,13 +169,13 @@ def test_choosing_the_league_later_does_not_make_firm_what_was_made_without_one(
         world.engine.store.set_setting("league", choice)
         world.engine.store.set_setting("league_chosen_by", "player")
         assert_agree(world, session, made, middle)
-    other = world.session("B")  # trocar de sessão não perde a marca
+    other = world.session("B")  # switching sessions does not lose the badge
     world.activate(other)
     assert_agree(world, session, made, middle)
 
 
 def everywhere(engine) -> dict[int, set[str]]:
-    """seed → todo nível com que o mapa aparece: na lista, no banco (as taxas), no tracker, no overlay e no mapa lido agora."""
+    """seed → every level shown for the map: in the list, database (rates), tracker, overlay, and map just read."""
     db, tracker = engine.store.db, engine.tracker
     found = {}
     for where in ({run["seed"]: run["confidence"]["level"] for run in engine.send(cmd="history", range="all", session="all")[0]["runs"]},
@@ -190,9 +190,10 @@ def everywhere(engine) -> dict[int, set[str]]:
 
 
 def test_no_map_made_without_a_league_is_ever_firm_anywhere(unchosen, tmp_path):  # noqa: F811
-    """Decisão do usuário. Mapas jogados de verdade num PC sem liga escolhida, com tudo cotado (só Divines), loot vazio, só
-    custo digitado, "não foi drop" e pilha sem procedência: nunca firmes, nem depois de escolher a liga, trocar de sessão,
-    reabrir o app, atrasar o relógio ou o banco recusar a data. Os feitos com liga confirmada são, para o teste valer."""
+    """User decision. Maps really run on a PC with no chosen league, with everything quoted (Divines only), empty loot,
+    entered cost only, "não foi drop", and a stack without provenance never become firm, even after choosing a league,
+    switching sessions, reopening the app, moving the clock back, or the database refusing the date. Maps run in a confirmed
+    league do become firm, so the test can distinguish them."""
     engine = unchosen
     made = set()
 
@@ -205,15 +206,15 @@ def test_no_map_made_without_a_league_is_ever_firm_anywhere(unchosen, tmp_path):
     def check(firm=()):
         engine.stats.invalidate()
         found = everywhere(engine)
-        assert found.keys() == made | ({*firm, 101} if firm else set())  # o 101 é o que fechou o 100
+        assert found.keys() == made | ({*firm, 101} if firm else set())  # 101 closed 100
         assert all("firm" not in found[seed] for seed in made), found
         assert all(found[seed] == {"firm"} for seed in firm), found
 
-    engine.store.db.execute("PRAGMA query_only = ON")  # o banco recusa a data na hora do primeiro mapa
+    engine.store.db.execute("PRAGMA query_only = ON")  # the database refuses the date at the first map
     engine.league.tag()
     engine.store.db.execute("PRAGMA query_only = OFF")
     assert engine.store.setting("league_open_since") is None
-    play(3, 3)  # loot vazio
+    play(3, 3)  # empty loot
     check()
     engine.tracker.pricing = lambda: TYPED
     play(3, 3)
@@ -222,7 +223,7 @@ def test_no_map_made_without_a_league_is_ever_firm_anywhere(unchosen, tmp_path):
     run = play(5, 8)
     engine.send(cmd="loot_exclude", started_at=run.started_at.isoformat(), seed=run.seed, item_id="divine")
     run = play(8, 9)
-    run.loot = {"divine": Stack(1, 1.0)}  # a volta resolvida pela passiva: pilha sem procedência
+    run.loot = {"divine": Stack(1, 1.0)}  # return recovered by passive capture: stack without provenance
     engine._persist()
     check()
     engine.clock -= timedelta(days=400)
@@ -240,11 +241,11 @@ def test_no_map_made_without_a_league_is_ever_firm_anywhere(unchosen, tmp_path):
     check(firm=[100])
     engine._persist()
     engine.store.close()
-    engine = LeagueEngine(tmp_path)  # o app reaberto
+    engine = LeagueEngine(tmp_path)  # the app reopened
     check(firm=[100])
 
 
-# O cache do nível no tracker: cada coisa de que ele sai o refaz
+# The tracker's level cache: rebuilt when any input changes
 def test_live_level_is_redone_when_anything_it_comes_from_changes():
     cells = {}
     levels = LiveLevels(lambda: cells)
@@ -269,7 +270,7 @@ def test_live_level_is_redone_when_anything_it_comes_from_changes():
         assert levels.of(run, unread=False) == "firm"
     assert levels.of(run, unread=True) == "unknown"
     assert levels.of(run, unread=False) == "firm"
-    run.loot, run.excluded = {"a": priced(), "b": free(), "c": free()}, ["b", "c"]  # o que não foi drop não conta
+    run.loot, run.excluded = {"a": priced(), "b": free(), "c": free()}, ["b", "c"]  # what did not drop does not count
     assert levels.of(run, unread=False) == "firm"
     run.excluded = []
     assert levels.of(run, unread=False) == "unknown"
@@ -282,7 +283,7 @@ def test_live_level_is_redone_when_anything_it_comes_from_changes():
         assert levels.of(run, unread=False) == expected
     for loot, excluded, expected in (({"a": priced()}, [], "approx"), ({"a": priced()}, ["a"], "approx"),
                                      ({"a": priced(), "b": Stack(1, 1.0)}, ["b"], "firm"), ({}, [], "firm")):
-        run.loot, run.excluded = loot, excluded  # sem data nenhuma: quem prova é o loot inteiro
+        run.loot, run.excluded = loot, excluded  # no date at all: the full loot provides the evidence
         assert levels.of(run, unread=False) == expected, (loot, excluded)
     run.league = LEAGUE
     assert levels.of(run, unread=False) == "approx"

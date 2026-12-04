@@ -1,10 +1,10 @@
-"""Classificador leve dos dígitos do stack (kNN sobre forma do dígito).
+"""Lightweight stack digit classifier (kNN based on digit shape).
 
-Só os dígitos usam aprendizado por exemplos; os itens continuam por comparação
-direta com os ícones do catálogo (ver AGENTS.md). Os exemplos são dígitos reais
-recortados de capturas rotuladas e ficam em ``data/digits/exemplars.npz``.
+Only digits learn from examples. Items still use direct comparison with
+catalog icons (see AGENTS.md). Examples are real digits cropped from
+labeled captures and stored in ``data/digits/exemplars.npz``.
 
-Gerar os exemplos a partir de rótulos verificados:
+Generate examples from verified labels:
     python -m truediv.digits build data/labels/tune --images data/web/inv
 """
 
@@ -26,7 +26,7 @@ _SPATIAL_BINS = 9 * (
 
 
 def _patch(component: np.ndarray) -> np.ndarray | None:
-    """Centraliza o recorte do dígito num quadro fixo, mantendo a proporção."""
+    """Centers the digit crop in a fixed frame, preserving its aspect ratio."""
     ys, xs = np.nonzero(component > 0)
     if len(ys) == 0:
         return None
@@ -42,7 +42,7 @@ def _patch(component: np.ndarray) -> np.ndarray | None:
 
 
 def features(component: np.ndarray) -> np.ndarray | None:
-    """Histograma de gradientes (4x4 px, 9 direções) + miniatura, normalizado."""
+    """Normalized gradient histogram (4x4 px, 9 directions) and thumbnail."""
     patch = _patch(component)
     if patch is None:
         return None
@@ -62,7 +62,7 @@ def features(component: np.ndarray) -> np.ndarray | None:
 
 
 class DigitClassifier:
-    """kNN (k=3) por similaridade de cosseno contra dígitos reais."""
+    """kNN (k=3) using cosine similarity to real digits."""
 
     def __init__(self, vectors: np.ndarray, labels: np.ndarray) -> None:
         if len(vectors) != len(labels) or len(vectors) < _K:
@@ -79,7 +79,7 @@ class DigitClassifier:
             return cls(data["x"], data["y"])
 
     def classify(self, component: np.ndarray) -> tuple[int, float] | None:
-        """Devolve (dígito, similaridade do exemplo mais próximo da classe votada)."""
+        """Returns (digit, similarity of the nearest example in the winning class)."""
         vec = features(component)
         if vec is None:
             return None
@@ -90,7 +90,7 @@ class DigitClassifier:
 
 
 def build_exemplars(labels_dir: Path, images_dir: Path, out: Path) -> dict[int, int]:
-    """Recorta dígitos de células com stack ≥ 2 cuja segmentação bate com o rótulo."""
+    """Crops digits from cells with stack ≥ 2 if segmentation matches the label."""
     from truediv import vision as V
     from truediv.catalog import LocalCatalog
     from truediv.layout import grid_rect_for_image

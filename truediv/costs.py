@@ -1,17 +1,17 @@
-"""Custo de um mapa: perfis de custo e consumo detectado no inventário.
+"""Map cost: cost profiles and consumption detected in the inventory.
 
-Um perfil lista componentes:
-- `catalog`: item do catálogo × quantidade, com a cotação atual (Exalt, Vaal,
-  fragmentos de boss...);
-- `manual`: item fora do catálogo com preço informado em div ou ex (waystone);
-- `tablet`: preço ÷ número de usos (Precursor Tablet).
+A profile lists components:
+- `catalog`: catalog item × quantity at the current quote (Exalt, Vaal,
+  boss fragments, and so on).
+- `manual`: non-catalog item with a price supplied in div or ex (waystone).
+- `tablet`: price ÷ number of uses (Precursor Tablet).
 
-`manual` e `tablet` podem apontar para uma cotação do cache (`item_id` com prefixo
-`tablet:` ou `waystone:`, do catálogo ampliado): com cotação, ela vale no lugar do preço
-informado e a linha diz a fonte (`source`: catalog, cache ou manual).
+`manual` and `tablet` can point to a cached quote (an `item_id` with a
+`tablet:` or `waystone:` prefix from the extended catalog). When a quote exists, it overrides the supplied
+price, and the row names the source (`source`: catalog, cache, or manual).
 
-Cada run congela o custo calculado na entrada. A sugestão híbrida é o que
-sumiu do inventário entre a volta do mapa anterior e a entrada neste.
+Each run freezes the cost calculated on entry. The hybrid suggestion is what
+disappeared from the inventory between returning from the previous map and entering this one.
 """
 
 from dataclasses import dataclass, field
@@ -27,35 +27,35 @@ from truediv.contracts import Catalog, CatalogItem
 KINDS = ("catalog", "manual", "tablet")
 UNITS = ("div", "ex")
 SOURCES = ("catalog", "cache", "manual")
-CACHE_PREFIXES = ("tablet:", "waystone:")  # cotações do cache aceitas em manual/tablet
-# Tetos da estratégia (C2 do QA de 28/11): preço manual de 1e308 ex vezes 1e10 virava `Infinity`, e a tela
-# congelava. O preço é conferido em div, no mesmo teto do "sugerir preço" (100.000 div): em exalted, depois da
-# conversão pela taxa da liga (sem a taxa, até 100.000 × `MAX_EX_PER_DIV` ex). Com os tetos, o custo é finito.
-MAX_PRICE = 100_000.0  # div por unidade
-MAX_EX_PER_DIV = 1_000.0  # taxa mais alta que se aceita sem conhecer a da liga
+CACHE_PREFIXES = ("tablet:", "waystone:")  # Cache quotes accepted for manual/tablet.
+# Strategy limits (C2 from QA on 28/11): a manual price of 1e308 ex multiplied by 1e10 became `Infinity` and froze the UI.
+# The price is checked in div against the same limit as "suggest price" (100,000 div). Exalted prices are checked after
+# conversion at the league rate (without a rate, up to 100,000 × `MAX_EX_PER_DIV` ex). The limits keep costs finite.
+MAX_PRICE = 100_000.0  # Div per unit.
+MAX_EX_PER_DIV = 1_000.0  # Highest acceptable rate when the league's rate is unknown.
 MAX_QUANTITY = 10_000.0
-MAX_USES = 1_000.0  # usos de um tablet
-UNIT_CAP = MAX_PRICE * MAX_EX_PER_DIV  # div por unidade de uma linha gravada: acima disto é estouro, não preço
-PRICE_CAPS = {"div": MAX_PRICE, "ex": MAX_PRICE * MAX_EX_PER_DIV}  # teto do valor digitado, por moeda
+MAX_USES = 1_000.0  # Uses of a tablet.
+UNIT_CAP = MAX_PRICE * MAX_EX_PER_DIV  # Div per unit of a stored row. A value above this is an overflow instead of a price.
+PRICE_CAPS = {"div": MAX_PRICE, "ex": MAX_PRICE * MAX_EX_PER_DIV}  # Limit on the entered amount, by currency.
 _LOG = logging.getLogger(__name__)
-_WARNED: set = set()  # perfis e custos gravados com valor inválido já avisados nesta execução
-# Cotação do cache por chave: (nome, valor em div) ou None sem cotação.
+_WARNED: set = set()  # Profiles and stored costs with invalid values already logged in this execution.
+# Cached quote by key: (name, value in div), or None without a quote.
 ExtraPrice = Callable[[str], tuple[str, float] | None]
 
 
 @dataclass(frozen=True)
 class CostLine:
-    """Componente já precificado e congelado numa run."""
+    """Component already priced and frozen in a run."""
 
     label: str
     quantity: float
     unit_divine: float
     item_id: str | None = None
-    source: str | None = None  # catalog, cache ou manual (None em custos gravados antes da fonte)
-    use: int | None = None  # tablet: qual uso do tablet este mapa gastou (1..uses)
+    source: str | None = None  # catalog, cache, or manual (None for costs saved before the source field).
+    use: int | None = None  # Tablet: which use this map consumed (1..uses).
     uses: int | None = None
-    # Sem cotação na entrada do mapa (ou preço em exalted sem a taxa Ex/Div da liga): a linha fica
-    # fora do custo, com `unit_divine` 0, e o selo do lucro avisa. Não é o mesmo que custar 0.
+    # No quote on map entry (or a price in exalted without the league's Ex/Div rate). The row is
+    # excluded from the cost with `unit_divine` set to 0, and the profit badge warns about it. This differs from costing 0.
     unpriced: bool = False
 
     @property
@@ -69,8 +69,8 @@ class CostLine:
 
     @classmethod
     def from_dict(cls, data: dict) -> "CostLine":
-        """Linha gravada num mapa. Quantidade ou preço fora do teto, não finito ou ausente (banco de antes do
-        teto) vira linha sem cotação, fora do total, com um aviso no log: nunca `Infinity` no estado."""
+        """Row saved on a map. A quantity or price over the limit, non-finite, or absent (database predating the limit)
+        becomes an unquoted row excluded from the total, with a log warning. The state never contains `Infinity`."""
         source = data.get("source") if data.get("source") in SOURCES else None
         use, uses = _stored(data.get("use"), MAX_USES), _stored(data.get("uses"), MAX_USES)
         quantity, unit = _stored(data.get("quantity"), MAX_QUANTITY), _stored(data.get("unit_divine"), UNIT_CAP)
@@ -85,7 +85,7 @@ class CostLine:
 
 @dataclass
 class RunCost:
-    source: str  # "profile", "suggestion" ou "custom"
+    source: str  # "profile", "suggestion", or "custom"
     lines: list[CostLine] = field(default_factory=list)
     profile: str | None = None
     profile_id: int | None = None
@@ -96,7 +96,7 @@ class RunCost:
 
     @property
     def unpriced(self) -> int:
-        """Linhas sem cotação: ficaram fora de `total`."""
+        """Unquoted rows excluded from `total`."""
         return sum(1 for line in self.lines if line.unpriced)
 
     def to_dict(self) -> dict:
@@ -105,8 +105,8 @@ class RunCost:
 
     @classmethod
     def from_json(cls, text: str | None) -> "RunCost | None":
-        """`cost_json` gravado: ilegível ou que não é um objeto vira "sem custo", com aviso, em vez de derrubar
-        a leitura do histórico ou da sessão."""
+        """Stored `cost_json` that is unreadable or is not an object becomes "no cost", with a warning. Reading history
+        or the session can continue."""
         if not text:
             return None
         try:
@@ -124,7 +124,7 @@ class RunCost:
 
 
 class InvalidProfile(ValueError):
-    """Perfil recebido da interface com campo fora do formato esperado."""
+    """Profile received from the UI with a field in an unexpected format."""
 
 
 def _unreadable_cost() -> None:
@@ -133,7 +133,7 @@ def _unreadable_cost() -> None:
 
 
 def _positive(value, field: str, limit: float, unit: str = "") -> float:
-    """Número de 0 até `limit`, finito. Booleano não é número."""
+    """Finite number from 0 through `limit`. Booleans do not count as numbers."""
     try:
         number = float(value) if not isinstance(value, bool) else math.nan
     except (TypeError, ValueError, OverflowError):
@@ -142,13 +142,13 @@ def _positive(value, field: str, limit: float, unit: str = "") -> float:
         raise InvalidProfile(message_text("engine.cost.number_required", field=field))
     if number < 0:
         raise InvalidProfile(message_text("engine.cost.number_negative", field=field))
-    if number > limit:  # inclui o infinito
+    if number > limit:  # Includes infinity.
         raise InvalidProfile(message_text("engine.cost.number_limit", field=field, limit=limit, unit=unit))
     return number
 
 
 def _uses(value) -> int:
-    """Usos digitados de um tablet: número inteiro de 1 a `MAX_USES`. Texto e booleano não são número."""
+    """Entered tablet uses: an integer from 1 through `MAX_USES`. Text and booleans do not count as numbers."""
     number = _positive(value if isinstance(value, (int, float)) else None, "uses", MAX_USES)
     if number < 1:
         raise InvalidProfile(message_text("engine.cost.tablet_needs_use"))
@@ -158,14 +158,14 @@ def _uses(value) -> int:
 
 
 def whole_uses(component: dict) -> int:
-    """Usos que um tablet da estratégia vale: a parte inteira (F16). Estratégia gravada antes da conferência pode
-    ter decimal (2,5): o contador sempre contou em ciclos inteiros, e o preço segue o mesmo ciclo, para a soma
-    dos mapas de um tablet dar o preço dele. O valor gravado fica como está até o jogador corrigir."""
+    """Number of uses a strategy tablet is worth: the integer part (F16). A strategy saved before validation may
+    contain a decimal (2.5). The counter always counted whole cycles, and the price follows the same cycle so the
+    sum of the maps for a tablet equals its price. The saved value stays as is until the player corrects it."""
     return int(component["uses"])
 
 
 def _price(raw: dict, unit: str, catalog: Catalog | None) -> float:
-    """Preço digitado, conferido em div: em exalted, pela taxa da liga quando ela já carregou."""
+    """Entered price, checked in div. For exalted, uses the league rate once loaded."""
     price = _positive(raw.get("price"), "price", PRICE_CAPS[unit], unit)
     rate = _rate(catalog) if unit == "ex" else 1.0
     if rate and price / rate > MAX_PRICE:
@@ -182,7 +182,7 @@ def _rate(catalog: Catalog | None) -> float | None:
 
 
 def _stored(value, limit: float) -> float | None:
-    """Número gravado no banco dentro do teto; None se ausente, não finito, negativo ou acima do teto."""
+    """Number stored in the database within the limit. None if absent, not finite, negative, or over the limit."""
     if value is None or isinstance(value, bool):
         return None
     try:
@@ -193,28 +193,28 @@ def _stored(value, limit: float) -> float | None:
 
 
 def _warn(key, message: str, *args) -> None:
-    """Aviso no log uma vez por execução (os perfis são relidos a cada estado da tela)."""
+    """Log a warning once per execution (profiles are reread for each UI state)."""
     if key not in _WARNED:
         _WARNED.add(key)
         _LOG.warning(message, *args)
 
 
 def _finite_or_none(value):
-    """O valor gravado como está se é um número finito (mesmo fora do teto); o resto (não finito, texto,
-    booleano) vira None."""
+    """The stored value as is if it is a finite number, even outside the limit. Everything else (non-finite, text,
+    boolean) becomes None."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return value if math.isfinite(value) else None
 
 
 def stored_profile(profile: dict) -> dict:
-    """Perfil lido do banco, conferido de novo: um banco gravado antes dos tetos (ou mexido à mão) não pode
-    congelar a tela. O componente com preço, quantidade ou usos fora do formato ou do teto fica marcado
-    `invalid` e sai como linha sem cotação (fora do custo, não 0). O valor finito gravado fica como estava,
-    para o jogador ver e corrigir no editor (salvar passa pela validação de novo); só o não finito vira None.
-    Componente que nem é um objeto fica de fora, e o perfil fica marcado."""
+    """Profile read from the database and validated again so a database predating the limits (or edited by hand) cannot
+    freeze the UI. A component with a malformed or out-of-range price, quantity, or use count is marked
+    `invalid` and returned as an unquoted row (left out of the cost, not treated as 0). Keep the stored finite value as is
+    for the player to see and fix in the editor (saving validates it again). Only non-finite values become None.
+    A component that is not an object is omitted, and the profile is flagged."""
     components, raw = [], profile.get("components")
-    damaged = raw is not None and not isinstance(raw, list)  # nem é uma lista: nada para iterar
+    damaged = raw is not None and not isinstance(raw, list)  # There is nothing to iterate because this is not a list.
     for index, component in enumerate(raw if isinstance(raw, list) else []):
         if not isinstance(component, dict):
             damaged = True
@@ -246,14 +246,14 @@ def stored_profile(profile: dict) -> dict:
 
 
 def unreadable_profile(profile_id: int, name: str) -> dict:
-    """Estratégia cujo JSON gravado nem é um objeto: continua na lista (para excluir ou recriar), sem custo."""
+    """Strategy whose stored JSON is not an object. It stays in the list for deletion or recreation, without a cost."""
     _warn(("profile", profile_id), "Estratégia #%s gravada ilegível: aparece sem componentes até ser recriada.",
           profile_id)
     return {"id": profile_id, "name": name or "?", "components": [], "invalid": True}
 
 
 def validate_profile(data: dict, catalog: Catalog) -> dict:
-    """Allowlist de campos: o que vem da interface nunca entra cru no banco."""
+    """Field allowlist: raw data from the UI never goes straight to the database."""
     if not isinstance(data, dict) or not isinstance(data.get("components", []), list):
         raise InvalidProfile(message_text("engine.cost.profile_invalid"))
     name = str(data.get("name", "")).strip()[:60]
@@ -295,13 +295,13 @@ def validate_profile(data: dict, catalog: Catalog) -> dict:
 
 
 def tablet_key(profile_id, component: dict) -> str:
-    """Chave do contador de usos de um tablet do perfil (cotação do cache ou nome)."""
+    """Usage counter key for a tablet in the profile (cached quote or name)."""
     return f"{profile_id}:{component.get('item_id') or component['label']}"
 
 
 def price_now(catalog: Catalog, item: CatalogItem) -> float | None:
-    """O valor do item que entra na soma agora; None = sem cotação. Só o catálogo com procedência sabe
-    (`FeedCatalog.quote`); nos outros, o valor do item."""
+    """Item value to include in the sum now. None means no quote. Only a catalog with provenance knows
+    (`FeedCatalog.quote`). In other catalogs, use the item's value."""
     quote = getattr(catalog, "quote", None)
     found = quote(item.id) if quote else None
     return item.value_divine if found is None else found.value
@@ -309,25 +309,25 @@ def price_now(catalog: Catalog, item: CatalogItem) -> float | None:
 
 def price_profile(profile: dict, catalog: Catalog, extra_price: ExtraPrice | None = None,
                   uses: dict[str, int] | None = None) -> RunCost:
-    """Precifica o perfil agora; o resultado fica congelado na run.
+    """Prices the profile now and freezes the result in the run.
 
-    `extra_price`: cotação do cache dos tablets e waystones (sem ela, vale o preço informado).
-    `uses`: uso de cada tablet neste mapa (chave de `tablet_key`), para a linha mostrar "uso 3 de 10".
-    Item sem cotação, ou preço em exalted sem a taxa Ex/Div da liga (cotações ainda não carregadas),
-    vira linha `unpriced`: fica fora do total em vez de entrar como 0 ou de ser convertido a 1 por 1."""
+    `extra_price`: cached tablet and waystone quote (fallback is the entered price).
+    `uses`: current use of each tablet on this map (key from `tablet_key`), so the row can show "use 3 of 10".
+    An item without a quote or an exalted price without the league's Ex/Div rate (quotes have yet to load)
+    becomes an `unpriced` row. It stays out of the total instead of counting as 0 or converting 1 to 1."""
     exalted_per_divine = catalog.snapshot().exalted_per_divine
     lines = []
-    if profile.get("invalid") and not profile.get("components"):  # estratégia ilegível: custo desconhecido
+    if profile.get("invalid") and not profile.get("components"):  # Unreadable strategy: cost unknown.
         return RunCost("profile", [CostLine(profile.get("name") or "?", 0.0, 0.0, None, "manual", unpriced=True)],
                        profile.get("name"), profile.get("id"))
     for component in profile["components"]:
-        if component.get("invalid"):  # valor gravado inválido (stored_profile): fora do custo, sem cotação
+        if component.get("invalid"):  # Invalid stored value (stored_profile): excluded from the cost, without a quote.
             lines.append(CostLine(component.get("label") or component.get("item_id") or "?", 0.0, 0.0,
                                   component.get("item_id"), "manual", unpriced=True))
             continue
         if component["kind"] == "catalog":
             item = catalog.get(component["item_id"])
-            if item is None:  # saiu do catálogo ou mudou de id na fonte: custo desconhecido, não ausente
+            if item is None:  # Removed from the catalog or ID changed at the source. The cost is unknown, rather than absent.
                 lines.append(CostLine(component["item_id"], component["quantity"], 0.0, component["item_id"],
                                       "manual", unpriced=True))
                 continue
@@ -337,13 +337,13 @@ def price_profile(profile: dict, catalog: Catalog, extra_price: ExtraPrice | Non
             continue
         quote = extra_price(component["item_id"]) if extra_price and component.get("item_id") else None
         unpriced = False
-        if quote and 0 < quote[1] <= UNIT_CAP:  # acima do teto (ou infinita) não é cotação: vale o preço informado
+        if quote and 0 < quote[1] <= UNIT_CAP:  # A value above the limit (or infinite) does not qualify as a quote. Use the entered price.
             price, source = quote[1], "cache"
         elif component["unit"] == "ex" and not exalted_per_divine:
             price, source, unpriced = 0.0, "manual", True
         else:
             price, source = component["price"] / (exalted_per_divine if component["unit"] == "ex" else 1.0), "manual"
-            # Componente ligado a uma cotação do cache, sem ela e sem preço digitado: custo desconhecido, não grátis.
+            # Component linked to a cached quote, without one and without an entered price. The cost is unknown, so it cannot count as free.
             unpriced = bool(component.get("item_id")) and not price
         use = total_uses = None
         if component["kind"] == "tablet":
@@ -356,22 +356,22 @@ def price_profile(profile: dict, catalog: Catalog, extra_price: ExtraPrice | Non
 
 
 class CostCheck(StrEnum):
-    """Selo do custo de um mapa: o que a estratégia previa contra o que sumiu do inventário."""
+    """Map cost badge: what the strategy expected compared with what disappeared from inventory."""
 
-    CONFIRMED = "confirmed"  # todos os itens de catálogo previstos sumiram (ao menos na quantidade)
-    UNSEEN = "unseen"  # nenhum sumiu: base velha ou a estratégia não foi usada
-    PARTIAL = "partial"  # só parte sumiu
+    CONFIRMED = "confirmed"  # All expected catalog items disappeared (at least in the expected quantities).
+    UNSEEN = "unseen"  # None disappeared. The baseline is stale or the strategy went unused.
+    PARTIAL = "partial"  # Only some disappeared.
 
 
 def check_cost(cost: RunCost | None, consumed: dict[str, float]) -> CostCheck | None:
-    """Selo do custo, ou None sem estratégia com item de catálogo (nada para conferir).
+    """Cost badge, or None without a strategy containing a catalog item (nothing to check).
 
-    `consumed`: quantidade que sumiu por item. Só informa; não ajusta o custo."""
+    `consumed`: amount that disappeared, by item. Informational only. Does not adjust the cost."""
     if cost is None or cost.source != "profile":
         return None
     expected: dict[str, float] = {}
     for line in cost.lines:
-        # Só itens do catálogo de moedas: tablet com usos não some a cada mapa.
+        # Only currency catalog items. A multi-use tablet does not disappear on each map.
         if line.item_id and line.quantity > 0 and line.source in (None, "catalog"):
             expected[line.item_id] = expected.get(line.item_id, 0.0) + line.quantity
     if not expected:

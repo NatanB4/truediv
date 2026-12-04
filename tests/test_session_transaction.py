@@ -1,4 +1,4 @@
-"""Contrato da transação usada na troca de sessão."""
+"""Contract for the transaction used to switch sessions."""
 
 from contextlib import closing
 import sqlite3

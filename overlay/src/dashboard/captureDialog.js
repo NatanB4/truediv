@@ -1,12 +1,12 @@
 import { date, list, number } from '../format.js';
 import { isSingular, t } from '../i18n/index.js';
-// F10: confirmação antes de apagar capturas da volta. O motor nunca apaga sem `confirm: true` e a marca da prévia: sem eles,
-// responde `capture_preview` (o que sairia) e a tela mostra este texto. Funções puras, testadas em
+// F10: confirmation before deleting return captures. The engine never deletes without `confirm: true` and the preview marker: without them,
+// it returns `capture_preview` (what would be removed) and the UI shows this text. Pure functions, tested in
 // tools/capture_dialog_test.mjs.
 
 const plural = (n, one, many) => `${number(n)} ${isSingular(n) ? one : many}`;
 
-// "de 03/11/2026 a 20/11/2026" (ou só "de 20/11/2026") no fuso do jogador; as datas chegam em UTC (ISO).
+// "from 03/11/2026 to 20/11/2026" (or just "from 20/11/2026") in the player's time zone; dates arrive in UTC (ISO).
 export function captureSpan(oldest, newest, timeZone) {
   if (!oldest || !newest) return '';
   const options = { day: '2-digit', month: '2-digit', year: 'numeric', timeZone };
@@ -14,7 +14,7 @@ export function captureSpan(oldest, newest, timeZone) {
   return from === to ? t('common.date.from', { from }) : t('common.date.range', { from, to });
 }
 
-// "12 capturas de 5 mapas em 2 sessões, de 03/11/2026 a 20/11/2026"
+// "12 captures from 5 maps in 2 sessions, from 03/11/2026 to 20/11/2026"
 export function captureSummary(preview, timeZone) {
   const maps = preview.runs ? t('dashboard.captureDialog.fromMaps', { maps: t('common.count.maps', { count: preview.runs }) }) : '';
   const sessions = preview.sessions
@@ -29,12 +29,12 @@ export function captureSummary(preview, timeZone) {
 const blind = () => t('dashboard.captureDialog.theyUsedTestReaderImagesNever');
 const undo = () => t('dashboard.captureDialog.cannotBeUndone');
 
-// Texto do diálogo e o comando que confirma. `null` se a resposta não é uma prévia conhecida.
+// Dialog text and the command that confirms it. `null` if the response is not a known preview.
 export function captureDialog(preview, timeZone) {
   if (!preview || preview.type !== 'capture_preview') return null;
   const what = captureSummary(preview, timeZone);
   const days = t('common.days', { days: preview.days });
-  const action = t('dashboard.captureDialog.deleteCount', { value1: plural(preview.captures, t('common.capture'), t('common.captures')) }); // o botão diz quanto apaga
+  const action = t('dashboard.captureDialog.deleteCount', { value1: plural(preview.captures, t('common.capture'), t('common.captures')) }); // the button says how much will be deleted
   if (preview.action === 'clear') {
     return {
       title: t('dashboard.captureDialog.deleteSavedCaptures'),
@@ -74,12 +74,12 @@ export function captureDialog(preview, timeZone) {
   return null;
 }
 
-// "3 capturas apagadas." depois de confirmar (a contagem é a da prévia).
+// "3 captures deleted." after confirmation (the count comes from the preview).
 export function removedText(captures) {
   return isSingular(captures) ? t('dashboard.captureDialog.captureDeleted') : t('dashboard.captureDialog.capturesDeleted', { captures });
 }
 
-// Parte das imagens na confirmação de excluir uma sessão (SessionsPanel).
+// The image section of the session deletion confirmation (SessionsPanel).
 export function sessionImagesText(preview) {
   if (!preview.captures && !preview.crops) return '';
   const crops = plural(preview.crops, t('common.crop'), t('common.crops'));
@@ -100,11 +100,11 @@ export function sessionImagesText(preview) {
   return t('dashboard.captureDialog.alsoRemovesImagesAlsoProvideReal', { value1: list(parts) });
 }
 
-// Não há desfazer. A cópia do dia (motor, fora do mapa) pode ter o que saiu, mas nenhuma é feita na hora de excluir: por
-// isso o condicional. As imagens não entram nas cópias.
+// There is no undo. The day's backup (engine, outside the map) could contain what was removed, but none is made when deleting: hence
+// the conditional wording. Images are excluded from backups.
 export const undoText = (what) => t('dashboard.captureDialog.earlierBackupWouldRecover', { UNDO: undo(), what });
 
-// Confirmação de excluir uma sessão (SessionsPanel); as contagens são `null` até o motor responder.
+// Session deletion confirmation (SessionsPanel); counts are `null` until the engine responds.
 export function sessionDeleteText(preview) {
   const what = preview.maps ? t('dashboard.captureDialog.andItsMaps', { maps: t('common.count.maps', { count: preview.maps }) }) : '';
   const images = preview.captures == null ? t('dashboard.captureDialog.countingImages') : sessionImagesText(preview);

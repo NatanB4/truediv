@@ -1,5 +1,5 @@
-// O que acontece com o comando que o motor não recebe: overlay/electron/engine-mailbox.cjs. Importado por
-// command_fields_test.mjs (não roda sozinho).
+// What happens to a command the engine does not receive: overlay/electron/engine-mailbox.cjs. Imported by
+// command_fields_test.mjs (does not run on its own).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
@@ -69,7 +69,7 @@ test('pedido de catálogo com o motor parado: vai ao motor seguinte, um por esco
   const first = m.start();
   assert.deepEqual(first.lines, [{ cmd: 'catalog' }, { cmd: 'catalog', scope: 'label' }]);
   m.box.onMessage({ type: 'catalog', items: [] });
-  m.stop(); // caiu antes de responder o outro
+  m.stop(); // crashed before responding to the other command
   assert.deepEqual(m.start().lines, [{ cmd: 'catalog', scope: 'label' }]);
   m.box.onMessage({ type: 'catalog', scope: 'label', items: [] });
   m.stop();
@@ -82,7 +82,7 @@ test('escolha da sessão engolida pelo reinício planejado: avisa quem escolheu,
   m.start();
   const sender = m.page();
   m.ask('session_open_choice', { choice: 'new', remember: false }, sender);
-  m.box.onMessage({ type: 'state', session_prompt: { id: 1 } }); // um state de antes da escolha não a confirma
+  m.box.onMessage({ type: 'state', session_prompt: { id: 1 } }); // a state from before the choice does not confirm it
   m.box.onMessage({ type: 'sessions', sessions: [] });
   m.stop();
   assert.deepEqual(sender.received, [{ type: 'error', message: MESSAGES.choice, undelivered: 'session_open_choice' }]);

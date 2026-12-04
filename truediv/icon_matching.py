@@ -1,4 +1,4 @@
-"""Compara cor e contornos no miolo de ícones com silhuetas parecidas."""
+"""Compares color and contours at the center of icons with similar silhouettes."""
 
 import cv2
 import numpy as np
@@ -17,7 +17,7 @@ def _normalized_vectors(pixels: np.ndarray) -> np.ndarray:
 
 
 def _detail_signal(linear: np.ndarray) -> np.ndarray:
-    # Remove a variação suave de iluminação e preserva contornos e cor por canal.
+    # Removes smooth lighting variation and preserves contours and color by channel.
     return linear - cv2.GaussianBlur(linear, (0, 0), 1.6)
 
 
@@ -50,7 +50,7 @@ class IconDetails:
         self._details = _normalized_vectors(details)
 
     def silhouette_similarity(self, a: int, b: int) -> float:
-        """Semelhança entre as silhuetas de dois moldes (1 = iguais); 0 sem dados."""
+        """Similarity between silhouettes of two templates (1 = identical). 0 without data."""
         similarities = getattr(self, "_similarities", None)
         return 0.0 if similarities is None else float(similarities[a, b])
 
@@ -66,7 +66,7 @@ class IconDetails:
         if candidate == winner:
             return None
 
-        # Um ícone quase idêntico só substitui o original se o detalhe estiver bem preservado.
+        # A near-identical icon replaces the original only if the detail is well preserved.
         minimum = _MIN_DETAIL_CORRELATION
         if self._similarities[winner, candidate] >= _NEAR_IDENTICAL_SILHOUETTE:
             minimum = _NEAR_IDENTICAL_DETAIL_CORRELATION

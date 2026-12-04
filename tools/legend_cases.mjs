@@ -1,10 +1,10 @@
-// Casos importados por tools/quotes_test.mjs: cada frase da legenda dos selos do lucro contra os motivos de confidence.
+// Cases imported by tools/quotes_test.mjs: each line in the profit badge legend checked against the confidence reasons.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { legend, REASONS, combineConfidence } from '../overlay/src/confidence.js';
 
-// A regra de truediv/confidence.py: o nível de cada motivo, o texto dele e como a legenda o diz. Sem `legend`: a frase do ~
-// não lista este motivo ("por exemplo").
+// Rule from truediv/confidence.py: the level of each reason, its text, and how the legend describes it. When `legend` is absent,
+// the ~ wording does not list this reason ("for example").
 const RULE = {
   unreadable: {
     level: 'unknown',
@@ -20,6 +20,11 @@ const RULE = {
     level: 'unknown',
     text: 'Faltou uma leitura válida antes do mapa ou na volta. O loot dessa entrada ficou de fora',
     legend: 'o inventário antes do mapa ou na volta',
+  },
+  tooltip_partial: {
+    level: 'unknown',
+    text: 'O loot de uma entrada é parcial: um tooltip do jogo cobriu células na volta do mapa e elas não foram conferidas',
+    legend: 'células cobertas por um tooltip do jogo',
   },
   consumption_pending: {
     level: 'unknown',
@@ -78,7 +83,7 @@ test('legenda dos selos: o texto de cada frase', () => {
     ],
     [
       '? depois do número',
-      'lucro incompleto. Falta valor que não dá para estimar: um item não lido, o inventário antes do mapa ou na volta, uma quantidade do consumo, mais da metade do loot sem preço, ou um mapa gravado que não se lê.',
+      'lucro incompleto. Falta valor que não dá para estimar: um item não lido, o inventário antes do mapa ou na volta, células cobertas por um tooltip do jogo, uma quantidade do consumo, mais da metade do loot sem preço, ou um mapa gravado que não se lê.',
     ],
   ]);
 });

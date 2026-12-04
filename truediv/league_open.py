@@ -1,14 +1,14 @@
-"""Mapa feito sem liga escolhida: a regra única, sem dependências (o selo, as taxas e o banco a usam)."""
+"""Map played without a selected league: one dependency-free rule shared by badges, rates, and the database."""
 
 from datetime import UTC, datetime
 
-# Desde quando há mapas gravados sem liga escolhida (PC novo). Um mapa de antes disso e sem liga é o de antes do
-# registro da liga (W7): dele não se sabe, e a marca não é inventada.
+# Since when maps have been saved without a selected league (new PC). A map without a league from before that time
+# predates league recording (W7). Its status is unknown, so no flag is invented.
 SETTING_OPEN_SINCE = "league_open_since"
 
 
 def instant(value: object) -> datetime | None:
-    """Data gravada, com fuso (sem fuso é a hora do PC); None se ausente ou ilegível."""
+    """Stored date with time zone (defaults to PC time zone if missing). None if absent or unreadable."""
     try:
         at = datetime.fromisoformat(value)
         return (at if at.tzinfo else at.astimezone()).astimezone(UTC)
@@ -17,8 +17,8 @@ def instant(value: object) -> datetime | None:
 
 
 def made_without_league(league: object, started_at: str, open_since: object, recorded: bool) -> bool:
-    """`open_since`: a data gravada em `SETTING_OPEN_SINCE` (texto) ou já lida. `recorded`: todo o loot gravado do mapa, com
-    o "não foi drop", tem a procedência por inteiro (`quotes.fully_recorded`); é prova que basta, sem data nenhuma."""
+    """`open_since`: date saved in `SETTING_OPEN_SINCE` (text) or already parsed. `recorded`: all stored loot for the map, including
+    items marked "not a drop", has complete provenance (`quotes.fully_recorded`). This proof is enough without any date."""
     if league:
         return False
     since = open_since if isinstance(open_since, datetime) else instant(open_since)

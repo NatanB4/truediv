@@ -1,4 +1,4 @@
-"""Envio de recortes rotulados: servidor real em localhost, cliente com transporte falso (sem rede externa)."""
+"""Labeled crop upload: real localhost server, client with fake transport (no external network)."""
 
 import base64
 import json
@@ -41,7 +41,7 @@ class Server:
     def __init__(self, directory: Path, **options) -> None:
         directory.mkdir(exist_ok=True)
         (directory / "catalog.json").write_text(json.dumps({"items": {"exchange:chaos": {"name": "Chaos Orb"}}}))
-        options.setdefault("disk_usage", lambda _p: (100, 10, 90))  # o disco real da máquina não pode mudar o teste
+        options.setdefault("disk_usage", lambda _p: (100, 10, 90))  # the machine's real disk must not alter the test
         self.intake = LabelIntake(directory, SALT, admin_token=TOKEN, **options)
         self.http = create_server(application(directory, labels=self.intake), host="127.0.0.1", port=0, threads=2)
         self.base = f"http://127.0.0.1:{self.http.effective_port}"
@@ -64,7 +64,7 @@ class Server:
         return self.call(path, headers={"Authorization": f"Bearer {token}"} if token else {})
 
     def transport(self):
-        """Cliente falso: troca o https de produção pelo servidor local; nunca sai da máquina."""
+        """Fake client: replaces production HTTPS with the local server and never leaves the machine."""
         def post(url: str, body: dict):
             assert url.startswith("https://feed.invalid/")
             status, _body, headers = self.call(
@@ -96,9 +96,9 @@ def test_upload_roundtrip_export_and_import(server, tmp_path):
     for n in (1, 2):
         uploader.submit(_sample(n))
         _wait(uploader, f"id{n}", SENT)
-    uploader.submit(_sample(1))  # mesmo label_id: não duplica
+    uploader.submit(_sample(1))  # same label_id: no duplication
     uploader.close()
-    assert server.send(_body(2)) == 202  # mesmo conteúdo reenviado por fora: dedup no servidor
+    assert server.send(_body(2)) == 202  # same content resent out of band: deduplication on the server
     assert json.loads(server.admin("/labels/count")[1]) == {"total": 2}
 
     status, raw, headers = server.admin("/labels/export")
@@ -107,10 +107,10 @@ def test_upload_roundtrip_export_and_import(server, tmp_path):
     export.write_bytes(raw)
     out = tmp_path / "inbox"
     assert import_labels.import_file(export, out) == (2, 0, 0)
-    assert import_labels.import_file(export, out) == (0, 2, 0)  # repetido não regrava
+    assert import_labels.import_file(export, out) == (0, 2, 0)  # duplicate is not rewritten
     pngs = list(out.glob("*.png"))
     assert len(pngs) == 2 and all(p.read_bytes().startswith(b"\x89PNG") for p in pngs)
-    assert all(fmt.HEX64.match(p.stem) for p in pngs)  # nome gerado localmente: só o sha256
+    assert all(fmt.HEX64.match(p.stem) for p in pngs)  # name generated locally: just the sha256
 
 
 @pytest.mark.parametrize("pixels", [b"", _pixels(1)[:-3], _pixels(1) + b"\0\0\0"])
@@ -137,7 +137,7 @@ def test_missing_field_and_bad_json(server):
     del body["source"]
     assert server.send(body) == 400
     assert server.send(b"{not json") == 400
-    assert server.send(b'{"a":' + b"[" * 15000 + b"}") == 400  # profundidade
+    assert server.send(b'{"a":' + b"[" * 15000 + b"}") == 400  # depth
     assert server.send(b"[" * 15000) == 400
 
 
@@ -151,7 +151,7 @@ def test_daily_install_quota(tmp_path):
     try:
         assert [instance.send(_body(n)) for n in (1, 2, 3)] == [202, 202, 429]
         other = _body(4, install_id="22222222-2222-4222-8222-222222222222")
-        assert instance.send(other) == 202  # a cota é por instalação
+        assert instance.send(other) == 202  # quota is per installation
     finally:
         instance.http.close()
         instance.intake.store.close()
@@ -173,7 +173,7 @@ def test_admin_needs_bearer_header_never_query(server, tmp_path):
     server.send(_body())
     assert server.admin("/labels/count", token=None)[0] == 401
     assert server.admin("/labels/count", token="wrong")[0] == 401
-    assert server.call(f"/labels/count?token={TOKEN}")[0] == 400  # token na query: recusado
+    assert server.call(f"/labels/count?token={TOKEN}")[0] == 400  # token in query: rejected
     assert server.call(f"/labels/export?access_token={TOKEN}", headers={"Authorization": f"Bearer {TOKEN}"})[0] == 400
     assert server.admin("/labels/count")[0] == 200
     assert server.call("/labels", method="GET")[0] == 405
@@ -226,11 +226,11 @@ def _record(seed: int = 1, **over) -> bytes:
 def test_import_rejects_tampered_records(tmp_path):
     good = _record(1)
     tampered = [
-        _record(2, quantity=8),  # rótulo mudou, id não
-        _record(2, pixels_b64=base64.b64encode(_pixels(9)).decode()),  # pixels mudaram, id não
-        _record(3, pixels_b64=base64.b64encode(_pixels(3)[:-3]).decode()),  # tamanho errado
-        _record(4, extra="x"),  # campo desconhecido
-        _record(5, id="../../evil"),  # id fora do formato (path traversal)
+        _record(2, quantity=8),  # label changed, ID unchanged
+        _record(2, pixels_b64=base64.b64encode(_pixels(9)).decode()),  # pixels changed, ID unchanged
+        _record(3, pixels_b64=base64.b64encode(_pixels(3)[:-3]).decode()),  # wrong size
+        _record(4, extra="x"),  # unknown field
+        _record(5, id="../../evil"),  # ID outside the format (path traversal)
         _record(6, item_id="<script>"),
         b"[" * 100 + b"]" * 100,
         b"x" * (fmt.MAX_BODY_BYTES * 2),
@@ -239,7 +239,7 @@ def test_import_rejects_tampered_records(tmp_path):
     source.write_bytes(b"\n".join([good, *tampered]) + b"\n")
     out = tmp_path / "inbox"
     assert import_labels.import_file(source, out) == (1, 0, len(tampered))
-    assert [p.suffix for p in sorted(out.iterdir())] == [".json", ".png"]  # só o registro bom, com nome do sha
+    assert [p.suffix for p in sorted(out.iterdir())] == [".json", ".png"]  # only the valid record, named after the hash
 
 
 def test_uploader_is_noop_without_consent_or_off(server):
@@ -249,7 +249,7 @@ def test_uploader_is_noop_without_consent_or_off(server):
         calls.append(url)
         return 202, {}
 
-    LabelUploader("https://feed.invalid", INSTALL, post=post).submit(_sample())  # opt-in desligado (padrão)
+    LabelUploader("https://feed.invalid", INSTALL, post=post).submit(_sample())  # opt-in disabled (default)
     LabelUploader("off", INSTALL, enabled=lambda: True, post=post).submit(_sample())
     LabelUploader("", INSTALL, enabled=lambda: True, post=post).submit(_sample())
     assert calls == []
@@ -283,6 +283,6 @@ def test_uploader_gives_up_and_marks_rejected():
                             sleep=lambda _s: False)
     refused.submit(_sample(2))
     _wait(refused, "id2", REJECTED)
-    refused.submit(_sample(3, pixels=b"short"))  # inválido: nem chega à rede
+    refused.submit(_sample(3, pixels=b"short"))  # invalid: never reaches the network
     assert refused.status("id3") == REJECTED
     refused.close()

@@ -19,11 +19,11 @@ const biggest = items.at(-1);
 const reference = props.result.reference_divine || 1;
 const biggestTier = tierOf(biggest?.total, reference);
 const hasBigDrop = biggestTier === 'gold' || biggestTier === 'red';
-// Comparação com a sua mediana (F5): a linha fica reservada desde o início (sem pulo de altura)
-// e aparece no fim da contagem, junto do lucro final; segura o fim um pouco mais para dar tempo de ler.
+// Comparison with your median (F5): space for the line is reserved from the start (no jump in height)
+// and it appears at the end of the count-up with the final profit. Hold the ending a little longer to give time to read.
 const median = props.result.median || null;
 const reducedMotion = injectReducedMotion();
-// A parte que se move dura no máximo ~3 s (item 31): passo de até 120 ms por item; a pausa final fica parada.
+// The moving part lasts at most ~3 s (item 31): up to 120 ms per item. The final pause is still.
 const delay = Math.min(120, 2500 / Math.max(1, items.length));
 const bigDropDuration = 300;
 const index = ref(-1);
@@ -80,7 +80,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <template>
-  <!-- Logo abaixo do número principal: só o item da vez e o valor dele; o total fica no número. -->
+  <!-- Just below the main number: only the current item and its value. The total stays in the main number. -->
   <aside
     class="flex min-w-0 shrink-0 flex-col border-y border-white/[0.08] bg-ink/95 px-[0.75em] text-[0.75em]"
     :class="{ 'big-drop': bigDrop }"
@@ -101,7 +101,7 @@ onBeforeUnmount(() => clearTimeout(timer));
           itemLabel(item)
         }}</span>
         <span v-if="!finished" class="shrink-0 font-mono text-slate-300">×{{ item.quantity }}</span>
-        <!-- Sem cotação não é "+0": o item entrou no loot, mas ficou fora da soma. -->
+        <!-- No price is not "+0": the item was counted as loot but excluded from the sum. -->
         <span v-if="isUnpriced(item)" class="ml-auto shrink-0 font-mono tabular-nums text-amber-200">{{ t('overlay.lootRevelation.unpriced') }}</span>
         <span
           v-else

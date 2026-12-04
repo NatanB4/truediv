@@ -1,4 +1,4 @@
-"""Parte do `Engine` da saúde da captura e da caixa de avisos (W1). Só lê o log e o estado."""
+"""Part of `Engine` for capture health and the inbox (W1). Reads only the log and state."""
 
 from datetime import UTC, datetime
 import sqlite3
@@ -11,10 +11,10 @@ NOTICE_COMMANDS = {"capture_health", "notice_dismiss"}
 
 
 class NoticesMixin:
-    """Usa `notices` (NoticeDesk), `tracker`, `quality`, `sessions`, `session_id`, `capture_log_path` e `emit`."""
+    """Uses `notices` (NoticeDesk), `tracker`, `quality`, `sessions`, `session_id`, `capture_log_path`, and `emit`."""
 
     def _notices_state(self) -> dict:
-        """Observa a fase atual da captura e monta a caixa de avisos da sessão ativa."""
+        """Observes the current capture phase and builds the active session's inbox."""
         runs = self.tracker.runs
         last = runs[-1] if runs else None
         key = (last.started_at.isoformat(), last.seed) if last else None
@@ -27,7 +27,7 @@ class NoticesMixin:
             closed = r is not current and r is not waiting
             by_key[run_key] = {"name": display_area(r.area), "missing": r.missing_segments,
                                "at": r.started_at.astimezone(UTC).isoformat(), "pending": r is waiting, "open": not closed,
-                               # escolher a base pede o mapa fechado e uma leitura gravada da volta dele
+                               # Choosing a baseline requires a closed map and its stored return reading.
                                "can_rebase": closed and self._has_entries(run_key)}
         counts = self.quality.counts()
         pending = {k: counts.get(k, {}).get(CellStatus.PENDING, 0) for k in by_key}
@@ -36,7 +36,7 @@ class NoticesMixin:
     def _has_entries(self, run_key: RunKey) -> bool:
         try:
             return bool(self.quality.entries(run_key))
-        except sqlite3.DataError:  # leitura ilegível: a escolha da base seria recusada
+        except sqlite3.DataError:  # Unreadable reading. Choosing it as a baseline would be rejected.
             return False
 
     def _notice_command(self, command: str, message: dict) -> None:

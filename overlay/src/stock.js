@@ -1,18 +1,18 @@
 import { isSingular, t } from './i18n/index.js';
-// Estoque para N mapas (state.map_stock, truediv/map_stock.py): quantos mapas a estratégia
-// ativa ainda paga com a última leitura completa do inventário. Sem leitura completa e
-// fresca não há número: o texto pede a leitura em vez de mostrar estoque velho.
+// Stock for N maps (state.map_stock, truediv/map_stock.py): how many maps the active strategy can
+// still fund with the latest complete inventory read. Without a complete,
+// fresh read, there is no number: the text asks for a read instead of showing stale stock.
 
 const plural = (n, one, many) => (isSingular(n) ? one : many);
 
-// Um item pelo nome; com mais de um, o primeiro e "mais N" (o detalhe da dashboard lista todos).
+// Name one item; with more than one, show the first and "N more" (dashboard detail lists them all).
 function names(list) {
   if (list.length <= 1) return list.join('');
   return t('dashboard.stock.moreItems', { first: list[0], remaining: list.length - 1 });
 }
 
-// { text, short, tone, detail } para o overlay, ou null sem estratégia com item de catálogo.
-// tone: 'good' (sobra), 'warn' (só mais 1 mapa), 'bad' (falta item), 'quiet' (sem número).
+// { text, short, tone, detail } for the overlay, or null without a strategy containing a catalog item.
+// tone: 'good' (surplus), 'warn' (only 1 map left), 'bad' (missing item), 'quiet' (no number).
 export function stockView(stock) {
   if (!stock || !Array.isArray(stock.items) || !stock.items.length) return null;
   const unchecked = stock.unchecked?.length ? t('dashboard.stock.uncheckedOutsideCatalog', { value1: stock.unchecked.join(', ') }) : '';
@@ -35,7 +35,7 @@ export function stockView(stock) {
   };
 }
 
-// Linhas da dashboard: uma por item da estratégia, com o que tem e quantos mapas isso paga.
+// Dashboard rows: one per strategy item, with stock and how many maps it funds.
 export function stockRows(stock) {
   if (!stock || !Array.isArray(stock.items)) return [];
   const known = stock.maps != null;

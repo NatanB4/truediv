@@ -1,26 +1,26 @@
 const { t } = require('./i18n.cjs');
-// Sobe o motor e cuida dele: reinício com espera crescente e um limite para o motor que não sobe
-// (exe ausente ou bloqueado pelo antivírus) ou que cai logo depois de subir. Sem Electron aqui:
-// `spawn`, `launch` e os relógios são injetados, para os testes.
+// Starts and supervises the engine: restarts with increasing delays and a cap for an engine that cannot start
+// (exe missing or blocked by antivirus) or crashes right after starting. No Electron here:
+// `spawn`, `launch`, and the clocks are injected for testing.
 const readline = require('node:readline');
 
-// Código de saída do motor depois de restaurar o banco (truediv/engine_backups.py: RESTART_EXIT).
+// Engine exit code after restoring the database (truediv/engine_backups.py: RESTART_EXIT).
 const RESTART_AFTER_RESTORE = 75;
-// Banco que não abre, corrompido ou de app mais novo (truediv/db_recovery.py: DB_PROBLEM_EXIT): reiniciar não
-// adianta. A tela mantém a mensagem `db_problem` do motor (o que fazer) até o jogador reabrir o app.
+// Database that cannot open, is corrupt, or comes from a newer app (truediv/db_recovery.py: DB_PROBLEM_EXIT): restarting
+// will not help. The UI keeps the engine's `db_problem` message (what to do) until the player reopens the app.
 const DB_PROBLEM_EXIT = 76;
-// Banco em uso por outro programa ou sem acesso (truediv/db_busy.py: DB_BUSY_EXIT): indisponível agora, nunca queda do
-// motor. Espera e tenta de novo até abrir, sem desistir; o motor sobe no máximo a cada BASE_DELAY_MS.
+// Database in use by another program or inaccessible (truediv/db_busy.py: DB_BUSY_EXIT): currently unavailable, never an engine
+// crash. Wait and retry until it opens, without giving up. The engine starts at most once every BASE_DELAY_MS.
 const DB_BUSY_EXIT = 77;
 const MAX_BUSY_DELAY_MS = 15000;
 const BASE_DELAY_MS = 3000;
 const MAX_DELAY_MS = 60000;
-// Saída antes disso conta como falha seguida; um motor que rodou mais que isso zera a contagem.
+// An earlier exit counts as a consecutive failure; an engine that runs longer resets the count.
 const STABLE_MS = 30000;
 const MAX_FAILURES = 5;
 
 const MESSAGES = {
-  // Ainda tentando: reinstalar e antivírus só depois de desistir ('start').
+  // Still retrying: suggest reinstalling and checking antivirus only after giving up ('start').
   get starting() {
     return t('electron.engineSupervisor.couldStartEngineTrying');
   },
@@ -52,28 +52,28 @@ function parse(text) {
   try {
     return JSON.parse(text);
   } catch {
-    return null; // fora do protocolo
+    return null; // outside the protocol
   }
 }
 
 function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = () => {}, onEnd = () => {}, timers = globalThis, now = Date.now }) {
   let child = null;
-  let latest = null; // último processo criado, vivo ou não
+  let latest = null; // last process created, alive or not
   let failures = 0;
-  let waits = 0; // esperas seguidas pelo banco em uso
-  let waiting = false; // a tela diz que o banco está em uso: só o `state` de um motor prova que ele abriu
+  let waits = 0; // consecutive waits for the database in use
+  let waiting = false; // the UI says the database is in use: only a `state` from the engine proves it opened
   let quitting = false;
   let timer = null;
-  let dbProblem = null; // mensagem do último `db_problem` do motor
-  let seq = 0; // ordem dos engine_status: a tela ignora um mais velho que o que já tem
+  let dbProblem = null; // message from the engine's last `db_problem`
+  let seq = 0; // engine_status order: the UI ignores any older than the one it already has
 
-  // `reason` (parado): 'start' não subiu, 'crash' caiu, 'database' banco que não abre, 'busy' banco em uso. A dashboard compõe a frase com ele.
+  // `reason` (stopped): 'start' failed to start, 'crash' crashed, 'database' cannot open, 'busy' in use. The dashboard uses it to build the message.
   const status = (payload) => send({ type: 'engine_status', seq: ++seq, at: new Date(now()).toISOString(), ...payload });
 
   function databaseStopped() {
     const { code, params, message = MESSAGES.database } = dbProblem ?? {};
     const engineMessage = typeof code === 'string' ? { code, params, message } : null;
-    // engine_status usa code para o código numérico de saída do processo.
+    // engine_status uses code for the process's numeric exit code.
     status({ status: 'stopped', code: DB_PROBLEM_EXIT, restart_in: null, reason: 'database', message, ...(engineMessage && { engineMessage }) });
     send({ type: 'log', ...(engineMessage ?? { message }) });
   }
@@ -99,7 +99,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
     }, delay);
   }
 
-  // Fim de uma tentativa: `started` diz se o processo chegou a subir; `code` vem do 'exit'.
+  // End of an attempt: `started` indicates whether the process started; `code` comes from 'exit'.
   function ended({ started, code, error, startedAt, planned }) {
     child = null;
     onEnd();
@@ -124,13 +124,13 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
     waits = 0;
     waiting = false;
     if (!started) log(`não foi possível iniciar o motor: ${error?.code || error?.message || 'erro desconhecido'}`);
-    else log(`saiu com código ${code}`); // o código fica no log, não na tela
+    else log(`saiu com código ${code}`); // the code is logged and stays off the UI
     failures = stable ? 1 : failures + 1;
     const reason = started ? 'crash' : 'start';
     const message = MESSAGES[reason];
     if (failures >= MAX_FAILURES) {
       log(`desisti depois de ${failures} falhas seguidas`);
-      // L16: sem restart_in, a tela mantém a mensagem até o jogador reabrir o app.
+      // L16: without restart_in, the UI keeps the message until the player reopens the app.
       status({ status: 'stopped', code: code ?? null, restart_in: null, reason, message });
       send({ type: 'log', message });
       return;
@@ -145,11 +145,11 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   function start() {
     if (quitting || child) return;
     dbProblem = null;
-    latest = null; // daqui em diante, uma linha atrasada do motor anterior não fala por esta tentativa
+    latest = null; // from here on, a late line from the previous engine does not represent this attempt
     let proc;
     try {
-      // `launch` falha sem a pasta de dados; o `spawn` lança na hora nos erros que o Node não manda por 'error' (no
-      // Windows, o UNKNOWN de um exe que o antivírus bloqueou).
+      // `launch` fails without the data folder; `spawn` immediately throws errors Node does not send through 'error' (on
+      // Windows, the UNKNOWN error for an exe blocked by antivirus).
       const spec = launch();
       proc = spawn(spec.command, spec.args, { cwd: spec.cwd, windowsHide: true, env: spec.env });
     } catch (error) {
@@ -169,8 +169,8 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
       exitCode = info.code;
       ended({ started, startedAt, planned, ...info });
     };
-    // O 'exit' pode vir antes das últimas linhas do stdout. Depois dele, estado e espera não valem mais.
-    // O `db_problem` atrasado ainda troca a mensagem padrão pela do motor.
+    // 'exit' can arrive before the last stdout lines. After it, state and wait messages are no longer valid.
+    // A late `db_problem` still replaces the default message with the engine's message.
     const line = (text) => {
       const message = done || waiting || text.includes('"db_problem"') ? parse(text) : null;
       if (waiting && !done && message?.type === 'state') {
@@ -184,24 +184,24 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
       if (!done || (message?.type !== 'state' && message?.type !== 'db_wait')) onLine(text);
     };
     proc.restartPlanned = () => (planned = true);
-    proc.leaving = () => planned; // já mandado parar: não recebe mais comando
-    // 'spawn' só vem quando o processo existe de fato: antes disso a tela não diz "rodando".
+    proc.leaving = () => planned; // already told to stop: accepts no more commands
+    // 'spawn' only comes once the process actually exists: until then the UI does not say "running".
     proc.on('spawn', () => {
       started = true;
       startedAt = now();
       if (!waiting) status({ status: 'running' });
       onStart();
     });
-    // Exe ausente ou bloqueado (ENOENT, EACCES): o Node manda 'error' e 'close', nunca 'exit'. Depois do 'spawn', um 'error'
-    // é de outra coisa (o kill que o Windows negou): o processo continua vivo, e quem diz que ele acabou é o 'exit' ou o 'close'.
+    // Missing or blocked exe (ENOENT, EACCES): Node sends 'error' and 'close', never 'exit'. After 'spawn', an 'error'
+    // means something else (a kill denied by Windows): the process is still alive, and 'exit' or 'close' signals its end.
     proc.on('error', (error) => {
       if (!started) return finish({ error });
-      planned = false; // o kill não valeu: uma saída futura deste motor é dele, não a troca do Client.txt
+      planned = false; // the kill did not take effect: a future exit of this engine is its own, unrelated to switching Client.txt
       log(`erro no processo do motor: ${error?.code || error?.message}`);
     });
     proc.on('exit', (code) => finish({ code }));
     proc.on('close', (code) => finish({ code }));
-    // Comando escrito num motor que acabou de morrer (EPIPE): sem isto, derrubaria o app.
+    // Command written to an engine that just died (EPIPE): without this it would crash the app.
     proc.stdin?.on('error', (error) => log(`comando não entregue ao motor: ${error?.code || error?.message}`));
     if (proc.stdout) readline.createInterface({ input: proc.stdout }).on('line', line);
     if (proc.stderr) readline.createInterface({ input: proc.stderr }).on('line', (line) => log(line));
@@ -210,14 +210,14 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   return {
     start,
     current: () => child,
-    // O motor que aceita comando agora, ou null: parado, de saída ou com o pipe fechado, o comando se perderia.
+    // The engine that accepts commands now, or null: if stopped, exiting, or with the pipe closed, the command would be lost.
     accepting: () => (child && !child.leaving() && child.stdin?.writable ? child : null),
-    // Troca de Client.txt: encerra este motor e sobe outro logo, sem contar como falha. Devolve false se o Windows negou o
-    // encerramento (o 'error' do kill vem na hora): o motor antigo continua, lendo o arquivo antigo.
+    // Switching Client.txt: stop this engine and start another immediately, without counting a failure. Returns false if Windows denied
+    // termination (the kill 'error' arrives immediately): the old engine stays up and reads the old file.
     restart() {
       if (quitting) return false;
       if (!child) {
-        failures = 0; // pedido do jogador depois de desistir: uma rodada nova de tentativas
+        failures = 0; // player request after giving up: a fresh round of attempts
         timers.clearTimeout(timer);
         start();
         return true;
@@ -227,8 +227,8 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
       target.kill();
       return target.leaving();
     },
-    // "Tentar de novo" da dashboard depois de desistir: com o motor vivo não faz nada (nunca derruba um
-    // motor que está rodando); sem motor, uma rodada nova de tentativas.
+    // Dashboard "Try again" after giving up: does nothing with a live engine (never takes down a
+    // running engine); without one, starts a fresh round of attempts.
     retry() {
       if (quitting || child) return false;
       this.restart();

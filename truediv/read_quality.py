@@ -1,23 +1,23 @@
-"""Selo de qualidade de cada leitura do inventário: completa, parcial ou falha.
+"""Quality status for each inventory reading: complete, partial, or failed.
 
-Só a leitura completa vira base ou conta loot (regras em `truediv/runs.py`). Parcial:
-alguma célula ocupada sem arte (ícone que não carregou) ou uma peça que o leitor não
-conseguiu classificar nem como item de valor nem como equipamento comum. Falha: a
-captura não trouxe a grade.
+Only a complete reading becomes a baseline or counts as loot (rules in `truediv/runs.py`). Partial means
+an occupied cell has no art (an icon failed to load), or the reader could not classify a piece
+as either valuable or common equipment. Failed means
+capture did not return the grid.
 
-Célula sem arte: fundo tingido (ocupada) e miolo liso, sem os cantos de texto (pilha no
-alto à esquerda, tier embaixo à direita). Uma peça 1x1 nunca tem o miolo liso; numa peça
-maior, partes lisas são normais (cabo de maça, borda de escudo): ela só conta como sem
-arte quando todas as células estão lisas.
+An artless cell has a tinted background (occupied) and a plain center, excluding the text corners (stack
+in the upper left, tier in the lower right). A 1x1 piece never has a plain center. Larger pieces
+naturally have plain areas (mace handle, shield edge) and count as artless only when all
+their cells are plain.
 
-Peça incerta que já estava, com o mesmo recorte, na leitura anterior não deixa a leitura
-parcial: o leitor é determinístico, então ela segue fora do inventário lido nas duas
-pontas e não vira loot. Sem isso, um item desconhecido parado na bolsa travaria a base
-para sempre. A peça incerta nova (primeira vez que aparece) deixa a leitura parcial; a
-próxima leitura com a mesma grade já é completa.
+An uncertain piece already present with the same crop in the previous reading does not make this reading
+partial. The reader is deterministic, so the piece stays out of the read inventory on both
+sides and does not become loot. Otherwise, an unknown item left in the inventory would block the baseline
+forever. A new uncertain piece (first appearance) makes the reading partial. The
+next reading with the same grid is complete.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 import cv2
@@ -27,10 +27,10 @@ from truediv.contracts import SnapshotResult
 from truediv.segmenter import Footprint
 
 ROWS, COLS = 5, 12
-_TINTED = 10  # fundo de célula ocupada é tingido (azul/vermelho/verde); o vazio é cinza
-_FLAT = 10  # miolo com desvio padrão abaixo disso: célula sem arte
-_THUMB = 24  # lado da miniatura por célula
-SAME_DELTA = 6.0  # diferença média até a qual dois recortes são o mesmo item (como em unknown_cells)
+_TINTED = 10  # Occupied-cell backgrounds are tinted (blue/red/green). Empty cells are gray.
+_FLAT = 10  # Center standard deviation below this means a cell without art.
+_THUMB = 24  # Thumbnail side length per cell.
+SAME_DELTA = 6.0  # Maximum mean difference for two crops to be the same item (as in unknown_cells).
 
 
 class Quality(StrEnum):
@@ -42,19 +42,25 @@ class Quality(StrEnum):
 @dataclass(frozen=True)
 class Assessment:
     quality: Quality
-    uncertain: int = 0  # peças que podem ser item de valor sem leitura
-    blank: int = 0  # peças ocupadas sem arte
-    gear: int = 0  # equipamento comum (não conta como não reconhecido)
+    uncertain: int = 0  # Pieces that could be unread valuables.
+    blank: int = 0  # Occupied pieces without art.
+    gear: int = 0  # Common equipment (does not count as unrecognized).
     reason: str | None = None
-    new_uncertain: int = 0  # incertas que não estavam na leitura anterior
-    # Miniaturas das peças incertas desta leitura (para a próxima saber quais já estavam).
+    new_uncertain: int = 0  # Uncertain pieces not present in the previous reading.
+    # Thumbnails of uncertain pieces from this reading, so the next reading can identify those already present.
     thumbs: tuple = field(default=(), compare=False, repr=False)
-    # Células que esta leitura não leu: sem arte sem explicação e peças incertas novas.
+    # Cells missed by this reading: unexplained artless cells and new uncertain pieces.
     unreadable: frozenset = field(default=frozenset(), compare=False)
+    tooltip: frozenset = frozenset()
 
     @property
     def complete(self) -> bool:
         return self.quality is Quality.COMPLETE
+
+    def with_tooltip(self, cells: frozenset) -> "Assessment":
+        if not cells:
+            return self
+        return replace(self, quality=Quality.PARTIAL, tooltip=cells, unreadable=self.unreadable | cells)
 
 
 def failed(reason: str) -> Assessment:
@@ -62,7 +68,7 @@ def failed(reason: str) -> Assessment:
 
 
 def flat_cells(frame: np.ndarray) -> set[tuple[int, int]]:
-    """Células ocupadas (cantos tingidos) com o miolo liso, fora os cantos de texto."""
+    """Occupied cells (tinted corners) with a plain center, excluding the text corners."""
     h, w = frame.shape[:2]
     cw, ch = w / COLS, h / ROWS
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -94,13 +100,13 @@ def _cells(f: Footprint) -> list[tuple[int, int]]:
 
 
 def _with_art(f: Footprint, flat: set[tuple[int, int]]) -> set[tuple[int, int]]:
-    """Células lisas que a peça explica (peça maior que 1x1 com arte em outra célula).
+    """Plain cells explained by the piece (larger than 1x1 with art in another cell).
 
-    Não explica o que é marca de célula apagada que o segmentador juntou a um item vizinho:
-    coluna inteira lisa; linha inteira lisa em peça de até 2 linhas; a linha de cima inteira
-    lisa; e, em peça de 1 coluna, célula lisa fora da última linha. Nas 95 grades completas
-    reais, linha lisa só aparece em itens de 3 ou 4 linhas (arco, cajado), nunca na linha de
-    cima (em peça de 1 coluna, só na última), e coluna lisa nunca aparece."""
+    Does not explain signs of an erased cell that the segmenter joined to a neighboring item:
+    an entire plain column, an entire plain row in a piece up to 2 rows tall, a completely plain
+    top row, or, in a one-column piece, a plain cell above the last row. In the 95 real
+    complete grids, plain rows occur only in items 3 or 4 rows tall (bow, staff), never in the
+    top row (only the last row in a one-column piece), and plain columns never occur."""
     cells = _cells(f)
     if len(cells) == 1 or all(cell in flat for cell in cells):
         return set()
@@ -122,7 +128,7 @@ def _thumb(frame: np.ndarray, f: Footprint) -> np.ndarray:
 
 
 def _known(thumb: np.ndarray, known: list[np.ndarray]) -> bool:
-    """Mesmo recorte numa leitura anterior (em qualquer posição); cada uma casa uma vez."""
+    """Same crop in a previous reading at any position. Each one matches at most once."""
     for i, old in enumerate(known):
         if old.shape == thumb.shape and float(np.abs(old - thumb).mean()) <= SAME_DELTA:
             known.pop(i)
@@ -133,28 +139,28 @@ def _known(thumb: np.ndarray, known: list[np.ndarray]) -> bool:
 def assess(frame: np.ndarray, result: SnapshotResult,
            others: tuple[tuple[Footprint, bool], ...] | None, known: tuple = (),
            values: tuple[Footprint, ...] = ()) -> Assessment:
-    """Qualidade de uma grade lida.
+    """Quality of a grid reading.
 
-    `others`: peças sem item de valor do leitor de únicos (contorno, é equipamento comum?);
-    None quando só o leitor de moedas rodou. `known`: miniaturas das peças incertas da
-    leitura anterior (`Assessment.thumbs`). `values`: contornos das peças que o leitor de
-    únicos reconheceu como item de valor.
+    `others`: non-valuable pieces from the unique reader (outline, whether common equipment).
+    None when only the currency reader ran. `known`: thumbnails of uncertain pieces from the
+    previous reading (`Assessment.thumbs`). `values`: outlines of pieces the unique
+    reader recognized as valuable.
 
-    `blank` conta células sem arte. Toda célula 1x1 lisa conta, mesmo "reconhecida": uma
-    célula apagada pode casar com um monetário liso (caso real 134008, lida como Splinter of
-    Esh) e o segmentador às vezes nem a vê como ocupada. Só não conta a célula lisa dentro de
-    uma peça maior que tem arte em outra célula (`_with_art`): nas grades completas reais há equipamento
-    com até 75% das células lisas (arco, cajado na diagonal), o mesmo que um capacete só com
-    os soquetes desenhados (67%); esse caso fica para as outras células do quadro, que
-    carregam juntas."""
+    `blank` counts cells without art. Every plain 1x1 cell counts, even if "recognized". An erased
+    cell can match plain currency art (real case 134008, read as Splinter of
+    Esh), and the segmenter sometimes does not even see it as occupied. Exclude only plain cells within
+    a larger piece that has art in another cell (`_with_art`). Real complete grids include equipment
+    with up to 75% plain cells (bow, diagonal staff), similar to a helmet with only
+    its sockets drawn (67%). Other cells in the frame deal with this case, because they
+    load together."""
     flat = flat_cells(frame)
     explained: set[tuple[int, int]] = set()
     for footprint in list(values) + [f for f, _ in others or ()]:
         explained.update(_with_art(footprint, flat))
     blank = len(flat - explained)
     if others is None:
-        # Sem o leitor de únicos não há como separar equipamento de item de valor: só a
-        # célula sem arte deixa a leitura parcial; as outras contam como incertas no log.
+        # Without the unique reader there is no way to distinguish equipment from valuables, so only
+        # an artless cell makes the reading partial. The others count as uncertain in the log.
         uncertain = sum(1 for item in result.items if item.item_id is None and (item.row, item.col) not in flat)
         quality = Quality.PARTIAL if blank else Quality.COMPLETE
         return Assessment(quality, uncertain, blank, 0, "células sem arte" if blank else None,
@@ -164,7 +170,7 @@ def assess(frame: np.ndarray, result: SnapshotResult,
     for footprint, common in others:
         cells = _cells(footprint)
         if all(cell in flat for cell in cells):
-            continue  # sem arte: já contada em `blank`
+            continue  # No art. Already included in `blank`.
         if common:
             gear += 1
         else:

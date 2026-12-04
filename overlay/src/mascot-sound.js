@@ -1,4 +1,4 @@
-// Sons do Breu nas janelas: os arquivos e o tocador (mascot-sound-player.js). As regras ficam em mascot-sound-rules.js.
+// Breu's sounds in the windows: files and player (mascot-sound-player.js). Rules are in mascot-sound-rules.js.
 import { createPlayer } from './mascot-sound-player.js';
 
 export { soundForTip } from './mascot-sound-rules.js';

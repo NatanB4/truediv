@@ -1,8 +1,8 @@
-"""Que tipo de problema uma exceção do banco ou do disco é. "Não consegui abrir agora" não é "corrompido".
+"""Classifies database or disk exceptions. "Could not open it now" does not indicate corruption.
 
-Travado por outro programa e disco cheio passam: o que não gravou fica guardado e é tentado de novo. Só
-`SQLITE_CORRUPT` e `SQLITE_NOTADB` provam um banco estragado. Permissão, erro de E/S e arquivo que não abre
-(OneDrive, antivírus, rede) são estado desconhecido, nunca corrupção.
+Locks held by another program and disk-full errors can pass. Unsaved work is retained and retried. Only
+`SQLITE_CORRUPT` and `SQLITE_NOTADB` prove a damaged database. Permission failures, I/O errors, and a file that fails to open
+(OneDrive, antivirus, network) mean the status is unknown, never confirmed corruption.
 """
 
 from enum import StrEnum
@@ -11,25 +11,25 @@ import sqlite3
 
 
 class Trouble(StrEnum):
-    BUSY = "busy"  # outro programa com a trava do banco
-    FULL = "full"  # disco cheio
-    UNAVAILABLE = "unavailable"  # sem permissão, não abre ou erro de E/S
+    BUSY = "busy"  # Another program holds the database lock.
+    FULL = "full"  # Disk full.
+    UNAVAILABLE = "unavailable"  # Permission denied, failure to open, or I/O error.
     CORRUPT = "corrupt"
     OTHER = "other"
 
 
 CORRUPT_ERRORS = ("SQLITE_CORRUPT", "SQLITE_NOTADB")
 _UNAVAILABLE = ("SQLITE_IOERR", "SQLITE_CANTOPEN", "SQLITE_READONLY", "SQLITE_PERM", "SQLITE_PROTOCOL", "SQLITE_AUTH")
-# Sem o nome do erro (exceção montada à mão ou Python sem `sqlite_errorname`): o texto do SQLite.
+# Without the error name (hand-built exception or Python without `sqlite_errorname`), use SQLite's text.
 _TEXTS = ((Trouble.BUSY, ("database is locked", "database table is locked", "database schema is locked")),
           (Trouble.FULL, ("database or disk is full",)),
           (Trouble.CORRUPT, ("database disk image is malformed", "file is not a database")),
           (Trouble.UNAVAILABLE, ("disk I/O error", "unable to open database file", "attempt to write a readonly database")))
-_WIN_FULL = (39, 112)  # ERROR_HANDLE_DISK_FULL e ERROR_DISK_FULL: o primeiro não vira ENOSPC no Python
+_WIN_FULL = (39, 112)  # ERROR_HANDLE_DISK_FULL and ERROR_DISK_FULL: Python does not map the former to ENOSPC.
 
 
 def disk_full(error: BaseException | None) -> bool:
-    """SQLite sem espaço (SQLITE_FULL) ou arquivo sem espaço (ENOSPC, cota), inclusive como causa de outro erro
+    """SQLite out of space (SQLITE_FULL) or a file out of space (ENOSPC, quota), including as another error's cause
     (`raise BackupError(...) from error`)."""
     for _ in range(5):
         if error is None:
@@ -44,7 +44,7 @@ def disk_full(error: BaseException | None) -> bool:
 
 
 def classify(error: BaseException) -> Trouble:
-    """O tipo do problema de um erro do SQLite; qualquer outra exceção é `OTHER` (ou `FULL`, se for disco cheio)."""
+    """Problem type for a SQLite error. Any other exception is `OTHER` (or `FULL` if the disk is full)."""
     if not isinstance(error, sqlite3.Error):
         return Trouble.FULL if disk_full(error) else Trouble.OTHER
     name, text = getattr(error, "sqlite_errorname", None) or "", str(error)
@@ -60,5 +60,5 @@ def classify(error: BaseException) -> Trouble:
 
 
 def passes(error: BaseException) -> bool:
-    """O problema passa sozinho (trava) ou quando o jogador age (espaço no disco): vale guardar e tentar de novo."""
+    """The problem clears by itself (lock) or when the player acts (disk space). Keep the work and retry."""
     return classify(error) in (Trouble.BUSY, Trouble.FULL)

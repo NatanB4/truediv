@@ -1,5 +1,5 @@
-// Supervisor de verdade: um motor só, nunca mudo, e as mensagens fora de ordem (antes e depois da saída).
-// Rodar: node --test tools/engine_order_test.mjs
+// Real supervisor: a single engine that never goes silent, and out-of-order messages (before and after exit).
+// Run: node --test tools/engine_order_test.mjs
 import assert from 'node:assert/strict';
 import { spawn as realSpawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ import {
 } from './engine_exit_kit.mjs';
 import { ADVICE, LABELS, engineDown } from '../overlay/src/engineTexts.js';
 
-// ---------- Supervisor: um motor só, e nunca mudo ----------
+// ---------- Supervisor: a single engine that never goes silent ----------
 
 test("erro do processo depois do 'spawn', com ele vivo: não sobe outro, e o state dele continua chegando", async () => {
   const h = supervised();
@@ -31,7 +31,7 @@ test("erro do processo depois do 'spawn', com ele vivo: não sobe outro, e o sta
   await h.last().say({ type: 'state' });
   assert.equal(screen(h.sent).kind, 'running');
   assert.ok(h.logs.some((line) => line.includes('EPERM')));
-  h.last().die(1); // agora sim
+  h.last().die(1); // now it does
   assert.equal(screen(h.sent).kind, 'stopped');
   h.run();
   assert.equal(h.procs.length, 2);
@@ -59,14 +59,14 @@ test('restart diz se o motor vai mesmo ser trocado: kill negado devolve false e 
   proc.kill = () => proc.emit('error', Object.assign(new Error('kill EPERM'), { code: 'EPERM' }));
   assert.equal(h.supervisor.restart(), false);
   assert.equal(h.supervisor.accepting(), proc);
-  proc.kill = () => {}; // aceito: a saída vem depois
+  proc.kill = () => {}; // accepted: exit comes later
   assert.equal(h.supervisor.restart(), true);
   assert.equal(h.supervisor.accepting(), null, 'de saída: um comando mandado agora se perderia');
   proc.die(null);
   assert.equal(h.supervisor.accepting(), null);
   h.run();
   assert.equal(h.supervisor.accepting(), h.last());
-  h.last().kill = () => h.last().die(null); // a saída vem na hora
+  h.last().kill = () => h.last().die(null); // exit comes immediately
   assert.equal(h.supervisor.restart(), true);
 });
 
@@ -150,7 +150,7 @@ test('restart com a pasta de dados falhando: o db_problem atrasado do motor ante
   assert.equal(h.statuses().at(-1).reason, 'start');
 });
 
-// ---------- Ordem das mensagens ----------
+// ---------- Message order ----------
 
 test('state atrasado do motor morto não vai para as janelas; as outras linhas dele vão', async () => {
   const h = supervised();
@@ -216,7 +216,7 @@ test('db_problem atrasado de um motor antigo não vira a mensagem do novo', asyn
   const old = h.last();
   old.emit('spawn');
   old.die(DB_PROBLEM_EXIT);
-  h.supervisor.restart(); // Client.txt trocado
+  h.supervisor.restart(); // Client.txt switched
   h.last().emit('spawn');
   await old.say({ type: 'db_problem', message: 'velha' });
   assert.equal(screen(h.sent).problem, null);
@@ -239,7 +239,7 @@ test('processo de verdade que escreve o db_problem e sai com 76 na mesma hora: f
   assert.equal(screen(sent).text, DB_MESSAGE);
 });
 
-// ---------- Banco ocupado por outro programa (saída 77): indisponível agora, nunca motivo para desistir ----------
+// ---------- Database busy with another program (exit 77): unavailable for now, never a reason to give up ----------
 
 const busy = (h) => {
   h.last().emit('spawn');
@@ -280,10 +280,10 @@ test('banco ocupado: a tela diz a verdade o tempo todo, sem botão nem reinstala
   };
   busy(h);
   for (let i = 0; i < 8; i += 1) {
-    check(); // esperando
+    check(); // waiting
     h.run();
     h.last().emit('spawn');
-    check(); // tentando
+    check(); // retrying
     h.last().die(DB_BUSY_EXIT);
   }
   assert.equal(h.sent.filter((m) => m.type === 'log').length, 1, 'um aviso só no rodapé');
@@ -299,7 +299,7 @@ test('banco liberado: volta sozinho no primeiro state, uma vez só, com o "rodan
   }
   h.last().emit('spawn');
   const from = h.sent.length;
-  await h.last().say({ type: 'log', message: 'cita "state"' }); // só o state prova que o banco abriu
+  await h.last().say({ type: 'log', message: 'cita "state"' }); // only state proves that the database opened
   assert.equal(screen(h.sent).kind, 'stopped');
   await h.last().say({ type: 'state' });
   await h.last().say({ type: 'state' });

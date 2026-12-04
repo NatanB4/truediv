@@ -4,8 +4,8 @@ import { itemLabel } from '../itemLabels.js';
 import { engineMessageText } from '../engineTexts.js';
 import { t } from '../i18n/index.js';
 
-// Recibo da sessão: aparece ao começar uma sessão nova (a que fechou) ou pelo botão
-// "Recibo" em Configurações › Sessões. Exporta os mapas da sessão em CSV.
+// Session receipt: appears when starting a new session (for the one that closed) or via the
+// "Receipt" button in Settings › Sessions. Exports the session's maps as CSV.
 import { computed, ref, useId } from 'vue';
 import { ArrowDownTrayIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { div, durationWords, signed, writable, date } from '../format.js';
@@ -21,7 +21,7 @@ import { useDialog, useBackdrop } from './dialog.js';
 
 const props = defineProps({
   receipt: { type: Object, required: true },
-  // Resultado da exportação ({ ok, message }) para mostrar no rodapé.
+  // Export result ({ ok, message }) to show in the footer.
   exported: { type: Object, default: null },
   exporting: Boolean,
 });
@@ -30,15 +30,15 @@ const backdrop = useBackdrop(() => emit('close'));
 
 const panel = ref(null);
 const titleId = useId();
-// A legenda abre sem tapar esta linha, se couber na janela.
+// The legend opens without covering this row if it fits in the window.
 const profitLine = ref(null);
 useDialog(panel, { close: () => emit('close') });
 
 const r = computed(() => props.receipt);
-// Sessão curta: a taxa é extrapolação (régua v2, item 16). O "~" é o dos mapas da conta (`rate_level`).
+// Short session: the rate is extrapolated (criteria v2, item 16). The "~" is based on the maps included in the calculation (`rate_level`).
 const mapRate = computed(() => markedRate(r.value.rate_map, r.value.rate_map_seconds, r.value.rate_level, r.value.coverage?.left_out));
 const realRate = computed(() => markedRate(r.value.rate_real, r.value.rate_real_seconds, r.value.rate_level, r.value.coverage?.left_out));
-// A mediana das anteriores: o motor diz se alguma é estimada ou de pouco tempo. A frase some quando a taxa desta não aparece.
+// Median of previous sessions: the engine says if any is estimated or short. The sentence disappears when this session's rate is hidden.
 const medianRate = computed(() => markedRate(r.value.compare.rate_p50, Infinity, r.value.compare.rate_level));
 const medianProfit = computed(() => {
   const { profit_p50: value, profit_level: level } = r.value.compare;
@@ -49,18 +49,18 @@ const medianProfit = computed(() => {
     title: level === 'approx' || level === 'unknown' ? LEVEL_TEXT[level] : undefined,
   };
 });
-// De quais sessões a frase da taxa fala: as que não têm Div/h (pouco tempo, só mapas "?") não entram nela, e
-// o motor só manda a frase com 3 ou mais.
+// Which sessions the rate sentence refers to: those without Div/h (too little time, only "?" maps) are excluded, and
+// the engine only sends the sentence with 3 or more.
 const rateGroup = computed(() => {
   const { sessions: all, rate_sessions: rated = all } = r.value.compare;
   return rated === all ? t('dashboard.sessionReceipt.them') : t('dashboard.sessionReceipt.divH', { rated });
 });
-// As taxas usam só os mapas da conta do Div/h (coverage.js): o recibo diz quantos são quando nem todos entram.
+// Rates only use maps included in the Div/h calculation (coverage.js). The receipt states how many when some are excluded.
 const coverage = computed(() => coverageNote(r.value.coverage));
 const dateTime = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : t('common.now'));
 const period = computed(() => `${dateTime(r.value.session.started_at)} – ${dateTime(r.value.session.ended_at)}`);
 const sessions = (n) => `${n} ${n === 1 ? t('dashboard.sessionReceipt.previousSession') : t('dashboard.sessionReceipt.previousSessions')}`;
-// Liga(s) dos mapas da sessão (W7). A comparação só usa sessões da mesma liga: cada liga é uma economia.
+// League(s) of the session's maps (W7). Comparisons only use sessions from the same league: each league is its own economy.
 const leagues = computed(() => receiptLeagues(r.value.leagues));
 const sameLeague = computed(() => (leagues.value && r.value.leagues.length === 1 ? t('dashboard.sessionReceipt.sameLeague') : ''));
 const unpriced = computed(() => unpricedText(r.value.unpriced_items || 0));

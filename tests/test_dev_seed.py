@@ -1,5 +1,5 @@
-"""Primeira abertura no desenvolvimento (truediv/dev_seed.py e seed_sync.fill_missing): completa o que falta em
-`data/` com a semente versionada e nunca sobrescreve nem apaga o que existe."""
+"""First development startup (truediv/dev_seed.py and seed_sync.fill_missing): fill missing files in `data/`
+from the versioned seed and never overwrite or delete what exists."""
 
 import errno
 import os
@@ -25,7 +25,7 @@ FILES = {
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch) -> Path:
-    """Repositório de mentira: a semente completa e um `data/` só com o que o git traz."""
+    """Fake repository with the complete seed and a `data/` containing only what git provides."""
     for rel, content in FILES.items():
         path = tmp_path / "seed" / "data" / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +56,7 @@ def test_first_open_creates_everything_that_is_missing_and_announces_it(repo):
     announced = []
     messages = _complete(repo, announced)
     after = {rel: content for rel, (content, _) in _snapshot(repo / "data").items()}
-    assert after == {**FILES, "cache/catalog.json": b"{}"}  # nem carimbo nem .seed-tmp
+    assert after == {**FILES, "cache/catalog.json": b"{}"}  # no stamp or .seed-tmp
     assert len(announced) == 1 and str(len(FILES)) in announced[0]
     assert [show for _, show in messages] == [False] and str(len(FILES)) in messages[0][0]
 
@@ -73,7 +73,7 @@ def test_existing_files_are_never_touched_even_when_different(repo):
     before = _snapshot(repo / "data")
     _complete(repo)
     after = _snapshot(repo / "data")
-    assert {rel: after[rel] for rel in before} == before  # conteúdo e data
+    assert {rel: after[rel] for rel in before} == before  # contents and timestamp
     assert sorted(after.keys() - before.keys()) == ["models/unique_ensemble.npz", "models/unique_ensemble_classes.json"]
 
 
@@ -94,7 +94,7 @@ def test_file_that_appears_during_the_copy_stays(repo, monkeypatch):
     real, target = seed_sync.file_sha256, repo / "data" / "cache" / ".cache" / "uniques" / "uniques.json"
 
     def slow_hash(path: Path) -> str:
-        if path.name == target.name and not target.exists():  # o catálogo foi baixado entre a conferência e a troca
+        if path.name == target.name and not target.exists():  # the catalog was downloaded between the check and the replacement
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(b"baixado agora")
         return real(path)
@@ -113,7 +113,7 @@ def test_create_only_copy_refuses_an_existing_destination(tmp_path):
     with pytest.raises(FileExistsError):
         seed_sync.atomic_copy(source, destination, overwrite=False)
     assert destination.read_bytes() == b"atual" and sorted(p.name for p in tmp_path.iterdir()) == ["atual", "novo"]
-    assert seed_sync.atomic_copy(source, destination) and destination.read_bytes() == b"novo"  # o app instalado
+    assert seed_sync.atomic_copy(source, destination) and destination.read_bytes() == b"novo"  # the installed app
 
 
 def test_copy_that_dies_in_the_middle_leaves_no_partial_file_and_the_next_open_completes(repo, monkeypatch):
@@ -155,7 +155,7 @@ def test_ensemble_and_its_classes_are_only_completed_with_the_same_version(repo)
 
 @pytest.mark.parametrize("linked", ["data/models", "data"])
 def test_nothing_is_written_through_a_junction(repo, tmp_path_factory, linked):
-    """Worktree com `data/models` (ou `data`) ligada à árvore principal: a semente não escreve nos dados dela."""
+    """Worktree with `data/models` (or `data`) linked to the main tree: the seed does not write to that tree's data."""
     outside = tmp_path_factory.mktemp("principal")
     link = repo / linked
     if linked == "data":
@@ -174,7 +174,7 @@ def test_nothing_is_written_through_a_junction(repo, tmp_path_factory, linked):
     try:
         messages = _complete(repo)
         assert list(outside.iterdir()) == []
-        assert messages and not any(show for _, show in messages)  # não é erro: a pasta é de outra árvore
+        assert messages and not any(show for _, show in messages)  # expected: the folder is in a different tree
     finally:
         os.rmdir(link) if sys.platform == "win32" else link.unlink()
 
@@ -182,7 +182,7 @@ def test_nothing_is_written_through_a_junction(repo, tmp_path_factory, linked):
 def test_another_data_folder_and_the_installed_app_are_left_alone(repo, tmp_path_factory, monkeypatch):
     other = tmp_path_factory.mktemp("staging")
     assert dev_seed.complete(other / "cache", print) == [] and list(other.iterdir()) == []
-    monkeypatch.setattr(sys, "frozen", True, raising=False)  # no app instalado quem copia é o engine_entry
+    monkeypatch.setattr(sys, "frozen", True, raising=False)  # engine_entry copies the files in the installed app
     assert _complete(repo) == []
     assert list(_snapshot(repo / "data")) == ["cache/catalog.json"]
 
@@ -220,7 +220,7 @@ def test_engine_completes_the_seed_before_building_the_readers(tmp_path, monkeyp
     monkeypatch.setattr(engine.EngineLock, "release", lambda self: None)
     monkeypatch.setattr(engine.dev_seed, "complete", lambda cache, announce: order.append(("semente", cache)) or [])
 
-    def feeds(*args):  # o primeiro passo que lê os catálogos
+    def feeds(*args):  # the first step that reads the catalogs
         order.append(("catálogos", None))
         raise OSError("para aqui")
 

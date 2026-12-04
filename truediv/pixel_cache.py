@@ -1,10 +1,10 @@
-"""Cache por pixels entre capturas: o mesmo recorte devolve o mesmo resultado sem recalcular.
+"""Pixel-based cache across captures: the same crop returns the same result without recomputing it.
 
-Entre a leitura do Hideout e a volta do mapa (e nas leituras passivas), a maior parte das
-células do inventário não muda. Cada resultado que depende só de um recorte fica guardado
-pela impressão digital (BLAKE2b de 128 bits) EXATAMENTE dos pixels de que ele depende, então
-o resultado é idêntico ao calculado. LRU com número máximo de entradas (memória limitada),
-seguro para várias threads.
+Between reading in the Hideout and a map return (and in passive readings), most
+inventory cells do not change. A result that depends only on a crop is stored
+under a fingerprint (128-bit BLAKE2b) of EXACTLY the pixels it depends on, so
+it matches the computed result. LRU with a maximum entry count (bounded memory),
+safe for multiple threads.
 """
 
 import threading
@@ -15,7 +15,7 @@ import numpy as np
 
 
 def pixel_key(*parts) -> bytes:
-    """Impressão digital de arrays (formato + bytes) e valores simples, nesta ordem."""
+    """Fingerprint of arrays (shape and bytes) and simple values, in that order."""
     h = blake2b(digest_size=16)
     for part in parts:
         if isinstance(part, np.ndarray):

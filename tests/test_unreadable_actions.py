@@ -151,7 +151,7 @@ def test_delete_requires_confirmation_and_targets_only_one_map_even_with_a_damag
     item, = [row for row in listed if row["reason"] != "negative_duration"]
     assert item["reason"] == {"start_bytes": "invalid_date", "long_start": "invalid_date",
                               "seed_blob": "invalid_number", "wide_seed": "invalid_price"}[bad_key]
-    assert len(item["key"]) < 128  # mesmo uma data corrompida grande cabe no comando do overlay
+    assert len(item["key"]) < 128  # even a large corrupted date fits in the overlay command
     assert request(world, "unreadable_preview", key=item["key"])["maps"] == 1
     for invalid in ({}, {"confirm": "true", "maps": 1}, {"confirm": True, "maps": 2}):
         assert request(world, "unreadable_delete", key=item["key"], **invalid)["type"] == "error"

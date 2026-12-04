@@ -1,4 +1,4 @@
-"""Células livres do inventário (F7): base do aviso de inventário quase cheio do Breu."""
+"""Free inventory cells (F7): basis for Breu's almost-full inventory warning."""
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace

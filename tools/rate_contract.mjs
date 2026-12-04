@@ -1,6 +1,6 @@
-// O Div/h e o selo na tela: as regras (coverage.js, rates.js) e o contrato com o motor. tools/coverage_test.mjs o importa,
-// então roda no `npm test`.
-// A amostra sai do motor de verdade, e o esperado, da conta à mão de tests/rate_oracle.py (tests/test_screen_contract.py).
+// Div/h and the badge in the UI: the rules (coverage.js, rates.js) and the engine contract. tools/coverage_test.mjs imports it,
+// so it runs in `npm test`.
+// The sample comes from the real engine and the expected result from the calculation by hand in tests/rate_oracle.py (tests/test_screen_contract.py).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -17,7 +17,7 @@ const NO_RATE = { profit: 0, seconds: 0, confirmed: 0, partial: 0, waiting: 0, c
 test('Div/h deixa de fora só o mapa "?" e o que espera a volta: lucro e tempo dos mesmos mapas', () => {
   const runs = [run('confirmed', 6, 600), run('partial', 9, 600), run('waiting', -1, 300), run('confirmed', 6, 600)];
   assert.deepEqual(rateTotals(runs), { ...NO_RATE, profit: 12, seconds: 1200, confirmed: 2, partial: 1, waiting: 1, counted: 2, left_out: 1, level: 'firm' });
-  // O mapa lido com mais da metade do loot sem preço é confirmado e "?": antes os 50 min dele derrubavam a taxa.
+  // The map that was read with more than half its loot unpriced is confirmed and marked "?": its 50 min used to depress the rate.
   const unknown = marked('unknown', 'confirmed', -0.3, 3000);
   assert.deepEqual(rateTotals([...runs, unknown]), { ...rateTotals(runs), confirmed: 3, left_out: 2 });
   assert.deepEqual(rateTotals([unknown]), { ...NO_RATE, confirmed: 1, left_out: 1 });
@@ -64,7 +64,7 @@ test('mapa "?" lido fica fora do Div/h e diz o motivo; o "~" não', () => {
 });
 
 const sample = JSON.parse(readFileSync(new URL('../tests/fixtures/history_totals.json', import.meta.url), 'utf8'));
-// A mesma taxa, ou as duas sem valor (null = não existe, nunca 0).
+// The same rate, or both rates absent (null = no rate, never 0).
 function sameRate(found, expected, text) {
   if (expected === null) assert.equal(found, null, `${text}: ${found} no lugar de nada`);
   else assert.ok(found !== null && Math.abs(found - expected) <= 1e-9 * Math.max(1, Math.abs(expected)), `${text}: ${found} em vez de ${expected}`);
@@ -111,7 +111,7 @@ test('contrato com o motor: o Div/h e o selo de cada mapa da lista são os da co
 test('contrato com o motor: overlay e Div/h com Hideout da sessão ativa', (t) => {
   let seen = 0;
   for (const { name, choice, range, messages, session, rate, stale } of sample.scenes) {
-    if (stale) continue; // o último `state` é de antes do que o esperado descreve
+    if (stale) continue; // the last `state` predates what the expected result describes
     const { session: live, stats } = messages.filter((message) => message.type === 'state').at(-1);
     sameRate(perTime(live.rate_divine, live.rate_map_seconds), session.rate_map, `${name}: overlay`);
     sameRate(stats.session.div_per_hour_map, session.rate_map, `${name}: stats em mapa`);

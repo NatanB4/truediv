@@ -1,10 +1,10 @@
-"""Parte do `Engine` das cópias do banco pela dashboard (Configurações › Cópias de segurança).
+"""The part of `Engine` that manages database backups from the dashboard (Settings › Backups).
 
-Usa só as funções de `truediv/db_backup.py` (as mesmas da CLI): listar, fazer uma cópia agora e
-restaurar. A restauração só aceita uma cópia da própria pasta, escolhida pelo nome que a lista
-mostrou, e precisa de `confirm: true`. Ela fecha o banco, guarda o atual como `pre_restore`, troca
-o conteúdo e encerra o motor com `RESTART_EXIT`: o Electron sobe um motor novo, que abre o banco
-restaurado do zero (nada do que estava em memória volta a ser gravado por cima).
+Uses only the functions in `truediv/db_backup.py` (shared with the CLI): list, back up now, and
+restore. Restore accepts only a backup in its own folder, selected by the name displayed in the list,
+and requires `confirm: true`. It closes the database, saves the current one as `pre_restore`, replaces
+its contents, and exits the engine with `RESTART_EXIT`. Electron starts a new engine that opens the restored
+database from scratch, so nothing previously in memory is written back over it.
 """
 
 from collections.abc import Callable
@@ -21,8 +21,8 @@ from truediv.db_schema import SCHEMA_VERSION
 from truediv.engine_guard import stack
 
 BACKUP_COMMANDS = {"backups", "backup_now", "backup_restore"}
-RESTART_EXIT = 75  # o processo principal reconhece: banco restaurado, reinicia o motor já
-MANUAL_REPEAT_SECONDS = 10  # cobre a rajada do QA (30 cliques a cada 250 ms)
+RESTART_EXIT = 75  # The main process recognizes this code and immediately restarts the engine after the database is restored.
+MANUAL_REPEAT_SECONDS = 10  # Covers the QA burst (30 clicks at 250 ms intervals).
 
 
 NOT_SAVED = message_text("engine.backup.pending_writes")
@@ -57,7 +57,7 @@ def _scan_backups(folder: Path, previous: BackupChecks, log: Callable[[str], Non
     for item in db_backup.list_backups(folder):
         try:
             stat = item.path.stat()
-        except FileNotFoundError:  # a rotação pode tirar uma cópia enquanto a pasta é listada
+        except FileNotFoundError:  # Rotation may remove a backup while the folder is being listed.
             continue
         except OSError:
             size, schema, reason = None, None, UNCHECKED
@@ -84,7 +84,7 @@ def _scan_backups(folder: Path, previous: BackupChecks, log: Callable[[str], Non
 
 
 class BackupMixin:
-    """Usa `store`, `emit`, `log` e `publish` do `Engine`."""
+    """Uses `store`, `emit`, `log`, and `publish` from `Engine`."""
 
     exit_code = 0
     _last_manual: tuple[sqlite3.Connection, tuple[int, int], float, Path] | None = None
@@ -101,7 +101,7 @@ class BackupMixin:
         self.emit({**listing, **reply})
 
     def _backup_command(self, command: str, message: dict) -> bool:
-        """Atende o comando; True quando o motor precisa encerrar (restauração feita)."""
+        """Handles the command. True when the engine needs to exit (restore complete)."""
         if command == "backups":
             self._reply_backup_list({})
             return False
@@ -121,8 +121,8 @@ class BackupMixin:
 
     def _manual_backup(self) -> tuple[Path, bool]:
         db = self.store.db
-        # total_changes cobre gravações da própria conexão. data_version cobre commits de outras conexões.
-        # Leitura antes da cópia: se houver um commit durante a cópia, o próximo pedido fará outra por precaução.
+        # total_changes covers writes by this connection. data_version covers commits by other connections.
+        # Read before taking the backup. If a commit lands during the copy, the next request will make another backup as a precaution.
         version = db.total_changes, int(db.execute("PRAGMA data_version").fetchone()[0])
         if self._last_manual is not None:
             connection, copied_version, at, path = self._last_manual
@@ -135,7 +135,7 @@ class BackupMixin:
         return made, False
 
     def _everything_saved(self) -> bool:
-        """Grava o que falta; False se algo continua só na memória (restaurar encerra o motor, e isso se perderia)."""
+        """Saves outstanding data. False if anything remains only in memory (restore exits the engine, so that data would be lost)."""
         persist, waiting = getattr(self, "_persist", None), getattr(self, "_persist_waiting", None)
         if persist is None or waiting is None:
             return True
@@ -150,7 +150,7 @@ class BackupMixin:
         if message.get("confirm") is not True or chosen is None:
             self.emit({"type": "error", **say("engine.backup.restore_confirm")})
             return False
-        _, reason = _check_backup(chosen.path, self._backup_log)  # a lista pode estar desatualizada: confira sem o cache
+        _, reason = _check_backup(chosen.path, self._backup_log)  # The list may be stale. Check without the cache.
         if reason is not None:
             self._backup_checks = {key: check for key, check in (self._backup_checks or {}).items() if key[0] != chosen.path}
             self.emit({"type": "error", **reason.fields, "backup_name": chosen.path.name})
@@ -159,32 +159,32 @@ class BackupMixin:
             self.log("Restauração recusada: há mapas por gravar.", show=False)
             self.emit({"type": "error", **NOT_SAVED.fields})
             return False
-        self.store.close()  # o motor para de gravar; o próximo motor abre o banco restaurado
-        self.exit_code = RESTART_EXIT  # daqui em diante o motor encerra de qualquer jeito: o banco está fechado
+        self.store.close()  # The engine stops writing. The next engine opens the restored database.
+        self.exit_code = RESTART_EXIT  # From here the engine exits either way because the database is closed.
         try:
             saved = db_backup.restore(self.store.path, chosen.path)
         except db_backup.BackupError as error:
             self.log(f"Restauração não feita:\n{stack(error)}", show=False)
             self.emit({"type": "error", **db_backup.restore_failure(error)})
-        except Exception as error:  # noqa: BLE001 - pilha no log e o motor encerra mesmo assim
+        except Exception as error:  # noqa: BLE001 - Log the stack trace and continue engine shutdown.
             self.log(f"Restauração falhou:\n{stack(error)}", show=False)
             self.emit({"type": "error", **say("engine.backup.restore_restarting")})
         else:
             self.log(f"Banco restaurado de {chosen.path.name}; o anterior ficou em {saved.name}.", show=False)
             self.emit({"type": "backup_restored", "name": chosen.path.name, "saved": saved.name,
                        **say("engine.backup.restored", at=chosen.at.astimezone().isoformat(), filename=saved.name)})
-        return True  # mesmo na falha: o banco foi fechado, um motor novo reabre limpo
+        return True  # Even after failure, the database is closed and a new engine reopens it cleanly.
 
 
 class BackgroundBackupMixin(BackupMixin):
-    """Confere a lista fora do laço. Só o laço atualiza o cache e responde ao overlay."""
+    """Checks the list outside the loop. Only the loop updates the cache and replies to the overlay."""
 
     _backup_scan: tuple[Future[tuple[dict, BackupChecks]], BackupChecks | None, dict] | None = None
     _backup_pending: dict | None = None
 
     def _reply_backup_list(self, reply: dict) -> None:
         if self._backup_scan is not None:
-            # Uma cópia manual pode ter chegado depois de a thread ler a pasta.
+            # A manual backup may have appeared after the thread read the folder.
             self._backup_pending = {**(self._backup_pending or {}), **reply}
             return
         folder, previous = self._backup_folder(), self._backup_checks
@@ -209,14 +209,14 @@ class BackgroundBackupMixin(BackupMixin):
         self._backup_scan = self._backup_pending = None
         try:
             listing, checks = result.result()
-        except Exception as error:  # noqa: BLE001 - a resposta nunca leva a exceção da thread
+        except Exception as error:  # noqa: BLE001 - Keep worker exceptions out of the response.
             self._backup_log(f"Falha ao listar cópias:\n{stack(error)}")
             listing = {"type": "error", "cmd": "backups", **say("engine.backup.list_failed")}
         else:
             if self._backup_checks is previous:
                 self._backup_checks = checks
             else:
-                pending = pending or {}  # a restauração invalidou o cache enquanto a lista rodava
+                pending = pending or {}  # Restoration invalidated the cache while the list was running.
         if pending is not None:
             self._reply_backup_list({**reply, **pending})
         else:

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CELL_REPLY, createCellReview, waystoneLevels } from '../overlay/src/dashboard/cellReview.js';
+import { language, setLanguage } from '../overlay/src/i18n/index.js';
 import { component, focus, mount, settle, text, vue } from './click_dom.mjs';
 
 test('os níveis vêm do catálogo, em ordem numérica, um por nível mesmo que haja artes alternativas', () => {
@@ -131,6 +132,22 @@ async function openReview(t, { maxQuantity = 12, initialQuantity = 2, suggested 
     },
   };
 }
+
+test('o tipo da célula dá o nome localizado à Pedra-guia pendente, inclusive em respostas antigas', async (t) => {
+  const previous = language.value;
+  t.after(() => setLanguage(previous));
+  const { view } = await openReview(t, { initialQuantity: 1, suggested: { waystone: true, name: 'Waystone, nível a confirmar' } });
+  for (const [locale, label] of [
+    ['pt-BR', 'Pedra-guia, entrada 1'],
+    ['ja', 'ウェイストーン、入場 1'],
+    ['en', 'Waystone, entry 1'],
+  ]) {
+    setLanguage(locale);
+    await settle();
+    const tile = view.find(({ props }) => props['data-focus'] === 'unread-cell');
+    assert.ok(tile.props['aria-label'].startsWith(label), tile.props['aria-label']);
+  }
+});
 
 test('a quantidade da base contextualiza o delta quando o item já vem escolhido', async (t) => {
   const editor = await openReview(t, {

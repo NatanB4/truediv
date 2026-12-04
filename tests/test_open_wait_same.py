@@ -1,4 +1,4 @@
-"""Banco preso no meio da abertura e solto depois: o motor espera, abre, e tudo fica como se ninguém o tivesse prendido."""
+"""Database locked mid-startup and released later. The engine waits, opens, and everything stays as if never locked."""
 
 import shutil
 import sqlite3
@@ -6,11 +6,11 @@ import sys
 
 import pytest
 
-from test_db_busy_open import MARK, _at_the_reads, _main, db  # noqa: F401 - `db` é fixture
+from test_db_busy_open import MARK, _at_the_reads, _main, db  # noqa: F401 - `db` is a fixture
 from truediv import db_backup, engine, engine_start
 
 
-INSTALL = "00000000-0000-4000-8000-000000000001"  # o motor sorteia um quando falta
+INSTALL = "00000000-0000-4000-8000-000000000001"  # the engine generates one randomly when missing
 
 
 class Desk:
@@ -18,7 +18,7 @@ class Desk:
 
 
 def _hold(path, how):
-    """Prende o banco e devolve o que o solta."""
+    """Lock the database and return the action that releases it."""
     if how == "exclusive":
         holder = sqlite3.connect(path, isolation_level=None)
         holder.execute("BEGIN EXCLUSIVE")
@@ -38,7 +38,7 @@ def _hold(path, how):
 
 
 def _world(path):
-    """O banco por conteúdo (o contador do cabeçalho muda a cada prova de escrita) e as cópias, byte a byte."""
+    """Database contents (the header counter changes with each write probe) and backups, byte for byte."""
     raw = sqlite3.connect(path)
     dump = list(raw.iterdump())
     raw.close()
@@ -46,7 +46,7 @@ def _world(path):
 
 
 @pytest.mark.parametrize("mode", ["ask", "new"])
-@pytest.mark.parametrize("seconds", [2, 12, 20, 90])  # 12 s: solta antes da sétima tentativa
+@pytest.mark.parametrize("seconds", [2, 12, 20, 90])  # 12 s: release before the seventh attempt
 @pytest.mark.parametrize("how", ["exclusive", "piece", "header"])
 def test_opening_after_the_wait_is_the_opening_without_the_lock(db, monkeypatch, capsys, how, seconds, mode):  # noqa: F811
     if how != "exclusive" and sys.platform != "win32":
@@ -56,7 +56,7 @@ def test_opening_after_the_wait_is_the_opening_without_the_lock(db, monkeypatch,
     raw.commit()
     raw.close()
     monkeypatch.setattr(engine, "WindowsInventory", Desk)
-    monkeypatch.setattr(engine, "stdin_reader", lambda commands: None)  # o overlay não pede para sair
+    monkeypatch.setattr(engine, "stdin_reader", lambda commands: None)  # the overlay does not request exit
     monkeypatch.setattr(engine.Engine, "run", lambda self, desktop: self.publish(force=True))
     kept, copies = db.parent / "kept", db_backup.folder_for(db)
     shutil.copytree(copies, kept)
@@ -67,7 +67,7 @@ def test_opening_after_the_wait_is_the_opening_without_the_lock(db, monkeypatch,
         waits = [line["kind"] for line in lines if line["type"] == "db_wait"]
         assert not any(line["type"] == "db_problem" for line in lines)
         state = [line for line in lines if line["type"] == "state"][-1]
-        del state["health"]["log"]["since"]  # a hora desta abertura
+        del state["health"]["log"]["since"]  # this startup's time
         return code, waits, state, _world(db)
 
     control = open_it()
@@ -84,7 +84,7 @@ def test_opening_after_the_wait_is_the_opening_without_the_lock(db, monkeypatch,
         if held and clock[0] >= seconds - 1e-6:
             held.pop()()
 
-    interval = max(2.0, seconds / 10)  # as travas de 20 e 90 s passam da oitava tentativa
+    interval = max(2.0, seconds / 10)  # the 20 and 90 s locks go beyond the eighth attempt
     monkeypatch.setattr(engine_start, "WAIT_SECONDS", interval)
     monkeypatch.setattr(engine_start, "CHECK_SECONDS", interval)
     waiting = engine_start.open_when_possible

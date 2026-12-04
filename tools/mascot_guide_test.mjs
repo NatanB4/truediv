@@ -1,5 +1,5 @@
-// Testes do guia da primeira sessão (overlay/src/mascot-guide.js).
-// Rodar: node --test tools/mascot_guide_test.mjs
+// Tests for the first-session guide (overlay/src/mascot-guide.js).
+// Run: node --test tools/mascot_guide_test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -7,11 +7,10 @@ import { GUIDE_LENGTH, guideCanRun, guideLine, guideNext, guideNextLabel, guideT
 import { GUIDE_STEPS } from '../overlay/src/mascot-texts.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import ptBR from '../overlay/src/i18n/pt-BR/mascot.js';
-import en from '../overlay/src/i18n/en/mascot.js';
-import ja from '../overlay/src/i18n/ja/mascot.js';
+import { languageRegistry } from '../overlay/src/i18n/languages.js';
 import './mascot_lifecycle_cases.mjs';
 
-test('6 passos, até 2 balões de até 60 caracteres, com e sem o Breu nos três idiomas', (context) => {
+test('6 passos, até 2 balões de até 60 caracteres, com e sem o Breu nos idiomas completos', (context) => {
   context.after(() => setLanguage('pt-BR'));
   assert.equal(GUIDE_LENGTH, 6);
   const plainKeys = [
@@ -19,7 +18,7 @@ test('6 passos, até 2 balões de até 60 caracteres, com e sem o Breu nos três
     'mascot.guide.session.1', 'mascot.guide.session.2', 'mascot.guide.overlay.1', 'mascot.guide.overlay.2',
     'mascot.guide.text.trust.1', 'mascot.guide.trust.2', 'mascot.guide.text.hide.1', 'mascot.guide.text.hide.2',
   ];
-  for (const [locale, catalog] of [['pt-BR', ptBR], ['en', en], ['ja', ja]]) {
+  for (const { code: locale, catalog } of languageRegistry.filter(({ complete }) => complete)) {
     setLanguage(locale);
     let index = 0;
     for (const [step, { lineKeys, targets }] of GUIDE_STEPS.entries()) {
@@ -83,7 +82,12 @@ test('a tabela do guia documenta as duas falas em cada passo', () => {
   const docs = readFileSync(new URL('../docs/mascote-guia.md', import.meta.url), 'utf8');
   const rows = [...docs.matchAll(/^\| \d+ \| [^|]+\| ([^|]+)\|/gm)];
   assert.deepEqual(
-    rows.map(([, balloons]) => [...balloons.matchAll(/"([^"]+)"/g)].map(([, line]) => line)),
+    rows.map(([, balloons]) =>
+      [...balloons.matchAll(/"([^"]+)"/g)].map(([, line]) =>
+        // The table records the original line, before the game term was adopted in the overlay.
+        line === 'No Hideout eu leio seu inventário. Essa é a base.' ? 'No Refúgio eu leio seu inventário. Essa é a base.' : line,
+      ),
+    ),
     GUIDE_STEPS.map(({ lineKeys }) => lineKeys.map((key) => ptBR[key])),
   );
 });

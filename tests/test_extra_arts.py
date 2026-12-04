@@ -29,7 +29,7 @@ def test_parse_keeps_only_the_extra_kinds_and_valid_rows():
 def test_arts_mark_gems_as_not_money_and_need_the_icon(tmp_path):
     catalog = ExtraArtCatalog("https://feed.example.com", tmp_path)
     catalog.items = parse_extras(_payload())
-    assert catalog.arts() == []  # sem ícone baixado, nada entra
+    assert catalog.arts() == []  # without a downloaded icon, nothing is included
     for item in catalog.items.values():
         path = catalog.icon_path(item)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -58,7 +58,7 @@ def test_money_prices_by_name_by_id_and_by_poe_ninja_name(tmp_path):
     names = {"tablet:abyss-tablet-rare": "Abyss Tablet", "tablet:abyss-tablet-normal": "Abyss Tablet"}
     prices = MoneyPrices(payload, names, now=NOW)
     path = tmp_path / "x.png"
-    assert prices.value(Art("Abyss Tablet", True, "Tablet", path, "tablet:abyss-tablet-rare")) == 0.41  # menor raridade
+    assert prices.value(Art("Abyss Tablet", True, "Tablet", path, "tablet:abyss-tablet-rare")) == 0.41  # lower rarity
     assert prices.value(Art("Breach Tablet", True, "Tablet", path, "tablet:Breach Tablet")) == 0.5
     assert prices.value(Art("Vaal Siphoner", True, "IncubatorStackable", path)) == 0.0011
     assert prices.value(Art("Kulemak's Invitation", True, "MapFragment", path)) == 3.39

@@ -1,5 +1,5 @@
 <script setup>
-// Bloco de atenção da tecla automática, sempre à vista antes do botão que a liga ou desliga.
+// Automatic-key warning section, always visible before the button that enables or disables it.
 import { ExclamationTriangleIcon } from '@heroicons/vue/16/solid';
 import { keyRiskText } from '../keyRisk.js';
 </script>

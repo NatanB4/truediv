@@ -1,16 +1,16 @@
-"""Download da Currency Exchange oficial da GGG, com cache em disco.
+"""Download from GGG's official Currency Exchange, with disk caching.
 
-Rota pública da API Reference: ``web.poecdn.com/api/currency-exchange/poe2/{hora}``,
-uma resposta imutável por hora fechada (Cache-Control de 1 ano), com cerca de 1 hora
-de atraso. As chaves são ``BaseItemTypeId``; o nome vem do RePoE
-(``base_items.min.json``, uma vez por dia com ETag) para casar com o poe.ninja.
+Public API Reference endpoint: ``web.poecdn.com/api/currency-exchange/poe2/{hora}``,
+an immutable response per closed hour (one-year Cache-Control), with about a one-hour
+delay. Keys are ``BaseItemTypeId``. Names come from RePoE
+(``base_items.min.json``, once a day with an ETag) for matching against poe.ninja.
 
-O servidor do Railway baixa a cada coleta. O app só baixa quando o snapshot do
-servidor não trouxe a faixa das moedas (servidor bloqueado ou antigo), veja
-``quote_ranges.ExchangeFeed``. As duas pontas usam esta classe. Sem rede ou com
-erro, segue sem a faixa da GGG (a da confiança do poe.ninja continua).
+The Railway server downloads with every collection. The app downloads only when the server snapshot
+did not include currency ranges (blocked or old server). See
+``quote_ranges.ExchangeFeed``. Both ends use this class. With no network or after an
+error, continues without the GGG range (the poe.ninja confidence range remains).
 
-Só biblioteca padrão: o servidor importa este módulo.
+Standard library only because the server imports this module.
 """
 
 from datetime import UTC, datetime
@@ -29,8 +29,8 @@ from .price_range import DIVINE_ID, EXALTED_ID, ExchangeRange, by_name, exchange
 EXCHANGE_URL = "https://web.poecdn.com/api/currency-exchange/poe2/{hour}"
 NAMES_URL = f"{REPOE}/base_items.min.json"
 HOUR = 3600
-HOURS = 6  # janela da média ponderada: amortece horas com pouco volume
-PUBLISH_DELAY = 300  # a hora fechada aparece alguns minutos depois
+HOURS = 6  # Weighted-average window: reduces the effect of low-volume hours.
+PUBLISH_DELAY = 300  # A closed hour appears a few minutes later.
 NAMES_SECONDS = 24 * 3600
 _MAX_BYTES = 16 * 1024 * 1024
 _FIELDS = ("volume_traded", "lowest_ratio", "highest_ratio")
@@ -38,7 +38,7 @@ _LOG = logging.getLogger(__name__)
 
 
 def compact(payload: dict) -> list[dict]:
-    """Só os mercados contra divine ou exalted, com os campos que a faixa usa."""
+    """Only markets against divine or exalted, with the fields the range uses."""
     markets = payload["markets"]
     if not isinstance(markets, list):
         raise ValueError("Currency Exchange sem mercados")
@@ -62,7 +62,7 @@ def parse_names(payload: dict) -> dict[str, str]:
 
 
 class CurrencyExchange:
-    """Horas fechadas em ``currency_exchange/{hora}.json``; no máximo uma tentativa por hora."""
+    """Closed hours in ``currency_exchange/{hora}.json``. At most one attempt per hour."""
 
     def __init__(self, directory: Path, get: Callable = get_json, clock: Callable[[], float] = time.time,
                  hours: int = HOURS) -> None:
@@ -83,7 +83,7 @@ class CurrencyExchange:
         return self.directory / f"{hour}.json"
 
     def sync(self) -> bool:
-        """Baixa as horas que faltam e os nomes. Devolve True se chegou algo novo."""
+        """Downloads missing hours and names. Returns True if anything new arrived."""
         now = self.clock()
         if now < self.next_attempt:
             return False
@@ -98,7 +98,7 @@ class CurrencyExchange:
                 try:
                     payload, _ = self.get(EXCHANGE_URL.format(hour=hour), _MAX_BYTES)
                 except HTTPError as error:
-                    if error.code != 404:  # 404: hora ainda não publicada, tenta na próxima
+                    if error.code != 404:  # 404: the hour has not been published yet. Try again next time.
                         raise
                     continue
                 _atomic_write(path, json.dumps({"hour": hour, "markets": compact(payload)}).encode())
@@ -157,12 +157,12 @@ class CurrencyExchange:
         return found
 
     def ranges(self, league: str, exalted_per_divine: float) -> dict[str, ExchangeRange]:
-        """Nome do item -> faixa da GGG em divine (vazio sem cache)."""
+        """Item name -> GGG price range in divine (empty without a cache)."""
         names = self._load_names().get("names") or {}
         return by_name(exchange_ranges(self.hourly(league), exalted_per_divine), names)
 
     def __call__(self, league: str, exalted_per_divine: float) -> dict[str, ExchangeRange]:
-        """Uso no servidor: tenta baixar (1x por hora) e devolve o que há em cache."""
+        """Server use: tries to download once per hour and returns what is in the cache."""
         self.sync()
         return self.ranges(league, exalted_per_divine)
 

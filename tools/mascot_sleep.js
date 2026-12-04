@@ -1,6 +1,6 @@
-// Breu dormindo enrolado e abrindo os olhos ao acordar.
+// Breu sleeping curled up and opening his eyes as he wakes.
 module.exports = function sleepFrames({ layer, put, rows, FX, SHADOW }) {
-  // Dormindo enrolado: cabeça à esquerda, corpo em monte, cauda dobrada na frente.
+  // Sleeping curled up: head on the left, body in a mound, tail curled in front.
   const CURL = rows(
     [
     '..h....h................',
@@ -17,7 +17,7 @@ module.exports = function sleepFrames({ layer, put, rows, FX, SHADOW }) {
     ],
     12,
   );
-  // Respiração: o alto do monte sobe meio pixel e depois um pixel inteiro.
+  // Breathing: the top of the mound rises half a pixel and then one full pixel.
   const BREATH = {
     0: [],
     0.5: [[12, 11, 'HHHHH'], [13, 10, 'hoooooh']],

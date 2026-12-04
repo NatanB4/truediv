@@ -1,11 +1,11 @@
-// Mensagens do supervisor para as janelas, com o último engine_status guardado (A1 da revisão de janelas): a janela aberta depois da
-// queda pede o estado ao carregar e recebe o que perdeu. Sem Electron aqui: as janelas e o relógio são injetados.
+// Messages from the supervisor to the windows, retaining the last engine_status (A1 of the window review): a window opened after the
+// crash requests state on load and receives what it missed. No Electron here: the windows and clock are injected.
 function createEngineRelay({ windows, now = Date.now }) {
-  let last = null; // { message, at }: só o mais novo; um motor que voltou ('running') apaga a queda anterior
+  let last = null; // { message, at }: latest only; a recovered engine ('running') clears the previous crash
 
   const alive = (target) => Boolean(target && !target.isDestroyed());
 
-  // A contagem até a próxima tentativa é relativa ao envio: quem recebe depois recebe o que falta.
+  // The countdown to the next attempt is relative to when it is sent: late recipients receive the remaining time.
   function current() {
     if (!last) return null;
     const { message, at } = last;
@@ -19,7 +19,7 @@ function createEngineRelay({ windows, now = Date.now }) {
       if (message.type === 'engine_status') last = { message, at: now() };
       for (const target of windows()) if (alive(target)) target.webContents.send('engine', message);
     },
-    // Resposta a quem pediu o estado (`webContents` da página), antes de o motor responder.
+    // Response to the state requester (the page's `webContents`), before the engine responds.
     replay(sender) {
       const message = current();
       if (message && !sender.isDestroyed?.()) sender.send('engine', message);

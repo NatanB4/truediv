@@ -1,11 +1,11 @@
-"""Parte do `Engine` que abre o catálogo de itens. Sem ele, o motor sobe degradado e avisa (M1 do QA do motor).
+"""The part of `Engine` that opens the item catalog. Without it, the engine starts in degraded mode and warns the player (M1 from engine QA).
 
-Antes, um `catalog.json` ausente ou corrompido impedia o motor de subir, e a causa não aparecia em lugar nenhum.
-Agora ele sobe com um catálogo vazio: o tempo, as mortes e os mapas seguem contando, e **nenhuma leitura conta**
-(todas ficam parciais): sem os ícones, uma bolsa cheia seria lida como vazia e viraria base ou loot zero.
+Previously, a missing or corrupt `catalog.json` prevented the engine from starting and the cause appeared nowhere.
+Now it starts with an empty catalog. Time, deaths, and maps still count, and **no reading counts**
+(all become partial). Without icons, a full inventory could be read as empty and become a baseline or zero loot.
 
-O arquivo que não se lê como catálogo é posto de lado (renomeado, com a data), nunca apagado: na abertura seguinte a
-semente do pacote ou do repositório o refaz. Um arquivo que só não abriu agora (permissão, antivírus) fica onde está.
+A file that cannot be read as a catalog is set aside (renamed with the date) and never deleted. On the next launch,
+the package or repository seed recreates it. A file that just failed to open this time (permissions, antivirus) stays in place.
 """
 
 from datetime import datetime
@@ -18,8 +18,8 @@ from truediv.catalog import LocalCatalog
 from truediv.contracts import CatalogItem, PriceSnapshot
 from truediv.engine_guard import stack
 
-_set_aside: set[Path] = set()  # postos de lado neste processo: outra tentativa de subir diz o mesmo motivo
-CATALOG_OFF = "catálogo de itens fora do ar"  # motivo de leitura parcial
+_set_aside: set[Path] = set()  # Catalogs set aside in this process. If startup is retried, report the same reason.
+CATALOG_OFF = "catálogo de itens fora do ar"  # Reason for a partial reading.
 
 
 class CatalogProblem(StrEnum):
@@ -36,7 +36,7 @@ PROBLEMS = {
 
 
 class EmptyCatalog:
-    """Catálogo sem itens, com o mesmo contrato do `LocalCatalog`. A taxa 0 já é a de uma liga sem cotação."""
+    """Catalog without items, with the same contract as `LocalCatalog`. Rate 0 already represents a league without quotes."""
 
     def items(self) -> list[CatalogItem]:
         return []
@@ -61,7 +61,7 @@ class EmptyCatalog:
 
 
 def set_aside(path: Path, now: datetime | None = None) -> Path | None:
-    """`catalog.json` → `catalog-broken-<data>.json`, sem apagar nem sobrescrever nada. `None` se não deu."""
+    """`catalog.json` → `catalog-broken-<data>.json`, without deleting or overwriting anything. `None` if it failed."""
     now = now or datetime.now()
     target = path.with_name(f"{path.stem}-broken-{now:%Y%m%d-%H%M%S-%f}{path.suffix}")
     try:
@@ -74,18 +74,18 @@ def set_aside(path: Path, now: datetime | None = None) -> Path | None:
 
 
 def open_local(engine, cache: Path) -> LocalCatalog | EmptyCatalog:
-    """O catálogo em cache ou, se ele não abre, um vazio: o motivo fica em `engine.catalog_problem`, com a pilha no log."""
+    """The cached catalog or an empty one if it cannot be opened. The reason stays in `engine.catalog_problem` and the traceback in the log."""
     path = cache / "catalog.json"
     try:
         catalog = LocalCatalog(cache)
         if catalog.items():
             return catalog
         error: Exception = ValueError("catálogo sem itens")
-    except Exception as problem:  # noqa: BLE001 - JSON cortado, chave faltando, tipo errado: a pilha vai para o log
+    except Exception as problem:  # noqa: BLE001 - Log the stack trace for truncated JSON, missing keys, or incorrect types.
         error = problem
     if isinstance(error, FileNotFoundError):
         kind = CatalogProblem.BROKEN if path in _set_aside else CatalogProblem.MISSING
-    elif isinstance(error, (OSError, MemoryError, RecursionError)):  # não é o arquivo: ele fica onde está
+    elif isinstance(error, (OSError, MemoryError, RecursionError)):  # The file is not the problem. Leave it in place.
         kind = CatalogProblem.UNAVAILABLE
     else:
         kind = CatalogProblem.BROKEN
@@ -99,12 +99,12 @@ def open_local(engine, cache: Path) -> LocalCatalog | EmptyCatalog:
 
 
 class CatalogMixin:
-    """Usa `log` do `Engine`."""
+    """Uses `log` from `Engine`."""
 
     catalog_problem: CatalogProblem | None = None
 
     def _warn_catalog(self) -> None:
-        """Aviso ao jogador, quando o laço do motor começa (depois das mensagens da partida)."""
+        """Notifies the player when the engine loop starts, after startup messages."""
         if self.catalog_problem is not None:
             self.log(PROBLEMS[self.catalog_problem])
 

@@ -1,11 +1,11 @@
-// Texto da espera pelo foco do jogo na volta (overlay/src/capture.js). Rodar: node --test tools/capture_view_test.mjs
+// Text while waiting for game focus on return (overlay/src/capture.js). Run: node --test tools/capture_view_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { captureAlert, captureView, reasonOf } from '../overlay/src/capture.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import { reactionCandidates } from '../overlay/src/mascot-reactions.js';
 import { useOverlayPointer } from '../overlay/src/useOverlayPointer.js';
-import './overlay_pointer_cases.mjs'; // mouse do overlay (roda junto: a lista de testes do package.json não muda)
+import './overlay_pointer_cases.mjs'; // overlay mouse behavior (runs here so the package.json test list stays unchanged)
 import './overlay_pointer_late.mjs';
 
 test('volta esperando o foco do jogo: em andamento, com o que fazer', () => {
@@ -49,6 +49,53 @@ test('modelo de únicos indisponível explica a leitura pendente', () => {
   }
 });
 
+for (const [language, title, action, detail, remains] of [
+  ['pt-BR', 'Lucro parcial', 'no Refúgio, deixe o inventário aberto, sem o mouse sobre os itens', 'O lucro é parcial porque um tooltip do jogo cobriu algumas células do inventário. Para conferir as células cobertas, no Refúgio, deixe o inventário aberto, sem o mouse sobre os itens.', 'As células cobertas na volta não puderam ser conferidas: o lucro da última entrada fica parcial.'],
+  ['en', 'Partial profit', 'in the Hideout, keep your inventory open with the mouse away from items', 'Profit is partial because a game tooltip covered some inventory cells. To check the covered cells, in the Hideout, keep your inventory open with the mouse away from items.', 'The cells covered on return could not be checked, so profit from the last entry stays partial.'],
+  ['ja', '部分的な利益', '隠れ家でインベントリを開いたまま、アイテムからマウスを離してください', 'ゲーム内のツールチップでインベントリの一部のセルが隠れました。利益は読み取れた分のみです。隠れたセルを確認するには、隠れ家でインベントリを開いたまま、アイテムからマウスを離してください。', '隠れたセルを確認できなかったため、直前の入場の利益は読み取れた分のみです。'],
+]) {
+  test(`covered cells explain the partial profit (${language})`, (context) => {
+    context.after(() => setLanguage('pt-BR'));
+    setLanguage(language);
+    const reason = 'tooltip_partial';
+    const pending = captureView({ phase: 'pending', reason, return_pending: true });
+    assert.equal(pending.text, title);
+    assert.equal(pending.action, action);
+    assert.equal(pending.detail, detail);
+    const interrupted = captureView({ phase: 'pending', reason, return_pending: false });
+    assert.equal(interrupted.detail, remains);
+    assert.equal(interrupted.action, undefined);
+    for (const phase of ['pending', 'base']) {
+      const noGain = captureView({ phase, reason: 'tooltip_covered', return_pending: false });
+      assert.equal(noGain.detail, remains);
+      assert.equal(noGain.action, undefined);
+      assert.notEqual(noGain.short, title);
+    }
+    assert.equal(captureView({ phase: 'base', reason }).detail, remains);
+    assert.notEqual(captureView({ phase: 'pending', reason: 'tooltip_covered', return_pending: true }).text, title);
+  });
+}
+
+for (const [language, short] of [
+  ['pt-BR', 'Leitura pendente · tire o mouse dos itens'],
+  ['en', 'Capture pending · move the mouse away from items'],
+  ['ja', '読み取り保留中・アイテムからマウスを離してください'],
+]) {
+  test(`pending tooltip capture asks to move the mouse (${language})`, (context) => {
+    context.after(() => setLanguage('pt-BR'));
+    setLanguage(language);
+    const view = captureView({ phase: 'pending', reason: 'tooltip_covered', return_pending: true });
+    assert.equal(view.short, short);
+  });
+}
+
+test('Japanese tooltip baseline message preserves the reviewed punctuation', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  setLanguage('ja');
+  const view = captureView({ phase: 'pending', reason: 'mouse_over_items', return_pending: false });
+  assert.equal(view.detail, '基準が不完全です：ゲーム内のツールチップでインベントリの一部のセルが隠れました。基準を確認するには、アイテムからマウスを離し、インベントリを 1 秒間そのままにしてください。');
+});
+
 test('overlay: só problema, pendência, base antiga e espera de foco viram aviso', () => {
   assert.equal(captureAlert({ phase: 'failed', reason: 'grid_timeout' }), true);
   assert.equal(captureAlert({ phase: 'pending' }), true);
@@ -64,14 +111,14 @@ test('estado do mapa indica a base de sua entrada e orienta quando falta', () =>
   const dirty = { phase: 'pending', reason: 'no_base', return_pending: false };
   assert.equal(captureAlert(dirty), true);
   assert.equal(captureView(dirty).text, 'Sem base para o próximo mapa');
-  assert.match(captureView(dirty).detail, /Abra o inventário no Hideout.*antes de entrar no mapa/);
+  assert.match(captureView(dirty).detail, /Abra o inventário no Refúgio.*antes de entrar no mapa/);
 
   const fresh = { phase: 'map', base_at: '2026-11-30T10:00:00Z' };
   assert.match(captureView(fresh, { stale: true }).text, /^Base lida/);
   const missing = { phase: 'map', reason: 'no_base' };
   assert.equal(captureAlert(missing), true);
   assert.equal(captureView(missing).text, 'Sem base neste mapa');
-  assert.match(captureView(missing).short, /abra o inventário no Hideout/);
+  assert.match(captureView(missing).short, /abra o inventário no Refúgio/);
   assert.match(captureView(missing).detail, /próximo mapa/);
   const next = captureView({ phase: 'base', at: fresh.base_at, reason: 'no_base' });
   assert.match(next.text, /Base lida.*próximo mapa/);
@@ -79,7 +126,7 @@ test('estado do mapa indica a base de sua entrada e orienta quando falta', () =>
   assert.equal(captureView({ phase: 'reading' }, { stale: true }).text, 'Lendo a volta…');
 });
 
-test('base perdida no Hideout fica em alerta até uma nova leitura', () => {
+test('base perdida no Refúgio fica em alerta até uma nova leitura', () => {
   const missing = { phase: 'pending', reason: 'no_base', return_pending: false };
   const lost = { ...missing, base_lost: true };
   assert.equal(captureView(missing).tone, 'warn');
@@ -123,10 +170,10 @@ test('página: o botão que some debaixo do mouse parado solta o clique; o que a
   assert.deepEqual(sent, ['config', true, false, true, true], 'depois de sair, a volta ao botão é mandada de novo');
 });
 
-// O aviso de risco, longo, fica nas Configurações e na Verificação; aqui a frase cabe nas 2 linhas do overlay.
+// The long risk notice remains in Settings and Review; this wording fits the overlay's 2 lines.
 test('aviso sem tecla confirmada: a frase curta do overlay', () => {
   const what = 'a tecla do inventário não foi confirmada';
-  const todo = 'abra o inventário no Hideout ou confirme a tecla nas Configurações';
+  const todo = 'abra o inventário no Refúgio ou confirme a tecla nas Configurações';
   assert.deepEqual(reasonOf({ reason: 'no_key' }), { what, todo });
   const prefixes = { failed: 'Volta não lida', pending: 'Leitura pendente' };
   for (const [phase, prefix] of Object.entries(prefixes)) {

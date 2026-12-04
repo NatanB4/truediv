@@ -46,4 +46,4 @@ def test_write_rotates_by_size(tmp_path, monkeypatch):
 def test_write_never_raises_on_disk_errors(tmp_path):
     blocker = tmp_path / "file"
     blocker.write_text("", encoding="utf-8")
-    capture_log.write({"outcome": "CAPTURED"}, blocker / "capture_log.jsonl")  # pai é um arquivo
+    capture_log.write({"outcome": "CAPTURED"}, blocker / "capture_log.jsonl")  # the parent is a file

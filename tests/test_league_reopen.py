@@ -1,9 +1,9 @@
-"""Reentrada no mesmo mapa depois de trocar de liga (A → B).
+"""Re-entering the same map after a league switch (A → B).
 
-O mapa de A fechou na troca (ou fechou com o app). Voltar à mesma instância até `REENTRY_WINDOW` depois
-reabria esse mapa, e o loot novo entrava com o preço de B num mapa de A, firme na Div/h (10×0,07 + 6×0,2).
-Agora a reentrada depois da troca começa um mapa novo, na liga em uso. Na mesma liga ela continua reabrindo,
-e o mapa feito sem liga também (primeira escolha: o "~" da regra de confiança de hoje).
+The A map closed on switching (or when the app closed). Returning to the same instance within `REENTRY_WINDOW` reopened
+that map, and new loot got league B's price in an A map, firm in Div/h (10×0.07 + 6×0.2). Now re-entry after a switch
+starts a new map in the active league. Re-entry in the same league still reopens it, as does a map run without a league
+(first choice: the "~" of today's confidence rule).
 """
 
 from datetime import timedelta
@@ -31,10 +31,10 @@ def server(monkeypatch):
 
 def in_aldur_with_map_one_read(tmp_path, monkeypatch):
     engine = LeagueEngine(tmp_path)
-    monkeypatch.setattr(engine_league, "_now", lambda: engine.clock)  # a troca fecha o mapa no relógio do jogo
+    monkeypatch.setattr(engine_league, "_now", lambda: engine.clock)  # switching closes the map on the game clock
     engine.send(cmd="league_set", league=ALDUR)
     engine.download()
-    engine.play(1, {"chaos": 10}, {"chaos": 20})  # 10 chaos a 0,07; o mapa 1 continua aberto no Hideout
+    engine.play(1, {"chaos": 10}, {"chaos": 20})  # 10 chaos at 0.07; map 1 stays open in the Hideout
     return engine
 
 
@@ -56,13 +56,13 @@ def assert_new_map_in_rites(engine, gained):
 def test_reentering_the_same_map_after_the_change_starts_a_map_in_the_new_league(tmp_path, server, monkeypatch):
     engine = in_aldur_with_map_one_read(tmp_path, monkeypatch)
     to_rites(engine)
-    engine.read(chaos=20)  # a base da liga nova
-    engine.enter(1)  # a mesma instância, poucos minutos depois
+    engine.read(chaos=20)  # the new league's baseline
+    engine.enter(1)  # the same instance a few minutes later
     engine.leave(chaos=26)
     engine._persist()
     assert_new_map_in_rites(engine, 6)
     stats = engine.tracker.session_stats(engine.clock)
-    assert stats["coverage"]["counted"] == 2  # cada mapa com o preço da sua liga
+    assert stats["coverage"]["counted"] == 2  # each map priced using its league
 
 
 def test_reentering_after_the_change_with_the_return_still_unread_starts_a_map_in_the_new_league(tmp_path, server, monkeypatch):
@@ -72,7 +72,7 @@ def test_reentering_after_the_change_with_the_return_still_unread_starts_a_map_i
     engine.clock += timedelta(minutes=5)
     engine.tracker.feed(AreaGenerated(engine.clock, HIDEOUT, 1))
     engine.tracker.feed(AreaLoaded(engine.clock, HIDEOUT, 1))
-    to_rites(engine)  # volta pendente na troca: a entrada fica marcada, como antes
+    to_rites(engine)  # return pending at switch: the entry is flagged as before
     engine.read(chaos=25)
     engine.enter(2)
     engine.leave(chaos=27)
@@ -107,9 +107,9 @@ def test_new_session_after_the_change_starts_the_map_in_it(tmp_path, server, mon
 
 
 @pytest.mark.parametrize("map_league, in_use, reopens", [
-    (ALDUR, ALDUR, True),  # a mesma liga: a reentrada continua o mapa (app reaberto, sessão continuada)
-    (ALDUR, RITES, False),  # o app reaberto já em outra liga
-    (None, ALDUR, True),  # mapa feito sem liga: o "~" de hoje (made_without_league)
+    (ALDUR, ALDUR, True),  # same league: re-entry continues the map (app reopened, session resumed)
+    (ALDUR, RITES, False),  # the app reopens already in a different league
+    (None, ALDUR, True),  # map run without a league: today's "~" (made_without_league)
 ])
 def test_map_closed_with_the_app_reopens_only_in_its_own_league(map_league, in_use, reopens):
     tracker = RunTracker(league=lambda: (in_use, True))
@@ -145,7 +145,7 @@ def test_change_with_the_database_locked_changes_nothing_and_the_reentry_after_i
     visit(T0 + timedelta(minutes=1), 14)
     lock = Lock(tmp_path)
     choose(RITES)
-    assert errors(engine) == [COMMAND_BUSY] and engine.league.choice.id == ALDUR  # nada muda, nem na memória
+    assert errors(engine) == [COMMAND_BUSY] and engine.league.choice.id == ALDUR  # nothing changes, even in memory
     assert engine.tracker.current is engine.tracker.runs[0]
     lock.release()
     engine.now += DB_RETRY_SECONDS + 1

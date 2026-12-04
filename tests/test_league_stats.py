@@ -1,5 +1,5 @@
-"""Liga (W7): estatísticas, medianas e comparações de uma liga só, recibo e CSV de uma sessão que
-trocou de liga, e custo de entrada sem cotação. O motor de teste é o de test_league.py."""
+"""League (W7): single-league stats, medians, and comparisons, plus receipt and CSV for a session that
+switched leagues, and unpriced entry cost. The test engine is from test_league.py."""
 
 import csv
 from datetime import timedelta
@@ -29,7 +29,7 @@ def save_run(store, seed, league, loot, session=None, area="MapPit", hours=0):
 
 
 def test_stats_and_medians_never_mix_leagues(tmp_path):
-    """Mediana de Aldur com mapas de Rites (ou antigos, sem liga) é número de outra economia."""
+    """Aldur's median with Rites maps (or old maps with no league) would be a number from another economy."""
     store = RunStore(tmp_path / "t.db")
     for seed in range(1, 7):
         save_run(store, seed, ALDUR, 1)
@@ -39,18 +39,18 @@ def test_stats_and_medians_never_mix_leagues(tmp_path):
     now = T0 + timedelta(days=1)
     median = lambda league: stats.periods(None, tracker, now, False, league=league)["all"]["overall"]["p50"]  # noqa: E731
     assert (median(ALDUR), median(RITES), median(None)) == (1.0, 50.0, 9.0)
-    assert stats.periods(None, tracker, now, False)["all"]["overall"]["runs"] == 18  # sem filtro: só para listas
+    assert stats.periods(None, tracker, now, False)["all"]["overall"]["runs"] == 18  # no filter: lists only
     assert stats.leagues(None, tracker) == [
         {"league": league, "runs": 6, "left_out": 0} for league in (None, RITES, ALDUR)]
     assert len(store.stats_records(league=ALDUR)) == 6 and len(store.stats_records()) == 18
 
-    # A linha "N× a sua mediana" da revelação compara só com mapas da mesma liga.
+    # The reveal's "N× your median" line compares only maps from the same league.
     run = Run(999, "MapPit", 999, now, loot={"chaos": Stack(2, 1.0)}, league=ALDUR)
     assert median_comparison(store, run)["median"] == 1.0
     run.league = RITES
     assert median_comparison(store, run)["median"] == 50.0
     run.league = "Liga Nova"
-    assert median_comparison(store, run) is None  # liga sem amostra: sem comparação, nunca com a de outra
+    assert median_comparison(store, run) is None  # league without a sample: no comparison, never use another league's
 
 
 def test_stats_commands_answer_for_the_league_in_use_or_the_one_asked(tmp_path, server):
@@ -72,7 +72,7 @@ def test_stats_commands_answer_for_the_league_in_use_or_the_one_asked(tmp_path, 
     [drops] = engine.send(cmd="map_drops", range="all", session="all")
     assert drops["league"] == ALDUR and [(m["runs"], m["loot_per_map"]) for m in drops["maps"]] == [(6, 1.0)]
     assert engine.send(cmd="map_drops", range="all", session="all", league=RITES)[0]["maps"][0]["loot_per_map"] == 50.0
-    # Não existe "todas as ligas": o pedido não junta economias (vira uma liga com esse nome, sem mapas).
+    # There is no "all leagues": the request does not combine economies (it becomes a league of that name, with no maps).
     assert engine.send(cmd="map_drops", range="all", session="all", league="all")[0]["maps"] == []
     assert engine.send(cmd="stats", session="all", league="all")[0]["periods"]["all"]["overall"]["runs"] == 0
 
@@ -93,12 +93,12 @@ def test_revelation_reference_uses_maps_of_the_same_league(tmp_path):
     assert store.loot_revelation_reference(new) == 80.0
 
 
-# Recibo e CSV
+# Receipt and CSV
 def test_receipt_and_csv_of_a_session_that_changed_league(tmp_path, server):
     engine = LeagueEngine(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
     engine.download()
-    engine.play(1, {"chaos": 10, "junk": 0}, {"chaos": 20, "junk": 3})  # a runa não tem cotação em liga nenhuma
+    engine.play(1, {"chaos": 10, "junk": 0}, {"chaos": 20, "junk": 3})  # the rune has no quote in any league
     engine.send(cmd="league_set", league=RITES)
     engine.prices.tick(in_map=False)
     engine.play(2, {"chaos": 1}, {"chaos": 6})
@@ -109,7 +109,7 @@ def test_receipt_and_csv_of_a_session_that_changed_league(tmp_path, server):
     assert found["leagues"] == [{"league": ALDUR, "maps": 1}, {"league": RITES, "maps": 1}]
     assert found["compare"]["mixed"] is True and found["compare"]["enough"] is False
     assert found["unpriced_items"] == 1
-    assert found["loot_divine"] == pytest.approx(10 * CHAOS[ALDUR] + 5 * CHAOS[RITES])  # a runa não soma 0: fica fora
+    assert found["loot_divine"] == pytest.approx(10 * CHAOS[ALDUR] + 5 * CHAOS[RITES])  # the rune is excluded instead of adding 0
     assert {r["code"]: r["count"] for r in found["confidence"]["reasons"]} == {"unpriced": 1}
 
     [sent] = engine.send(cmd="session_csv", session=engine.session_id)
@@ -127,7 +127,7 @@ def test_receipt_and_csv_of_a_session_that_changed_league(tmp_path, server):
                                 "rate": 400.0, "ninja": None}]
 
 
-# Custo: item sem cotação também não entra como 0
+# Cost: an unpriced item is not counted as 0 either
 STRATEGY = {"id": 1, "name": "Farm", "components": [
     {"kind": "catalog", "item_id": "chaos", "quantity": 4},
     {"kind": "manual", "label": "Waystone T15", "price": 60, "unit": "ex", "quantity": 1},
@@ -136,8 +136,8 @@ STRATEGY = {"id": 1, "name": "Farm", "components": [
 
 
 def test_cost_of_a_league_without_quotes_is_marked_instead_of_zero_or_one_to_one(tmp_path, server):
-    """Logo depois de trocar de liga (ou no primeiro dia dela) não há cotação nem taxa Ex/Div: o item do
-    catálogo não custa 0 e o preço em exalted não vira o mesmo número em divine."""
+    """Immediately after switching leagues (or on its first day), no quote or Ex/Div rate exists. The catalog item
+    does not cost 0, and a price in exalted does not become the same number in divine."""
     engine = LeagueEngine(tmp_path)
     engine.send(cmd="league_set", league=ALDUR)
     engine.download()
@@ -146,16 +146,16 @@ def test_cost_of_a_league_without_quotes_is_marked_instead_of_zero_or_one_to_one
         (False, pytest.approx(4 * CHAOS[ALDUR])), (False, pytest.approx(60 / 400)), (False, 0.5)]
     assert priced.unpriced == 0
 
-    engine.send(cmd="league_set", league=RITES)  # as cotações de Rites ainda não chegaram
+    engine.send(cmd="league_set", league=RITES)  # Rites quotes have not arrived yet
     blind = price_profile(STRATEGY, engine.catalog)
     assert [(line.unpriced, line.total) for line in blind.lines] == [(True, 0.0), (True, 0.0), (False, 0.5)]
     assert (blind.unpriced, blind.total) == (2, 0.5)
-    desk = CostDesk(engine.store, engine.catalog)  # a lista de estratégias também diz o que ficou de fora
+    desk = CostDesk(engine.store, engine.catalog)  # the strategy list also says what was excluded
     desk.handle("profile_save", {"profile": {"name": "Farm", "components": STRATEGY["components"]}}, engine.tracker)
     assert [(p["cost"], p["cost_unpriced"]) for p in desk.profiles()] == [(0.5, 2)]
-    again = RunCost.from_dict(blind.to_dict())  # a marca fica gravada com o custo congelado no mapa
+    again = RunCost.from_dict(blind.to_dict())  # the badge is saved with the cost frozen on the map
     assert [line.unpriced for line in again.lines] == [True, True, False]
-    old = CostLine.from_dict({"label": "Antigo", "quantity": 1, "unit_divine": 0.0})  # custo gravado antes da W7
+    old = CostLine.from_dict({"label": "Antigo", "quantity": 1, "unit_divine": 0.0})  # cost saved before W7
     assert old.unpriced is False
 
     run = Run(1, "MapPit", 1, T0, cost=blind, league=RITES, league_confirmed=True)
@@ -173,7 +173,7 @@ def test_consumed_item_without_quote_is_marked_in_the_suggested_cost(tmp_path, s
     engine.read(chaos=10, junk=5)
     engine.enter(1)
     engine.leave(chaos=12, junk=5)
-    engine.read(chaos=8, junk=2)  # gastou 4 chaos e 3 runas (sem cotação) antes do próximo mapa
+    engine.read(chaos=8, junk=2)  # spent 4 chaos and 3 runes (unpriced) before the next map
     engine.enter(2)
     run = engine.tracker.current
     desk = CostDesk(engine.store, engine.catalog)

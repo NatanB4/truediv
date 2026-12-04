@@ -1,4 +1,4 @@
-"""Relatório de problema local (W4) e retenção/exclusão dos dados de diagnóstico (L12)."""
+"""Local problem report (W4) and diagnostic data retention/deletion (L12)."""
 
 from datetime import UTC, datetime, timedelta, timezone
 import json
@@ -22,7 +22,7 @@ def capture(folder, at, seed, ext="png"):
     return path
 
 
-# Relatório
+# Report
 def test_mask_hides_user_paths_and_secret_values():
     text = 'Z:\\Users\\sample-user\\truediv\\data token=abc123 "install_id": "u-1" Z:/Users/sample-user/x'
     masked = support_bundle.mask(text)
@@ -38,13 +38,13 @@ USERS = ["sample-user", "Perfil Sintético", "Perfil De Teste", "teste.exemplo",
 @pytest.mark.parametrize("tail", ["{s}AppData{s}Roaming{s}TrueDiv{s}x.png", "{s}", "", "{s}AppData{s}x.py\", line 10, in x"])
 @pytest.mark.parametrize("quote", ["", "'", '"'])
 def test_name_of_the_windows_user_is_masked_whole(user, slash, tail, quote):
-    """Nome com espaço ou apóstrofo: só a primeira palavra era mascarada, e o sobrenome ia no relatório."""
+    """Name with a space or apostrophe: only the first word was redacted, and the surname reached the report."""
     path = f"Z:{slash}Users{slash}{user}{tail.format(s=slash)}"
     masked = support_bundle.mask(f"antes {quote}{path}{quote}\ndepois")
     assert not any(part in masked for part in user.replace("'", " ").replace("(", " ").replace(")", " ").split() if len(part) > 1)
-    assert masked.startswith(f"antes {quote}Z:{slash}Users{slash}<user>") and masked.endswith("\ndepois")  # as outras linhas ficam
+    assert masked.startswith(f"antes {quote}Z:{slash}Users{slash}<user>") and masked.endswith("\ndepois")  # the other lines stay
     if tail.startswith("{s}AppData"):
-        assert "AppData" in masked and ("x.png" in masked or "x.py" in masked)  # o resto do caminho continua útil
+        assert "AppData" in masked and ("x.png" in masked or "x.py" in masked)  # the rest of the path remains useful
 
 
 def test_mask_of_one_path_does_not_hide_the_next_one_nor_the_rest_of_a_json():
@@ -64,7 +64,7 @@ def test_bundle_has_only_the_allowlisted_files(tmp_path):
     crop.write_bytes(b"\x89PNG")
     files = support_bundle.build({"app": "0.1.0"}, log, cap_log, [crop, tmp_path / "sumiu.png"], NOW)
     assert set(files) == {"info.json", "capture_log.jsonl", "truediv.log", "recortes/celula_01.png"}
-    assert files["capture_log.jsonl"].decode().count("\n") == 1  # só os 2 últimos dias
+    assert files["capture_log.jsonl"].decode().count("\n") == 1  # last 2 days only
     assert b"sample-user" not in files["truediv.log"]
     rows = support_bundle.preview(files)
     assert [r["name"] for r in rows][-1] == "recortes/ (1)"
@@ -79,7 +79,7 @@ def test_settings_in_the_bundle_come_from_the_allowlist():
     assert "install_id" not in info and info["label_upload"] == "on"
 
 
-# Retenção e exclusão
+# Retention and deletion
 def seed_session(tmp_path):
     store = RunStore(tmp_path / "truediv.db")
     sessions = SessionStore(store)
@@ -113,7 +113,7 @@ def test_deleting_a_session_removes_its_reads_crops_and_captures_only(tmp_path):
         "runs": 1, "maps": 1, "crops": 1, "captures": 1, "protected": False}
     result = retention.forget_session(store.db, gone, crops, captures)
     assert result == {"runs": 1, "crops": 1, "captures": 1, "failed": 0}
-    assert store.db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 1  # a run da outra sessão fica
+    assert store.db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 1  # the other session's run stays
     assert gone not in [s["id"] for s in sessions.list()]
     assert not image.exists() and not mine.exists()
     assert other_seed.exists() and other_map.exists() and (captures / "nao_e_captura.png").exists()
@@ -141,7 +141,7 @@ def test_mask_covers_bearer_headers_and_query_strings():
 
 
 def test_capture_of_the_next_session_on_the_same_map_is_not_taken(tmp_path):
-    """Sessão nova no mesmo mapa (mesmo seed): a captura da run seguinte fica com ela."""
+    """New session on the same map (same seed): the next run keeps its capture."""
     store, sessions, gone, crops, captures, image, mine, other_seed, other_map = seed_session(tmp_path)
     end = datetime.fromisoformat(store.db.execute("SELECT ended_at FROM runs WHERE session_id = ?", (gone,)).fetchone()[0])
     newer = sessions.create("nova", end.astimezone(UTC))
@@ -171,13 +171,13 @@ def test_failure_in_the_middle_changes_nothing(tmp_path):
 
 
 def test_report_shows_every_allowed_setting_the_player_chose(tmp_path):
-    """F12: a chave errada (`session_open_mode`) deixava a configuração de abertura sempre vazia. As escolhas passam
-    pelos comandos de verdade: um nome de configuração que mude sem mudar aqui aparece como vazio."""
+    """F12: the wrong key (`session_open_mode`) always left startup settings empty. Selections go through real commands,
+    so a setting name changed without changing this path shows up as empty."""
     from test_late_read import open_engine
 
     engine = open_engine(tmp_path)
     engine.league.set_available([{"id": "Liga de Teste", "name": "Liga de Teste", "fetched_at": None}], None)
-    unprotect = retention.captures_mark([], "unprotect", 7, True)  # desligar a proteção pede a marca da confirmação
+    unprotect = retention.captures_mark([], "unprotect", 7, True)  # disabling protection requires the confirmation marker
     for command in ({"cmd": "set_pause_hideout", "on": True}, {"cmd": "session_open_mode", "value": "new"},
                     {"cmd": "session_open_recent", "value": 15}, {"cmd": "data_retention_set", "days": 7},
                     {"cmd": "capture_protect_set", "on": False, "confirm": True, "mark": unprotect}, {"cmd": "label_upload_set", "on": True},
@@ -191,7 +191,7 @@ def test_report_shows_every_allowed_setting_the_player_chose(tmp_path):
                 "capture_protect": "0", "label_upload": "on", "inventory_key": "K", "league": "Liga de Teste",
                 "league_chosen_by": "player"}
     assert {key: shown.get(key) for key in expected} == expected
-    assert set(shown) == {*expected, "price_source"}  # nada além da lista
+    assert set(shown) == {*expected, "price_source"}  # nothing beyond the list
     engine.store.close()
 
 

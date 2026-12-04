@@ -1,39 +1,39 @@
-"""Regra única do que conta nos números do TrueDiv e o relógio da sessão.
+"""The single rule for what counts in TrueDiv's numbers and for the session clock.
 
-Estado de um mapa (`RunState`, o campo `state` de cada mapa na dashboard e no overlay):
-- `waiting` (aguardando): a entrada em andamento ainda não tem a volta lida (o jogador está no
-  mapa, ou voltou e a leitura está pendente). O que aparece é só o custo de entrada;
-- `partial` (lucro parcial): alguma entrada ficou sem leitura (`missing_segments`), ou o mapa
-  ficou aberto sem ser o mapa em andamento (o motor fechou sem encerrá-lo). O loot é um piso;
-- `confirmed`: todas as entradas lidas. Loot zero aqui é zero confirmado.
+Map state (`RunState`, each map's `state` field on the dashboard and overlay):
+- `waiting`: the current entry's return has not been read yet (the player is in the
+  map or has returned and the reading is pending). Only the entry cost is displayed.
+- `partial` (partial profit): an entry was left unread (`missing_segments`), or the map
+  was left open and is no longer the current map (the engine closed without ending it). Loot is a lower bound.
+- `confirmed`: all entries read. Zero loot here is a confirmed zero.
 
-O que cada número usa, igual no acumulado ao vivo, no recibo, na tabela e nas estatísticas:
-- totais (lucro, loot, custo, mapas, mortes, tempo em mapa e de sessão): todos os mapas, com a
-  contagem por estado ao lado (`coverage`) para o jogador ver quantos sustentam o número;
-- taxas (Div/h em mapa e com Hideout) e comparação entre sessões (G2, decisão do usuário de 30/11/2026):
-  ficam de fora só os mapas de lucro "?" (leitura incompleta ou mais da metade do loot sem preço,
-  confidence.py) e o que ainda espera a volta. O lucro e o tempo saem dos mesmos mapas; `counted` e
-  `left_out` (em `coverage`) dizem quantos entraram e quantos "?" ficaram de fora, e o mapa "~" entra e
-  marca a taxa (`rate_level`). Sem mapa nenhum, a taxa não existe (None, nunca 0);
-- percentis, medianas e taxas por mapa, estratégia e nível (stats.py, map_median.py): os mesmos mapas da
-  taxa, já fechados (`COUNTED_SQL`); o mapa aberto entra ao fechar, porque uma reentrada ainda muda o lucro;
-- melhor mapa: os confirmados (o selo dele vai junto); drops por mapa (map_drops.py): os confirmados e
-  fechados (`CLOSED_CONFIRMED_SQL`);
-- selo de confiança (firme, estimado, incompleto): segue o estado. O mapa parcial nunca é firme, e o aguardando
-  fica fora só da contagem de firmes: a dúvida dele ("~" ou "?") conta, porque o que ele já trouxe está no total
-  (`in_seal`; no CSV ele sai "aguardando a volta"). Só com ele, sem dúvida nenhuma, ainda não há selo.
+What each figure uses, consistently across live totals, the receipt, the table, and statistics:
+- Totals (profit, loot, cost, maps, deaths, map time, and session time): all maps, with
+  counts by state alongside (`coverage`) so players can see how many support the figure.
+- Rates (Div/h in maps and with Hideout) and comparisons between sessions (G2, user decision of 30/11/2026):
+  exclude only maps with "?" profit (incomplete readings or more than half of loot unpriced,
+  confidence.py) and the map still awaiting its return. Profit and time come from the same maps. `counted` and
+  `left_out` (in `coverage`) show how many were included and how many "?" maps were omitted. A "~" map is included and
+  sets a flag on the rate (`rate_level`). With no maps, there is no rate (None, never 0).
+- Percentiles, medians, and rates by map, strategy, and level (stats.py, map_median.py): the same maps as the
+  rate, once closed (`COUNTED_SQL`). Open maps are included when closed because reentry can still change profit.
+- Best map: confirmed maps (with the map's badge). Drops per map (map_drops.py): confirmed, closed maps
+  (`CLOSED_CONFIRMED_SQL`).
+- Confidence badge (firm, estimated, incomplete): follows the state. Partial maps are never firm. Waiting maps
+  are excluded only from the firm count. Their uncertainty ("~" or "?") counts because their existing contribution is in the total
+  (`in_seal`). They appear as "aguardando a volta" in the CSV. A lone waiting map with no uncertainty has no badge yet.
 
-Mapa que não dá para somar (número não finito, data ou JSON ilegível; truediv/run_check.py) fica fora de
-tudo isso, em todas as telas, e conta em `unreadable`.
+A map that cannot be summed (non-finite number, unreadable date or JSON, truediv/run_check.py) is excluded from
+all of these on every screen and counted under `unreadable`.
 
-Relógio da sessão: a soma das janelas dos mapas (do mapa carregar até o próximo carregar ou a
-sessão fechar; no mapa aberto, até agora). É a mesma janela da Div/h com Hideout por mapa. Tempo
-com o motor fechado não entra: ao sair o motor fecha o mapa aberto, e o mapa que ficou aberto
-numa queda é fechado no último instante visto quando a sessão dele volta a ser a ativa ou é
-encerrada na abertura do app (`QualityMixin._settle_open_run`). Limite: se o motor reabre em
-menos de 30 min e a sessão continua, o mapa segue aberto para a reentrada e o intervalo conta. O
-mesmo vale para o mapa que fechou ao sair do app e é reencontrado na mesma instância nesse prazo
-(`RunTracker._closed_map`): ele volta a abrir sem cobrar de novo, e o intervalo fechado conta.
+Session clock: the sum of the map windows (from one map loading to the next loading or the
+session ending, or through now for an open map). This is the same window as Div/h with Hideout per map.
+Time while the engine is closed is excluded. On exit, the engine closes the open map. A map left open after
+a crash is closed at the last observed instant when its session becomes active again or is ended on app
+startup (`QualityMixin._settle_open_run`). Exception: if the engine reopens within
+30 min and the session continues, the map remains open for reentry and the interval counts. The
+same applies to a map that closed on app exit and is encountered in the same instance within that window
+(`RunTracker._closed_map`). It reopens without another charge, and the closed interval counts.
 """
 
 from collections.abc import Iterable
@@ -48,10 +48,10 @@ from truediv.costs import RunCost
 from truediv.run_check import IN_PERIOD, READABLE, aware, rows as clean_rows, sound, unreadable
 from truediv.run_level import LEVEL
 
-MIN_RATE_SECONDS = 60.0  # abaixo disto a taxa por hora é ruído: fica sem valor (com 60 s exatos, ela existe)
-# Mapa fechado, com todas as entradas lidas e que dá para somar: a base dos drops por mapa.
+MIN_RATE_SECONDS = 60.0  # Below this, the hourly rate is noise and is absent. At exactly 60 s, the rate exists.
+# Closed map with every entry read, eligible for summing. The basis for drops per map.
 CLOSED_CONFIRMED_SQL = f"ended_at IS NOT NULL AND missing_segments = 0 AND {READABLE}"
-# O mesmo, sem os de lucro "?": a base dos percentis, das medianas e das taxas por mapa.
+# Same set, excluding maps with "?" profit. The basis for percentiles, medians, and rates per map.
 COUNTED_SQL = f"{CLOSED_CONFIRMED_SQL} AND {LEVEL} != '{Level.UNKNOWN.value}'"
 
 
@@ -62,8 +62,8 @@ class RunState(StrEnum):
 
 
 def run_state(missing: int, *, closed: bool, live: bool = False, waiting: bool = False) -> RunState:
-    """`live`: é o mapa aberto do tracker (o motor sabe o que falta nele); `waiting`: a entrada em
-    andamento dele ainda não tem a volta lida."""
+    """`live`: the tracker's open map (the engine knows what is missing from it). `waiting`: the return for its
+    current entry has not been read yet."""
     if live and waiting:
         return RunState.WAITING
     if missing > 0 or not (closed or live):
@@ -72,37 +72,37 @@ def run_state(missing: int, *, closed: bool, live: bool = False, waiting: bool =
 
 
 def in_seal(state: RunState | str, level: str) -> bool:
-    """O mapa conta no selo de um conjunto (sessão, período, recibo)? Enquanto espera a volta ele não é firme ainda, e a
-    dúvida dele conta. A tela usa a mesma regra (`inSeal`, coverage.js)."""
+    """Does the map count toward a group's badge (session, period, receipt)? While waiting for the return, it is still ineligible as firm,
+    and its uncertainty counts. The UI uses the same rule (`inSeal`, coverage.js)."""
     return state != RunState.WAITING or level != Level.FIRM
 
 
 @dataclass(frozen=True)
 class Figures:
-    """Os números de um mapa que entram nas somas."""
+    """The numbers from a map that go into the sums."""
 
     state: RunState
-    loot: float  # loot contado (sem os itens "não foi drop")
+    loot: float  # Counted loot (excluding items marked "not a drop").
     cost: float
     map_seconds: float
-    window_seconds: float  # do mapa carregar até o próximo carregar (aberto: até agora)
+    window_seconds: float  # From map load to the next map load (through now if open).
     hideout_seconds: float = 0.0
     deaths: int = 0
-    level: Level = Level.FIRM  # o do selo do mapa (run_level.py)
+    level: Level = Level.FIRM  # The level from the map's badge (run_level.py).
 
     @property
     def in_rate(self) -> bool:
-        """Entra no Div/h: o resultado está lido e o lucro não é "?"."""
+        """Included in Div/h: the result was read and profit is not "?"."""
         return self.state is RunState.CONFIRMED and self.level is not Level.UNKNOWN
 
     @property
     def left_out(self) -> bool:
-        """Ficou fora do Div/h por ser "?". O que espera a volta não conta aqui: ainda não tem resultado."""
+        """Excluded from Div/h because it is "?". A map waiting for its return has no result yet and is not counted here."""
         return self.state is not RunState.WAITING and not self.in_rate
 
     @property
     def sound(self) -> bool:
-        """Dá para somar (run_check.py)? O mapa que não dá fica fora das somas e conta em `unreadable`."""
+        """Can it be summed (run_check.py)? A map that cannot be summed stays out of the sums and counts under `unreadable`."""
         return sound(self.loot, self.cost, self.map_seconds, self.window_seconds, self.hideout_seconds, self.deaths)
 
     @property
@@ -113,35 +113,35 @@ class Figures:
         return max(0.0, self.window_seconds - (self.hideout_seconds if pause_hideout else 0.0))
 
 
-# Um mapa que não dá para somar: só entra na contagem `unreadable`.
+# A map that cannot be summed contributes only to the `unreadable` count.
 UNREADABLE = Figures(RunState.PARTIAL, math.nan, 0.0, 0.0, 0.0)
 
 
 def per_hour(profit: float, seconds: float) -> float | None:
-    """A taxa por hora, ou None sem tempo para ela existir. A mesma regra do `perTime` da tela (format.js)."""
+    """Hourly rate, or None when there is too little time. Same rule as `perTime` in the UI (format.js)."""
     return profit / (seconds / 3600) if seconds >= MIN_RATE_SECONDS else None
 
 
 def rate_level(levels: Iterable[Level]) -> str | None:
-    """A marca de uma taxa: "approx" ("~") se algum mapa dela é "~"; None sem mapa nenhum."""
+    """Rate flag: "approx" ("~") if any of its maps is "~", or None if there are no maps."""
     found = set(levels)
     return (Level.APPROX if Level.APPROX in found else Level.FIRM).value if found else None
 
 
 def profit_level(levels: Iterable[Level | str | None]) -> str | None:
-    """Marca dos totais de lucro, incluindo valores incompletos ou mapas que não se leem."""
+    """Flag for profit totals, including incomplete values or unreadable maps."""
     found = set(levels)
     return next((level.value for level in (Level.UNKNOWN, Level.APPROX, Level.FIRM) if level in found), None)
 
 
 def window_seconds(started_at: datetime, ended_at: datetime | None, map_seconds: float) -> float:
-    """Janela do mapa; sem fim conhecido (mapa que ficou aberto), só o tempo dentro dele."""
+    """Map window. With no known end (map left open), use only the time inside the map."""
     span = (ended_at - started_at).total_seconds() if ended_at is not None else 0.0
     return max(span, map_seconds)
 
 
 def totals(runs: Iterable[Figures], pause_hideout: bool = False) -> dict:
-    """Somas e taxas de um conjunto de mapas (a sessão ao vivo, um recibo, uma sessão anterior)."""
+    """Sums and rates for a set of maps (live session, receipt, or previous session)."""
     every = list(runs)
     rows = [row for row in every if row.sound]
     counted = [row for row in rows if row.in_rate]
@@ -151,19 +151,19 @@ def totals(runs: Iterable[Figures], pause_hideout: bool = False) -> dict:
     return {
         "runs": len(rows),
         "unreadable": len(every) - len(rows),
-        # Por estado e, à parte, o que sustenta as taxas: quantos entraram e quantos "?" ficaram de fora.
+        # Counts by state and, separately, which maps support the rates: how many were included and how many "?" were excluded.
         "coverage": {**{state.value: sum(1 for row in rows if row.state is state) for state in RunState},
                      "counted": len(counted), "left_out": sum(1 for row in rows if row.left_out)},
-        "loot_divine": sum(row.profit for row in rows),  # lucro líquido: loot − custo
+        "loot_divine": sum(row.profit for row in rows),  # Net profit: loot − cost.
         "profit_level": profit_level(row.level for row in rows) if len(rows) == len(every) else Level.UNKNOWN.value,
         "gross_divine": sum(row.loot for row in rows),
         "cost_divine": sum(row.cost for row in rows),
         "deaths": sum(row.deaths for row in rows),
         "map_seconds": sum(row.map_seconds for row in rows),
         "session_seconds": sum(row.window_seconds for row in rows),
-        # Com a pausa do Hideout ligada, o tempo parado no Hideout sai do tempo real.
+        # With Hideout pause enabled, idle time in the Hideout is subtracted from real elapsed time.
         "real_seconds": sum(row.real_seconds(pause_hideout) for row in rows),
-        # Numerador e denominadores das taxas: só os mapas que entram nelas.
+        # Numerator and denominators for the rates use only the maps included in those rates.
         "rate_divine": rate_divine,
         "rate_map_seconds": rate_map_seconds,
         "rate_real_seconds": rate_real_seconds,
@@ -174,7 +174,7 @@ def totals(runs: Iterable[Figures], pause_hideout: bool = False) -> dict:
 
 
 def tracker_figures(tracker, now: datetime) -> list[Figures]:
-    """Os mapas da sessão ativa (`RunTracker`), com o mapa aberto contado até agora."""
+    """Maps in the active session (`RunTracker`), counting the open map through now."""
     rows = []
     for run in tracker.runs:
         live = run is tracker.current
@@ -195,8 +195,8 @@ _STORED = ("session_id", "started_at", "seed", "ended_at", "map_seconds", "hideo
 
 def stored_figures(db: sqlite3.Connection, session_id: int | None = None,
                    since: str | None = None) -> dict[int | None, list[Figures]]:
-    """Os mapas gravados, por sessão (todas, ou só `session_id`), a partir de `since`. Mapa ainda aberto no
-    banco conta como parcial: quem sabe o estado do mapa em andamento é o tracker (`tracker_figures`)."""
+    """Saved maps by session (all or just `session_id`) from `since` onward. A map still open in the database
+    counts as partial because the tracker knows the state of the current map (`tracker_figures`)."""
     rows = db.execute(
         f"""SELECT {', '.join(_STORED)}, {LEVEL}, {READABLE}
             FROM runs WHERE (? IS NULL OR session_id = ?) AND {IN_PERIOD}
@@ -204,7 +204,7 @@ def stored_figures(db: sqlite3.Connection, session_id: int | None = None,
     sessions: dict[int | None, list[Figures]] = {}
     for session, started, _, ended, seconds, hideout, missing, loot, cost_json, deaths, level, readable in clean_rows(
             db, (*_STORED, "level", "readable"), rows):
-        # O mesmo custo da lista: linha inválida fica sem cotação. O do mapa que não dá para somar nem é lido.
+        # Same cost as in the list. Invalid rows lack quotes. Costs for maps that cannot be summed are not read.
         cost = RunCost.from_json(cost_json) if readable else None
         sessions.setdefault(session, []).append(Figures(
             run_state(missing, closed=ended is not None), loot, cost.total if cost else 0.0, seconds,
@@ -215,16 +215,16 @@ def stored_figures(db: sqlite3.Connection, session_id: int | None = None,
 
 def scope_figures(db: sqlite3.Connection, tracker, active: int | None, scope: int | None, now: datetime,
                   since: str | None = None) -> tuple[list[Figures], Figures | None]:
-    """Os mapas de uma sessão (`scope`; None = todas) que começaram a partir de `since` e, à parte, o mapa em
-    andamento. A sessão ativa vem do tracker, como o acumulado ao vivo; as outras, do banco. É a mesma base no
-    recibo e nos totais do `history`. Os que não dá para somar entram em `closed` como `UNREADABLE`."""
+    """Maps from a session (`scope`, None = all) starting from `since`, plus the current map separately. The active session
+    comes from the tracker, like the live totals. Other sessions come from the database. The receipt and
+    `history` totals use the same data. Maps that cannot be summed go into `closed` as `UNREADABLE`."""
     closed: list[Figures] = []
     if scope is None or scope != active:
         closed = [row for session, rows in stored_figures(db, scope, since).items() if session != active for row in rows]
     if scope is not None and scope != active:
         return closed, None
     live, floor = None, aware(since) if since is not None else None
-    broken = unreadable(db, active, since)  # nem foram para o tracker ao abrir a sessão (`SessionStore.runs`)
+    broken = unreadable(db, active, since)  # These did not enter the tracker when the session opened (`SessionStore.runs`).
     closed += [UNREADABLE] * len(broken)
     skip = {(started, seed) for started, seed, _ in broken}
     for run, row in zip(tracker.runs, tracker_figures(tracker, now), strict=True):

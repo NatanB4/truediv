@@ -3,9 +3,9 @@ import { date, number } from '../format.js';
 
 import { t } from '../i18n/index.js';
 
-// Configurações › Cópias de segurança (W2): as cópias do banco que o motor guarda em data/backups,
-// "Fazer cópia agora" e "Restaurar" com confirmação. A lógica é toda do motor (truediv/db_backup.py);
-// aqui só a lista, os pedidos e a confirmação. Restaurar guarda o banco atual antes e reinicia o motor.
+// Settings › Backups (W2): database backups the engine keeps in data/backups,
+// "Back up now" and "Restore" with confirmation. The engine handles all the logic (truediv/db_backup.py).
+// This only handles the list, requests, and confirmation. Restore first saves the current database and restarts the engine.
 import { computed, inject, nextTick, ref, useId, watch } from 'vue';
 import { ArrowPathIcon } from '@heroicons/vue/16/solid';
 import { pill } from './ui.js';
@@ -13,11 +13,11 @@ import { ENGINE_WAIT, engineMessageText } from '../engineTexts.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
-  // Resposta do motor, falha da listagem ou null enquanto confere.
+  // Engine response, failure to list, or null while checking.
   backups: { type: Object, default: null },
-  // Cópia ou restauração a caminho ('backup_now' | 'backup_restore'), ou false: os botões esperam (useActionLocks.js).
+  // Backup or restore in progress ('backup_now' | 'backup_restore'), or false: the buttons wait (useActionLocks.js).
   busy: { type: [String, Boolean], default: false },
-  // Nome da cópia que está sendo restaurada.
+  // Name of the backup being restored.
   restoring: { type: String, default: null },
 });
 const emit = defineEmits(['backup']);
@@ -37,7 +37,7 @@ const KIND = {
   },
 };
 const titleId = useId();
-const confirming = ref(null); // nome da cópia com a confirmação aberta
+const confirming = ref(null); // Name of the backup with confirmation open.
 const cancelButton = ref(null);
 const items = computed(() => props.backups?.items ?? null);
 const copying = computed(() => props.busy === 'backup_now');
@@ -53,13 +53,13 @@ async function ask(item) {
   if (!item.restorable || props.busy !== false) return;
   confirming.value = item.name;
   await nextTick();
-  cancelButton.value?.[0]?.focus(); // o foco cai no "Cancelar": Enter por engano não restaura
+  cancelButton.value?.[0]?.focus(); // Focus moves to "Cancel" so accidentally pressing Enter does not restore.
 }
 function restore(item) {
   if (!item.restorable || props.busy !== false || confirming.value !== item.name) return;
   confirming.value = null;
   emit('backup', 'backup_restore', { name: item.name, confirm: true });
-  rowButtons[item.name]?.focus(); // a confirmação some: o foco volta para a linha
+  rowButtons[item.name]?.focus(); // The confirmation goes away and focus returns to the row.
 }
 </script>
 

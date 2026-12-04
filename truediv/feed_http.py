@@ -1,4 +1,4 @@
-"""HTTP do feed do TrueDiv: JSON com ETag e downloads limitados, com timeout."""
+"""HTTP support for the TrueDiv feed: JSON with ETags and bounded downloads with a timeout."""
 
 from http.client import HTTPException, IncompleteRead
 import json
@@ -20,7 +20,7 @@ def require_https(url: str) -> None:
 
 
 def get_bytes(url: str, max_bytes: int, *, etag: str | None = None, accept: str = "*/*") -> tuple[bytes | None, str | None]:
-    """Baixa até max_bytes. Devolve (None, etag) quando o servidor responde 304."""
+    """Downloads up to max_bytes. Returns (None, etag) when the server responds with 304."""
     headers = {"Accept": accept, "User-Agent": USER_AGENT}
     if etag:
         headers["If-None-Match"] = etag
@@ -59,12 +59,12 @@ def _finite_float(token: str) -> float | None:
 def _bounded_int(token: str) -> int | None:
     try:
         return int(token)
-    except ValueError:  # o limite de dígitos do Python não deve invalidar as outras cotações
+    except ValueError:  # Python's digit limit must not invalidate other quotes.
         return None
 
 
 def post_json(url: str, body: dict, max_bytes: int = 64 * 1024) -> tuple[int, dict[str, str]]:
-    """POST com JSON. Devolve (status, headers) também para 4xx/5xx; erro de rede sobe."""
+    """POST with JSON. Returns (status, headers) for 4xx/5xx too. Network errors propagate."""
     require_https(url)
     data = json.dumps(body).encode()
     headers = {"Accept": "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT}

@@ -1,4 +1,4 @@
-"""Captura da grade e tecla de inventário na janela em foco do PoE 2."""
+"""Grid capture and inventory keypress for the focused PoE 2 window."""
 
 import ctypes
 from ctypes import wintypes
@@ -37,9 +37,9 @@ class _Input(ctypes.Structure):
 
 
 _KEYUP = 0x0002
-# Teclas que o jogador pode confirmar como atalho do inventário: letras, dígitos e F1-F12.
-# Esc (0x1B), Enter (0x0D), Espaço, Tab e modificadores ficam fora: nunca são enviadas
-# (Enter/Esc mexem no chat; a correção da L1 não fecha o chat por tecla).
+# Keys the player can confirm as the inventory shortcut: letters, digits, and F1-F12.
+# Esc (0x1B), Enter (0x0D), Space, Tab, and modifiers are excluded and never sent
+# (Enter and Esc affect chat, and the L1 fix does not close chat with a keypress).
 INVENTORY_KEYS = {
     **{chr(c): c for c in range(ord("A"), ord("Z") + 1)},
     **{chr(c): c for c in range(ord("0"), ord("9") + 1)},
@@ -50,7 +50,7 @@ _MODIFIERS = (0x10, 0x11, 0x12, 0x5B, 0x5C)
 
 
 def inventory_vk(name: str | None) -> int | None:
-    """Código virtual da tecla confirmada; None se não houver confirmação ou a tecla não for permitida."""
+    """Virtual key code of the confirmed key. None if unconfirmed or disallowed."""
     return INVENTORY_KEYS.get(name.strip().upper()) if isinstance(name, str) else None
 
 
@@ -70,7 +70,7 @@ class WindowsInventory:
         self.api.SendInput.restype = wintypes.UINT
         self.api.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
         self.api.MapVirtualKeyW.restype = wintypes.UINT
-        # Sem tecla confirmada pelo jogador, nada é enviado (só a leitura passiva).
+        # Without a player-confirmed key, send nothing (passive reading only).
         self.vk: int | None = None
         self.scan = 0
         factory = getattr(mss, "MSS", mss.mss)
@@ -95,16 +95,16 @@ class WindowsInventory:
         return window if title.value.startswith("Path of Exile 2") else None
 
     def game_alive(self, pid: int) -> bool:
-        """O processo do jogo ainda roda? Na dúvida (acesso negado, outro erro), segue esperando: só para quando o
-        jogo fecha de fato."""
+        """Is the game process still running? On uncertainty (access denied or another error), keep waiting. Stop only when
+        the game actually closes."""
         return game_access.process_alive(pid) is not False
 
-    # Consultas do screen_doctor.py (verdadeiro, falso ou None: não dá para saber).
+    # Queries from screen_doctor.py (true, false, or None when unknown).
     def exclusive_fullscreen(self) -> bool | None:
         return display_state.exclusive_fullscreen()
 
     def window_black(self, window: int) -> bool | None:
-        """A janela inteira do jogo sai preta na captura?"""
+        """Does capture show the whole game window as black?"""
         try:
             width, height, left, top = self._client(window)
             if width <= 0 or height <= 0:
@@ -115,7 +115,7 @@ class WindowsInventory:
         return is_black(np.asarray(whole)[:, :, :3])
 
     def _client(self, window: int) -> tuple[int, int, int, int]:
-        """(largura, altura, x, y na tela) da área da janela."""
+        """(width, height, x, y on the screen) of the window area."""
         bounds, origin = wintypes.RECT(), wintypes.POINT()
         if not self.api.GetClientRect(window, ctypes.byref(bounds)) or not self.api.ClientToScreen(
             window, ctypes.byref(origin)
@@ -136,21 +136,21 @@ class WindowsInventory:
         return np.ascontiguousarray(bgr[:, start : start + rect.width])
 
     def set_key(self, name: str | None) -> bool:
-        """Tecla do inventário confirmada pelo jogador (None desliga o envio). Devolve se ficou ativa."""
+        """Player-confirmed inventory key (None disables sending). Returns whether it was enabled."""
         self.vk = inventory_vk(name)
-        # Jogos que leem input cru usam o scan code; com 0 a tecla pode ser ignorada.
+        # Games that read raw input use the scan code. A code of 0 can make the keypress be ignored.
         self.scan = self.api.MapVirtualKeyW(self.vk, 0) if self.vk is not None else 0
         return self.vk is not None
 
     @property
     def key_ready(self) -> bool:
-        """Há tecla confirmada pelo jogador (sem ela a captura não tenta abrir o inventário)."""
+        """Whether the player confirmed the key (without it, capture does not try to open the inventory)."""
         return self.vk is not None
 
     def toggle(self, pid: int, window: int) -> bool:
         if self.vk is None:
-            return False  # o jogador ainda não confirmou qual atalho abre o inventário
-        # Evita enviar a tecla com um modificador ou a tecla do inventário já pressionada.
+            return False  # The player has not confirmed the inventory shortcut yet.
+        # Avoid sending the keypress when a modifier or the inventory key is already held down.
         if any(self.api.GetAsyncKeyState(key) & 0x8000 for key in (*_MODIFIERS, self.vk)):
             return False
         if self.focused_window(pid) != window:

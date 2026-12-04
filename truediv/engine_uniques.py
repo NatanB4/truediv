@@ -1,8 +1,8 @@
-"""Parte do `Engine` dos únicos não identificados: guarda as peças de cada volta de mapa, mostra na dashboard
-e troca a chave `unique_unidentified` pelo `unique:<nome>` que o jogador escolheu (com desfazer).
+"""The part of `Engine` for unidentified uniques. Stores pieces from each map return, shows them on the dashboard,
+and replaces `unique_unidentified` with the player-selected `unique:<name>` key, with undo.
 
-O nome só vale se estiver no catálogo de únicos (`UniqueReader.label_item`); texto livre é recusado. O preço
-é o das cotações em uso na hora da escolha, com a procedência (`Pricing.reprice`), e não muda depois.
+The name is valid only if it is in the unique catalog (`UniqueReader.label_item`). Free text is rejected. The price
+uses the active quote when the choice is made, with provenance (`Pricing.reprice)), and does not change afterward.
 """
 
 from datetime import datetime
@@ -18,41 +18,41 @@ from truediv.quotes import resized
 from truediv.unique_picks import UNIQUE_PREFIX, PickStatus, new_pieces, translate
 
 UNIQUE_COMMANDS = {"unique_identify", "unique_unidentify"}
-KEPT_READS = 8  # peças das últimas leituras, para comparar a volta com a base
+KEPT_READS = 8  # Pieces from recent readings, for comparing the return with the baseline.
 
 
 def unique_spots(pieces) -> tuple[Spot, ...]:
-    """Únicos, com ou sem nome, das peças lidas com posição (`return_view.Piece`): o RunTracker casa a mesma
-    peça na base e na volta pelo contorno, mesmo que o leitor tenha dado outra chave (loot_diff.held)."""
+    """Uniques with or without names, from positioned pieces (`return_view.Piece`). RunTracker matches the same
+    piece between baseline and return by outline even if the reader gave it a different key (loot_diff.held)."""
     return tuple(Spot(piece.cells, piece.key) for piece in pieces
                  if piece.key == UNIDENTIFIED_UNIQUE_KEY or (piece.key or "").startswith(UNIQUE_PREFIX))
 
 
 class UniquesMixin:
-    """Usa `picks` (UniquePicks), `quality`, `tracker`, `store`, `community`, `payloads` e `unique_reader`."""
+    """Uses `picks` (UniquePicks), `quality`, `tracker`, `store`, `community`, `payloads`, and `unique_reader`."""
 
-    # Leitura
+    # Reading.
     def _keep_unidentified(self, read_id: int, pieces: tuple) -> None:
-        """Peças não identificadas da leitura que acabou de ser gravada (preenchidas em engine_reading.py)."""
+        """Unidentified pieces from the reading just saved (populated in engine_reading.py)."""
         kept = self.__dict__.setdefault("_unidentified_reads", {})
         kept[read_id] = tuple(pieces)
         while len(kept) > KEPT_READS:
             kept.pop(next(iter(kept)))
 
     def _add_unidentified(self, read_id: int, back) -> None:
-        """Volta de mapa com único não identificado no loot: uma linha por peça nova (na transação aberta)."""
+        """Map return with an unidentified unique in the loot: one row per new piece, in the open transaction."""
         kept = self.__dict__.get("_unidentified_reads", {})
         pieces = self._new_unidentified(kept.get(read_id, ()), kept.get(back.base_ref, ()), back)
         self.picks.add_pieces((back.run.started_at.isoformat(), back.run.seed), back.entry, pieces, commit=False)
 
     @staticmethod
     def _new_unidentified(after: tuple, base: tuple, back) -> list:
-        """Peças não identificadas da volta que são loot (nenhuma, se o loot não tem único a confirmar)."""
+        """Unidentified pieces from the return that are loot (none if there are no uniques to confirm)."""
         stack = back.loot.get(UNIDENTIFIED_UNIQUE_KEY)
         return new_pieces(after, base, stack.quantity) if stack is not None else []
 
     def _unidentified(self, payload: dict) -> list[dict]:
-        """Peças à vista de um mapa: tantas quanto o loot conta (as sem linha vêm sem sugestões)."""
+        """Visible pieces for a map, matching the loot count (pieces without rows have no suggestions)."""
         quantity = next((item["quantity"] for item in payload.get("loot", []) if item["id"] == UNIDENTIFIED_UNIQUE_KEY), 0)
         if not quantity:
             return []
@@ -63,30 +63,30 @@ class UniquesMixin:
                         for _ in range(quantity - len(shown))]
 
     def _through_names(self, key: RunKey, entry: int | None, inventory: Inventory) -> Inventory:
-        """Loot de uma entrada como está no mapa: com os nomes já escolhidos no lugar dos não identificados."""
+        """Loot for an entry as it appears in the map, with chosen names replacing unidentified ones."""
         picks = getattr(self, "picks", None)
         return translate(inventory, picks.named(key, entry)) if picks is not None else inventory
 
-    # Comandos
+    # Commands.
     def _unique_command(self, command: str, message: dict) -> None:
         try:
             notice = self._u_identify(message) if command == "unique_identify" else self._u_unidentify(message)
-        except ValueError as error:  # entrada inválida: a mensagem é esperada e vai para o usuário
+        except ValueError as error:  # Invalid input. The expected message is sent to the player.
             text = validation_message(error, message_text("engine.unique.invalid_data"), self.log)
             self.emit({"type": "error", **text.fields})
             return
-        except (sqlite3.Error, OSError) as error:  # nunca erro cru na tela; o detalhe fica no log
+        except (sqlite3.Error, OSError) as error:  # The UI never gets a raw error. Details stay in the log.
             self.log(f"Nome do único não gravado: {type(error).__name__}.", show=False)
             text = message_for(error, message_text("engine.unique.save_failed"), command=True)
             self.emit({"type": "error", **text.fields})
             return
         self.emit(notice)
-        self.stats.invalidate()  # o lucro do mapa mudou
+        self.stats.invalidate()  # The map's profit changed.
         self.tracker.version += 1
         self.publish(force=True)
 
     def _unique_target(self, item_id: object) -> tuple[str, str, float]:
-        """(chave, nome, valor) de um único do catálogo; qualquer outra coisa é recusada."""
+        """(key, name, value) for a catalog unique. Anything else is rejected."""
         reader = getattr(self, "unique_reader", None)
         if reader is None:
             raise ValueError(message_text("engine.unique.catalog_loading"))
@@ -105,7 +105,7 @@ class UniquesMixin:
         return counted(state[0], found[1])
 
     def _raw_loot(self, key: RunKey) -> Inventory:
-        """Loot gravado do mapa (sem tirar os "não foi drop"): é nele que a troca acontece."""
+        """Saved map loot (including "not a drop" items). Replacement happens here."""
         run = next((r for r in self.tracker.runs if (r.started_at.isoformat(), r.seed) == key), None)
         if run is not None:
             return run.loot
@@ -123,7 +123,7 @@ class UniquesMixin:
             raise ValueError(message_text("engine.unique.none_to_name"))
         pick_id, pending = message.get("id"), self.picks.pending(key)
         if pick_id is None and len(pending) >= unknown.quantity:
-            pick_id = pending[0]["id"]  # todas as peças têm linha: a primeira à vista
+            pick_id = pending[0]["id"]  # Every piece has a row. Use the first visible one.
         if pick_id is not None:
             pick = self.picks.get(pick_id)
             if pick is None or (pick["started_at"], pick["seed"]) != key:
@@ -135,7 +135,7 @@ class UniquesMixin:
         at, made = datetime.now().astimezone(), [pick_id]
 
         def evidence(write):
-            if pick_id is None:  # peça sem linha (mapa antigo ou base trocada): a linha nasce na mesma transação
+            if pick_id is None:  # Piece without a row (old map or replacement baseline). Create the row in the same transaction.
                 made[0] = self.picks.name_new(key, at, item_id, stack, gone, write)
             else:
                 self.picks.name(pick_id, at, item_id, stack, gone, write)
@@ -154,7 +154,7 @@ class UniquesMixin:
             raise ValueError(message_text("engine.unique.already_unnamed"))
         key, item_id, stack, gone = (pick["started_at"], pick["seed"]), pick["item_id"], pick["stack"], pick["removed"]
         present = self._raw_loot(key).get(item_id)
-        if present is None or present.quantity < stack.quantity:  # a base trocada à mão já tirou a peça do loot
+        if present is None or present.quantity < stack.quantity:  # The manually replaced baseline already removed the piece from the loot.
             raise ValueError(message_text("engine.unique.base_changed"))
         self._change_run(
             key, lambda run_loot, missing, stale: (

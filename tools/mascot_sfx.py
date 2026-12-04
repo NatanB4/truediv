@@ -1,16 +1,16 @@
-"""Sons do Breu: toques sintéticos e voz a partir de gravações reais de gato (CC0 / domínio público).
+"""Breu's sounds: synthesized tones and a voice from real cat recordings (CC0 / public domain).
 
-Uso:
-    python tools/mascot_sfx.py chips                         # tip (síntese)
-    python -I tools/mascot_sfx.py menu [pasta-raw] [pasta-cardapio]
-        recorta as gravações descritas no manifest.json, aplica o acabamento
-        e monta o cardápio numerado (<pasta-cardapio>.wav e .md) para escolher de ouvido
-    python -I tools/mascot_sfx.py build [pasta-raw]
-        grava em overlay/src/assets/mascot/sfx/ os sons escolhidos em tools/mascot_sfx_selection.json
-        ({"meow-1": 3, ...}: nome do arquivo do app -> número do cardápio)
+Usage:
+    python tools/mascot_sfx.py chips                         # tip (synthesis)
+    python -I tools/mascot_sfx.py menu [raw-directory] [menu-directory]
+        trim the recordings described in manifest.json, apply finishing touches,
+        and build the numbered menu (<menu-directory>.wav and .md) to choose by ear
+    python -I tools/mascot_sfx.py build [raw-directory]
+        write the sounds selected in tools/mascot_sfx_selection.json to overlay/src/assets/mascot/sfx/
+        ({"meow-1": 3, ...}: app filename -> menu number)
 
-As gravações são dados de terceiros: ficam fora do repositório (padrão %TEMP%/breu_raw) e este
-script só as decodifica como áudio, com limites de tamanho e duração. Precisa de `soundfile`.
+The recordings are third-party data: they stay outside the repository (default %TEMP%/breu_raw), and this
+script only decodes them as audio, with size and duration limits. Requires `soundfile`.
 """
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ import numpy as np
 RATE = 22050
 PEAK = 10 ** (-9 / 20)        # -9 dBFS
 FADE_MS = 8
-SEMITONES = -2.0              # voz um pouco mais grossa
-MIX_16K = 0.15                # parte do som reduzida a 16 kHz (toque "de app")
+SEMITONES = -2.0              # slightly deeper voice
+MIX_16K = 0.15                # part of the sound reduced to 16 kHz (an "app-like" tone)
 ROOM = ((7.3, 0.30), (11.9, -0.24), (17.1, 0.18), (23.7, -0.12), (31.3, 0.08))
 ROOM_MIX = 0.18
 MAX_SOURCE_S = 120
@@ -63,7 +63,7 @@ def normalize(x: np.ndarray, peak: float = PEAK) -> np.ndarray:
 
 
 def resample(x: np.ndarray, n_out: int) -> np.ndarray:
-    """Reamostragem por FFT (corta ou completa o espectro)."""
+    """FFT resampling (truncate or pad the spectrum)."""
     spectrum = np.fft.rfft(x)
     bins = n_out // 2 + 1
     resized = np.zeros(bins, dtype=complex)
@@ -72,10 +72,10 @@ def resample(x: np.ndarray, n_out: int) -> np.ndarray:
     return np.fft.irfft(resized, n_out) * n_out / len(x)
 
 
-# ---------- leitura das gravações ----------
+# ---------- reading the recordings ----------
 
 def load(path: Path) -> np.ndarray:
-    import soundfile as sf  # só aqui: os toques sintéticos não precisam dele
+    import soundfile as sf  # only here: synthesized tones do not need it
 
     info = sf.info(str(path))
     if not 8000 <= info.samplerate <= 192000 or info.frames > info.samplerate * MAX_SOURCE_S or info.channels > 8:
@@ -93,7 +93,7 @@ def envelope(x: np.ndarray, frame_ms: float = 20, hop_ms: float = 10) -> np.ndar
 
 
 def segments(x: np.ndarray) -> list[tuple[int, int, float]]:
-    """Trechos com vocalização: (início, fim, relação sinal/ruído)."""
+    """Segments with vocalizations: (start, end, signal-to-noise ratio)."""
     hop = _n(10)
     rms = envelope(x)
     floor = max(np.percentile(rms, 15), 1e-5)
@@ -107,7 +107,7 @@ def segments(x: np.ndarray) -> list[tuple[int, int, float]]:
             start = None
     merged: list[list[int]] = []
     for seg in found:
-        if merged and seg[0] - merged[-1][1] < 12:  # emenda pausas menores que 120 ms
+        if merged and seg[0] - merged[-1][1] < 12:  # join gaps shorter than 120 ms
             merged[-1][1] = seg[1]
         else:
             merged.append(seg)
@@ -120,7 +120,7 @@ def segments(x: np.ndarray) -> list[tuple[int, int, float]]:
 
 
 def pitch_track(x: np.ndarray) -> np.ndarray:
-    """F0 por autocorrelação, quadro a quadro (NaN onde não há voz)."""
+    """F0 from autocorrelation, frame by frame (NaN where there is no voice)."""
     frame, hop = _n(40), _n(10)
     lo, hi = int(RATE / 1100), int(RATE / 250)
     out = []
@@ -145,10 +145,10 @@ def describe(x: np.ndarray) -> dict:
             "end": float(np.median(voiced[-third:])), "voiced": len(voiced) / len(f0)}
 
 
-# ---------- acabamento ----------
+# ---------- finishing ----------
 
 def wsola(x: np.ndarray, speed: float) -> np.ndarray:
-    """Muda a duração sem mudar o tom (speed > 1 encurta)."""
+    """Change the duration without changing pitch (speed > 1 shortens it)."""
     frame, hop, search = 1024, 256, 110
     window = np.hanning(frame)
     x = np.concatenate([np.zeros(search), x, np.zeros(frame + search)])
@@ -159,7 +159,7 @@ def wsola(x: np.ndarray, speed: float) -> np.ndarray:
     for i in range(count):
         target = search + int(i * hop * speed)
         if i:
-            want = x[pos + hop:pos + hop + frame]  # continuação natural do quadro anterior
+            want = x[pos + hop:pos + hop + frame]  # natural continuation of the previous frame
             scores = [np.dot(want, x[target + d:target + d + frame]) for d in range(-search, search)]
             target += int(np.argmax(scores)) - search
         pos = target
@@ -169,7 +169,7 @@ def wsola(x: np.ndarray, speed: float) -> np.ndarray:
 
 
 def deepen(x: np.ndarray, semitones: float) -> np.ndarray:
-    """Baixa o tom (e os formantes) sem deixar mais lento: reamostra e depois devolve a duração."""
+    """Lower the pitch (and formants) without slowing down: resample and then restore the duration."""
     ratio = 2 ** (-semitones / 12)
     return wsola(resample(x, int(round(len(x) * ratio))), ratio)
 
@@ -193,7 +193,7 @@ def finish_voice(x: np.ndarray) -> np.ndarray:
     return normalize(fade(room(crush_mix(deepen(x, SEMITONES)))))
 
 
-# ---------- cardápio ----------
+# ---------- menu ----------
 
 def candidates(raw: Path) -> list[dict]:
     manifest = json.loads((raw / "manifest.json").read_text(encoding="utf-8"))
@@ -201,7 +201,7 @@ def candidates(raw: Path) -> list[dict]:
     for item in manifest:
         try:
             x = load(raw / Path(item["file"]).name)
-        except Exception as error:  # arquivo de terceiros ilegível: pula, não derruba
+        except Exception as error:  # unreadable third-party file: skip it and keep going
             print(f"pulado {item['file']}: {type(error).__name__}")
             continue
         for lo, hi, snr in segments(x):
@@ -281,7 +281,7 @@ def build(raw: Path) -> None:
         print(f"{name}.wav <- candidato {number}")
 
 
-# ---------- toques (chip) ----------
+# ---------- tones (chip) ----------
 
 def seq(*parts: np.ndarray) -> np.ndarray:
     return np.concatenate(parts)
@@ -311,7 +311,7 @@ def lowpass(x: np.ndarray, cutoff: float) -> np.ndarray:
     return y
 
 
-def tip() -> np.ndarray:  # "plim" de dica: duas notas subindo
+def tip() -> np.ndarray:  # tip chime: two rising notes
     return seq(note(1046.5, 60, 2.5), note(1568.0, 130, 4.5))
 
 

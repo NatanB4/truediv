@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.js';
-// Sessão continuada sem perguntar (teve mapa há pouco): avisa uma vez, com "Começar nova" à mão.
+// Session resumed without asking (a map was run recently): notify once, with "Start new" within reach.
 import { watch } from 'vue';
 import { sessionName } from './sessions.js';
 
@@ -14,7 +14,7 @@ export function watchResumedSession(live, undoNotice) {
         text: t('dashboard.resumedNotice.continuingWhichHadRecentMap', { name: sessionName(live.session_resumed) }),
         undo: { cmd: 'session_new' },
         action: t('dashboard.resumedNotice.startNew'),
-        opening: true, // faz parte da fila da abertura: o guia do Breu espera ele sair
+        opening: true, // part of the startup queue: Breu's guide waits for it to clear
       };
     },
   );

@@ -1,8 +1,8 @@
-"""Volta parcial resolvida pela passiva: só conta o que a imagem da volta permite.
+"""Partial return resolved by passive capture: count only what the return image supports.
 
-Caso de medição: a volta saiu parcial (texto do mapa e o "ALT Inspect" por cima da
-parte de cima do inventário) e 7 s depois a passiva leu ~10 células a mais. As de baixo do texto
-estavam ocupadas na volta; as que estavam vazias na imagem da volta não podem ser loot.
+Measurement case: return came out partial (map text and "ALT Inspect" over the top of the inventory), and 7 s
+later passive capture read ~10 more cells. Cells beneath the text were occupied at return. Cells empty in the
+return image cannot be loot.
 """
 
 from datetime import timedelta
@@ -13,10 +13,11 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 import pytest
+from mss.exception import ScreenShotError
 
 from test_engine_capture import HIDEOUT, T0, _Clock, _Desktop, _StatusEngine
 from truediv import engine_capture, return_view
-from truediv.capture import Capture, Outcome
+from truediv.capture import Capture, Outcome, signature
 from truediv.contracts import DetectedItem, SnapshotResult
 from truediv.log_watcher import AreaGenerated, AreaLoaded, HideoutArrival
 from truediv.read_quality import Assessment, Quality
@@ -32,9 +33,9 @@ def cell_box(r, c):
 
 
 def frame(items=(), overlay=(), veil=()):
-    """Grade: vazias cinza lisas, itens com fundo tingido e arte. `overlay`: texto do mapa por
-    cima da célula inteira (sem fundo de ocupada); `veil`: texto por cima do miolo de um item
-    (os cantos tingidos aparecem, a arte não dá para ler)."""
+    """Grid: flat gray empty cells, items with tinted background and artwork. `overlay`: map text over the
+    entire cell (no occupied background). `veil`: text over the middle of an item (tinted corners visible,
+    unreadable artwork)."""
     out = np.full((H, W, 3), 20, np.uint8)
     for r, c in list(items) + list(veil):
         y0, y1, x0, x1 = cell_box(r, c)
@@ -55,8 +56,8 @@ def stacks(**items):
     return {key: Stack(qty, 1.0) for key, qty in items.items()}
 
 
-# Volta: chaos (2,0) e divine (3,0) legíveis; texto do mapa por cima de (0,0) e (0,1), que estavam
-# ocupadas (cantos tingidos), e de (0,2), que estava vazia (sem fundo de ocupada).
+# Return: readable chaos (2,0) and divine (3,0); map text over occupied (0,0) and (0,1) (tinted corners),
+# and empty (0,2) (no occupied background).
 RET = frame(items=[(2, 0), (3, 0)], veil=[(0, 0), (0, 1)], overlay=[(0, 2)])
 RET_READ = (SnapshotResult(items=[coin(2, 0, "chaos", 10), coin(3, 0, "divine", 2)]), (), ())
 RET_INV = stacks(chaos=10, divine=2)
@@ -72,8 +73,8 @@ def test_items_under_the_overlay_count_and_items_in_empty_cells_do_not():
     image = return_view.return_image(RET, *RET_READ, RET_INV)
     passive = return_view.pieces(
         SnapshotResult(items=[coin(2, 0, "chaos", 10), coin(3, 0, "divine", 2), coin(0, 0, "exalted", 5),
-                              coin(1, 6, "mirror", 1)]),  # o espelho veio do baú: (1,6) estava vazia
-        (), ((Footprint(1, 0, 1, 1), True),))  # anel comum sob o texto em (0,1)
+                              coin(1, 6, "mirror", 1)]),  # the mirror came from the stash: (1,6) was empty
+        (), ((Footprint(1, 0, 1, 1), True),))  # common ring under text at (0,1)
     view = return_view.resolve(image, passive, stacks(chaos=10, divine=2, exalted=5, mirror=1))
     assert view == stacks(chaos=10, divine=2, exalted=5)
 
@@ -81,11 +82,11 @@ def test_items_under_the_overlay_count_and_items_in_empty_cells_do_not():
 def test_item_under_text_over_a_cell_without_occupied_background_is_never_confirmed():
     image = return_view.return_image(RET, *RET_READ, RET_INV)
     passive = return_view.pieces(SnapshotResult(items=[coin(0, 0, "exalted", 5), coin(0, 2, "divine", 10)]),
-                                 (), ((Footprint(1, 0, 1, 1), True),))  # divine do baú sob o texto em (0,2)
+                                 (), ((Footprint(1, 0, 1, 1), True),))  # divine from stash under text at (0,2)
     assert return_view.resolve(image, passive, stacks(exalted=5, divine=10)) is None
 
 
-# Fixture local de desenvolvimento, fornecida separadamente.
+# Local development fixture, supplied separately.
 RELEASED = Path(__file__).resolve().parents[1] / "data" / "experiment" / "volta_com_texto"
 REAL_RETURN = RELEASED / "inventario"
 
@@ -97,9 +98,9 @@ def test_return_image_with_chest_items_under_the_map_text_is_not_confirmed():
     read = SnapshotResult(items=[DetectedItem(**item) for item in data["inventory"]["items"]])
     legible = {i.item_id: Stack(i.quantity, i.value_divine_unit) for i in read.items if i.item_id}
     image = return_view.return_image(cv2.imread(str(REAL_RETURN.with_suffix(".png"))), read, (), None, legible)
-    chest = {(0, 0), (0, 1), (1, 2)}  # Headhunter e divine x10 do baú, sob o texto do mapa (vazias na base)
+    chest = {(0, 0), (0, 1), (1, 2)}  # Headhunter and divine x10 from the stash, under the map text (empty at baseline)
     assert chest <= image.unknown and not chest & image.tinted
-    rest = tuple((Footprint(c, r, 1, 1), True) for r, c in sorted(image.unknown & image.tinted))  # o resto bate
+    rest = tuple((Footprint(c, r, 1, 1), True) for r, c in sorted(image.unknown & image.tinted))  # the rest matches
     passive = return_view.pieces(SnapshotResult(items=[coin(1, 2, "divine", 10)]),
                                  ((Footprint(0, 0, 2, 1), "unique:Headhunter", 1),), rest)
     assert return_view.resolve(image, passive, stacks(divine=10, **{"unique:Headhunter": 1})) is None
@@ -108,7 +109,7 @@ def test_return_image_with_chest_items_under_the_map_text_is_not_confirmed():
 def test_piece_crossing_the_border_of_the_unknown_cells_makes_the_return_unreadable():
     image = return_view.return_image(RET, *RET_READ, RET_INV)
     passive = return_view.pieces(SnapshotResult(items=[coin(0, 0, "exalted", 5)]),
-                                 ((Footprint(1, 0, 2, 1), "unique:Staff", 1),), ())  # (0,1)-(0,2): cruza
+                                 ((Footprint(1, 0, 2, 1), "unique:Staff", 1),), ())  # (0,1)-(0,2): crosses
     assert return_view.resolve(image, passive, stacks(exalted=5)) is None
 
 
@@ -126,9 +127,9 @@ def eng(monkeypatch):
 
 
 CLOSED = np.zeros((H, W, 3), np.uint8)
-BASE = frame(items=[(2, 0), (0, 0), (0, 1)])  # antes do mapa: chaos 3, e (0,0)/(0,1) ocupadas
-PAS = frame(items=[(2, 0), (3, 0), (0, 0), (0, 1), (1, 6)])  # 7 s depois da volta
-PAS_MOVED = frame(items=[(2, 0), (3, 0), (0, 0), (0, 1), (0, 2)])  # peça (0,1)-(0,2) cruza a borda
+BASE = frame(items=[(2, 0), (0, 0), (0, 1)])  # before the map: 3 chaos, and (0,0)/(0,1) occupied
+PAS = frame(items=[(2, 0), (3, 0), (0, 0), (0, 1), (1, 6)])  # 7 s after return
+PAS_MOVED = frame(items=[(2, 0), (3, 0), (0, 0), (0, 1), (0, 2)])  # piece (0,1)-(0,2) crosses the boundary
 READS = {
     id(BASE): (SnapshotResult(items=[coin(2, 0, "chaos", 3), coin(0, 0, "exalted", 1)]), (),
                ((Footprint(1, 0, 1, 1), True),), stacks(chaos=3, exalted=1)),
@@ -176,11 +177,11 @@ def test_0850_partial_return_resolved_by_passive_counts_only_what_the_return_ima
     show(eng, BASE, 0.5)
     show(eng, CLOSED, 0.5)
     map_and_back_partial(eng, monkeypatch)
-    show(eng, PAS, 0.5)  # a passiva lê completa 7 s depois: o espelho do baú não é loot
+    show(eng, PAS, 0.5)  # passive capture reads fully 7 s later: mirror from the stash is no loot
     run = eng.tracker.runs[-1]
     assert run.loot == {"chaos": Stack(7, 1.0), "divine": Stack(2, 1.0), "exalted": Stack(4, 1.0)}
     assert run.missing_segments == 0 and not eng.tracker.pending
-    assert eng.tracker.last_inventory == stacks(chaos=10, divine=2, exalted=5, mirror=1)  # base nova
+    assert eng.tracker.last_inventory == stacks(chaos=10, divine=2, exalted=5, mirror=1)  # new baseline
 
 
 def test_0850_passive_that_does_not_match_the_return_image_leaves_the_entry_unread(eng, monkeypatch, tmp_path):
@@ -195,3 +196,134 @@ def test_0850_passive_that_does_not_match_the_return_image_leaves_the_entry_unre
     lines = [json.loads(line) for line in eng.capture_log_path.read_text().splitlines()]
     read = [r for r in lines if r.get("trigger") == "passive" and "quality" in r][-1]
     assert read["reason"] == "return_mismatch" and read["quality"] == "complete"
+
+
+def tooltip_return(eng, monkeypatch, *, new_stack=False, visible_exalted=0, hidden_exalted=6,
+                   outcome=Outcome.CAPTURED_OPEN, visible_gain=True, has_base=True):
+    hidden = frozenset({(0, 0), (0, 1)})
+    baseline_slots = [(2, 0)] if visible_gain else [(2, 0), (3, 0)]
+    before = frame(items=baseline_slots if new_stack else [*baseline_slots, (0, 0)])
+    visible = [coin(2, 0, "chaos", 8), coin(3, 0, "divine", 2)]
+    if visible_exalted:
+        visible.append(coin(4, 0, "exalted", visible_exalted))
+    slots = [(item.row, item.col) for item in visible]
+    back = frame(items=slots, overlay=hidden)
+    clean = back.copy()
+    uncovered = frame(items=[(0, 0)] if hidden_exalted else [])
+    for row, col in hidden:
+        y0, y1, x0, x1 = cell_box(row, col)
+        clean[y0:y1, x0:x1] = uncovered[y0:y1, x0:x1]
+    base = [coin(2, 0, "chaos", 3)] if visible_gain else visible.copy()
+    if not new_stack:
+        base.append(coin(0, 0, "exalted", 4))
+    hidden_read = [coin(0, 0, "exalted", hidden_exalted)] if hidden_exalted else []
+    for pixels, read in ((before, base), (back, visible), (clean, [*visible, *hidden_read])):
+        monkeypatch.setitem(READS, id(pixels), (SnapshotResult(items=read), (), (), {}))
+    if has_base:
+        show(eng, before, 0.5)
+        show(eng, CLOSED, 0.5)
+    at = T0 + timedelta(minutes=10)
+    for event in (AreaGenerated(at, "MapAridPlains", 1), AreaLoaded(at, "MapAridPlains", 1),
+                  AreaGenerated(at, HIDEOUT, 1), AreaLoaded(at, HIDEOUT, 1)):
+        eng.tracker.feed(event)
+    monkeypatch.setattr(engine_capture, "covered_tooltip_cells", lambda f: hidden if f is back else frozenset(),
+                        raising=False)
+    def capture(*args):
+        if outcome is Outcome.GRID_TIMEOUT:
+            return Capture(outcome)
+        return Capture(outcome, back, attempts=2 if outcome is Outcome.CAPTURED else 0)
+
+    eng.desktop.frame = back
+    monkeypatch.setattr(engine_capture, "capture_grid", capture)
+    eng._on_arrival(HideoutArrival(42, "MapAridPlains", 1), eng.desktop)
+    return eng.tracker.runs[-1], clean
+
+
+def test_tooltip_return_without_an_entry_base_reports_no_base(eng, monkeypatch, tmp_path):
+    eng.capture_log_path = tmp_path / "capture_log.jsonl"
+    run, clean = tooltip_return(eng, monkeypatch, has_base=False, outcome=Outcome.CAPTURED)
+    show(eng, CLOSED, 0.5)
+    show(eng, clean, 0.5)
+    assert run.loot == {} and run.missing_segments == 1
+    assert (eng.capture_status["phase"], eng.capture_status["reason"]) == ("base", "no_base")
+    read = json.loads(eng.capture_log_path.read_text().splitlines()[-1])
+    assert (read["trigger"], read["quality"], read["reason"]) == ("passive", "complete", "no_base")
+
+
+def test_tooltip_credits_visible_loot_and_marks_only_the_return_incomplete(eng, monkeypatch):
+    run, _ = tooltip_return(eng, monkeypatch, visible_exalted=3)
+    # The four Exalted in the hidden baseline cell must not reduce the three visible drops.
+    assert run.loot == stacks(chaos=5, divine=2, exalted=3)
+    assert (run.missing_segments, eng.tracker.pending, eng.tracker.waiting) == (1, True, False)
+    assert eng.capture_status["reason"] == "tooltip_partial"
+
+
+@pytest.mark.parametrize(("new_stack", "gain"), [(False, 2), (True, 6)])
+def test_first_full_read_credits_hidden_stack_once(eng, monkeypatch, new_stack, gain):
+    run, clean = tooltip_return(eng, monkeypatch, new_stack=new_stack)
+    show(eng, eng.desktop.frame, 0.3)
+    for _ in range(2):
+        show(eng, clean, 1.5)
+        assert run.loot == stacks(chaos=5, divine=2, exalted=gain)
+        assert (run.missing_segments, eng.tracker.pending) == (0, False)
+
+
+def test_leaving_with_tooltip_keeps_visible_loot_and_one_missing_segment(eng, monkeypatch):
+    run, _ = tooltip_return(eng, monkeypatch)
+    eng._leave_hideout()
+    eng.tracker.feed(AreaGenerated(T0 + timedelta(minutes=20), "MapAridPlains", 2))
+    assert run.loot == stacks(chaos=5, divine=2)
+    assert run.missing_segments == 1
+
+
+def test_reconciliation_corrects_the_visible_diff_if_the_hidden_stack_shrank(eng, monkeypatch):
+    run, clean = tooltip_return(eng, monkeypatch, visible_exalted=3, hidden_exalted=0)
+    assert run.loot == stacks(chaos=5, divine=2, exalted=3)
+    show(eng, clean, 1.5)
+    assert run.loot == stacks(chaos=5, divine=2)
+    assert run.missing_segments == 0
+
+
+@pytest.mark.parametrize("gap", ["db_late", "not_watching", "screen_blind", "closed", "auto_closed"])
+def test_gap_prevents_a_new_stack_behind_the_tooltip_from_becoming_loot(eng, monkeypatch, gap):
+    outcome = Outcome.CAPTURED if gap == "auto_closed" else Outcome.CAPTURED_OPEN
+    run, clean = tooltip_return(eng, monkeypatch, new_stack=True, outcome=outcome)
+    if gap == "auto_closed":
+        assert eng.capture_status["return_pending"] is False
+    if gap == "db_late":
+        eng._db_spent += 1.0
+    elif gap == "not_watching":
+        eng.clock.now += 4.0  # even the first check after capture missed the interval
+    elif gap == "screen_blind":
+        def fail(window):
+            raise ScreenShotError("screenshot indisponível")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(eng.desktop, "grab_grid", fail)
+            show(eng, eng.desktop.frame, 0.15)
+    elif gap == "closed":
+        show(eng, CLOSED, 0.3)
+    show(eng, clean, 1.5)
+    assert run.loot == stacks(chaos=5, divine=2)
+    assert (run.missing_segments, eng.tracker.pending) == (1, False)
+    assert eng.tracker.last_inventory == stacks(chaos=8, divine=2, exalted=6)
+    assert eng.capture_status["reason"] == "tooltip_partial"
+
+
+def test_passive_tooltip_after_failed_capture_does_not_claim_to_have_credited_loot(eng, monkeypatch):
+    run, _ = tooltip_return(eng, monkeypatch, outcome=Outcome.GRID_TIMEOUT)
+    back = eng.desktop.frame
+    eng._passive_read(back, signature(back), eng.clock.now)
+    assert not run.loot and eng.tracker.waiting
+    assert (eng.capture_status["phase"], eng.capture_status["reason"], eng.capture_status["gained"]) == (
+        "pending", "tooltip_covered", None)
+
+
+def test_auto_closed_tooltip_without_visible_gain_stops_waiting_for_the_return(eng, monkeypatch):
+    run, clean = tooltip_return(eng, monkeypatch, new_stack=True, visible_gain=False, outcome=Outcome.CAPTURED)
+    assert run.loot == {} and run.missing_segments == 1
+    assert (eng.capture_status["reason"], eng.capture_status["return_pending"]) == ("tooltip_covered", False)
+    show(eng, CLOSED, 0.5)
+    show(eng, clean, 0.5)
+    assert run.loot == {} and not eng.tracker.pending
+    assert (eng.capture_status["phase"], eng.capture_status["reason"]) == ("base", "tooltip_covered")

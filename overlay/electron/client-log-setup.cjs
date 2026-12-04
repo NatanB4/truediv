@@ -1,7 +1,7 @@
 const { t } = require('./i18n.cjs');
-// Client.txt no processo principal: caminho em uso, detecção na abertura e pedidos da dashboard
-// ("Procurar de novo", "Escolher o arquivo"/"Trocar"). O caminho salvo vem sempre daqui (detecção ou
-// seletor do sistema), nunca da página. Detecção e validação ficam em client-log.cjs.
+// Client.txt in the main process: path in use, startup detection, and requests from the dashboard
+// ("Procurar de novo", "Escolher o arquivo"/"Trocar"). The saved path always comes from here (detection or
+// the system picker), never from the page. Detection and validation are in client-log.cjs.
 const fs = require('node:fs');
 const path = require('node:path');
 const { DEFAULT_LOG, detectClientLog, samePath, validateClientLog } = require('./client-log.cjs');
@@ -25,7 +25,7 @@ const MESSAGES = {
   kept: (chosen, found) =>
     t('electron.clientLogSetup.alreadySelectedClientTxtSStill', { value1: path.win32.dirname(chosen), value2: path.win32.dirname(found) }),
   chosen: (file) => t('electron.clientLogSetup.readingClientTxt', { value1: path.win32.dirname(file) }),
-  // O Windows negou encerrar o motor: o caminho está salvo, e quem lê ainda é o motor antigo.
+  // Windows refused to stop the engine: the path is saved, and the old engine is still reading.
   notApplied: (file) => t('electron.clientLogSetup.savedButEngineStillReadingOld', { value1: path.win32.dirname(file) }),
 };
 
@@ -43,10 +43,10 @@ function createClientLogSetup({
   detect = detectClientLog,
   stat = (file) => fs.promises.stat(file),
 }) {
-  let searching = null; // promessa da busca em andamento
+  let searching = null; // promise for the search in progress
   let lastSearch = null; // { found, installs }
-  let picks = 0; // quantas vezes o jogador escolheu o arquivo nesta abertura
-  let reading = null; // caminho que o motor está lendo (null: ainda não subiu); o salvo pode ser outro, se ele não pôde ser trocado
+  let picks = 0; // how many times the player picked the file during this launch
+  let reading = null; // path the engine is reading (null: it has yet to start); the saved path may differ if the engine could not be replaced
 
   function current() {
     if (env.TRUEDIV_CLIENT_LOG) return { path: env.TRUEDIV_CLIENT_LOG, source: 'env' };
@@ -58,11 +58,11 @@ function createClientLogSetup({
     const { path: file, source } = current();
     const info = await stat(file).catch(() => null);
     const exists = Boolean(info?.isFile());
-    // `stale`: o motor no ar ainda lê outro arquivo (feche e abra o TrueDiv).
+    // `stale`: the running engine is still reading another file (close and reopen TrueDiv).
     return { path: file, source, exists, size: exists ? info.size : null, searching: Boolean(searching), search: lastSearch, stale: stale() };
   }
 
-  // O motor que está no ar lê um arquivo diferente do salvo?
+  // Is the running engine reading a different file from the saved one?
   function stale() {
     return Boolean(!demo && reading && !samePath(reading, current().path));
   }
@@ -71,15 +71,15 @@ function createClientLogSetup({
     send('client-log', await status());
   }
 
-  // Caminho para a partida de um motor. Todo motor novo lê o salvo mais recente.
+  // Path for an engine to start with. Every new engine reads the most recently saved path.
   function forLaunch() {
     reading = current().path;
     return reading;
   }
 
-  // Salva o caminho achado ou escolhido. O motor relê só se o que ele lê é outro e ele já estava rodando (o demo não lê o
-  // Client.txt: não reinicia). Devolve false quando o motor não pôde ser trocado: ele segue no arquivo antigo.
-  // `from`: 'player' (escolheu o arquivo) ou 'search' (achado sozinho: não passa por cima do que está no disco).
+  // Saves the path that was found or selected. Restarts the engine only if it was already running and reading a different file (the demo
+  // does not read Client.txt and is never restarted). Returns false if the engine could not be replaced and keeps reading the old file.
+  // `from`: 'player' (picked the file) or 'search' (found automatically without overwriting the path on disk).
   function adopt(file, from) {
     saveSettings({ clientLog: file, clientLogFrom: from }, { weak: from === 'search' });
     if (!stale()) return true;
@@ -88,8 +88,8 @@ function createClientLogSetup({
     return true;
   }
 
-  // O que o jogador escolheu vale enquanto existir, mesmo que a busca ache outro mais novo. Caminho salvo por versão que não
-  // guardava a origem conta como escolha.
+  // The player's choice takes precedence while the file exists, even if the search finds a newer one. A path saved by a version that
+  // did not store its origin counts as a choice.
   async function playersChoice() {
     const { source, path: file } = current();
     if (source !== 'saved' || loadSettings().clientLogFrom === 'search') return null;
@@ -98,16 +98,16 @@ function createClientLogSetup({
 
   async function runSearch() {
     const picksBefore = picks;
-    // TRUEDIV_NO_LOG_SEARCH=1: a busca não acha nada (testar o passo de primeiro uso numa máquina com o jogo).
+    // TRUEDIV_NO_LOG_SEARCH=1: the search finds nothing (for testing the first-run step on a machine with the game).
     const result = env.TRUEDIV_NO_LOG_SEARCH ? { path: null, installs: [] } : await detect().catch(() => ({ path: null, installs: [] }));
     lastSearch = { found: result.path || null, installs: (result.installs || []).slice(0, 3) };
     if (!result.path) return result;
     const saved = await playersChoice();
-    // Escolheu enquanto a busca corria, ou no meio desta conferência (um disco de rede caído a segura): a busca nunca vence.
+    // The player may pick a file during the search or during this check (an unavailable network drive can stall it): the search never wins.
     const chosen = picks === picksBefore ? saved : current().path;
     if (chosen && !samePath(chosen, result.path)) return { ...result, kept: chosen };
     if (chosen || adopt(result.path, 'search')) return result;
-    // Também na busca da abertura que terminou tarde, sem ninguém esperando a resposta.
+    // This also applies when the startup search finishes late with nobody waiting for the result.
     send('engine', { type: 'error', message: MESSAGES.notApplied(result.path) });
     return { ...result, notApplied: true };
   }
@@ -116,7 +116,7 @@ function createClientLogSetup({
     if (env.TRUEDIV_CLIENT_LOG) return { ok: false, message: envMessage() };
     if (!searching) {
       searching = runSearch().finally(() => (searching = null));
-      broadcast().catch(() => {}); // aviso de "procurando"; a resposta final sai abaixo
+      broadcast().catch(() => {}); // "searching" notice; the final response goes out below
     }
     const result = await searching;
     await broadcast();
@@ -133,9 +133,9 @@ function createClientLogSetup({
     return !(await status()).exists;
   }
 
-  // Abertura: sem caminho salvo (primeira vez) ou com o salvo sumido, procura antes de subir o motor.
-  // Um prazo só para tudo (um disco de rede caído pode segurar até os stat): passado ele, o motor sobe
-  // assim mesmo e um achado tardio reinicia o motor. Devolve true quando o Client.txt continua sem existir.
+  // At startup: if there is no saved path (first run) or the saved file is gone, search before starting the engine.
+  // One deadline for everything (an unavailable network drive can stall even stat calls): once it expires, the engine starts
+  // anyway and a late result restarts it. Returns true if Client.txt is still missing.
   async function startup(timeoutMs = STARTUP_MS) {
     let timer;
     const deadline = new Promise((resolve) => (timer = setTimeout(() => resolve(false), timeoutMs)));
@@ -143,7 +143,7 @@ function createClientLogSetup({
       return await Promise.race([check().catch(() => false), deadline]);
     } finally {
       clearTimeout(timer);
-      reading = reading ?? current().path; // o motor sobe em seguida, com o que está salvo agora
+      reading = reading ?? current().path; // the engine starts next with whatever path is saved now
     }
   }
 

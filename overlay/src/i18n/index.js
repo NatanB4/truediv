@@ -1,11 +1,15 @@
 ﻿import { shallowRef } from 'vue';
 import { LANGUAGES, pluralCategory, resolveLanguage, translate } from './core.js';
+import { LEGACY_LANGUAGE } from './languages.js';
 
 export { LANGUAGES, resolveLanguage };
 export { displayNumber } from './core.js';
-export const language = shallowRef(
-  resolveLanguage(globalThis.window?.truediv?.initialLanguage ?? globalThis.window?.truediv?.systemLocale ?? globalThis.window?.navigator?.language ?? 'pt-BR'),
-);
+export function initialRendererLanguage() {
+  const browser = globalThis.window;
+  return resolveLanguage(browser?.truediv?.initialLanguage ?? browser?.truediv?.systemLocale ?? browser?.navigator?.language ?? LEGACY_LANGUAGE);
+}
+
+export const language = shallowRef(initialRendererLanguage());
 
 export function setLanguage(locale) {
   language.value = resolveLanguage(locale);

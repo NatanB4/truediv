@@ -13,7 +13,7 @@
   --profit-accent: var(--color-amber-300);
 }
 
-/* Identificador da faixa de destaque usado pelo LootRevelation. O vermelho visual fica reservado à perda. */
+/* LootRevelation uses this highlight band identifier. The visible red treatment is reserved for losses. */
 .profit-effect[data-tier='red'],
 .particle-red {
   --profit-accent: var(--color-bone);

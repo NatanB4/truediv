@@ -129,7 +129,7 @@
   },
   "engine.capture.focus_left": {
     "params": [],
-    "pt-BR": "Espera pelo foco cancelada: você saiu do Hideout."
+    "pt-BR": "Espera pelo foco cancelada: você saiu do Refúgio."
   },
   "engine.capture.focus_wait": {
     "params": [],
@@ -141,7 +141,7 @@
   },
   "engine.capture.hideout_return": {
     "params": ["area"],
-    "pt-BR": "Retorno de {area} ao Hideout detectado."
+    "pt-BR": "Retorno de {area} ao Refúgio detectado."
   },
   "engine.capture.image_disk_full": {
     "params": [],
@@ -193,7 +193,7 @@
   },
   "engine.capture.unique_reader_off": {
     "params": [],
-    "pt-BR": "Leitor de únicos desligado: o modelo não abriu. Únicos, Tablets, Waystones, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale."
+    "pt-BR": "Leitor de únicos desligado: o modelo não abriu. Únicos, Tábuas, Pedras-guia, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale."
   },
   "engine.capture.waiting_return": {
     "params": [],
@@ -233,7 +233,7 @@
   },
   "engine.community.divine_not_votable": {
     "params": [],
-    "pt-BR": "A Divine é a unidade de preço e não recebe sugestão."
+    "pt-BR": "O Divine Orb é a unidade de preço e não recebe sugestão."
   },
   "engine.community.item_not_votable": {
     "params": [],
@@ -245,7 +245,7 @@
   },
   "engine.community.price_invalid": {
     "params": ["limit"],
-    "pt-BR": "Informe um preço em divine maior que zero e até {limit}."
+    "pt-BR": "Informe um preço em div maior que zero e até {limit}."
   },
   "engine.community.rate_limited": {
     "params": [],
@@ -301,7 +301,7 @@
   },
   "engine.cost.cache_unsupported": {
     "params": [],
-    "pt-BR": "Cotação do cache só para Tablets e Waystones."
+    "pt-BR": "Cotação do cache só para Tábuas e Pedras-guia."
   },
   "engine.cost.choose_item": {
     "params": [],
@@ -397,19 +397,19 @@
   },
   "engine.cost.tablet_missing": {
     "params": [],
-    "pt-BR": "Tablet não encontrado."
+    "pt-BR": "Tábua não encontrada."
   },
   "engine.cost.tablet_needs_use": {
     "params": [],
-    "pt-BR": "O Tablet precisa de pelo menos 1 uso."
+    "pt-BR": "A tábua precisa de pelo menos 1 uso."
   },
   "engine.cost.tablet_reset": {
     "params": ["label"],
-    "pt-BR": "Contagem do {label} zerada."
+    "pt-BR": "Contagem de usos zerada para {label}."
   },
   "engine.cost.tablet_restored": {
     "params": ["label"],
-    "pt-BR": "Contagem do {label} restaurada."
+    "pt-BR": "Contagem de usos restaurada para {label}."
   },
   "engine.cost.uses_integer": {
     "params": [],
@@ -617,7 +617,7 @@
   },
   "engine.quality.choose_waystone_level": {
     "params": [],
-    "pt-BR": "Escolha um tier de Waystone na lista do catálogo."
+    "pt-BR": "Escolha um nível da Pedra-guia na lista do catálogo."
   },
   "engine.quality.confirm_consumed_item": {
     "params": [],
@@ -877,11 +877,11 @@
   },
   "engine.stats.hideout_counted": {
     "params": [],
-    "pt-BR": "Tempo no Hideout volta a contar."
+    "pt-BR": "Tempo no Refúgio volta a contar."
   },
   "engine.stats.hideout_paused": {
     "params": [],
-    "pt-BR": "Tempo no Hideout pausado."
+    "pt-BR": "Tempo no Refúgio pausado."
   },
   "engine.stats.pause_failed": {
     "params": [],
@@ -889,7 +889,7 @@
   },
   "engine.stats.pause_invalid": {
     "params": [],
-    "pt-BR": "Pausa do Hideout precisa ser verdadeiro ou falso."
+    "pt-BR": "O valor da opção de pausa no Refúgio precisa ser verdadeiro ou falso."
   },
   "engine.support.disk_full": {
     "params": [],

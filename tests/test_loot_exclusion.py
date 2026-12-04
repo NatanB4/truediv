@@ -1,4 +1,4 @@
-"""Botão "não foi drop": o item sai do loot do mapa, do lucro e das estatísticas, e dá para desfazer."""
+""""não foi drop" button: remove the item from map loot, profit, and stats, and allow undo."""
 
 from datetime import timedelta
 import json
@@ -23,7 +23,7 @@ class LootEngine(FakeEngine):
 
 
 def _map_with_trade(tracker, at=T0, seed=11):
-    """Mapa em que o jogador voltou com 10 chaos e um Divine que veio de uma troca."""
+    """Map the player returned from with 10 chaos and a Divine acquired in a trade."""
     tracker.snapshot({"chaos": Stack(10, 0.1)})
     tracker.feed(AreaGenerated(at, "MapIceCave", seed))
     tracker.feed(AreaLoaded(at, "MapIceCave", seed))
@@ -47,14 +47,14 @@ def test_exclude_in_live_run_recomputes_profit_and_keeps_the_record(tmp_path):
     engine.send(cmd="loot_exclude", started_at=run.started_at.isoformat(), seed=run.seed, item_id="divine")
     assert run.profit_divine == 1.0 and engine.tracker.session_stats(T0)["loot_divine"] == 1.0
     loot_divine, loot_json, excluded = _row(engine.store, run)
-    assert loot_divine == 1.0 and "divine" in json.loads(loot_json)  # marcado, não apagado
+    assert loot_divine == 1.0 and "divine" in json.loads(loot_json)  # flagged, not deleted
     assert json.loads(excluded) == ["divine"]
     notice = engine.emitted[-1]
     assert notice["type"] == "notice" and notice["undo"]["cmd"] == "loot_restore"
     assert notice["code"] == "engine.loot.excluded" and notice["item_id"] == "divine"
     assert engine.published[-1][0] is True
 
-    # Reentrada no mesmo mapa com outro Divine: a contagem dele não volta.
+    # Re-enter the same map with another Divine: its count does not return.
     tracker = engine.tracker
     tracker.feed(AreaGenerated(T0 + timedelta(minutes=6), "MapIceCave", run.seed))
     tracker.feed(AreaLoaded(T0 + timedelta(minutes=6), "MapIceCave", run.seed))
@@ -83,7 +83,7 @@ def test_exclude_in_archived_run_updates_history_and_stats(tmp_path):
         at = T0 + timedelta(minutes=10 * i)
         engine.store.save(Run(i, "MapPit", i, at, at + timedelta(minutes=5), map_seconds=300,
                               loot={"chaos": Stack(10, 0.1), "divine": Stack(1, 5.0)}), session)
-    engine.tracker = RunTracker()  # as runs ficaram só no banco
+    engine.tracker = RunTracker()  # the runs remained only in the database
     history = HistoryCache(engine.store, engine.payloads.record, lambda: 0)
     before = history.runs(None)
     assert {row["id"] for row in before[0]["loot"]} == {"chaos", "divine"}
@@ -91,10 +91,10 @@ def test_exclude_in_archived_run_updates_history_and_stats(tmp_path):
     engine.send(cmd="loot_exclude", started_at=T0.isoformat(), seed=0, item_id="divine")
     after = {row["seed"]: row for row in history.runs(None)}
     assert [item["id"] for item in after[0]["loot"]] == ["chaos"] and after[0]["profit_divine"] == 1.0
-    assert after[1]["profit_divine"] == 6.0  # só o mapa marcado muda
+    assert after[1]["profit_divine"] == 6.0  # only the flagged map changes
     stats = engine.stats.periods(session, engine.tracker, T0 + timedelta(hours=2), False)["all"]
     group = stats["by_map"][0]
-    assert group["runs"] == 5 and abs(group["div_per_hour_map"] - 60.0) < 1e-9  # lucro 25 em 1500 s (era 30)
+    assert group["runs"] == 5 and abs(group["div_per_hour_map"] - 60.0) < 1e-9  # profit 25 in 1500 s (was 30)
     assert stats["overall"]["p50"] == 6.0
     profits = sorted(r["profit_divine"] for r in after.values())
     assert profits == [1.0, 6.0, 6.0, 6.0, 6.0]
@@ -124,7 +124,7 @@ def test_exclude_rejects_unknown_map_or_item(tmp_path):
 
 
 def test_excluded_item_leaves_csv_receipt_drops_and_median(tmp_path):
-    """O "não foi drop" vale em todo lugar que lê o loot gravado: CSV, recibo, drops por mapa e mediana."""
+    """"não foi drop" applies everywhere that reads saved loot: CSV, receipt, drops per map, and median."""
     from truediv import coverage
     from truediv.map_drops import aggregate, _rows
     from truediv.map_median import median_comparison
@@ -142,11 +142,11 @@ def test_excluded_item_leaves_csv_receipt_drops_and_median(tmp_path):
     runs = HistoryCache(engine.store, engine.payloads.record, lambda: 0).runs(None, session)
 
     lines = csv_text(runs).strip().splitlines()[1:]
-    assert len(lines) == 6 and all(line.split(";")[8] == "1,000" for line in lines)  # lucro sem o Divine
+    assert len(lines) == 6 and all(line.split(";")[8] == "1,000" for line in lines)  # profit without the Divine
     meta = engine.sessions.get(session)
     result = receipt(meta, runs, [], coverage.totals(coverage.stored_figures(engine.store.db, session)[session]))
     assert abs(result["loot_divine"] - 6.0) < 1e-9 and result["top_drop"]["name"] != "divine"
-    assert abs(result["profit_divine"] - 6.0) < 1e-9 and abs(result["rate_map"] - 12.0) < 1e-9  # 6 div em 30 min
+    assert abs(result["profit_divine"] - 6.0) < 1e-9 and abs(result["rate_map"] - 12.0) < 1e-9  # 6 div in 30 min
     (pit,) = aggregate(_rows(engine.store, None, session))
     assert [item["id"] for item in pit["items"]] == ["chaos"] and abs(pit["loot_per_map"] - 1.0) < 1e-9
     current = Run(99, "MapPit", 99, T0 + timedelta(hours=3), loot={"chaos": Stack(20, 0.1)})

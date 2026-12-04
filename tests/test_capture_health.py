@@ -1,4 +1,4 @@
-"""Saúde da captura (W1): agregador de motivos do capture_log e caixa de avisos da sessão."""
+"""Capture health (W1): aggregation of capture_log reasons and the session warnings box."""
 
 from datetime import UTC, datetime, timedelta
 import json
@@ -23,7 +23,7 @@ LOG = [
     rec(3, quality="failed", reason="no_focus"),
     rec(4, quality="failed", reason="no_focus"),
     rec(5, trigger="passive", quality="partial", reason="unread_items"),
-    rec(6, trigger="passive", event="dirty", reason="map_exit"),  # interno: fora
+    rec(6, trigger="passive", event="dirty", reason="map_exit"),  # internal: exclude
     rec(7, trigger="passive", event="base_clean"),
     rec(8),
     rec(9, quality="partial", reason="mouse_over_items"),
@@ -79,7 +79,7 @@ def test_unique_reader_off_explains_the_capture_rate(tmp_path):
         assert summary["reasons"] == [{"code": "unique_reader_off", "count": 1, "last_at": partial["at"]}]
 
 
-# Caixa de avisos
+# Warnings box
 def state(phase, reason=None, minutes=0, return_pending=False):
     return {"phase": phase, "reason": reason, "at": (T0 + timedelta(minutes=minutes)).isoformat(), "return_pending": return_pending}
 
@@ -94,7 +94,7 @@ def runs(missing=1, open_=False, can_rebase=True):
 def test_failed_return_stays_until_the_map_gets_a_base():
     desk = NoticeDesk(sqlite3.connect(":memory:"))
     desk.observe(state("failed", "no_focus"), RUN, 1)
-    desk.observe(state("failed", "no_focus"), RUN, 1)  # mesma fase: não duplica
+    desk.observe(state("failed", "no_focus"), RUN, 1)  # same phase: no duplication
     shown = desk.payload(1, runs(), {})
     assert shown["open"] == 1 and shown["items"][0]["action"] == "base" and shown["items"][0]["run"]["name"] == "Pit"
     assert desk.payload(1, runs(missing=0), {})["open"] == 0
@@ -104,9 +104,18 @@ def test_dirty_base_resolves_on_the_next_complete_read():
     desk = NoticeDesk(sqlite3.connect(":memory:"))
     desk.observe(state("pending", "mouse_over_items", 1), RUN, 1)
     item = desk.payload(1, runs(), {})["items"][0]
-    assert item["action"] == "wait" and item["run"] is None  # base suja não é de um mapa
+    assert item["action"] == "wait" and item["run"] is None  # a dirty baseline does not belong to any map
     desk.observe(state("base", None, 2), RUN, 1)
     assert desk.payload(1, runs(), {})["open"] == 0
+
+
+def test_finished_tooltip_partial_notice_supersedes_waiting_without_offering_rebase():
+    for reason in ("tooltip_partial", "tooltip_covered"):
+        desk = NoticeDesk(sqlite3.connect(":memory:"))
+        desk.observe(state("pending", reason, 1, return_pending=True), RUN, 1)
+        desk.observe(state("pending", reason, 2, return_pending=False), RUN, 1)
+        items = desk.payload(1, runs(can_rebase=True), {})["items"]
+        assert [(item["phase"], item["reason"], item["action"]) for item in items] == [("base", reason, None)]
 
 
 def test_lost_return_on_base_phase_and_cells_to_label_can_be_dismissed():
@@ -131,7 +140,7 @@ def test_failed_return_still_waiting_for_a_read_stays_open():
     desk = NoticeDesk(sqlite3.connect(":memory:"))
     desk.observe(state("failed", "no_focus"), RUN, 1)
     waiting = {RUN: {"name": "Pit", "missing": 0, "at": T0.isoformat(), "pending": True}}
-    assert desk.payload(1, waiting, {})["open"] == 1  # a entrada só vira "sem base" no mapa seguinte
+    assert desk.payload(1, waiting, {})["open"] == 1  # the entry only becomes "no baseline" at the next map
 
 
 def test_one_notice_per_map_with_the_latest_reason_and_attempts():
@@ -146,7 +155,7 @@ def test_open_map_has_no_base_button_yet():
     desk = NoticeDesk(sqlite3.connect(":memory:"))
     desk.observe(state("failed", "no_focus"), RUN, 1)
     assert desk.payload(1, runs(open_=True, can_rebase=False), {})["items"][0]["action"] == "after_map"
-    assert desk.payload(1, runs(can_rebase=False), {})["items"][0]["action"] is None  # fechado, mas sem leitura para escolher
+    assert desk.payload(1, runs(can_rebase=False), {})["items"][0]["action"] is None  # closed, but with no read to choose
 
 
 def test_v2_database_gets_an_empty_notices_table_and_keeps_everything_else(tmp_path):
@@ -155,7 +164,7 @@ def test_v2_database_gets_an_empty_notices_table_and_keeps_everything_else(tmp_p
     path = tmp_path / "truediv.db"
     store = RunStore(path)
     store.db.execute("INSERT INTO sessions (name, started_at) VALUES ('S', '2026-11-27T09:00:00-03:00')")
-    store.db.execute("DROP TABLE notices")  # como um banco gravado na v2, antes da caixa de avisos
+    store.db.execute("DROP TABLE notices")  # like a database saved in v2, before the warnings box
     store.db.execute("PRAGMA user_version = 2")
     store.db.commit()
     tables = lambda db: {n: sorted(db.execute(f'SELECT * FROM "{n}"').fetchall(), key=repr) for (n,) in db.execute(  # noqa: E731

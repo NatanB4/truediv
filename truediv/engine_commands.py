@@ -1,4 +1,4 @@
-"""Comandos do overlay (stdin do motor): sessão, histórico, custos, preço comunitário e cotações."""
+"""Overlay commands (engine stdin): session, history, costs, community pricing, and quotes."""
 
 from contextlib import contextmanager
 from datetime import datetime
@@ -24,19 +24,19 @@ from truediv.stats import period_starts
 from truediv.store import ANY_LEAGUE
 
 COST_COMMANDS = {"profile_save", "profile_delete", "profile_activate", "run_cost", "tablet_new", "tablet_restore"}
-LOOT_COMMANDS = {"loot_exclude", "loot_restore"}  # "não foi drop" e o desfazer
-# Só leem (ou só baixam preço): não precisam da trava de escrita do banco. Todo o resto grava.
+LOOT_COMMANDS = {"loot_exclude", "loot_restore"}  # "Not a drop" and its undo action.
+# Only read data (or only download prices), so they do not need the database write lock. Everything else writes.
 READ_COMMANDS = {"state", "history", "stats", "catalog", "sessions", "run_check", "capture_health", "backups", "data_usage",
                  "support_preview", "support_bundle", "session_receipt", "session_csv", "session_forget_preview",
                  map_drops.COMMAND, price_cycle.COMMAND} | unreadable_runs.READ_COMMANDS
 
 
 class CommandsMixin(PeriodTotalsMixin):
-    """Parte do `Engine` que atende os comandos. Usa os atributos montados no `Engine`."""
+    """The part of `Engine` that handles commands. Uses attributes initialized in `Engine`."""
 
     @property
     def _engine_guard(self) -> Guard:
-        """O `Guard` do motor (F8); os motores de teste sem ele ganham um que usa o `log` e o `emit` deles."""
+        """The engine's `Guard` (F8). Test engines that lack one get one using their own `log` and `emit`."""
         guard = self.__dict__.get("guard")
         if guard is None:
             guard = self.__dict__["guard"] = Guard(lambda text: self.log(text, show=False),
@@ -44,13 +44,13 @@ class CommandsMixin(PeriodTotalsMixin):
         return guard
 
     def _handle_commands(self) -> bool:
-        """Atende os comandos da fila; True quando o motor deve encerrar.
+        """Handles queued commands. True when the engine should exit.
 
-        Um comando que levanta erro não previsto não derruba o motor (F8): o tipo e a pilha vão para o
-        truediv.log, a tela recebe um erro genérico e os comandos seguintes são atendidos."""
+        A command raising an unexpected error does not crash the engine (F8). The error type and traceback go into
+        truediv.log, the UI gets a generic error, and the next commands are handled."""
         while not self.commands.empty():
             message = self.commands.get_nowait()
-            if not isinstance(message, dict):  # o overlay só manda objetos; qualquer outra coisa é ignorada
+            if not isinstance(message, dict):  # The overlay only sends objects. Ignore anything else.
                 self.log(f"Comando ignorado: não é um objeto ({type(message).__name__}).", show=False)
                 continue
             command = message.get("cmd")
@@ -68,8 +68,8 @@ class CommandsMixin(PeriodTotalsMixin):
 
     @contextmanager
     def _answering(self, command: str, request: dict):
-        """Enquanto o comando é atendido, todo `error` que sai leva `cmd`: a tela sabe de qual pedido ele é a resposta
-        (um aviso do banco que sai no meio não é resposta de ninguém). Tela que não conhece o campo segue igual."""
+        """While handling a command, every emitted `error` includes `cmd` so the UI knows which request it answers.
+        (A database notice emitted meanwhile does not answer any request.) A UI that does not know this field works as before."""
         emit, own, guard = self.emit, "emit" in self.__dict__, self._engine_guard
         reply = backup_reply_fields(request) if command == "backup_now" else cell_reply_fields(command, request)
 
@@ -86,11 +86,11 @@ class CommandsMixin(PeriodTotalsMixin):
                 del self.emit
 
     def _attend(self, command: str, message: dict) -> bool:
-        """Com o banco travado por outro programa, o comando que grava é recusado antes de mexer em qualquer coisa:
-        um comando pela metade fecharia o mapa na memória sem gravar nada. Erro do banco desfaz a transação."""
-        # A quantidade do rótulo tem validação própria e informa o teto ao usuário.
+        """If another program holds the database lock, reject any write command before making changes.
+        A command run halfway would close the map in memory without saving anything. A database error rolls back the transaction."""
+        # Label quantity has its own validation and tells the player the limit.
         fields = {key: value for key, value in message.items() if key != "quantity"} if command == "cell_label" else message
-        if command_input.out_of_range(fields):  # B1 do QA do motor: inteiro acima do SQLite ou 1e999 é recusado limpo
+        if command_input.out_of_range(fields):  # B1 from engine QA: cleanly rejects an integer above SQLite's limit or 1e999.
             self.log(f"Comando {command[:40]} recusado: número fora da faixa.", show=False)
             self.emit({"type": "error", **command_input.OUT_OF_RANGE.fields})
             return False
@@ -110,10 +110,10 @@ class CommandsMixin(PeriodTotalsMixin):
             raise
 
     def _dispatch(self, command: str, message: dict) -> bool:
-        """Um comando (menos o `quit`); True quando o motor deve encerrar (banco restaurado)."""
+        """One command (except `quit`). True when the engine should exit (database restored)."""
         if command in BACKUP_COMMANDS and self._backup_command(command, message):
-            return True  # banco restaurado: o motor encerra sem gravar nada por cima
-        if command == "reset":  # nome antigo de "Começar nova sessão": mesma sessão limpa
+            return True  # The database was restored. Exit without writing over it.
+        if command == "reset":  # Old name for "Start new session". Same clean session.
             command = "session_new"
         if command in SESSION_COMMANDS:
             self._session_command(command, message)
@@ -122,7 +122,7 @@ class CommandsMixin(PeriodTotalsMixin):
         if command == "state":
             self.publish(force=True)
         if command in ("history", map_drops.COMMAND) and not isinstance(message.get("range", ""), str):
-            self.emit({"type": "error", **say("engine.command.period_invalid")})  # B1: lista ou objeto no lugar do nome
+            self.emit({"type": "error", **say("engine.command.period_invalid")})  # B1: list or object where the name should be.
             return False
         if command == "history":
             self._history(message.get("range", "today"), message.get("session"))
@@ -133,14 +133,14 @@ class CommandsMixin(PeriodTotalsMixin):
         if command in LEAGUE_COMMANDS:
             self._league_command(message)
         if command == "catalog":
-            label = message.get("scope") == "label"  # conferência: catálogo ampliado
+            label = message.get("scope") == "label"  # Review: extended catalog.
             self.emit({"type": "catalog", "items": self.payloads.catalog_items(label),
                        **({"scope": "label"} if label else {})})
         if command in COST_COMMANDS:
             self._cost_command(command, message)
         if command in LOOT_COMMANDS:
             self._loot_command(command, message)
-        if command in UNIQUE_COMMANDS:  # nome do único não identificado escolhido na dashboard
+        if command in UNIQUE_COMMANDS:  # Unidentified unique's name chosen in the dashboard.
             self._unique_command(command, message)
         if command in QUALITY_COMMANDS:
             self._quality_command(command, message)
@@ -153,7 +153,7 @@ class CommandsMixin(PeriodTotalsMixin):
         if command in community_prices.COMMANDS:
             self.emit(self.community.handle(command, message))
             self.publish(force=True)
-        if command == "inventory_key_set":  # L1: tecla do inventário confirmada pelo jogador
+        if command == "inventory_key_set":  # L1: inventory key confirmed by the player.
             key, confirmed = message.get("key"), message.get("confirmed")
             if not (key is None or isinstance(key, str)) or not (confirmed is None or isinstance(confirmed, bool)):
                 self.emit({"type": "error", **say("engine.capture.key_invalid")})  # M3: {"k": 1}, "yes"
@@ -167,11 +167,11 @@ class CommandsMixin(PeriodTotalsMixin):
         return False
 
     def _loot_command(self, command: str, message: dict) -> None:
-        """Marca (ou desmarca) um item do loot de um mapa como "não foi drop".
+        """Marks (or unmarks) a map loot item as "not a drop".
 
-        O loot lido continua gravado; a marca tira o item do lucro, das estatísticas e
-        das leituras futuras daquele mapa. Run do tracker é gravada por ele; as outras,
-        direto no banco."""
+        Read loot remains saved. The flag removes the item from profit, statistics, and
+        future readings of that map. The tracker saves its own run. Other runs are saved
+        directly to the database."""
         started_at, seed, item_id = message.get("started_at"), message.get("seed"), message.get("item_id")
         if not (isinstance(started_at, str) and command_input.is_int(seed) and isinstance(item_id, str)):
             self.emit({"type": "error", **say("engine.loot.target_invalid")})
@@ -188,13 +188,13 @@ class CommandsMixin(PeriodTotalsMixin):
             before, run.excluded = run.excluded, excluded
             try:
                 self.store.save(run, self.session_id)
-            except BaseException:  # nada foi gravado: o mapa na memória também volta ao que era
+            except BaseException:  # Nothing was saved, so restore the map in memory as well.
                 run.excluded = before
                 raise
             self.tracker.version += 1
         else:
             self.store.set_excluded(started_at, seed, excluded)
-        self.stats.invalidate()  # o lucro do mapa mudou; o histórico refaz a run sozinho (linha mudou)
+        self.stats.invalidate()  # Map profit changed. History rebuilds the run automatically because the row changed.
         name = self.payloads.items({item_id: Stack(1, 0.0)})[0]["name"]
         if command == "loot_exclude":
             self.emit({"type": "notice", "item_id": item_id, **say("engine.loot.excluded", name=name),
@@ -207,12 +207,12 @@ class CommandsMixin(PeriodTotalsMixin):
         try:
             notice = self.costs.handle(command, message, self.tracker)
         except InvalidProfile as error:
-            # Erro de validação é esperado e vai para o usuário; o resto não chega aqui cru.
+            # An expected validation error is shown to the player. Other errors do not reach here raw.
             self.emit({"type": "error", **error.args[0].fields})
             return
         undo, self.costs.undo = self.costs.undo, None
         self.emit({"type": "notice", **notice.fields, **({"undo": undo} if undo else {})})
-        self.stats.invalidate()  # o custo de uma run fechada pode ter mudado
+        self.stats.invalidate()  # A closed run's cost may have changed.
         self.tracker.version += 1
         self.publish(force=True)
 
@@ -227,7 +227,7 @@ class CommandsMixin(PeriodTotalsMixin):
         self.publish(force=True)
 
     def _scope(self, session: object) -> int | None:
-        """`session` do pedido → id da sessão; "all" = todas; sem valor ou inválido = a ativa."""
+        """Request `session` → session ID. "all" = all sessions. Missing or invalid = active session."""
         if session == "all":
             return None
         return command_input.strict_id(session) or self.session_id
@@ -237,18 +237,18 @@ class CommandsMixin(PeriodTotalsMixin):
         since = period_starts(now).get(period)
         scope = self._scope(session)
         start = since.isoformat() if since else None
-        # `runs` e `total`: a lista traz só os mapas mais recentes; acima do limite, a dashboard avisa. Os números da
-        # tela contam todos os mapas do período: `totals` e `older` (truediv/period_totals.py).
+        # `runs` and `total`: the list contains only the most recent maps. The dashboard warns when the limit is exceeded. The UI
+        # numbers count all maps in the period: `totals` and `older` (truediv/period_totals.py).
         self.emit({"type": "history", "range": period, "session": "all" if scope is None else scope,
                    **self._history_page(start, scope, now)})
 
     def _history_runs(self, since: str | None, scope: int | None) -> list[dict]:
-        """Todos os mapas gravados como payload, sem o teto da lista (recibo e CSV)."""
+        """All stored maps as payloads, without the list limit (receipt and CSV)."""
         return self._live_runs(self.history.runs(since, scope), datetime.now().astimezone())
 
     def _live_runs(self, runs: list[dict], now: datetime) -> list[dict]:
-        """O mapa aberto da sessão ativa vem do banco sem fim e com o tempo da última gravação: quem sabe o
-        tempo dele e se está aguardando, parcial ou confirmado é o tracker (a mesma regra do `state.current`)."""
+        """The active session's open map comes from the database with no end and its last saved time. The tracker knows
+        its time and whether it is waiting, partial, or confirmed (the same rule as `state.current`)."""
         current = self.tracker.current
         if current is None:
             return runs
@@ -258,18 +258,18 @@ class CommandsMixin(PeriodTotalsMixin):
         return [self._live_record(run, state, seconds) if (run["started_at"], run["seed"]) == key else run for run in runs]
 
     def _live_record(self, record: dict, state: coverage.RunState, seconds: float) -> dict:
-        """O mapa aberto com o estado e o tempo do tracker e a confiança que segue esse estado (QualityMixin)."""
+        """Open map with state and time from the tracker and the confidence corresponding to that state (QualityMixin)."""
         live = {**record, "state": state.value, "seconds": seconds}
         confidence = getattr(self, "_confidence", None)
         return {**live, "confidence": confidence(live)} if confidence is not None and "confidence" in live else live
 
     def _league_scope(self, league: object) -> object:
-        """`league` do pedido → filtro do banco: sem valor = a liga em uso (truediv/league.py)."""
+        """Request `league` → database filter. Missing = current league (truediv/league.py)."""
         desk = getattr(self, "league", None)
         return desk.scope(league) if desk is not None else ANY_LEAGUE
 
     def _stats(self, session: object, league: object = None) -> None:
-        """Estatísticas por período de outra sessão (ou de todas) e de uma liga; as da ativa vão no `state`."""
+        """Period statistics for another session (or all sessions) and a league. The active session's statistics go in `state`."""
         scope = self._scope(session)
         wanted = self._league_scope(league)
         now = datetime.now().astimezone()
@@ -278,13 +278,13 @@ class CommandsMixin(PeriodTotalsMixin):
                    "league": scope_name(wanted), "leagues": self.stats.leagues(scope, self.tracker)})
 
     def _map_drops(self, period: str, session: object, league: object = None) -> None:
-        """O que cada mapa dá (F6), da sessão, do período e da liga pedidos."""
+        """What each map drops (F6) for the requested session, period, and league."""
         since = period_starts(datetime.now().astimezone()).get(period)
         scope = self._scope(session)
         wanted = self._league_scope(league)
         start, run = since.isoformat() if since else None, self.tracker.current
         maps = map_drops.map_drops(self.store, self.payloads.items, start, scope, wanted)
-        # `outside`: quantos mapas ficaram de fora da tabela, e por quê (a tabela vazia não diz "nenhum mapa fechado").
+        # `outside`: how many maps were left out of the table and why. An empty table does not say "no closed maps".
         outside = map_drops.left_out(self.store, start, scope, wanted,
                                      (run.started_at.isoformat(), run.seed) if run else None)
         self.emit({"type": map_drops.COMMAND, "range": period, "session": "all" if scope is None else scope,

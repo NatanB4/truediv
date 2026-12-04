@@ -1,5 +1,5 @@
-// Motor que volta: o useEngineHealth de verdade, montado sem tela, e o que a dashboard pede de novo.
-// Rodar: node --test tools/engine_recovery_test.mjs
+// Engine recovery: the real useEngineHealth mounted without a display and what the dashboard requests again.
+// Run: node --test tools/engine_recovery_test.mjs
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { askAgain } from '../overlay/src/dashboard/engineRecovered.js';
@@ -10,7 +10,7 @@ import { STALE_MS } from '../overlay/src/engineHealth.js';
 import { useEngineHealth } from '../overlay/src/useEngineHealth.js';
 import { tick, supervised, giveUp, crashes, mount, reactive, ref } from './engine_exit_kit.mjs';
 
-// ---------- Composable de verdade (useEngineHealth) ----------
+// ---------- Real composable (useEngineHealth) ----------
 
 function health(t) {
   mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
@@ -97,11 +97,11 @@ test('composable: a contagem até a próxima tentativa anda com o relógio; outr
   assert.equal(view.status.value, before);
 });
 
-// ---------- O que a dashboard pede de novo ----------
+// ---------- What the dashboard requests again ----------
 
 test('período e sessão trocados com o motor parado: na volta, tudo é pedido de novo e a tela sai do "carregando"', async (t) => {
   const engineUp = { on: true };
-  const reached = []; // só o que chega a um motor vivo
+  const reached = []; // only what reaches a live engine
   const api = { command: (cmd, extra) => engineUp.on && reached.push({ cmd, ...extra }) };
   const live = reactive(initialLive());
   const range = ref('today');
@@ -167,7 +167,7 @@ test('período e sessão trocados com o motor parado: na volta, tudo é pedido d
   assert.equal(history.loading.value || history.waiting.value, false);
 
   settings.open = true;
-  status({ status: 'running' }); // outro motor
+  status({ status: 'running' }); // another engine
   for (const cmd of ['backups', 'data_usage'])
     assert.ok(
       reached.some((c) => c.cmd === cmd),

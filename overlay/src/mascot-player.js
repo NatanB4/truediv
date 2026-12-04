@@ -1,11 +1,11 @@
-// Tocador do Breu: decide, a cada instante, qual quadro do sprite está na tela e qual estágio
-// das pálpebras. Máquina de estados pura, sem DOM nem Vue: o relógio e o sorteio vêm de fora
-// (testes em tools/mascot_player_test.mjs). O Mascot.vue só liga as props aqui e pinta.
+// Breu player: determines which sprite frame is on screen at each moment, and which
+// eyelid stage. Pure state machine with no DOM or Vue: clock and random draw are injected
+// (tests in tools/mascot_player_test.mjs). Mascot.vue just wires the props here and renders.
 //
-// Camadas, da mais discreta para a mais chamativa:
-//   repouso ou laço do estado < micro (cauda, respiração) < ocioso < reação < transição < evento.
-// No mapa (`calm`) e com movimento reduzido nada disso toca: só a pose parada. No mapa o Breu
-// ainda pisca. Com movimento reduzido, as pálpebras ficam paradas.
+// Layers, from subtlest to most prominent:
+//   rest or state loop < micro (tail, breathing) < idle < reaction < transition < event.
+// In a map (`calm`) and with reduced motion, none of that plays: just the still pose. In maps Breu
+// still blinks. With reduced motion, the eyelids remain still.
 import {
   BLINK,
   BLINK_FRAMES,
@@ -33,8 +33,8 @@ const noop = () => {};
 const PASSIVE = new Set(['idle', 'micro']);
 
 /**
- * @param onFrame (índice) => void — quadro a mostrar.
- * @param onBlink (estágio) => void — 0 = olho aberto, 1..N = estágio das pálpebras.
+ * @param onFrame (index) => void — frame to show.
+ * @param onBlink (stage) => void — 0 = eye open, 1..N = eyelid stage.
  */
 export function createMascotPlayer({
   onFrame = noop,
@@ -47,7 +47,7 @@ export function createMascotPlayer({
   const flags = { calm: false, talking: false, reduced: false, hidden: false, still: null };
   let pose = 'idle';
   let playing = null;
-  let holding = false; // pose parada de um evento, com movimento reduzido
+  let holding = false; // still pose for an event, with reduced motion
   let queue = [];
   let frame = null;
   let blinkStage = 0;
@@ -60,7 +60,7 @@ export function createMascotPlayer({
   let stopped = false;
 
   const kindOf = (name) => GESTURES[name]?.kind;
-  // Sem animação: mapa, movimento reduzido ou janela escondida.
+  // No animation: in a map, reduced motion, or hidden window.
   const quiet = () => flags.reduced || flags.calm || flags.hidden;
   const context = () => ({ pose, ...flags, playing: Boolean(playing), sinceEventMs: now() - lastEventAt });
 
@@ -72,7 +72,7 @@ export function createMascotPlayer({
   function show(index) {
     frame = index;
     onFrame(index);
-    // A pálpebra só vale sobre olho aberto no lugar padrão.
+    // The eyelid only applies over an open eye in its default position.
     if (blinkStage && !BLINK_FRAMES.has(frameName(index))) {
       clearTimer(blinkTimer);
       setBlink(0);
@@ -80,7 +80,7 @@ export function createMascotPlayer({
     }
   }
 
-  // ---- Repouso: quadro parado da pose, ou o laço dela ----
+  // ---- Rest: still frame for the pose, or its loop ----
   function rest() {
     clearTimer(stepTimer);
     playing = null;
@@ -108,7 +108,7 @@ export function createMascotPlayer({
     scheduleMicro();
   }
 
-  // ---- Gestos ----
+  // ---- Gestures ----
   function next() {
     while (queue.length) if (play(queue.shift())) return;
     rest();
@@ -119,7 +119,7 @@ export function createMascotPlayer({
     holding = false;
     next();
   }
-  // Corta o gesto que está tocando e descarta a fila.
+  // Cut off the current gesture and discard the queue.
   function cut() {
     clearTimer(stepTimer);
     playing = null;
@@ -135,13 +135,13 @@ export function createMascotPlayer({
     clearTimer(microTimer);
     playing = null;
     holding = false;
-    // O micro não mexe na agenda dos ociosos (senão eles nunca chegariam).
+    // Micro does not touch the idle schedule (otherwise idle gestures would never come).
     if (kind !== 'micro') {
       clearTimer(idleTimer);
       idleTimer = null;
     }
     if (kind === 'event' || kind === 'react') lastEventAt = now();
-    // Movimento reduzido: evento e aviso viram pose parada por ~3 s e o resto não toca.
+    // Reduced motion: events and warnings become still poses for ~3 s and the rest does not play.
     if (flags.reduced || flags.calm) {
       const still = flags.reduced && !flags.calm ? reducedFrame(name) : null;
       if (still == null) {
@@ -168,14 +168,14 @@ export function createMascotPlayer({
     return true;
   }
 
-  // ---- Agendas: ocioso (raro) e micro (cauda, respiração) ----
+  // ---- Schedules: idle (rare) and micro (tail, breathing) ----
   function scheduleIdle() {
     clearTimer(idleTimer);
     idleTimer = null;
     if (stopped || flags.reduced) return;
     idleTimer = setTimer(() => {
       idleTimer = null;
-      // Um micro tocando não impede: o ocioso corta.
+      // An active micro gesture does not prevent it: idle interrupts it.
       const busy = Boolean(playing) && kindOf(playing) !== 'micro';
       if (!idleAllowed({ ...context(), playing: busy })) return scheduleIdle();
       lastIdle = pickIdleGesture(lastIdle, random);
@@ -194,7 +194,7 @@ export function createMascotPlayer({
     );
   }
 
-  // ---- Piscar: pálpebras por cima do quadro, sem parar o que estiver tocando ----
+  // ---- Blinking: eyelids overlaid on the frame, without stopping the current animation ----
   function scheduleBlink() {
     clearTimer(blinkTimer);
     if (stopped || flags.reduced) return;
@@ -220,7 +220,7 @@ export function createMascotPlayer({
     );
   }
 
-  // Depois de mudar a pose ou uma condição: corta o que não cabe mais e volta ao repouso certo.
+  // After a pose or condition changes, cut off what no longer applies and return to the appropriate rest state.
   function settle() {
     if (playing) {
       const passiveOff = PASSIVE.has(kindOf(playing)) && (pose !== 'idle' || flags.talking || quiet());
@@ -232,14 +232,14 @@ export function createMascotPlayer({
   }
 
   return {
-    // Estado inicial (ao montar). `cue`: gesto de um evento que acabou de acontecer.
+    // Initial state (on mount). `cue`: gesture for an event that just happened.
     start(initialPose, initialFlags = {}, cue = null) {
       pose = initialPose;
       Object.assign(flags, initialFlags);
       scheduleBlink();
       if (!(cue && play(cue))) rest();
     },
-    // Troca de pose e/ou gesto novo pedido. A transição vem antes do evento.
+    // Pose change and/or new gesture requested. The transition comes before the event.
     update(nextPose, cue = null) {
       const names = [];
       const transition = transitionGesture(pose, nextPose);
@@ -255,7 +255,7 @@ export function createMascotPlayer({
       if (!changed.length) return;
       Object.assign(flags, patch);
       if (changed.includes('reduced') || changed.includes('calm')) {
-        // Movimento reduzido para o piscar na hora; no mapa ele fica mais raro.
+        // Reduced motion stops blinking immediately; in maps it becomes rarer.
         clearTimer(blinkTimer);
         setBlink(0);
         scheduleBlink();
@@ -267,7 +267,7 @@ export function createMascotPlayer({
       }
       settle();
     },
-    // A pré-visualização toca qualquer gesto direto.
+    // The preview plays any gesture directly.
     play,
     stop() {
       stopped = true;

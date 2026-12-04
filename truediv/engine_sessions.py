@@ -1,8 +1,8 @@
-"""Parte do `Engine` que cuida das sessões do jogador: abertura, nova, continuar, renomear e excluir.
+"""The part of `Engine` that manages player sessions: startup, new, resume, rename, and delete.
 
-Regras em `truediv/sessions.py`. Uma sessão nova é limpa de verdade: o
-tracker novo não herda a última grade lida, então o lucro começa em 0 e a
-próxima leitura do inventário vira a base.
+Rules in `truediv/sessions.py`. A new session starts fresh. Its
+tracker does not inherit the last grid read, so profit starts at 0 and the
+next inventory reading becomes the baseline.
 """
 
 from collections.abc import Iterator
@@ -30,18 +30,18 @@ def _now() -> datetime:
 
 
 class SessionsMixin:
-    """Usa `store`, `tracker`, `costs`, `stats`, `emit`, `log` e `publish` do `Engine`."""
+    """Uses `store`, `tracker`, `costs`, `stats`, `emit`, `log`, and `publish` from `Engine`."""
 
     def _open_sessions(self) -> None:
-        """Na partida: migra o banco, acha a sessão anterior e aplica a escolha memorizada."""
+        """On startup, migrates the database, finds the previous session, and applies the remembered choice."""
         self.sessions = SessionStore(self.store)
         quality = getattr(self, "quality", None)
-        if quality is not None:  # as células a conferir de cada mapa entram no nível do lucro dele (run_level.py)
+        if quality is not None:  # Each map's cells for review count toward its profit level (run_level.py).
             self.tracker.levels.cells = quality.counts
-        self.tracker.levels.open_since = lambda: self.store.db.level.open_since()  # o mesmo do selo (league.py)
+        self.tracker.levels.open_since = lambda: self.store.db.level.open_since()  # Same as for the badge (league.py).
         migrate(self.store, log_boundaries([self.log_path.with_suffix(".log.1"), self.log_path]))
         self.session_prompt: dict | None = None
-        # Continuada sem perguntar por ser recente: a dashboard avisa por alguns segundos, com "Começar nova".
+        # Resumed without prompting because it was recent. The dashboard shows a notice for a few seconds with "Start new".
         self.session_resumed: dict | None = None
         saved = self.store.setting(ACTIVE_SETTING)
         previous = self.sessions.get(int(saved)) if saved and saved.isdigit() else None
@@ -56,10 +56,10 @@ class SessionsMixin:
             return
         if previous["maps"] and self.open_mode == "new":
             self.session_id = previous["id"]
-            self._settle(previous["id"], self.sessions.runs(previous["id"]), keep=False)  # ela fecha aqui
+            self._settle(previous["id"], self.sessions.runs(previous["id"]), keep=False)  # It closes here.
             self._start_session(None)
             return
-        self._continue(previous["id"])  # "continuar" é o caminho seguro enquanto a pergunta não tem resposta
+        self._continue(previous["id"])  # "Resume" is the safe path while the prompt is unanswered.
         if previous["maps"] and self.open_mode == "ask":
             last = self._last_activity(previous["id"])
             recent = self.open_recent
@@ -69,7 +69,7 @@ class SessionsMixin:
             self.session_prompt = {**session_identity(previous), **self._active_session_numbers()}
 
     def _active_session_numbers(self) -> dict:
-        # Como na tela da sessão, soma o mapa em andamento por cima do subtotal dos mapas fechados.
+        # As on the session screen, adds the current map to the closed-map subtotal.
         closed, live = coverage.scope_figures(self.store.db, self.tracker, self.session_id, self.session_id, _now())
         sums = coverage.totals(closed)
         return {"maps": sums["runs"] + sums["unreadable"] + int(live is not None),
@@ -77,7 +77,7 @@ class SessionsMixin:
                 "unreadable": sums["unreadable"]}
 
     def _last_activity(self, session_id: int) -> datetime | None:
-        """Último momento com mapa na sessão (fim do último mapa, ou o início se ele não fechou)."""
+        """Last moment with a map in the session (end of the last map, or its start if it did not close)."""
         row = self.store.db.execute(
             f"""SELECT COALESCE(ended_at, started_at) AS activity_at
                 FROM runs WHERE session_id = ? AND {READABLE}
@@ -87,7 +87,7 @@ class SessionsMixin:
 
     @property
     def open_recent(self) -> int:
-        """Minutos da continuação sem pergunta (0 = sempre pergunta)."""
+        """Minutes for resuming without a prompt (0 = always ask)."""
         saved = self.store.setting(OPEN_RECENT_SETTING)
         return int(saved) if saved and saved.isdigit() and int(saved) in OPEN_RECENT_CHOICES else OPEN_RECENT_DEFAULT
 
@@ -103,22 +103,22 @@ class SessionsMixin:
                 "open_recent": self.open_recent}
 
     def _league_now(self) -> str | None:
-        """Liga em uso, para gravar na sessão que começa (quando o `Engine` tem a parte da liga)."""
+        """Current league, to save with the starting session (when `Engine` includes league support)."""
         desk = getattr(self, "league", None)
         return desk.choice.id if desk is not None else None
 
     def _reset_passive(self) -> None:
-        """Zera o cache da leitura passiva para a mesma grade virar base na sessão nova/trocada."""
+        """Clears the passive reader cache so the same grid can become a baseline in a new or switched session."""
         if getattr(self, "_passive", None) is not None:
-            self._passive = _Passive()  # todos os campos, inclusive os que forem criados depois
+            self._passive = _Passive()  # All fields, including any added later.
 
     def _fresh_tracker(self, *, keep_capture: bool = False) -> RunTracker:
-        """Tracker sem nada da sessão anterior; só a posição no jogo continua."""
+        """Tracker with nothing inherited from the old session. Only the in-game location carries over."""
         previous = self.tracker
         tracker = RunTracker(getattr(self, "_map_cost", self.costs.entry_cost), getattr(self, "_league_tag", None))
         tracker.area, tracker.location = previous.area, previous.location
         tracker.levels.cells, tracker.levels.open_since = previous.levels.cells, previous.levels.open_since
-        tracker.unreadable = previous.unreadable  # troca de liga: a sessão é a mesma
+        tracker.unreadable = previous.unreadable  # Switching leagues keeps the same session.
         self._reset_passive()
         if not keep_capture:
             self.capture_status = None
@@ -127,7 +127,7 @@ class SessionsMixin:
     @contextmanager
     def _session_change(self, *, close: bool) -> Iterator[None]:
         with getattr(self, "_db_time", nullcontext)():
-            # A sondagem já tentou a fila. O mapa com volta pendente só pode ser salvo com a leitura dela.
+            # The probe already tried the queue. A map with a pending return can only be saved with its reading.
             if close and getattr(self, "_late_reads", None):
                 self._flush_late(strict=True)
             with self.store.transaction():
@@ -139,7 +139,7 @@ class SessionsMixin:
         save_shift = getattr(self, "_save_shift", None)
         if save_shift is not None:
             save_shift()
-        # Só o último mapa pode mudar ao fechar. O tracker ao vivo continua intacto até a troca ser confirmada.
+        # Only the last map can change on closing. The live tracker stays intact until the switch is confirmed.
         closing = copy(self.tracker)
         closing.runs = self.tracker.runs[-2:]
         if closing.current is not None:
@@ -154,7 +154,7 @@ class SessionsMixin:
             self.sessions.set_ended(self.session_id, now)
 
     def _start_session(self, name: str | None, *, close: bool = True, remember: bool = False) -> None:
-        """Fecha a sessão ativa (se `close`) e abre uma nova, zerada."""
+        """Closes the active session (if `close`) and opens an empty new one."""
         with self._session_change(close=close):
             now = _now()
             session_id = self.sessions.create(name, now, self._league_now())
@@ -167,8 +167,8 @@ class SessionsMixin:
         self.log(f"Sessão ativa: #{self.session_id} (nova).", show=False)
 
     def _continue(self, session_id: int, *, close: bool = False) -> None:
-        """Ativa uma sessão: os mapas dela voltam ao tracker, sem a grade lida antes."""
-        if not close:  # na abertura, vale a recuperação de um mapa deixado aberto pelo motor anterior
+        """Activates a session: its maps return to the tracker without the previous grid reading."""
+        if not close:  # At startup, recovery applies to a map left open by the previous engine.
             runs = self.sessions.runs(session_id)
             self._settle(session_id, runs, keep=True)
         with self._session_change(close=close):
@@ -188,8 +188,8 @@ class SessionsMixin:
         self.log(f"Sessão ativa: #{self.session_id} (continuada).", show=False)
 
     def _settle(self, session_id: int, runs: list, keep: bool, *, strict: bool = False) -> None:
-        """Mapa que ficou aberto na sessão porque o motor fechou sem encerrá-la: a entrada sem volta lida
-        fica marcada e a janela dele fecha no último instante visto (`QualityMixin._settle_open_run`)."""
+        """Map left open in the session because the engine closed without ending it. Flag the entry without a read return
+        and close the map window at the last observed instant (`QualityMixin._settle_open_run`)."""
         settle = getattr(self, "_settle_open_run", None)
         if settle is not None:
             settle(runs, session_id, keep, strict=strict)
@@ -214,11 +214,11 @@ class SessionsMixin:
                 notice, remaining = self._delete_session(message)
             else:
                 notice, remaining = self._apply_session_command(command, message), None
-        except SessionError as error:  # validação: vai para o usuário; o resto não chega aqui cru
+        except SessionError as error:  # Validation goes to the player. Other errors do not reach here raw.
             self.emit({"type": "error", **error.args[0].fields})
             return
         if notice:
-            self.session_resumed = None  # o aviso de "continuando" só vale até o jogador mexer nas sessões
+            self.session_resumed = None  # The "continuing" notice applies only until the player changes sessions.
             self.emit({"type": "notice", **notice.fields})
             self.stats.invalidate()
             self.publish(force=True)
@@ -230,7 +230,7 @@ class SessionsMixin:
         self.emit({"type": "sessions", "sessions": sessions, "active": self.session_id})
 
     def _closed_receipt(self, session_id: int | None) -> None:
-        """Recibo da sessão que fechou, quando o `Engine` tem o recibo (ReceiptMixin)."""
+        """Receipt for the closed session when `Engine` includes receipt support (ReceiptMixin)."""
         receipt = getattr(self, "_receipt_after_close", None)
         if receipt is not None and session_id is not None:
             receipt(session_id)
@@ -238,7 +238,7 @@ class SessionsMixin:
     def _delete_session(self, message: dict) -> tuple[MessageText | None, list[dict] | None]:
         session_id = self._session_id(message)
         active = session_id == self.session_id
-        # F10: a confirmação vale para a marca e, se houver arquivos a apagar, para a proteção mostrada.
+        # F10: confirmation applies to the marker and, if files are to be deleted, to the displayed protection setting.
         preview = getattr(self, "_forget_preview", None)
         counts = preview(session_id) if preview is not None else {}
         deletes = counts.get("crops") or (counts.get("captures") and not counts["protected"])
@@ -246,14 +246,14 @@ class SessionsMixin:
         agreed = (message.get("confirm") is True and mark is not None and message.get("mark") == mark
                   and (not deletes or message.get("protected") is counts["protected"]))
         deleted = self._forget_session(session_id, mark) if agreed else None
-        if deleted is None:  # a marca faltou ou mudou entre a conferência e a trava
+        if deleted is None:  # The marker was missing or changed between the check and the lock.
             counts = preview(session_id) if preview is not None else {}
             self.emit({"type": "session_forget_preview", "id": session_id, "again": True, **counts})
             return None, None
         if active:
             try:
                 self._start_session(None, close=False)
-            except Exception as error:  # noqa: BLE001 - a exclusão já foi confirmada e a falha vai para o log
+            except Exception as error:  # noqa: BLE001 - Deletion was already confirmed. Log the failure.
                 trouble = getattr(self, "db_trouble", None)
                 if isinstance(error, sqlite3.Error) and trouble is not None:
                     trouble(error)
@@ -297,7 +297,7 @@ class SessionsMixin:
             if choice not in OPEN_CHOICES:
                 raise SessionError(message_text("engine.session.open_choice_invalid"))
             if self.session_prompt is None:
-                return None  # já respondida (duplo clique ou resposta atrasada): não cria outra sessão
+                return None  # Already answered (double click or late response). Do not create another session.
             remember = message.get("remember") is True
             if choice == "new":
                 closed = self.session_id

@@ -14,7 +14,7 @@ HIDEOUT = ("HideoutRemidusMonastery_", 1)
 
 
 def _core(period: dict) -> dict:
-    """Só os campos da Sprint 5; por nível, ruído e tempo têm testes próprios."""
+    """Only Sprint 5 fields. Breakdown by level, noise, and time have their own tests."""
     return {key: period[key] for key in ("by_map", "strategies", "overall")}
 
 
@@ -23,7 +23,7 @@ def at(seconds):
 
 
 def record(n, loot, *, area="MapIceCave", cost=None, map_seconds=300.0, total=600.0, hideout=200.0):
-    """Run gravada como o `RunStore.stats_records` devolve; `loot` é {item: valor em div}."""
+    """Saved run as returned by `RunStore.stats_records`. `loot` is {item: value in div}."""
     return {"started_at": at(n * 1000).isoformat(), "area": area, "ended_at": at(n * 1000 + total).isoformat(),
             "map_seconds": map_seconds, "hideout_seconds": hideout,
             "loot": {key: [1, value] for key, value in loot.items()}, "cost": cost}
@@ -49,14 +49,14 @@ def test_jackpot_by_iqr_fence():
 
 
 def test_jackpot_by_single_big_item_even_inside_the_fence():
-    # Lucros espalhados: o mapa com o item grande não passa da cerca do IQR.
+    # Spread-out profits: the map with the big item does not cross the IQR fence.
     loots = [{"chaos": 0.5}, {"chaos": 0.5}, {"chaos": 0.5}, {"chaos": 1.0},
              {"a": 15.0, "b": 15.0, "c": 10.0}, {"a": 20.0, "b": 20.0, "c": 10.0},
              {"mirror": 12.0, "chaos": 0.5}]
     group = samples([record(i, loot) for i, loot in enumerate(loots)], [])
     profits = [s.profit for s in group]
     assert max(profits) <= percentile(profits, 75) + 3 * (percentile(profits, 75) - percentile(profits, 25))
-    # mediana do loot = 1.0: o mirror (12 div, 96% do loot) passa de 10×; os mapas de 40 e 50 div não têm item dominante.
+    # Loot median = 1.0: the mirror (12 div, 96% of loot) exceeds 10×; the 40 and 50 div maps have no dominant item.
     assert jackpots(group) == {at(6000).isoformat()}
 
 
@@ -125,7 +125,7 @@ def test_session_pause_changes_only_real_rate():
     assert off["seconds_map"] == on["seconds_map"] == 1800
     assert off["div_per_hour_map"] == on["div_per_hour_map"] == pytest.approx(20.0)
     assert off["div_per_hour_real"] == pytest.approx(10.0) and on["div_per_hour_real"] == pytest.approx(20.0)
-    t.feed(AreaGenerated(at(3600), "MapPit", 10))  # o trecho no Hideout fica gravado na run
+    t.feed(AreaGenerated(at(3600), "MapPit", 10))  # the Hideout stretch is saved in the run
     assert t.runs[0].hideout_seconds == 1800
 
 
@@ -146,10 +146,10 @@ def test_pause_setting_persists_and_payload_follows(tmp_path):
     desk = StatsDesk(store)
     payload = desk.payload(RunTracker(), at(700))
     assert payload["pause_hideout"] is True
-    assert payload["session"]["div_per_hour_real"] is None  # sessão nova, sem tempo
+    assert payload["session"]["div_per_hour_real"] is None  # new session with no time
     assert set(payload["periods"]) == set(PERIODS)
     empty = {"runs": 0, "left_out": 0, "rate_level": None, "p25": None, "p50": None, "p75": None}
-    assert _core(payload["periods"]["session"]) == {"by_map": [], "strategies": [], "overall": empty}  # sessão sem mapa
+    assert _core(payload["periods"]["session"]) == {"by_map": [], "strategies": [], "overall": empty}  # session with no map
     assert payload["periods"]["all"]["by_map"][0]["div_per_hour_real"] == pytest.approx(4.0 / (400 / 3600))
     desk.set_pause_hideout(False)
     assert desk.payload(RunTracker(), at(700))["periods"]["all"]["by_map"][0]["div_per_hour_real"] == pytest.approx(24.0)
@@ -157,7 +157,7 @@ def test_pause_setting_persists_and_payload_follows(tmp_path):
 
 
 def test_periods_cut_runs_by_start():
-    # T0 = 24/11 12:00 UTC; "agora" = 25/11 12:00. Runs de 40, 10 e 2 dias atrás, de hoje e da sessão.
+    # T0 = 24/11 12:00 UTC; "now" = 25/11 12:00. Runs from 40, 10, and 2 days ago, today, and the session.
     now = T0 + timedelta(days=1)
     def run_at(when, value):
         return {**record(0, {"chaos": value}), "started_at": when.isoformat(),
@@ -176,7 +176,7 @@ def test_periods_cut_runs_by_start():
 
 
 def test_overall_range_per_period_needs_five_runs():
-    # Mesmo recorte do teste acima: "hoje" tem 3 mapas (abaixo do mínimo), "tudo" tem 6 (lucros 1 a 6).
+    # Same window as above: "today" has 3 maps (below minimum), "all" has 6 (profits 1 to 6).
     now = T0 + timedelta(days=1)
     def run_at(when, value):
         return {**record(0, {"chaos": value}), "started_at": when.isoformat(),
@@ -193,7 +193,7 @@ def test_overall_range_per_period_needs_five_runs():
 
 
 def test_jackpot_uses_only_runs_of_the_period():
-    # 30 dias: 4 mapas de 1 div e um de 30 hoje. Em "tudo" entram 6 mapas antigos de 20 div e o 30 deixa de ser jackpot.
+    # 30 days: four 1-div maps and one 30 today. In "all", six older 20-div maps enter and 30 stops being a jackpot.
     now = T0 + timedelta(days=1)
     def run_at(when, value):
         return {**record(0, {"chaos": value}), "started_at": when.isoformat(),
@@ -206,6 +206,6 @@ def test_jackpot_uses_only_runs_of_the_period():
     assert month["runs"] == 5 and month["jackpot_runs"] == [big["started_at"]]
     assert periods["month"]["strategies"][0]["jackpot_rate"] == pytest.approx(0.2)
     assert periods["all"]["by_map"][0]["jackpots"] == 0
-    # Hoje só tem 1 mapa: abaixo do mínimo de 5, nada é jackpot.
+    # Today has only 1 map: below the 5-map minimum, nothing is a jackpot.
     today = periods["today"]["by_map"][0]
     assert today["runs"] == 1 and today["jackpots"] == 0 and today["base_p50"] == today["p50"] == 30.0

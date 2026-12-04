@@ -1,4 +1,4 @@
-"""Cópia feita a pedido pela tela e pela CLI, com retenção própria."""
+"""On-demand backup from the UI and CLI, with its own retention."""
 
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -82,7 +82,7 @@ def test_deleted_copy_is_made_again(engine):
 
 
 def test_old_copies_stay_listed_restorable_and_untouched(engine):
-    """Formato antigo (a cópia a pedido saía como `daily`), com duas do mesmo dia e além do teto de todos os tipos."""
+    """Old format (on-demand backup stored as `daily`), with two from the same day and above the limit for all types."""
     folder, today = _folder(engine), datetime.now()
     folder.mkdir()
     for days in range(1, db_backup.KEEP_DAILY + 10):
@@ -129,7 +129,7 @@ def test_sixty_manual_copies_are_bounded_after_each_request(engine, monkeypatch)
 def test_manual_copy_does_not_replace_nor_block_the_daily_one(engine):
     folder = _folder(engine)
     _copy_now(engine)
-    assert db_backup.daily(engine.store.db, folder) is not None  # a feita a pedido não vale pela do dia
+    assert db_backup.daily(engine.store.db, folder) is not None  # the on-demand backup does not count as the daily one
     assert db_backup.daily(engine.store.db, folder) is None
     _copy_now(engine)
     assert sorted(b.kind for b in db_backup.list_backups(folder)) == ["daily", "manual"]
@@ -140,7 +140,7 @@ def test_daily_rotation_keeps_the_20_newest_manual_copies_whatever_the_day(tmp_p
     with closing(sqlite3.connect(":memory:")) as db:
         db.execute("CREATE TABLE example (value INTEGER)")
         content = db.serialize()
-    for n in reversed(range(total)):  # todas do mesmo dia: a regra de uma por dia é só das diárias
+    for n in reversed(range(total)):  # all from the same day: one per day applies only to daily backups
         (folder / f"truediv-{NOW - timedelta(minutes=n):%Y%m%d-%H%M%S}-manual.db").write_bytes(content)
     for n in reversed(range(8)):
         (folder / f"truediv-{NOW - timedelta(days=n):%Y%m%d-%H%M%S}-daily.db").write_bytes(content)
@@ -155,7 +155,7 @@ PAST, FUTURE = NOW - timedelta(days=4000), NOW + timedelta(days=4000)
 
 
 def _aged(folder, kind, at, total):
-    """Cópias de `kind`, uma por dia até `at`, com a hora do arquivo igual à do nome (o relógio de quando foram feitas)."""
+    """Backups of `kind`, one per day up to `at`, with file timestamp equal to filename time (clock when created)."""
     folder.mkdir(exist_ok=True)
     for day in (at - timedelta(days=n) for n in range(total)):
         path = folder / f"truediv-{day:%Y%m%d-%H%M%S}-{kind}.db"
@@ -167,20 +167,20 @@ def _aged(folder, kind, at, total):
 @pytest.mark.parametrize("at", [PAST, NOW, FUTURE])
 @pytest.mark.parametrize("kind", ["daily", "manual"])
 def test_rotation_never_deletes_the_copies_just_made_whatever_the_clock(engine, kind, at, clock):
-    """Pasta cheia de cópias de outra época (`at`), duas novas de `kind` com o relógio em `clock` e a diária em seguida
-    com o relógio em qualquer época: as novas ficam. As novas não são as de nome mais recente quando o relógio mudou."""
+    """Folder full of backups from a different time (`at`), two new `kind` backups with the clock at `clock`, and a daily
+    backup afterward at any clock time: keep the new ones. With a changed clock they do not have the newest filenames."""
     folder, db = _folder(engine), engine.store.db
     for other in ("daily", "manual"):
         _aged(folder, other, at - timedelta(days=1), 60)
     made = [db_backup.backup(db, folder, kind, clock + timedelta(days=n)) for n in range(2)]
-    for when in (PAST, NOW, FUTURE):  # o relógio muda de novo antes de cada diária
+    for when in (PAST, NOW, FUTURE):  # the clock changes again before each daily backup
         made.append(db_backup.daily(db, folder, when + timedelta(days=3)))
         assert all(path.exists() for path in made)
         assert made[-1] is not None
 
 
 def test_rotation_by_creation_keeps_the_ceiling_when_the_clock_goes_back(engine):
-    """O relógio voltou: ficam as 20 feitas por último."""
+    """The clock went backward: keep the last 20 created."""
     folder, db = _folder(engine), engine.store.db
     _aged(folder, "manual", FUTURE, 30)
     made = [db_backup.backup(db, folder, "manual", NOW + timedelta(minutes=n)) for n in range(25)]
@@ -188,7 +188,7 @@ def test_rotation_by_creation_keeps_the_ceiling_when_the_clock_goes_back(engine)
 
 
 def test_each_copy_is_marked_as_made_after_the_others(engine, monkeypatch):
-    """A hora do arquivo guarda a ordem em que as cópias foram feitas, mesmo com a do arquivo anterior no futuro."""
+    """The file timestamp records backup creation order, even with the previous file timestamp in the future."""
     folder, db = _folder(engine), engine.store.db
     first = db_backup.backup(db, folder, "manual", NOW)
     ahead = first.stat().st_mtime_ns + 10**9 * 86400 * 400
@@ -198,11 +198,11 @@ def test_each_copy_is_marked_as_made_after_the_others(engine, monkeypatch):
     times = [path.stat().st_mtime_ns for path in made]
     assert times == sorted(set(times)) and times[-1] - times[0] < 20 * 10**9
     monkeypatch.setattr(db_backup.os, "utime", lambda *_a, **_kw: (_ for _ in ()).throw(PermissionError("negado")))
-    assert db_backup.backup(db, folder, "manual", NOW + timedelta(days=1)).exists()  # sem a marca, a cópia vale igual
+    assert db_backup.backup(db, folder, "manual", NOW + timedelta(days=1)).exists()  # the backup still counts without the marker
 
 
 class _Full:
-    """Banco cuja cópia enche o disco no meio (o parcial já existe)."""
+    """Database whose backup runs out of disk space partway through (partial file already exists)."""
 
     def __init__(self, db):
         self.db = db
@@ -220,7 +220,7 @@ def test_failure_in_the_middle_keeps_every_copy(engine, monkeypatch):
     _copy_now(engine)
     for n in range(1, 10):
         db_backup.backup(engine.store.db, folder, "daily", NOW - timedelta(minutes=n))
-    _run(engine.store, 2)  # as próximas tentativas precisam de outra cópia
+    _run(engine.store, 2)  # the next attempts need another backup
     before = {path.name: path.read_bytes() for path in folder.iterdir()}
     real = engine.store
     monkeypatch.setattr(engine, "store", type("S", (), {"db": _Full(real.db), "path": real.path})())

@@ -1,13 +1,13 @@
-// Tudo o que as páginas mandam ao processo principal e ao motor passa por uma regra, e o que não tem regra é recusado:
-// comandos (overlay/electron/engine-commands.cjs), canais (ipc-guard.cjs) e o que acontece com o comando que o motor não
-// recebe (engine-mailbox.cjs). Rodar: node --test tools/command_fields_test.mjs
+// Everything the pages send to the main process and engine goes through a rule, and anything with no rule is rejected:
+// commands (overlay/electron/engine-commands.cjs), channels (ipc-guard.cjs), and what happens to a command the engine does not
+// receive (engine-mailbox.cjs). Run: node --test tools/command_fields_test.mjs
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import './command_contract_checks.mjs'; // comando por comando, campo por campo
-import './engine_mailbox_checks.mjs'; // o que acontece com o comando que o motor não recebe roda junto
+import './command_contract_checks.mjs'; // command by command, field by field
+import './engine_mailbox_checks.mjs'; // also tests what happens to a command the engine does not receive
 import { pathToFileURL } from 'node:url';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -25,7 +25,7 @@ function files(dir, ext) {
   });
 }
 
-// Comandos literais da interface: api.command('x'), send('x'), emit('command' | 'session' | 'backup', 'x'), { cmd: 'x' }.
+// Literal UI commands: api.command('x'), send('x'), emit('command' | 'session' | 'backup', 'x'), { cmd: 'x' }.
 function sentByInterface() {
   const found = new Map();
   const patterns = [/\bcommand\(\s*'(\w+)'/g, /\bsend\(\s*'(\w+)'/g, /emit\('(?:command|session|backup)',\s*'(\w+)'/g, /\bcmd: '(\w+)'/g];
@@ -36,7 +36,7 @@ function sentByInterface() {
   return found;
 }
 
-// Desfazer que o motor manda pronto no aviso ({"cmd": ...}) e a dashboard reenvia.
+// Undo command that the engine includes ready to use in the notice ({"cmd": ...}) and the dashboard resends.
 function undoFromEngine() {
   const found = new Map();
   for (const path of files(join(ROOT, 'truediv'), ['.py'])) {
@@ -45,7 +45,7 @@ function undoFromEngine() {
   return found;
 }
 
-// Todo comando que o motor atende: as listas `*COMMANDS = {...}`, `COMMAND = "x"` e as comparações `command == "x"`.
+// Every command that the engine handles: the lists `*COMMANDS = {...}`, `COMMAND = "x"`, and `command == "x"` comparisons.
 function knownByEngine() {
   const found = new Set();
   for (const path of files(join(ROOT, 'truediv'), ['.py'])) {
@@ -57,7 +57,7 @@ function knownByEngine() {
   return found;
 }
 
-// ---------- Comandos do motor ----------
+// ---------- Engine commands ----------
 
 test('todo comando que a interface manda tem regra', () => {
   const missing = [...sentByInterface()].filter(([cmd]) => !(cmd in COMMANDS)).map(([cmd, path]) => `${cmd} (${path})`);
@@ -154,7 +154,7 @@ test('tamanho: o comando acima do limite não chega ao motor e quem mandou receb
   assert.equal(checkCommand('dashboard', 'session_new', { name: 'a'.repeat(room) }).ok, true, 'no limite');
   assert.deepEqual(checkCommand('dashboard', 'session_new', { name: 'a'.repeat(room + 1) }), { ok: false, reason: 'session_new grande demais', error: tooBig() });
   assert.equal(checkCommand('dashboard', 'session_new', { name: 'é'.repeat(room / 2 + 1) }).ok, false, 'conta bytes, não letras');
-  // Aninhado demais ou sem JSON: recusado, sem lançar.
+  // Too deeply nested or not JSON: reject without throwing.
   const loop = {};
   loop.self = loop;
   for (const profile of [10n, loop]) assert.equal(checkCommand('dashboard', 'profile_save', { profile }).ok, false);
@@ -173,7 +173,7 @@ test('nome do único a confirmar: os campos que o motor lê passam', () => {
   assert.deepEqual(COMMANDS.unique_unidentify.fields, ['id']);
 });
 
-// ---------- Canais do processo principal ----------
+// ---------- Main process channels ----------
 
 test('TODO canal que o preload usa tem regra, e nenhuma regra sobra', () => {
   const used = [...read('overlay/electron/preload.cjs').matchAll(/ipcRenderer\.(?:send|invoke)\('([\w-]+)'/g)].map(([, name]) => name);
@@ -185,7 +185,7 @@ test('nenhum canal é registrado por fora da guarda', () => {
     if (path.endsWith('ipc-guard.cjs')) continue;
     const text = readFileSync(path, 'utf8');
     const direct = [...text.matchAll(/ipcMain\.(?:on|once|handle|handleOnce)\(/g)].length;
-    // client-log-setup recebe a própria guarda no lugar do ipcMain.
+    // client-log-setup receives its own guard in place of ipcMain.
     assert.equal(direct, path.endsWith('client-log-setup.cjs') ? 3 : 0, path);
   }
   assert.match(read('overlay/electron/main.cjs'), /createClientLogSetup\(\{\s*ipcMain: ipc,/);
@@ -258,8 +258,8 @@ test('iframe, outra página na mesma janela, frame que já saiu e janela destru�
 });
 
 test('a página é reconhecida em qualquer pasta: espaço, acento, %, #, colchete, nome curto e rede; nada parecido passa', () => {
-  // O que o `loadFile` faria com cada uma: com `%` na pasta, o endereço não volta a ser o caminho, e TODO pedido da página
-  // seria recusado. As janelas abrem pelo mesmo endereço que a guarda compara.
+  // What `loadFile` would do with each one: with a `%` in the folder, the URL does not round-trip to the path, and EVERY page request
+  // would be rejected. Windows open using the same URL the guard compares.
   const folders = ['Jogos do João', 'Jogos 100%', 'a#b', '50%25 x', 'c?d'.replace('?', ''), 'João [1] {2} ^ `', 'a;b,c&d=e+f@g!', 'JOOSIL~1', '日本 😀', 'Joa\u0303o'];
   for (const name of folders) {
     const page = join(ROOT, name, 'app.asar', 'dist', 'index.html');

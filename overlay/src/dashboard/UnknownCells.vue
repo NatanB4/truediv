@@ -9,8 +9,8 @@ import { CELL_REPLY, createCellReview, waystoneLevels } from './cellReview.js';
 import { createClickGuard } from './clickGuard.js';
 import ItemPicker from './ItemPicker.vue';
 
-// Itens não lidos de um mapa: o recorte de cada célula e a correção por clique.
-// "Isto é…" escolhe no catálogo (entra no loot deste mapa); "Não conta" descarta o aviso.
+// Unread items in a map: crop of each cell and click to correct.
+// "This is…" picks from the catalog (counts toward this map's loot). "Doesn't count" dismisses the notice.
 const props = defineProps({
   cells: { type: Array, default: () => [] },
   catalog: { type: Array, default: () => [] },
@@ -19,7 +19,7 @@ const props = defineProps({
 const emit = defineEmits(['command', 'refresh', 'need-catalog']);
 const reply = inject(CELL_REPLY, ref(null));
 
-const open = ref(null); // id da célula em edição
+const open = ref(null); // ID of the cell being edited.
 const itemId = ref('');
 const stackQuantity = ref(1);
 const editor = ref(null);
@@ -122,7 +122,7 @@ function dismiss() {
 function restore() {
   submit('cell_restore');
 }
-// A célula some ou muda de estado (rótulo salvo): o editor fecha.
+// The cell disappears or changes state (label saved): the editor closes.
 watch(
   () => current.value?.status,
   (status, before) => {
@@ -131,8 +131,9 @@ watch(
 );
 
 const label = (cell) => {
-  const name =
-    cell.name ?? (cell.waystone ? 'Waystone' : cell.quantity === null ? t('dashboard.maps.cells.quantityPending') : t('dashboard.maps.cells.unreadItem'));
+  const name = cell.waystone
+    ? t('dashboard.maps.cells.waystone')
+    : (cell.name ?? (cell.quantity === null ? t('dashboard.maps.cells.quantityPending') : t('dashboard.maps.cells.unreadItem')));
   const base = t('dashboard.maps.cells.entryLabel', {
     name,
     stack: cell.quantity > 1 ? t('dashboard.maps.cells.stack', { quantity: cell.quantity }) : '',

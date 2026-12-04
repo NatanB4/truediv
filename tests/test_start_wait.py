@@ -1,6 +1,6 @@
-"""A espera da partida (A1): enquanto o banco não deixa gravar, nada se acumula, e quando ele solta o motor abre.
+"""Startup wait (A1): while the database denies writes, nothing accumulates, and the engine opens when it unlocks.
 
-Cada tentativa é contada por objeto: conexões, transações abertas, motores, leitores, threads e cópias do banco.
+Count each attempt by object: connections, open transactions, engines, readers, threads, and database backups.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -14,12 +14,12 @@ import weakref
 
 import pytest
 
-from test_engine_start import main  # noqa: F401 - a fixture do `main` de verdade
+from test_engine_start import main  # noqa: F401 - fixture for the real `main`
 from truediv import db_backup, db_schema, engine as engine_module, engine_reading, engine_start
 from truediv.db_trouble import Trouble
 from truediv.store import RunStore
 
-TRIES, LATE_TRIES = 12, 5  # motor montado a cada tentativa é caro: menos voltas
+TRIES, LATE_TRIES = 12, 5  # building the engine every attempt is expensive: fewer iterations
 LOCKS = {"reader": "BEGIN", "writer": "BEGIN IMMEDIATE", "exclusive": "BEGIN EXCLUSIVE"}
 REAL_CONNECT = sqlite3.connect
 
@@ -29,7 +29,7 @@ class Connection(sqlite3.Connection):
 
 
 class Reader:
-    """Leitor de únicos com as threads de verdade e nenhum modelo."""
+    """Unique reader with real threads and no model."""
 
     describe = label_items = staticmethod(lambda *args: None)
 
@@ -48,7 +48,7 @@ class Reader:
 
 @pytest.fixture
 def start(tmp_path, monkeypatch):
-    """A abertura de verdade (a do `main`), sem esperar de fato, contando o que sobra vivo em cada tentativa."""
+    """Real startup (via `main`), without actual waiting, counting objects still alive on each attempt."""
     opened, waiting = [], queue.Queue()
     path = tmp_path / "truediv.db"
     (tmp_path / "Client.txt").touch()
@@ -108,7 +108,7 @@ def start(tmp_path, monkeypatch):
             return False
 
     def run(free=lambda: None, tries=TRIES):
-        """Abre; em cada espera anota o que está vivo. `free()` solta a trava na espera número `tries`."""
+        """Start up and record live objects at each wait. `free()` releases the lock on wait number `tries`."""
         seen, count = [], [0]
 
         def sleep(_):
@@ -125,7 +125,7 @@ def start(tmp_path, monkeypatch):
 
 
 def hold(path, kind):
-    """Outro programa com a trava do banco."""
+    """Another program holding the database lock."""
     other = REAL_CONNECT(path, isolation_level=None, timeout=0)
     other.execute(LOCKS[kind])
     other.execute("SELECT COUNT(*) FROM settings").fetchone()
@@ -133,7 +133,7 @@ def hold(path, kind):
 
 
 def outdated(path):
-    """Banco da versão anterior do app, com dado: abrir faz a cópia `pre_migration` e migra."""
+    """Database from the previous app version, with data. Opening makes the `pre_migration` backup and migrates."""
     store = RunStore(path)
     store.set_setting("a", "b")
     store.db.execute(f"PRAGMA user_version = {db_schema.SCHEMA_VERSION - 1}")
@@ -154,8 +154,8 @@ def test_nothing_piles_up_while_another_program_holds_the_database(start, kind, 
         other.close()
 
     engine, seen = start.run(free)
-    assert len(seen) == TRIES and all(now == baseline for now in seen)  # nem conexão, nem motor, nem cópia, nem thread
-    assert len(start.engines) == 1  # o motor só foi montado quando o banco soltou
+    assert len(seen) == TRIES and all(now == baseline for now in seen)  # no connection, engine, backup, or thread
+    assert len(start.engines) == 1  # the engine was built only after the database unlocked
     assert len(list((start.folder / "backups").glob("*"))) == migrate
     assert [start.sent.get_nowait()["type"] for _ in range(start.sent.qsize())] == ["db_wait", "log"]
     engine.store.set_setting("x", "1")
@@ -222,7 +222,8 @@ LATE = {"busy": "database is locked", "io": "disk I/O error"}
     *[(LATE["busy"], where, migrated) for where in ("_open_league", "_open_sessions", "migrate") for migrated in (False, True)],
     (LATE["io"], "_open_sessions", True)])
 def test_trouble_after_the_proof_does_not_pile_up_either(start, monkeypatch, text, where, migrated):
-    """O banco muda de ideia entre a prova e o motor pronto: cada tentativa desmonta o que montou, e a cópia é uma só."""
+    """The database changes its mind between the probe and the engine being ready. Each attempt tears down what it built,
+    and there is a single backup."""
     if migrated:
         outdated(start.path)
     broken = [True]
@@ -232,23 +233,23 @@ def test_trouble_after_the_proof_does_not_pile_up_either(start, monkeypatch, tex
     def step(subject, *args):
         if broken[0]:
             if where != "migrate":
-                subject.store.db.execute("INSERT INTO settings VALUES ('meia', 'x')")  # deixa a transação aberta
+                subject.store.db.execute("INSERT INTO settings VALUES ('meia', 'x')")  # leave the transaction open
             raise sqlite3.OperationalError(text)
         return real(subject, *args)
 
     monkeypatch.setattr(owner, where, step)
     engine, seen = start.run(lambda: broken.clear() or broken.append(False), LATE_TRIES)
-    assert len(seen) == LATE_TRIES and seen[-1] == seen[1]  # a conta da segunda tentativa é a da última
+    assert len(seen) == LATE_TRIES and seen[-1] == seen[1]  # the second attempt's count is the same as the last one's
     assert all(now["connections"] == now["transactions"] == now["threads"] == 0 for now in seen)
     assert all(now["engines"] <= 1 and now["readers"] <= 1 and now["stores"] <= 1 for now in seen)
-    assert {now["copies"] for now in seen} == {int(migrated)}  # uma por partida, e não uma por tentativa
-    assert engine.store.setting("meia") is None  # o que a tentativa não confirmou foi desfeito
+    assert {now["copies"] for now in seen} == {int(migrated)}  # one per startup, rather than per attempt
+    assert engine.store.setting("meia") is None  # anything the attempt did not commit was rolled back
     engine._close_reader()
     engine.store.close()
 
 
 def test_one_copy_per_start_is_not_one_copy_forever(start):
-    for count in (1, 2):  # duas partidas: cada uma faz a sua
+    for count in (1, 2):  # two startups: each makes its own
         outdated(start.path)
         engine_start.open_store(start.path, []).close()
         assert len(list((start.folder / "backups").glob("*pre_migration*"))) == count
@@ -260,13 +261,13 @@ def test_real_start_makes_one_copy_however_many_tries_it_takes(tmp_path, main, m
 
     def busy(db, *args):
         tries.append(1)
-        if len(tries) < 4:  # a trava chega entre a cópia e a migração
+        if len(tries) < 4:  # the lock arrives between backup and migration
             raise sqlite3.OperationalError("database is locked")
         return real(db, *args)
 
     monkeypatch.setattr(db_schema, "migrate", busy)
     monkeypatch.setattr(engine_module.Engine, "run", lambda self, desktop: None)
-    code, lines = main('{"cmd": "state"}\n')  # sem `quit`: a espera segue
+    code, lines = main('{"cmd": "state"}\n')  # without `quit`: waiting continues
     assert code == 0 and len(tries) == 4 and [line["type"] for line in lines].count("db_wait") == 1
     assert len(list((tmp_path / "backups").glob("*pre_migration*"))) == 1
 
@@ -277,11 +278,11 @@ def test_copy_of_the_start_that_was_removed_is_made_again(start):
     store = engine_start.open_store(start.path, copies)
     copies[0].unlink()
     assert store.backup().exists() and len(copies) == 2 and store.backup() == copies[1] and len(copies) == 2
-    assert store.backup("daily").name.endswith("-daily.db")  # só a de antes de migrar tem o limite
+    assert store.backup("daily").name.endswith("-daily.db")  # only the pre-migration backup has the limit
     store.close()
 
 
-# A prova de escrita
+# The write probe
 @pytest.mark.parametrize("kind", LOCKS)
 def test_proof_fails_while_anyone_holds_the_database_and_leaves_nothing_behind(start, kind):
     other = hold(start.path, kind)
@@ -297,14 +298,14 @@ def test_proof_fails_while_anyone_holds_the_database_and_leaves_nothing_behind(s
 
 
 def test_proof_really_writes_and_changes_no_data(start):
-    """Só um `COMMIT` de verdade acha o disco cheio e a falta de permissão: abrir a transação não grava nada."""
+    """Only a real `COMMIT` detects full disk and missing permission: opening the transaction writes nothing."""
     store = RunStore(start.path)
     store.set_setting("a", "b")
     version, dump = db_schema.version(store.db), list(store.db.iterdump())
     store.close()
     counter = start.path.read_bytes()[24:28]
     engine_start.prove_writable(start.path)
-    assert start.path.read_bytes()[24:28] != counter  # o contador de gravações do SQLite andou
+    assert start.path.read_bytes()[24:28] != counter  # SQLite's write counter advanced
     store = RunStore(start.path)
     assert db_schema.version(store.db) == version and list(store.db.iterdump()) == dump
     store.close()
@@ -326,7 +327,7 @@ def test_proof_does_not_touch_the_database_of_a_newer_app(start):
 def test_proof_creates_the_folder_of_a_first_start(tmp_path):
     engine_start.prove_writable(tmp_path / "nova" / "truediv.db")
     RunStore(tmp_path / "nova" / "truediv.db").close()
-    assert not (tmp_path / "nova" / "backups").exists()  # banco vazio não ganha cópia
+    assert not (tmp_path / "nova" / "backups").exists()  # no backup for an empty database
 
 
 def test_read_only_database_is_waited_for_and_not_called_corrupt(start):
@@ -339,7 +340,7 @@ def test_read_only_database_is_waited_for_and_not_called_corrupt(start):
     assert engine_start.waits(error.value) is Trouble.UNAVAILABLE
 
 
-# B5: a trava que aparece durante a cópia de antes de migrar
+# B5: lock appearing during pre-migration backup
 def test_lock_during_the_copy_before_migrating_is_waited_for(start, monkeypatch):
     outdated(start.path)
     monkeypatch.setattr(db_backup, "LOCK_SECONDS", 0.2)
@@ -349,7 +350,7 @@ def test_lock_during_the_copy_before_migrating_is_waited_for(start, monkeypatch)
     def prove(path):
         real(path)
         if not other:
-            other.append(hold(path, "exclusive"))  # a trava chega logo depois da prova
+            other.append(hold(path, "exclusive"))  # the lock arrives right after the probe
 
     monkeypatch.setattr(engine_start, "prove_writable", prove)
     pending = db_schema.pending
@@ -369,12 +370,12 @@ def test_lock_during_the_copy_before_migrating_is_waited_for(start, monkeypatch)
 
 
 def test_copy_that_is_not_made_for_any_other_reason_still_leaves():
-    """Cópia que não passa na conferência é banco estragado: esperar não resolve."""
+    """A backup that fails verification means a damaged database. Waiting does not help."""
     assert engine_start.waits(db_backup.BackupError("cópia corrompida (integrity_check)")) is None
     assert engine_start.waits(db_backup.BackupBusy("banco travado por outro programa")) is Trouble.BUSY
 
 
-# O motor que não termina de montar
+# The engine that never finishes initialization
 def test_engine_that_fails_to_assemble_closes_the_database_it_opened(tmp_path, monkeypatch):
     stores = []
     real = engine_start.open_store

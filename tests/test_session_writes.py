@@ -1,4 +1,4 @@
-"""Falhas de gravação nos comandos de sessão, com SQLite e mapas sintéticos."""
+"""Write failures in session commands, with SQLite and synthetic maps."""
 
 import pytest
 
@@ -81,7 +81,7 @@ def test_failed_replacement_after_delete_leaves_no_active_session(engine, step):
     assert engine.sessions.list() == []
     assert engine.session_id is None and engine.store.setting(ACTIVE_SETTING) is None
     assert engine.tracker.runs == [] and not db.in_transaction
-    engine.publish_memory()  # o último estado completo ainda tem o ID antigo
+    engine.publish_memory()  # the last full state still has the old ID
     assert engine.sent[-1]["session_info"] is None
     enter(engine, seed=22, minute=20)
     engine._persist()

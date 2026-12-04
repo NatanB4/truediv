@@ -21,16 +21,16 @@ const props = defineProps({
   runs: { type: Array, default: () => [] },
   selected: { type: String, default: null },
   live: Boolean,
-  // Instantes (ms) dos mapas jackpot do período, de stats.periods[range].by_map[].jackpot_runs.
+  // Timestamps (ms) of jackpot maps in the period, from stats.periods[range].by_map[].jackpot_runs.
   jackpots: { type: Set, default: () => new Set() },
-  // Abaixo de 1100 px: Entradas e Mortes viram marcas ao lado do nome.
+  // Below 1100 px: Entries and Deaths become markers next to the name.
   compact: Boolean,
-  // Período mostrado: o estado vazio diz o motivo e oferece o período maior.
+  // Period shown: the empty state explains why and offers the longer period.
   range: { type: String, default: 'session' },
-  // state.league (W7): o mapa de outra liga, sem liga registrada ou sem confirmação ganha uma marca.
+  // state.league (W7): maps from another league, with no recorded league, or without confirmation get a marker.
   league: { type: Object, default: null },
   loading: Boolean,
-  // Mapas do período no banco (o histórico carrega só os mais recentes; os totais e estatísticas contam todos).
+  // Maps in the period in the database (history only loads the latest ones, but totals and statistics count all of them).
   total: { type: Number, default: 0 },
 });
 defineEmits(['select', 'range']);
@@ -83,7 +83,7 @@ const empty = computed(() => {
 });
 
 const PAGE = 12;
-// Histórico com teto (os mais recentes): o chip e o aviso dizem quantos o período tem de verdade.
+// History is capped (most recent maps). The chip and notice show the actual count for the period.
 const shownCount = computed(() => props.runs.length);
 const truncated = computed(() => props.total > props.runs.length);
 const page = ref(0);
@@ -95,11 +95,11 @@ watch(
 );
 
 const keyOf = (run) => `${run.started_at}|${run.seed}`;
-// Mapa ativo sem loot lido ainda: o saldo é só o custo de entrada, não um prejuízo.
-// O estado vem do motor (`run.state`): depois de uma volta lida sem drops o mapa já é zero confirmado.
+// Active map with no loot read yet: the balance is only the entry cost, not a loss.
+// The state comes from the engine (`run.state`): once a return is read with no drops, the map is confirmed zero.
 const pending = costOnly;
-// Div/h com pouco mapa é extrapolação: "—" abaixo de 5 min e "~" até 10 min (régua v2, item 16).
-// O mapa "?" e o que espera a volta não têm Div/h (a mesma regra dos cards) e dizem por que ficam de fora.
+// Div/h with little map time is extrapolation: "—" below 5 min and "~" up to 10 min (criteria v2, item 16).
+// The "?" map and the one awaiting the return have no Div/h (same rule as the cards), and say why they are excluded.
 const rate = (run) => mapRateText(run);
 
 const cols = computed(() =>
@@ -124,7 +124,7 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>{{ t('dashboard.maps.live') }}
       </span>
     </header>
-    <!-- Largura mínima com rolagem horizontal própria: em janela estreita os cabeçalhos não se sobrepõem. -->
+    <!-- Minimum width with its own horizontal scroll: headings do not overlap in a narrow window. -->
     <div class="flex-1 min-h-0 overflow-x-auto flex flex-col">
       <div :class="[compact ? 'min-w-[520px]' : 'min-w-[600px]', 'flex-1 min-h-0 flex flex-col']">
         <div :class="['grid gap-1.5 items-end px-3 py-2 label border-b border-white/[0.06]', cols]">

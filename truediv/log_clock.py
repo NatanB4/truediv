@@ -1,27 +1,27 @@
-"""Hora dos eventos ao vivo do Client.txt, protegida de hora absurda no log e de salto do relógio (M2 do QA do motor).
+"""Live Client.txt event timestamps guarded against implausible log times and clock jumps (M2 from engine QA).
 
-Uma linha com a data de 2020 (ou de 2099) virava anos de mapa, e o Div/h da sessão ficava assim para sempre. Um
-acerto do relógio do Windows no meio do mapa fazia o mesmo. Duas proteções:
+A line dated 2020 (or 2099) used to turn into years of map time and permanently distort session Div/h. A
+Windows clock adjustment in the middle of a map did the same. Two safeguards:
 
-- **Salto do relógio** (horário de verão, acerto pela internet, bateria da placa): a hora do Windows anda junto com
-  o relógio monotônico; quando as duas se separam mais que `JUMP` entre duas leituras, a diferença entra em `shift`.
-  Enquanto o mapa aberto não acaba, ele segue na linha do tempo em que começou (hora do Windows − `shift`), então
-  nem o tempo nem a janela dele ganham o salto. O mapa seguinte já começa na hora nova (`release`). O salto fica
-  gravado com o mapa: se o app fecha e reabre, o mesmo mapa é reconhecido e segue na linha do tempo dele (`resume`).
-- **Hora absurda numa linha:** o jogo grava a hora local na hora do evento e o motor lê em seguida. Uma linha ao
-  vivo fora disso (mais velha que a última leitura, ou no futuro) não vale: entra a hora do motor. A regra só fica
-  estrita depois da primeira linha em dia. Até lá (log recém-recriado, histórico de outro dia) recusa só o futuro
-  e o que é mais velho que o histórico já lido. Linha de um arquivo recriado e relido desde o começo pode ser velha.
+- **Clock jump** (daylight saving time, internet synchronization, motherboard battery): Windows time moves alongside
+  the monotonic clock. When their movement diverges by more than `JUMP` between reads, add the difference to `shift`.
+  Until the open map ends, it stays on the timeline where it began (Windows time − `shift`), so
+  its elapsed time and window do not absorb the jump. The next map starts on the new time (`release`). Save the jump
+  with the map so the same map can be recognized and continue on its timeline after app restart (`resume`).
+- **Implausible time on a line:** the game writes local time when the event occurs, and the engine reads it immediately afterward.
+  A live line outside this window (older than the last read or in the future) is rejected in favor of engine time. The stricter rule applies
+  only after the first current line. Until then (just-recreated log, history from another day), reject only future times
+  and those older than the history already read. A line from a recreated file reread from the beginning may be old.
 
-As horas do histórico lido na abertura não passam por aqui: elas não geram eventos.
+Timestamps from history read at startup do not pass through here because they do not produce events.
 """
 
 from datetime import datetime, timedelta
 import logging
 from typing import Callable
 
-JUMP = timedelta(seconds=20)  # o acerto fino da internet (frações de segundo) não conta como salto
-LATE = timedelta(minutes=2)  # atraso aceito entre o jogo gravar e o motor ler, além do tempo sem ler
+JUMP = timedelta(seconds=20)  # Subsecond adjustments from internet synchronization do not count as jumps.
+LATE = timedelta(minutes=2)  # Allowed delay between the game writing and the engine reading, on top of the time without a read.
 FUTURE = timedelta(minutes=2)
 _ZERO = timedelta(0)
 _LOG = logging.getLogger(__name__)
@@ -30,25 +30,25 @@ _LOG = logging.getLogger(__name__)
 class LogClock:
     def __init__(self, wall: Callable[[], datetime], mono: Callable[[], float]) -> None:
         self.wall, self.mono = wall, mono
-        self.shift = _ZERO  # hora do Windows − linha do tempo do mapa aberto
+        self.shift = _ZERO  # Windows time − open map timeline.
         self.jumps = 0
-        self.fixed = 0  # horas do log trocadas pela do motor
+        self.fixed = 0  # Log timestamps replaced by engine time.
         self._wall, self._mono = wall(), mono()
-        self._unread = _ZERO  # há quanto tempo o log não era lido: uma linha pode ser velha até este tanto
+        self._unread = _ZERO  # How long the log went unread. A line can be up to this old.
         self._read_at = self._mono
-        self._floor: datetime | None = None  # última hora do histórico
+        self._floor: datetime | None = None  # Latest timestamp from history.
         self._floor_shift = _ZERO
-        self._last: datetime | None = None  # última hora aceita
+        self._last: datetime | None = None  # Last accepted timestamp.
         self._last_mono = self._mono
-        self._strict = False  # já houve linha em dia: o log e o relógio do Windows andam juntos
-        self._doubt = False  # a última hora aceita não pôde ser conferida
+        self._strict = False  # A current line has been seen, so the log and Windows clock are in sync.
+        self._doubt = False  # The last accepted timestamp could not be verified.
 
     def now(self) -> datetime:
-        """Agora, na linha do tempo do mapa aberto."""
+        """Now, on the open map's timeline."""
         return self.wall() - self.shift
 
     def tick(self) -> None:
-        """Antes de cada leitura do log: mede o salto do relógio desde a anterior."""
+        """Before each log read, measures the clock jump since the previous one."""
         wall, mono = self.wall(), self.mono()
         jump = (wall - self._wall) - timedelta(seconds=mono - self._mono)
         self._wall, self._mono, self._unread = wall, mono, timedelta(seconds=mono - self._read_at)
@@ -58,16 +58,16 @@ class LogClock:
             _LOG.warning("O relógio do Windows saltou %.0f s: o mapa aberto segue na hora em que começou.", jump.total_seconds())
 
     def read(self) -> None:
-        """Depois de uma leitura do log que deu certo."""
+        """After a successful log read."""
         self._read_at = self._mono
 
     def history(self, last: datetime | None) -> None:
-        """Última hora do histórico lido na abertura (sem eventos)."""
+        """Latest timestamp in history loaded at startup (no events)."""
         if last is not None and last <= self.wall() + FUTURE:
             self._floor = last
 
     def release(self) -> timedelta:
-        """Um mapa novo começa (ou nenhum está aberto): daqui em diante vale a hora do Windows. Devolve o salto."""
+        """A new map starts (or no map is open). Use Windows time from here on. Returns the jump."""
         shift, self.shift = self.shift, _ZERO
         if self._last is not None:
             self._last += shift
@@ -77,13 +77,13 @@ class LogClock:
         return shift
 
     def resume(self, shift: timedelta) -> None:
-        """Motor reaberto: o último mapa começou antes de um salto, e segue na linha do tempo dele."""
+        """Engine reopened. The last map started before a clock jump and remains on its timeline."""
         self.shift = shift
-        if self._floor is not None:  # a hora do histórico é a do Windows
+        if self._floor is not None:  # History timestamps use Windows time.
             self._floor, self._floor_shift = self._floor - shift, shift
 
     def fix(self, at: datetime, reread: bool = False) -> datetime:
-        """Hora de um evento ao vivo na linha do tempo do mapa aberto. `reread`: arquivo relido desde o começo."""
+        """Live event timestamp on the open map's timeline. `reread`: file was reread from the beginning."""
         now, at = self.now(), at - self.shift
         if now - self._unread - LATE <= at <= now + FUTURE:
             at = self._checked(at)
@@ -95,7 +95,7 @@ class LogClock:
                 at = self._absurd(at, now if self._last is None else min(now, self._elapsed()))
             elif not reread:
                 self._doubt = True
-        self._last = at if self._last is None else max(at, self._last)  # a hora nunca volta
+        self._last = at if self._last is None else max(at, self._last)  # Time never goes backward.
         self._last_mono = self._mono
         return self._last
 
@@ -103,8 +103,8 @@ class LogClock:
         return self._last + timedelta(seconds=self._mono - self._last_mono)
 
     def _checked(self, at: datetime) -> datetime:
-        """Linha em dia. Se a anterior não pôde ser conferida e ficou para trás, quem estava errada era ela: o mapa
-        segue de onde ela pôs, com o tempo que passou de verdade."""
+        """Current line. If the previous line could not be checked and lagged behind, that line was wrong. The map
+        continues from where it was placed, using the time that actually elapsed."""
         if self._doubt and not self._strict and self._last is not None:
             real = self._elapsed()
             if at - real > LATE:

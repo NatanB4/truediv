@@ -1,5 +1,5 @@
-// Testes dos textos da aba Drops sobre os mapas de fora (mapDropsOutside.js) e de como a resposta chega à tela (mapDrops.js).
-// tools/stock_test.mjs o importa, então roda no `npm test`; sozinho: node --test tools/map_drops_checks.mjs
+// Tests for the Drops tab's wording about excluded maps (mapDropsOutside.js) and how the response reaches the UI (mapDrops.js).
+// tools/stock_test.mjs imports this, so it runs in `npm test`. To run it alone: node --test tools/map_drops_checks.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -27,9 +27,9 @@ test('Drops usa o motivo do selo para mapas ilegíveis', () => {
   }
 });
 
-// O que identifica cada motivo na frase, sem depender da redação inteira.
+// What identifies each reason in the message without relying on the full wording.
 const MARK = {
-  partial: /lucro parcial \(entrada sem leitura\)/,
+  partial: /lucro parcial \(sem leitura completa\)/,
   open: /em andamento/,
   unfinished: /fic(ou|aram) abertos?/,
   unreadable: /mapa(?:s ilegíveis| ilegível) fora da soma/,
@@ -37,9 +37,9 @@ const MARK = {
   no_league: /sem liga registrada/,
 };
 const marks = (text) => REASONS.filter((reason) => MARK[reason].test(text));
-const CERTAIN = /^Nenhum mapa gravado|^O único|^Os \d|^Nenhum dos/; // frases que afirmam algo de todos os mapas
+const CERTAIN = /^Nenhum mapa gravado|^O único|^Os \d|^Nenhum dos/; // messages that make a statement about all maps
 
-// A lista sai do código do left_out: motivo novo no motor sem texto aqui deixa este teste vermelho.
+// The list comes from the left_out code: a new engine reason without text here fails this test.
 test('cada motivo que o motor pode mandar tem texto nesta tela', () => {
   const source = readFileSync(new URL('../truediv/map_drops.py', import.meta.url), 'utf8');
   const [, names] = source.match(/dict\.fromkeys\(\(([^)]*)\), 0\)/);
@@ -86,7 +86,7 @@ test('sem mapa nenhum, a frase diz do que é a tabela; com a tabela cheia e nada
   assert.equal(of('week', 'all'), 'Nenhum mapa gravado no período.');
   assert.equal(of('today', 3), 'Nenhum mapa gravado nesta sessão no período.');
   assert.equal(empty({ open: 1 }, { session: 'all' }), 'O único mapa está em andamento.');
-  assert.equal(empty({ partial: 2 }, { range: 'week', session: 'all' }), 'Os 2 mapas do período estão com lucro parcial (entrada sem leitura).');
+  assert.equal(empty({ partial: 2 }, { range: 'week', session: 'all' }), 'Os 2 mapas do período estão com lucro parcial (sem leitura completa).');
   assert.deepEqual(outsideTexts(reply({ counted: 4 }, { maps: TABLE })), { empty: null, note: '' });
 });
 
@@ -107,7 +107,7 @@ test('tabela dos mapas sem liga registrada: o que ficou de fora tem liga, não �
   for (const none of [null, undefined]) assert.doesNotMatch(detail(none), /liga/);
 });
 
-// ---------- Motor antigo, campo ausente ou inválido, motivo desconhecido: não quebra e não inventa ----------
+// ---------- Old engine, missing or invalid field, unknown reason: do not break or make anything up ----------
 
 const raw = (outside, maps) => outsideTexts({ maps, range: 'all', session: 1, league: LEAGUE, outside });
 
@@ -142,10 +142,10 @@ test('motivo que esta tela não conhece: só o que ela conhece, como mínimo; he
   for (const extra of [{ novo: 4 }, { novo: NaN }, { toString: 4 }, { constructor: 2 }]) {
     assert.equal(empty(extra), GENERIC);
     assert.equal(note(extra), '');
-    assert.equal(empty({ ...extra, partial: 1 }), `${GENERIC} Pelo menos 1 mapa de fora: com lucro parcial (entrada sem leitura).`);
+    assert.equal(empty({ ...extra, partial: 1 }), `${GENERIC} Pelo menos 1 mapa de fora: com lucro parcial (sem leitura completa).`);
     assert.match(note({ ...extra, partial: 3 }), /^Pelo menos 3 mapas de fora: /);
   }
-  assert.equal(note({ novo: 0, areas: [{ partial: 9 }], partial: 1 }), '1 mapa de fora: com lucro parcial (entrada sem leitura).');
+  assert.equal(note({ novo: 0, areas: [{ partial: 9 }], partial: 1 }), '1 mapa de fora: com lucro parcial (sem leitura completa).');
 });
 
 test('tabela vazia com mapas contados não afirma nada', () => {
@@ -153,7 +153,7 @@ test('tabela vazia com mapas contados não afirma nada', () => {
   assert.doesNotMatch(empty({ counted: 2, partial: 1 }), CERTAIN);
 });
 
-// ---------- A resposta na tela ----------
+// ---------- The response in the UI ----------
 
 function screen() {
   const drops = useMapDrops({ command: () => {} });
@@ -165,14 +165,14 @@ test('os textos são da mesma resposta que a tabela: a de outro pedido não most
   const { drops, answer } = screen();
   assert.equal(drops.outside.value, null);
   drops.request(1, 'all', { league: LEAGUE });
-  assert.equal(drops.outside.value, null); // carregando
-  answer(2, { partial: 5 }); // resposta atrasada do pedido anterior
+  assert.equal(drops.outside.value, null); // loading
+  answer(2, { partial: 5 }); // late response from the previous request
   assert.equal(drops.maps.value, null);
   assert.equal(drops.outside.value, null);
   answer(1, { open: 1 });
   assert.deepEqual(drops.maps.value, []);
   assert.equal(drops.outside.value.empty.title, 'O único mapa desta sessão está em andamento.');
-  drops.request(1, 'all', { keep: true, league: LEAGUE }); // um mapa fechou: a tabela e os textos ficam até a resposta
+  drops.request(1, 'all', { keep: true, league: LEAGUE }); // a map ended: the table and text stay until the response
   assert.equal(drops.outside.value.empty.title, 'O único mapa desta sessão está em andamento.');
   answer(1, { counted: 4, no_league: 2 }, { maps: TABLE });
   assert.deepEqual(drops.maps.value, TABLE);

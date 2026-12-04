@@ -1,5 +1,5 @@
-// Trava curta de cliques depois de uma ação que muda a tela embaixo do cursor (ex.: a linha excluída some
-// e a de baixo sobe). Pura e com relógio injetável: testada em tools/dashboard_interactions_test.mjs.
+// Brief click lock after an action changes the screen under the cursor (e.g. a deleted row disappears
+// and the row below moves up). Pure, with an injectable clock: tested in tools/dashboard_interactions_test.mjs.
 export const CLICK_GUARD_MS = 450;
 
 export function createClickGuard({ now = () => performance.now(), ms = CLICK_GUARD_MS } = {}) {
@@ -10,8 +10,8 @@ export function createClickGuard({ now = () => performance.now(), ms = CLICK_GUA
   };
 }
 
-// Trava até a resposta: `start()` devolve false se já há um pedido em andamento; `done()` libera. Com prazo
-// (`timeoutMs`), libera sozinha e chama `onTimeout` (motor sem resposta).
+// Locked until the response: `start()` returns false if a request is already in progress; `done()` unlocks. With a timeout
+// (`timeoutMs`), it unlocks itself and calls `onTimeout` (the engine did not answer).
 export function createPending({ timeoutMs = 10000, onTimeout = () => {}, timers = globalThis } = {}) {
   let timer = null;
   let busy = false;

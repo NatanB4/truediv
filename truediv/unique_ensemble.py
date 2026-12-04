@@ -1,16 +1,16 @@
-"""Ensemble de 3 cabeças ArcFace sobre as mesmas características do MobileNetV2.
+"""Ensemble of 3 ArcFace heads using the same MobileNetV2 features.
 
-Duas regras, sem CNN extra (só multiplicações de matriz por item):
-- segunda evidência: um único confirmado pelo app só fica se `fused` > FUSED_MIN.
-  fused = margem do ensemble (melhor único − melhor comum, do mesmo tamanho); com
-  |margem| < BAND, soma LAM × (melhor NCC entre os 3 únicos − entre os 3 comuns), no NCC
-  (ícone no tamanho exato do recorte, meia resolução, máscara alfa, ±1 px).
-  Metade guardada da web: falsos 7 → 2, 1 único perdido; nativo 76/77, 0 falsos.
-- lista ampliada (recall): com sockets mascarados, as TOP_RECALL primeiras artes de
-  único do ensemble entram como candidatas do NCC do app (+4 únicos na metade guardada,
-  0 falsos novos).
+Two rules, without extra CNN work (only matrix multiplications per item):
+- Second evidence: a unique confirmed by the app is kept only if `fused` > FUSED_MIN.
+  fused = ensemble margin (best unique − best common, of the same size). When
+  |margin| < BAND, add LAM × (best NCC among the 3 uniques − among the 3 common items), using NCC
+  with icon sized exactly to the crop, half resolution, an alpha mask, and ±1 px shifts.
+  Held-back web half: false matches 7 → 2, 1 missed unique. Native: 76/77, 0 false matches.
+- Expanded shortlist (recall): with sockets masked, the top TOP_RECALL unique artworks from
+  the ensemble become candidates for the app's NCC (+4 uniques on the held-back half,
+  0 new false matches).
 
-Exportado para data/models/ com `python -m truediv.unique_ml export-ensemble`.
+Exported to data/models/ with `python -m truediv.unique_ml export-ensemble`.
 """
 
 import json
@@ -30,7 +30,7 @@ _SCALE, _PAD = 0.5, 2
 
 
 def export(heads: Path, classes: Path, cache: Path, out_dir: Path) -> Path:
-    """Copia as cabeças do B e grava as classes com o ícone relativo à pasta de cache."""
+    """Copies the heads from B and writes the classes with icon paths relative to the cache folder."""
     rows = json.loads(classes.read_text(encoding="utf-8"))
     for row in rows:
         row["path"] = Path(row["path"]).resolve().relative_to(cache.resolve()).as_posix()
@@ -49,14 +49,14 @@ class Ensemble:
         self.sizes = np.array([(m["w"], m["h"]) for m in self.meta])
         self.unique = np.array([m["kind"] == "unique" for m in self.meta])
         self.paths = [cache / m["path"] for m in self.meta]
-        # arte do ensemble → arte da cabeça do app (pelo nome), para o NCC do app
+        # Ensemble art → app head art (by name), for the app's NCC.
         by_name = {n: k for k, names in enumerate(app_names) for n in names}
         self.to_app = [by_name.get(m["name"]) for m in self.meta]
-        self.trained = len(self.meta)  # as seguintes são protótipos (extend)
+        self.trained = len(self.meta)  # The following entries are prototypes (extend).
         self._icons: dict = {}
 
     def project(self, features: np.ndarray) -> list[np.ndarray]:
-        """Características do MobileNetV2 → espaço de cada cabeça (normalizado)."""
+        """MobileNetV2 features → each head's space (normalized)."""
         f = features.astype(np.float32)
         f = f / (np.linalg.norm(f, axis=1, keepdims=True) + 1e-8) * 10
         out = []
@@ -70,8 +70,8 @@ class Ensemble:
 
     def extend(self, proxies: list[np.ndarray], names: list[str], sizes: np.ndarray, paths: list[Path],
                app_indices: list[int]) -> None:
-        """Acrescenta artes de único sem classe no treino (protótipos de `unique_prototypes`):
-        um protótipo por cabeça, ligado à arte do app pelo índice."""
+        """Adds unique artworks without a training class (prototypes from `unique_prototypes`).
+        One prototype per head, linked to the app artwork by index."""
         self.heads = [(*head[:4], np.vstack([head[4], extra]).astype(np.float32))
                       for head, extra in zip(self.heads, proxies)]
         self.meta = self.meta + [{"name": n, "kind": "unique", "w": int(w), "h": int(h)} for n, (w, h) in zip(names, sizes)]
@@ -81,14 +81,14 @@ class Ensemble:
         self.to_app = self.to_app + list(app_indices)
 
     def recall_candidates(self, sims: np.ndarray, size: tuple[int, int], top: int = TOP_RECALL) -> list[int]:
-        """Índices da cabeça do APP das `top` primeiras artes de único do ensemble."""
+        """APP head indices for the ensemble's top `top` unique artworks."""
         ok = self.unique & (self.sizes == size).all(axis=1)
         order = self._first(sims, ok, top)
         return [self.to_app[k] for k in order if self.to_app[k] is not None]
 
     def _first(self, sims: np.ndarray, ok: np.ndarray, top: int) -> list[int]:
-        """As `top` primeiras artes do treino, na ordem de sempre, mais os protótipos que
-        ficariam entre as `top` primeiras: um protótipo só acrescenta, nunca tira."""
+        """The top `top` training artworks in their usual order, plus prototypes that would
+        rank among the first `top`. A prototype only adds to the list and never removes from it."""
         trained = ok.copy()
         trained[self.trained:] = False
         order = [int(k) for k in np.argsort(-np.where(trained, sims, -9.0))[:top] if trained[k]]
@@ -107,8 +107,8 @@ class Ensemble:
         small = cv2.resize(crop, None, fx=_SCALE, fy=_SCALE, interpolation=cv2.INTER_AREA)
         trained_u = u.copy()
         trained_u[self.trained:] = -9.0
-        cands = [int(k) for k in np.argsort(-trained_u)[:TOP_NCC]]  # como sempre, só artes do treino
-        if (u[self.trained:] > -9.0).any():  # protótipos entre os TOP_NCC primeiros: só acrescentam
+        cands = [int(k) for k in np.argsort(-trained_u)[:TOP_NCC]]  # Training artworks only, as usual.
+        if (u[self.trained:] > -9.0).any():  # Prototypes in the top TOP_NCC only add to the list.
             cands += [int(k) for k in np.argsort(-u)[:TOP_NCC] if k >= self.trained and u[k] > -9.0]
         tu = max(self._ncc(small, k) for k in cands)
         to = max(self._ncc(small, int(k)) for k in np.argsort(-o)[:TOP_NCC]) if o.max() > -9 else -1.0

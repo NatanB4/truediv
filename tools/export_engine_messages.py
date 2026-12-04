@@ -1,4 +1,4 @@
-"""Exporta o catálogo do motor para o i18n do overlay."""
+"""Export the engine catalog to the overlay's i18n."""
 
 import json
 from pathlib import Path

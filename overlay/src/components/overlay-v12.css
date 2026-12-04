@@ -1,6 +1,6 @@
-/* Escala de rótulos, alto contraste e entrada dos números no DS v1.2. */
+/* Label scaling, high contrast, and numeric inputs in DS v1.2. */
 
-/* Mantém a escala da fonte escolhida pelo usuário nos rótulos do overlay (12 px × --ov-scale). */
+/* Scale overlay labels with the user's font setting (12 px × --ov-scale). */
 .ov.ds12 .label {
   font-size: calc(12px * var(--ov-scale, 1));
 }
@@ -9,7 +9,7 @@
   accent-color: var(--color-gold, #ffffff);
 }
 
-/* Alto contraste do Windows: garante legibilidade dos novos tons neutros da paleta DS12. */
+/* Windows high contrast keeps the new DS12 neutral shades legible. */
 .ov.hc .text-slate-400,
 .ov.hc .text-\[\#71717a\],
 .ov.hc .text-\[\#a1a1aa\],
@@ -19,7 +19,7 @@
   color: rgb(241 245 249);
 }
 
-/* A mesma entrada numérica atende o overlay e as prévias de Configurações. */
+/* The overlay and Settings previews share the same numeric input. */
 .t-digit-group {
   display: inline-flex;
   align-items: baseline;

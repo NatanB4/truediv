@@ -1,4 +1,4 @@
-"""Testes sintéticos para truediv.vision (leitor passivo 12x5, máscara, dígitos e CLI)."""
+"""Synthetic truediv.vision tests (passive 12x5 reader, mask, digits, and CLI)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from truediv.vision import (
 
 
 class FakeCatalog:
-    """Catálogo em memória para testes sem depender de truediv.catalog."""
+    """In-memory catalog to test without relying on truediv.catalog."""
 
     def __init__(self, items: list[CatalogItem]) -> None:
         self._items = list(items)
@@ -54,41 +54,41 @@ def _save_rgba(path: Path, bgra: np.ndarray) -> Path:
 
 
 def _make_fake_icons(out_dir: Path) -> tuple[list[CatalogItem], dict[str, np.ndarray], np.ndarray]:
-    """Cria 5 ícones RGBA distintos + 1 ícone desconhecido (não catalogado)."""
+    """Create 5 distinct RGBA icons and 1 unknown (uncataloged) icon."""
     out_dir.mkdir(parents=True, exist_ok=True)
     size = 64
 
     def blank() -> np.ndarray:
         return np.zeros((size, size, 4), dtype=np.uint8)
 
-    # 1. Divine: círculo dourado com anel escuro interno
+    # 1. Divine: gold circle with a dark inner ring
     divine = blank()
     cv2.circle(divine, (32, 32), 21, (50, 200, 245, 255), -1)
     cv2.circle(divine, (32, 32), 11, (20, 90, 140, 255), 3)
 
-    # 2. Exalted: losango ciano
+    # 2. Exalted: cyan diamond
     exalted = blank()
     pts_dia = np.array([[32, 8], [54, 32], [32, 56], [10, 32]], dtype=np.int32)
     cv2.fillPoly(exalted, [pts_dia], (240, 200, 50, 255))
     cv2.circle(exalted, (32, 32), 7, (255, 255, 200, 255), -1)
 
-    # 3. Chaos: triângulo roxo/magenta
+    # 3. Chaos: purple/magenta triangle
     chaos = blank()
     pts_tri = np.array([[32, 10], [54, 52], [10, 52]], dtype=np.int32)
     cv2.fillPoly(chaos, [pts_tri], (190, 60, 210, 255))
     cv2.line(chaos, (22, 42), (42, 42), (70, 20, 90, 255), 4)
 
-    # 4. Alchemy: quadrado esmeralda com faixa diagonal
+    # 4. Alchemy: emerald square with a diagonal stripe
     alchemy = blank()
     cv2.rectangle(alchemy, (12, 12), (52, 52), (55, 165, 65, 255), -1)
     cv2.line(alchemy, (14, 50), (50, 14), (160, 230, 150, 255), 5)
 
-    # 5. Vaal: cruz vermelha intensa
+    # 5. Vaal: vivid red cross
     vaal = blank()
     cv2.rectangle(vaal, (24, 10), (40, 54), (45, 55, 240, 255), -1)
     cv2.rectangle(vaal, (10, 24), (54, 40), (45, 55, 240, 255), -1)
 
-    # Desconhecido: listras verticais brancas/cinza
+    # Unknown: white/gray vertical stripes
     unknown = blank()
     for x in range(10, 54, 8):
         cv2.rectangle(unknown, (x, 12), (x + 4, 52), (220, 220, 220, 255), -1)
@@ -120,7 +120,7 @@ def _make_fake_icons(out_dir: Path) -> tuple[list[CatalogItem], dict[str, np.nda
 
 
 def _draw_stack_text(cell_bgr: np.ndarray, text: str) -> None:
-    """Desenha número de stack branco com sombra no canto superior esquerdo da célula."""
+    """Draw a white stack count with shadow in the top-left corner of the cell."""
     x = 2
     for ch in text:
         (cw, _), _ = cv2.getTextSize(ch, cv2.FONT_HERSHEY_SIMPLEX, 0.36, 1)
@@ -150,7 +150,7 @@ def _render_inventory(
     img_wh: tuple[int, int] = (760, 380),
     background: tuple[int, int, int] = (14, 14, 18),
 ) -> np.ndarray:
-    """Monta screenshot BGR sintético com grade 12x5, vazios, itens e stacks."""
+    """Build a synthetic BGR screenshot with a 12x5 grid, empty cells, items, and stacks."""
     img_w, img_h = img_wh
     canvas = np.full((img_h, img_w, 3), background, dtype=np.uint8)
 
@@ -197,7 +197,7 @@ def test_synthetic_inventory_recognition_and_values(tmp_path: Path) -> None:
     catalog = FakeCatalog(items)
     reader = InventoryReader(catalog, VisionConfig())
 
-    # Largura/altura não divisíveis por 12 e 5 para validar arredondamento por borda
+    # Width and height not divisible by 12 and 5, to verify boundary rounding
     rect = GridRect(left=47, top=39, width=631, height=263, cols=12, rows=5)
     placements = {
         (0, 0): (icons["divine"], None),
@@ -246,7 +246,7 @@ def test_corner_covered_by_number_is_recognized(tmp_path: Path) -> None:
         },
         img_wh=(660, 300),
     )
-    # Adiciona ruído branco forte dentro da zona do stack para forçar o uso da máscara
+    # Add strong white noise inside the stack area to force use of the mask
     cv2.rectangle(img, (20 + 2 * 50 + 2, 20 + 50 + 2), (20 + 2 * 50 + 22, 20 + 50 + 17), (255, 255, 255), -1)
 
     result = reader.read(img, rect)
@@ -278,7 +278,7 @@ def test_reranks_tied_icons_using_center_detail(
     reader = InventoryReader(FakeCatalog(items))
 
     def tied_scores(candidates, _patch, _energy, shifts, _templates):
-        # Empate na triagem força a primeira arte a liderar pela ordem do catálogo.
+        # A screening tie forces the first artwork to lead by catalog order.
         return np.full((len(candidates), len(shifts)), 0.96, dtype=np.float32)
 
     monkeypatch.setattr(reader, "_score_templates", tied_scores)
@@ -369,7 +369,7 @@ def test_reads_shipped_digits_as_a_stack(tmp_path: Path) -> None:
     reader = InventoryReader(FakeCatalog(items))
     rect = GridRect(left=20, top=20, width=624, height=260)
     image = _render_inventory(rect, {(0, 0): (icons["chaos"], None)})
-    # Na captura 1, o 6 vem do contador de ouro e o 7 e o 9 do nível da gema.
+    # In capture 1, the 6 comes from the gold counter, and 7 and 9 come from the gem level.
     _draw_shipped_stack(image[rect.top : rect.top + 52, rect.left : rect.left + 52], "679")
 
     result = reader.read(image, rect)
@@ -398,7 +398,7 @@ def test_prefers_complete_glyph_to_longer_clipped_reading() -> None:
     reflection = cv2.resize(_shipped_glyph("1"), (3, 8), interpolation=cv2.INTER_AREA)
     reflection = np.where(reflection > 110, 165, 0)
     cell[6:17, 5:12] = four[:, :, None]
-    # O reflexo entra no limiar baixo, quando o recorte curto também corta o pé do 4.
+    # The glint passes the low threshold when the short crop also cuts off the foot of the 4.
     cell[6:14, 14:17] = reflection[:, :, None]
 
     assert reader._read_stack(cell, retry=True) == (4, True)
@@ -414,7 +414,7 @@ def test_reads_dimmed_two_digit_stacks(tmp_path: Path, quantity: str, scale: int
         img_wh=(104, 52), background=reader.config.bg_bgr,
     )
     _draw_shipped_stack(image[:, :52], quantity)
-    # O filtro do inventário atenua a arte e o texto sobre o fundo da célula.
+    # The inventory filter dims artwork and text over the cell background.
     background = np.array(reader.config.bg_bgr)
     image = np.clip(background + (image.astype(float) - background) * 0.30, 0, 255).astype(np.uint8)
     image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
@@ -425,12 +425,12 @@ def test_reads_dimmed_two_digit_stacks(tmp_path: Path, quantity: str, scale: int
     assert 1 not in by_col or by_col[1].item_id is None
 
 
-@pytest.mark.timing  # oscila com a carga da máquina: o CI roda com -m "not timing"
+@pytest.mark.timing  # varies with machine load: CI runs with -m "not timing"
 def test_performance_under_200ms_with_many_templates(tmp_path: Path) -> None:
     base_items, icons, _ = _make_fake_icons(tmp_path / "icons")
     all_items = list(base_items)
 
-    # Cria 295 templates adicionais variando cores/formas (total 300 no catálogo)
+    # Create 295 additional templates by varying colors and shapes (300 total in the catalog)
     extra_dir = tmp_path / "extra_icons"
     extra_dir.mkdir(parents=True, exist_ok=True)
     for idx in range(295):
@@ -446,7 +446,7 @@ def test_performance_under_200ms_with_many_templates(tmp_path: Path) -> None:
     reader = InventoryReader(FakeCatalog(all_items), VisionConfig())
     rect = GridRect(left=20, top=20, width=600, height=250)
 
-    # Preenche todas as 60 células para medir o pior caso
+    # Fill all 60 cells to measure the worst case
     placements = {
         (r, c): (icons[base_items[(r * 12 + c) % 5].id], None)
         for r in range(5)
@@ -514,8 +514,8 @@ def test_cli_late_import_and_json_output(
 
 
 def test_number_in_bottom_corner_is_never_a_quantity() -> None:
-    # Nível do Wombgift, usos de tábua, tier de waystone e nível de gema ficam no canto INFERIOR;
-    # só o canto superior esquerdo é pilha (sem pilha, quantidade 1).
+    # Wombgift level, tablet uses, waystone tier, and gem level go in the BOTTOM corner;
+    # only the top-left corner is the stack (without a stack, quantity 1).
     reader = InventoryReader(FakeCatalog([]))
     cell = np.zeros((52, 52, 3), np.uint8)
     _draw_shipped_stack(cell[32:], "81")
@@ -533,16 +533,16 @@ def test_template_and_neighbor_agreeing_accept_a_soft_digit() -> None:
     reader = InventoryReader(FakeCatalog([]))
     glyph = _glyph(5, 6)
     key = (glyph.pixels.shape, glyph.pixels.tobytes())
-    # Notas abaixo dos pisos isolados (correlação 0,65 e kNN 0,85), mas molde e kNN concordam.
+    # Scores below individual floors (0.65 correlation and 0.85 kNN), but template and kNN agree.
     assert reader._match_digits([glyph], 0.65, 0.0, {key: (6, 0.60, 6, 0.78)})[0] == 6
     assert reader._match_digits([glyph], 0.65, 0.0, {key: (6, 0.60, 8, 0.78)}) == (1, 0.0)
 
 
 def test_one_that_widens_at_a_lower_cut_was_the_stem_of_another_digit() -> None:
-    best = [_glyph(5, 3), _glyph(11, 3)]  # "11" no corte alto
-    lower = [_glyph(5, 3), _glyph(9, 7)]  # o 2º glifo engorda no corte baixo: "14"
+    best = [_glyph(5, 3), _glyph(11, 3)]  # "11" at the high threshold
+    lower = [_glyph(5, 3), _glyph(9, 7)]  # second glyph thickens at the low threshold: "14"
     assert _recover_stems(11, 0.96, best, [(11, 0.96, best), (14, 0.93, lower)]) == 14
-    # Um "1" que continua fino é "1" mesmo; e uma leitura muito pior não vence.
+    # A "1" that stays thin really is "1", and a much worse read does not win.
     thin = [_glyph(5, 3), _glyph(11, 4)]
     assert _recover_stems(11, 0.96, best, [(11, 0.96, best), (14, 0.93, thin)]) == 11
     assert _recover_stems(11, 0.96, best, [(11, 0.96, best), (14, 0.80, lower)]) == 11
@@ -554,12 +554,12 @@ def test_read_quantity_for_cells_recognized_by_another_reader() -> None:
     assert reader.read_quantity(cell) == 1
     _draw_shipped_stack(cell, "20")
     assert reader.read_quantity(cell) == 20
-    _draw_shipped_stack(cell[32:], "81")  # o canto inferior não muda a quantidade
+    _draw_shipped_stack(cell[32:], "81")  # the bottom corner does not change the quantity
     assert reader.read_quantity(cell) == 20
 
 
 def test_read_quantity_leaves_a_weak_digit_pending(monkeypatch) -> None:
-    """O contador ilegível e a ausência de contador têm resultados diferentes."""
+    """An unreadable counter and an absent counter give different results."""
     reader = InventoryReader(FakeCatalog([]))
     cell = np.zeros((52, 52, 3), np.uint8)
     _draw_shipped_stack(cell, "4")
@@ -567,7 +567,7 @@ def test_read_quantity_leaves_a_weak_digit_pending(monkeypatch) -> None:
     weak = reader.config.quantity_min_score - 0.03
     monkeypatch.setattr(reader, "_match_digits", lambda glyphs, floor, penalty, cache, narrow=False: (4, weak))
     other = cell.copy()
-    other[51, 51] = 1  # outros pixels: não sai do cache de pilha
+    other[51, 51] = 1  # different pixels: does not come from the stack cache
     assert reader.read_quantity(other) is None
     monkeypatch.setattr(reader, "_match_digits", lambda *a, **kw: pytest.fail("A quantidade pendente sai do cache."))
     assert reader.read_quantity(other) is None
@@ -575,7 +575,7 @@ def test_read_quantity_leaves_a_weak_digit_pending(monkeypatch) -> None:
 
 
 def test_cli_runs_as_module(tmp_path):
-    """`python -m truediv.vision` chamava main() antes de definir as funções do fim do módulo (NameError)."""
+    """`python -m truediv.vision` called main() before defining functions at the end of the module (NameError)."""
     import subprocess
     import sys
 

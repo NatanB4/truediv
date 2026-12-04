@@ -1,16 +1,16 @@
-"""Relatório de problema local (W4): um .zip que o jogador gera, confere e decide se manda.
+"""Local problem report (W4): a .zip that the player generates, reviews, and can choose to send.
 
-Allowlist: só entra o que está listado aqui, e a prévia mostra exatamente isso antes de salvar.
-- `info.json`: versões, catálogo, sessão e último mapa (números e códigos), configurações da lista, nomes e
-  tamanhos dos modelos, se o leitor de únicos ligou e as contagens da semente (`data/.seed-state.json`);
-- `capture_log.jsonl`: as tentativas de leitura dos últimos 2 dias (o log já troca caminhos por `<path>`);
-- `truediv.log`: o fim do log do motor, com caminhos e segredos mascarados;
-- `engine.log`: no app instalado, o fim do stderr do motor (quedas, tracebacks, "saiu com código N"), que o
-  Electron grava em `logs/engine.log`; também mascarado;
-- `recortes/`: os recortes (uma célula, nunca o print inteiro) das células não lidas da sessão.
+Allowlist: only the items below are included, and the preview shows exactly these before saving.
+- `info.json`: versions, catalog, session and last map (numbers and codes), listed settings, model names and
+  sizes, whether the unique reader started, and seed counts (`data/.seed-state.json`).
+- `capture_log.jsonl`: reading attempts for the last 2 days (the log already replaces paths with `<path>`).
+- `truediv.log`: the end of the engine log, with paths and secrets redacted.
+- `engine.log`: in the installed app, the end of engine stderr (crashes, tracebacks, "exited with code N"), which
+  Electron writes to `logs/engine.log`. Also redacted.
+- `recortes/`: crops (one cell, never the whole screenshot) of unread cells in the session.
 
-Nunca entram: o banco de dados, as capturas inteiras da tela, o id de instalação, tokens, o nome
-de usuário do Windows. Nada é enviado: o arquivo fica onde o jogador salvar.
+Never includes the database, full screenshots, installation ID, tokens, or Windows
+username. Nothing is sent. The file stays where the player saves it.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -28,21 +28,21 @@ from truediv.sessions import OPEN_SETTING
 LOG_TAIL_BYTES = 200_000
 CAPTURE_LOG_DAYS = 2
 MAX_CROPS = 20
-# Os nomes das configurações no banco. `inventory_key` só existe depois de confirmada: é a letra do atalho do jogo.
+# Setting names in the database. `inventory_key` exists only after confirmation and is the game's shortcut letter.
 SETTINGS_ALLOWED = ("pause_hideout", "price_source", "label_upload", OPEN_SETTING, "session_open_recent_min",
                     "capture_retention_days", "capture_protect", "inventory_key", "league", "league_chosen_by")
-# O nome do usuário vai até a barra seguinte ou o fim da linha (ou da string JSON): ele pode ter espaço e apóstrofo. Sem
-# barra depois, é melhor mascarar texto a mais do que deixar um sobrenome.
+# The username ends at the next slash or the end of the line or JSON string. It can include a space and an apostrophe.
+# Without a following slash, masking extra text is preferable to leaving a surname.
 _USER_PATH = re.compile(r"(?i)([a-z]:[\\/]+users[\\/]+)[^\\/:*?\"<>|\r\n]+")
 _SECRET = re.compile(r"(?i)\b(token|secret|password|passwd|apikey|api_key|install_id)(\s*[:=]\s*|\"\s*:\s*\")[^\s\",&]+")
-# Cabeçalho de autorização: o esquema (Bearer/Basic) e o valor, até o fim da linha ou da string JSON.
+# Authorization header: scheme (Bearer/Basic) and value up to the end of the line or JSON string.
 _AUTH = re.compile(r"(?i)\b(authorization)(\s*[:=]\s*|\"\s*:\s*\")[^\r\n\"]*")
-# Segredo em query string: ?token=…, &key=…
+# Query string secrets: ?token=…, &key=…
 _QUERY = re.compile(r"(?i)([?&](?:token|key|api_key|apikey|secret|access_token)=)[^&\s\"']+")
 
 
 def mask(text: str) -> str:
-    """Caminhos de usuário viram `<user>` e valores de segredo viram `<oculto>`."""
+    """User paths become `<user>` and secret values become `<oculto>`."""
     text = _USER_PATH.sub(lambda m: m[1] + "<user>", text)
     home = str(Path.home())
     if len(home) > 3:
@@ -82,13 +82,13 @@ def _recent_capture_log(path: Path, now: datetime) -> str:
 
 
 def _masked_log(path: Path, rotated: Path) -> str:
-    """Fim do log (e um pedaço do rotacionado antes), com caminhos e segredos mascarados."""
+    """Log tail (and a portion of the previous rotated log), with paths and secrets redacted."""
     return mask(_tail(rotated, LOG_TAIL_BYTES // 4) + _tail(path, LOG_TAIL_BYTES))
 
 
 def build(info: dict, log_path: Path, capture_log: Path, crops: list[Path], now: datetime,
           engine_log: Path | None = None) -> dict[str, bytes]:
-    """Conteúdo do relatório: nome no zip → bytes. É o que a prévia lista e o que vai no arquivo."""
+    """Report contents: name in the zip → bytes. This is what the preview lists and what goes into the file."""
     files = {"info.json": (json.dumps(info, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
     captured = _recent_capture_log(capture_log, now)
     if captured:
@@ -129,12 +129,12 @@ def preview(files: dict[str, bytes]) -> list[dict]:
 
 
 def write(target: Path, files: dict[str, bytes]) -> int:
-    """Grava o .zip e devolve o tamanho em bytes."""
+    """Writes the .zip and returns the size in bytes."""
     content = io.BytesIO()
     with zipfile.ZipFile(content, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in files.items():
             archive.writestr(name, data)
-    write_atomic(target, content.getvalue())  # inteiro ou nada: nunca um .zip pela metade
+    write_atomic(target, content.getvalue())  # All or nothing. Never leave a partial .zip.
     return target.stat().st_size
 
 
@@ -144,12 +144,12 @@ def system_info(app_version: str | None) -> dict:
 
 
 def settings_info(get) -> dict:
-    """Só as configurações da lista; `get(key)` lê do SQLite."""
+    """Only listed settings. `get(key)` reads from SQLite."""
     return {key: get(key) for key in SETTINGS_ALLOWED}
 
 
 def models_info(folder: Path, unique_reader_on: bool) -> dict:
-    """Se o leitor de únicos ligou e o nome e o tamanho de cada modelo (sem caminho)."""
+    """Whether the unique reader started, plus each model's name and size (without paths)."""
     files = []
     if folder.is_dir():
         for path in sorted(folder.iterdir()):
@@ -159,7 +159,7 @@ def models_info(folder: Path, unique_reader_on: bool) -> dict:
 
 
 def seed_info(state_path: Path) -> dict | None:
-    """Contagens do carimbo da semente do app instalado (tools/packaging/seed_sync.py); None sem carimbo."""
+    """Counts from the installed app's seed stamp (tools/packaging/seed_sync.py). None without a stamp."""
     try:
         stamps = json.loads(state_path.read_text(encoding="utf-8")).get("files")
         modified = datetime.fromtimestamp(state_path.stat().st_mtime, UTC).isoformat()

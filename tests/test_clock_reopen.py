@@ -1,7 +1,7 @@
-"""O relógio do Windows salta com um mapa aberto e o app fecha e reabre: o mesmo mapa não vira dois, nem custa duas vezes.
+"""The Windows clock jumps with a map open, then the app closes and reopens. The same map must not split or incur cost twice.
 
-O fim do mapa é gravado na linha do tempo em que ele começou; o Client.txt e o Windows já estão na outra. Sem o salto
-gravado com o mapa, a reentrada não era reconhecida.
+The map's end is saved on the timeline where it started. Client.txt and Windows are already on the other one.
+Without the jump stored with the map, re-entry went unrecognized.
 """
 
 from datetime import datetime, timedelta
@@ -24,7 +24,7 @@ IDS = ["3h", "-2h", "6y", "-6y", "30s", "-30s"]
 
 
 class Game(World):
-    """O motor de verdade num banco temporário, com os dois relógios na mão do teste e o app que fecha e reabre."""
+    """The real engine on a temporary database, with both clocks controlled by the test and an app that closes and reopens."""
 
     def __init__(self, tmp_path, monkeypatch):
         super().__init__(tmp_path)
@@ -86,7 +86,7 @@ class Game(World):
         self.engine = None
 
     def maps(self):
-        """(seed, minutos no mapa, janela em minutos, loot, sem leitura, entradas, custo) de cada mapa gravado."""
+        """(seed, minutes in map, window in minutes, loot, unread, entries, cost) for each saved map."""
         db = sqlite3.connect(self.folder / "truediv.db")
         rows = db.execute("SELECT seed, map_seconds, started_at, ended_at, loot_json, missing_segments, entries, cost_json "
                           "FROM runs ORDER BY rowid").fetchall()
@@ -119,7 +119,7 @@ def test_same_map_entered_again_after_reopening_is_one_map_with_one_cost(game, j
     game.close()
     (seed, inside, window, loot, missing, entries, cost), = game.maps()
     assert (seed, inside, loot, missing, entries, cost) == (7, 8, 6, 0, 2, 0.5)
-    assert window == 12  # 4 + 3 + 1 no Hideout + 2 fechado + 1 + 1: o salto não entra
+    assert window == 12  # 4 + 3 + 1 in Hideout + 2 closed + 1 + 1: exclude the jump
 
 
 @pytest.mark.parametrize("jump", JUMPS, ids=IDS)
@@ -145,7 +145,7 @@ def test_app_reopened_with_the_player_inside_the_map_is_one_map_and_marked(game,
     game.play(2, HOME, game.read(14))
     game.close()
     (seed, inside, window, loot, missing, entries, cost), = game.maps()
-    assert (seed, inside, loot, missing, entries, cost) == (7, 7, 0, 1, 1, 0.5) and window == 8  # 4 + 1, 1 fechado, 2
+    assert (seed, inside, loot, missing, entries, cost) == (7, 7, 0, 1, 1, 0.5) and window == 8  # 4 + 1, 1 closed, 2
 
 
 @pytest.mark.parametrize("jump", JUMPS, ids=IDS)
@@ -163,7 +163,7 @@ def test_engine_that_died_after_the_jump_still_knows_the_map(game, jump):
 
 @pytest.mark.parametrize("jump", JUMPS, ids=IDS)
 def test_map_of_an_engine_that_died_stays_open_for_as_long_as_without_the_jump(game, jump):
-    """O salto não conta como tempo com o motor fechado: com ele, o mapa fecharia (ou nunca fecharia) na reabertura."""
+    """The jump does not count as time with the engine closed. If counted, the map would close (or never close) on restart."""
     game.play(game.read(10), PIT, 4, jump, 1, HOME, game.read(14))
     game.crash()
     game.wait(minutes=engine_quality.OPEN_RUN_KEPT.total_seconds() / 60 - 4, poll=False)
@@ -181,7 +181,7 @@ def test_app_that_closes_as_soon_as_it_reopens_ends_the_map_in_its_own_hour(game
     game.crash()
     game.wait(minutes=1)
     game.open()
-    game.close()  # antes de o laço ler o log
+    game.close()  # before the loop reads the log
     assert game.maps()[0][2] <= 7
 
 
@@ -193,7 +193,7 @@ def test_hour_of_a_read_after_the_jump_does_not_stretch_the_map_that_is_closed_a
     game.wait(minutes=engine_quality.OPEN_RUN_KEPT.total_seconds() / 60 + 30, poll=False)
     game.open()
     (_, _, window, _, _, _, _), = game.maps()
-    assert game.engine.tracker.current is None and window == 5  # 4 + 1 dentro do mapa
+    assert game.engine.tracker.current is None and window == 5  # 4 + 1 inside the map
 
 
 @pytest.mark.parametrize("ended", ["close", "crash"])
@@ -223,7 +223,7 @@ def test_entry_in_another_map_with_the_app_closed_does_not_reopen_the_first(game
     game.go(HOME, poll=False)
     game.open()
     game.play(game.read(14), PIT, 1, HOME, game.read(15))
-    assert [row[0] for row in game.maps()] == [7, 7]  # a instância mudou de dono: é outro mapa, com o custo dele
+    assert [row[0] for row in game.maps()] == [7, 7]  # the instance changed owners: it is a different map with its own cost
 
 
 def test_map_left_too_long_ago_is_another_map_even_with_the_jump(game):
@@ -235,7 +235,7 @@ def test_map_left_too_long_ago_is_another_map_even_with_the_jump(game):
     assert len(game.maps()) == 2 and game.setting() is None
 
 
-# O que fica gravado
+# What is saved
 def test_map_without_a_jump_writes_nothing(game):
     game.play(game.read(10), PIT, 4, HOME, game.read(14), 1)
     assert game.setting() is None
@@ -305,7 +305,7 @@ def test_trouble_that_is_not_a_lock_does_not_stop_the_maps_from_being_saved(game
     assert game.maps()[0][3] == 4 and not game.engine._unsaved
 
 
-# As partes
+# The components
 def test_hour_of_the_history_follows_the_map_and_comes_back_with_the_new_one():
     wall = datetime(2026, 11, 28, 20, 0).astimezone()
     clock = LogClock(lambda: wall, lambda: 0.0)
@@ -317,11 +317,11 @@ def test_hour_of_the_history_follows_the_map_and_comes_back_with_the_new_one():
 
 
 @pytest.mark.parametrize(("shift", "times", "last", "now", "kept"), [
-    (60, [1, 70, 75], 80, 20, [-59, 10, 15]),  # relógio adiantado: as de antes ficam ainda mais para trás
-    (-60, [100, 45, 50], 55, 120, [105, 110]),  # atrasado: a de antes (hora maior que a da linha seguinte) sai
-    (-60, [52, 45, 50], 55, 200, [105, 110]),  # a de antes cai entre as de depois: a ordem do log é que diz
+    (60, [1, 70, 75], 80, 20, [-59, 10, 15]),  # clock moved forward: earlier entries move further back
+    (-60, [100, 45, 50], 55, 120, [105, 110]),  # clock moved back: the earlier entry (timestamp greater than the next line's) drops out
+    (-60, [52, 45, 50], 55, 200, [105, 110]),  # the earlier entry falls among the later ones: the log order tells them apart
     (-60, [100, 101], 45, 200, []), (-60, [100], None, 200, [160]),
-    (-60, [100], 100, 120, []), (-60, [100, 59, 60], 60, 120, [119, 120])])  # cairia no futuro: é de antes do salto
+    (-60, [100], 100, 120, []), (-60, [100, 59, 60], 60, 120, [119, 120])])  # would fall in the future: it predates the jump
 def test_entries_of_the_history_are_put_in_the_timeline_of_the_map(shift, times, last, now, kept):
     start = datetime(2026, 11, 28, 20, 0).astimezone()
     watcher = AreaWatcher()

@@ -1,18 +1,19 @@
 import { list, number } from '../format.js';
 import { isSingular, t } from '../i18n/index.js';
-// Por que a tabela de drops está vazia ou menor que o histórico. O motor manda `outside` com a resposta
-// (truediv/map_drops.py, left_out): quantos mapas do pedido entraram (`counted`) e quantos ficaram de fora, por motivo.
-// Só funções puras, testadas em tools/map_drops_checks.mjs. Campo que falta, motor antigo ou motivo que esta tela não
-// conhece: a frase nunca diz "nenhum mapa gravado" nem "os N mapas", só o que dá para afirmar.
+// Why the drops table is empty or smaller than the history. The engine sends `outside` with its response
+// (truediv/map_drops.py, left_out): how many requested maps were included (`counted`) and how many were excluded, by reason.
+// Pure functions only, tested in tools/map_drops_checks.mjs. For a missing field, old engine, or reason this screen does not
+// know, the sentence never says "no maps recorded" or "all N maps"; it says only what can be established.
 
 import { REASONS as CONFIDENCE_REASONS } from '../confidence.js';
 
-const UNKNOWN = 'unknown'; // no protocolo: a tabela dos mapas sem liga registrada (league.js)
+const UNKNOWN = 'unknown'; // in the protocol: the table for maps with no recorded league (league.js)
 
 const say = (one, many = one) => [one, many];
-// label: na lista de motivos ("2 em andamento"); alone: sem o número ("1 mapa de fora: ficou aberto"), se mudar;
-// all: quando é o motivo de todos ("O único mapa está em andamento").
+// label: in the reason list ("2 in progress"); alone: without the number ("1 map excluded: stayed open"), if different;
+// all: when this is the reason for every map ("The only map is in progress").
 const REASONS = {
+  // Includes returns that already credited visible loot but still have cells to review.
   partial: {
     get label() {
       return say(t('dashboard.maps.exclusions.partialProfitEntryCaptured'));
@@ -58,7 +59,7 @@ const REASONS = {
     },
   },
 };
-// Na tabela dos mapas sem liga registrada, "outra liga" é qualquer mapa que tem liga.
+// In the table for maps with no recorded league, "another league" means any map that has a league.
 const WITH_LEAGUE = {
   get label() {
     return say(t('dashboard.maps.exclusions.recordedLeague4'));
@@ -73,7 +74,7 @@ const isCount = (value) => Number.isInteger(value) && value >= 0;
 const mapsText = (n) => `${number(n)} ${isSingular(n) ? t('common.map') : t('common.maps')}`;
 const pick = ([one, many], n) => (isSingular(n) ? one : many);
 
-// { rows: [[motivo, quantos]], total, sure }. `sure`: todos os campos conhecidos vieram e nada além deles conta mapas.
+// { rows: [[reason, count]], total, sure }. `sure`: all known fields arrived and nothing else counts maps.
 function read(outside) {
   const rows = [];
   if (!outside || typeof outside !== 'object') return { rows, total: 0, sure: false };
@@ -88,7 +89,7 @@ function read(outside) {
   return { rows, total: rows.reduce((sum, [, n]) => sum + n, 0), sure };
 }
 
-// Os motivos depois dos dois-pontos. `said`: a frase já disse o total, e um motivo só não repete o número.
+// Reasons after the colon. `said`: the sentence already gave the total, and a sole reason does not repeat the number.
 function reasonsText(rows, league, said) {
   if (said && rows.length === 1) {
     const [[reason, n]] = rows;
@@ -109,7 +110,7 @@ function outsideSummary({ rows, total }, league) {
   return `${showTotal ? t('dashboard.maps.exclusions.excluded', { value1: mapsText(total) }) : ''}${reasonsText(rows, league, true)}`;
 }
 
-// De onde são os mapas, com a preposição pedida ("n" ou "d"): "nesta sessão", "do período", "desta sessão no período"...
+// Where the maps come from, using the requested Portuguese preposition ("n" for "in" or "d" for "from"): "in this session", "from the period", "from this session in the period"...
 function scope({ range, session }, of) {
   const inSession = session !== 'all' && session !== undefined && session !== null;
   if (range === 'all') return inSession ? t(of === 'n' ? 'dashboard.maps.exclusions.inSession' : 'dashboard.maps.exclusions.fromSession') : '';
@@ -134,14 +135,14 @@ function emptyTitle(reply, { rows, total, sure }) {
     : t('dashboard.maps.exclusions.manyMaps', { maps: mapsText(total), where, why });
 }
 
-// A regra da tabela (CLOSED_CONFIRMED_SQL do motor), com a liga que a resposta diz ser a dela.
+// The table rule (the engine's CLOSED_CONFIRMED_SQL), with the league the response says it covers.
 function ruleText(league) {
   const whose = league === UNKNOWN ? t('dashboard.maps.exclusions.recordedLeague7') : league ? t('dashboard.maps.exclusions.league', { league }) : '';
   return t('dashboard.maps.exclusions.tableIncludesMapsClosedAllEntries', { whose });
 }
 
-// `reply`: { maps, outside, range, session, league } do motor. `empty`: { title, detail } com a tabela vazia, senão null;
-// `note`: a linha dos mapas de fora com a tabela cheia, '' sem nada a dizer.
+// `reply`: { maps, outside, range, session, league } from the engine. `empty`: { title, detail } for an empty table, otherwise null;
+// `note`: the line about excluded maps when the table is populated, '' when there is nothing to say.
 export function outsideTexts(reply) {
   const found = read(reply.outside);
   if (!reply.maps?.length) return { empty: { title: emptyTitle(reply, found), detail: ruleText(reply.league) }, note: '' };

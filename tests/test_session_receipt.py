@@ -1,4 +1,4 @@
-"""Recibo da sessão (F2) e exportação em CSV."""
+"""Session receipt (F2) and CSV export."""
 
 import csv
 from datetime import datetime, timedelta, timezone
@@ -32,7 +32,7 @@ def run(name, profit, minutes, loot=(), level_flags=None, started=0, state="conf
 
 
 def totals(runs, window_minutes=60):
-    """Os números da sessão pela regra do motor; cada mapa com uma janela de `window_minutes`."""
+    """Session numbers under the engine's rule, each map with a `window_minutes` window."""
     return coverage.totals([coverage.Figures(coverage.RunState(r["state"]), r["loot_divine"], r["cost_divine"], r["seconds"],
                                              window_minutes * 60, deaths=r["deaths"],
                                              level=Level(r["confidence"]["level"])) for r in runs])
@@ -45,9 +45,9 @@ def test_receipt_has_profit_rates_best_map_and_biggest_drop():
     result = receipt(META, RUNS, [], totals(RUNS))
     assert result["maps"] == 2 and result["profit_divine"] == 5.0 and result["deaths"] == 2
     assert round(result["rate_map"], 2) == round(5.0 / (11 / 60), 2)
-    assert result["rate_real"] == 2.5  # 5 div em 2 h de sessão (duas janelas de 1 h)
+    assert result["rate_real"] == 2.5  # 5 div in a 2 h session (two 1 h windows)
     assert result["coverage"] == {"waiting": 0, "partial": 0, "confirmed": 2, "counted": 2, "left_out": 0}
-    assert result["rate_level"] == "approx"  # o Ice Cave tem a base velha: entra na taxa, e ela sai "~"
+    assert result["rate_level"] == "approx"  # Ice Cave has a stale baseline: include it in the rate, which becomes "~"
     assert result["best_map"]["name"] == "Pit"
     assert result["top_drop"] == {"name": "Divine Orb", "icon": None, "quantity": 4, "total": 4.3, "map": "Pit"}
     assert result["confidence"]["level"] == "approx"
@@ -55,10 +55,10 @@ def test_receipt_has_profit_rates_best_map_and_biggest_drop():
 
 
 def test_compares_with_previous_sessions_only_when_there_are_enough():
-    others = [previous(p) for p in (1.0, 2.0, 8.0)]  # 1 h de mapa confirmado em cada
+    others = [previous(p) for p in (1.0, 2.0, 8.0)]  # 1 h of confirmed map in each
     compare = receipt(META, RUNS, others, totals(RUNS))["compare"]
     assert compare["enough"] is True and compare["profit_p50"] == 2.0
-    assert compare["profit_better_than"] == 67  # 5 div > 1 e 2, < 8
+    assert compare["profit_better_than"] == 67  # 5 div > 1 and 2, < 8
     assert compare["rate_better_than"] == 100
 
 
@@ -99,8 +99,8 @@ def compared(others, minutes=10.0):
     (None, None, (None, None, None)),
 ])
 def test_rate_of_a_previous_session_counts_only_if_the_screen_shows_it(seconds, level, expected):
-    """A4: a taxa de uma sessão de 4 min é extrapolação, e o recibo dela mostra "—": ela não entra na mediana das outras.
-    A de 5 a 10 min entra marcada, como na tela (overlay/src/rates.js)."""
+    """A4: a 4 min session's rate is extrapolated, so its receipt shows "—" and it does not enter other sessions' median.
+    A 5 to 10 min session qualifies with a badge, as on screen (overlay/src/rates.js)."""
     assert compared([previous(1.0), previous(3.0), previous(2.0, seconds, level)]) == expected
 
 
@@ -115,8 +115,8 @@ def test_fewer_than_three_usable_rates_compare_no_rate_but_still_the_profit():
 
 @pytest.mark.parametrize("rated", range(5))
 def test_rate_phrase_needs_three_previous_sessions_with_a_rate(tmp_path, monkeypatch, rated):
-    """Pelo motor de verdade: 5 sessões anteriores, `rated` delas com Div/h (as outras têm 4 min de mapa). O lucro compara
-    com todas; a taxa, só a partir de 3 com Div/h, e a contagem nunca é 1 nem 2 (a tela não tem texto para isso)."""
+    """Through the real engine: 5 prior sessions, `rated` of them with Div/h (others have 4 min of map time). Compare
+    profit with all, and rate only from 3 sessions with Div/h. The count is never 1 or 2 (the UI has no copy for that)."""
     freeze(monkeypatch)
     world = World(_engine(tmp_path))
 
@@ -137,7 +137,7 @@ def test_rate_phrase_needs_three_previous_sessions_with_a_rate(tmp_path, monkeyp
 
 @pytest.mark.parametrize("minutes,better", [(299.999 / 60, None), (5.0, 100), (9.0, 100), (60.0, 67)])
 def test_rate_of_a_short_session_is_not_said_to_be_better_than_the_others(minutes, better):
-    """A tela esconde a taxa desta sessão com menos de 5 min; a mediana das outras continua valendo."""
+    """The UI hides this session's rate under 5 min, while the other sessions' median stays valid."""
     assert compared([previous(1.0), previous(2.0), previous(8.0)], minutes) == (2.0, better, "firm")
 
 
@@ -189,7 +189,7 @@ def test_empty_session_has_no_receipt(tmp_path):
     assert not [m for m in engine.emitted if m.get("type") == "session_receipt"]
 
 
-# W7: liga e "sem cotação" no recibo e no CSV.
+# W7: league and "unpriced" on the receipt and CSV.
 def league_run(name, league, confirmed=True, unpriced=0, started=0):
     return {**run(name, 1.0, 5, [("Chaos Orb", 10, 1.3)], started=started), "league": league,
             "league_confirmed": confirmed, "unpriced_items": unpriced}
@@ -200,7 +200,7 @@ def test_receipt_names_the_leagues_and_counts_items_without_quote():
     runs = [league_run("Pit", "Runes of Aldur", unpriced=2), league_run("Ice Cave", "Runes of Aldur", unpriced=1, started=10)]
     result = receipt(meta, runs, [], totals(runs))
     assert result["leagues"] == [{"league": "Runes of Aldur", "maps": 2}]
-    assert result["unpriced_items"] == 3  # ficaram fora do loot e do lucro: o recibo diz quantos
+    assert result["unpriced_items"] == 3  # excluded from loot and profit: the receipt says how many
     plain = receipt(META, RUNS, [], totals(RUNS))
     assert plain["unpriced_items"] == 0 and plain["leagues"] == []
 
@@ -213,10 +213,10 @@ def test_compare_only_uses_sessions_of_the_same_league_and_never_a_mixed_one():
               + [{"profit_divine": 50.0, "map_seconds": 3600, "leagues": aldur + [{"league": None, "maps": 1}]}] * 3)
     compare = receipt({**META, "leagues": aldur}, RUNS, others, totals(RUNS))["compare"]
     assert (compare["sessions"], compare["enough"], compare["mixed"], compare["profit_p50"]) == (3, True, False, 2.0)
-    # Sessão antiga (sem liga registrada) compara só com as outras antigas.
+    # Old session (no recorded league) compares only with other old sessions.
     old = receipt({**META, "leagues": [{"league": None, "maps": 2}]}, RUNS, others, totals(RUNS))["compare"]
     assert (old["sessions"], old["profit_p50"]) == (3, 70.0)
-    # Sessão com mapas de duas ligas soma economias diferentes: não é comparada com nenhuma.
+    # Session with maps from two leagues sums different economies and is compared with none.
     both = aldur + [{"league": "Forbidden Rites", "maps": 1}]
     mixed = receipt({**META, "leagues": both}, RUNS, others, totals(RUNS))["compare"]
     assert (mixed["sessions"], mixed["enough"], mixed["mixed"], mixed["profit_p50"]) == (0, False, True, None)
@@ -230,5 +230,5 @@ def test_csv_has_the_league_recorded_on_each_map_and_its_items_without_quote():
     assert [row[11:] for row in rows[1:]] == [
         ["Runes of Aldur", "2", "sim"], ["Forbidden Rites (não confirmada)", "0", "sim"], ["não registrada", "0", "sim"],
         ["'=cmd()", "0", "sim"]]
-    plain = list(csv.reader(io.StringIO(csv_text(RUNS)[1:]), delimiter=";"))  # mapa sem os campos: nada inventado
+    plain = list(csv.reader(io.StringIO(csv_text(RUNS)[1:]), delimiter=";"))  # map without the fields: invent nothing
     assert plain[1][11:] == ["não registrada", "0", "sim"]

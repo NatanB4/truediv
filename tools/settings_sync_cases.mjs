@@ -1,5 +1,5 @@
-// Casos importados por tools/mascot_sound_test.mjs: preferências em duas janelas (settingsSync.js e settings.js).
-// O modelo do Chromium: cada janela tem a própria cópia do localStorage, que o evento `storage` atualiza com atraso.
+// Cases imported by tools/mascot_sound_test.mjs: preferences in two windows (settingsSync.js and settings.js).
+// Chromium's model: each window has its own copy of localStorage, which the `storage` event updates after a delay.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextTick } from '../overlay/node_modules/vue/index.mjs';
@@ -20,7 +20,7 @@ async function twoWindows(saved = JSON.stringify({ defaultsVersion: 3, opacity: 
       },
       setItem: (_key, text) => {
         me.writes.push(text);
-        if (text === me.cache) return; // o navegador não avisa quando o valor não mudou
+        if (text === me.cache) return; // the browser sends no notification if the value is unchanged
         me.cache = text;
         queue.push([1 - i, text]);
       },
@@ -114,7 +114,7 @@ test('duas janelas: arrastar numa, com a outra recebendo atrasada, nunca perde o
 test('duas janelas: ajustes diferentes ao mesmo tempo ficam os dois, nas duas telas e no disco', async () => {
   const w = await twoWindows();
   await w.set(0, { opacity: 0.6 });
-  await w.set(1, { lootTipDismissed: true }); // ainda não tinha visto a opacidade nova
+  await w.set(1, { lootTipDismissed: true }); // had yet to see the new opacity
   await w.set(0, { theme: 'original' });
   const turns = await w.drain();
   for (const [key, want] of [['opacity', 0.6], ['lootTipDismissed', true], ['theme', 'original']]) assert.deepEqual([...w.seen(key), ...w.disk(key)], [want, want, want, want], key);
@@ -158,7 +158,7 @@ test('gravação: só as chaves que mudaram, e campo de uma versão mais nova co
   assert.equal(saved.fontScale, 9, 'o que a janela não mudou não é regravado, nem corrigido');
   assert.deepEqual(Object.keys(saved._at), ['opacity']);
   await w.drain();
-  // a outra janela é de uma versão mais nova e grava um campo novo; esta muda outra coisa em seguida
+  // the other window belongs to a newer version and writes a new field; this one changes something else next
   const newer = JSON.parse(w.wins[1].cache);
   newer.outroDoFuturo = 7;
   newer._at.outroDoFuturo = 5;
@@ -205,7 +205,7 @@ test('leitura bloqueada: o app abre com os padrões, a escolha vale na tela e as
   for (const [key, want] of [['opacity', 0.5], ['theme', 'original'], ['fontScale', 1.2]]) assert.deepEqual(w.seen(key), [want, want], key);
   const broken = await twoWindows(undefined, true);
   for (const win of broken.wins) {
-    win.blocked = false; // a leitura voltou no meio do uso
+    win.blocked = false; // reads recovered during use
   }
   await broken.set(0, { opacity: 0.6 });
   await broken.drain();
@@ -217,7 +217,7 @@ test('migração dos padrões: uma vez só, e perde de uma escolha que a outra j
   assert.deepEqual([w.seen('opacity'), w.seen('theme'), w.seen('fontScale'), w.seen('mascotMode')], [[0.88, 0.88], ['black', 'black'], [1, 1], ['off', 'off']]);
   assert.deepEqual(JSON.parse(w.wins[0].cache)._at, { theme: 1, opacity: 1, fontScale: 1, mascotMode: 1, language: 1, defaultsVersion: 1 }, 'a hora da migração perde de qualquer escolha');
   await w.set(0, { opacity: 0.5, language: 'ja', mascotMode: 'on' });
-  w.queue.push([0, w.wins[1].cache]); // a migração da outra janela chega atrasada
+  w.queue.push([0, w.wins[1].cache]); // the other window's migration arrives late
   await w.drain();
   assert.deepEqual(w.seen('language'), ['ja', 'ja']);
   assert.deepEqual(w.seen('mascotMode'), ['on', 'on']);
@@ -261,12 +261,12 @@ test('réplica: o que relê, o que devolve e quando grava', () => {
   disk.text = JSON.stringify({ theme: 'x', opacity: 0.1, _at: { theme: 5, opacity: 5 } });
   assert.deepEqual(replica.change({ opacity: 0.5 }), ['theme'], 'as chaves da outra, não as próprias');
   assert.deepEqual(JSON.parse(disk.text), { theme: 'x', opacity: 0.5, _at: { theme: 5, opacity: 10 } });
-  // o evento traz uma chave e o disco já tem outra: valem as duas
+  // the event supplies one key and disk already has another: both apply
   const event = JSON.stringify({ ...JSON.parse(disk.text), a: 1, _at: { theme: 5, opacity: 10, a: 20 } });
   disk.text = JSON.stringify({ ...JSON.parse(event), b: 2, _at: { theme: 5, opacity: 10, a: 20, b: 30 } });
   assert.deepEqual(replica.receive(event).sort(), ['a', 'b']);
   assert.equal(disk.writes, 1, 'nada a consertar: não grava');
-  // evento velho, disco completo: não grava; o disco não tem o que o evento trouxe: grava uma vez
+  // old event, complete disk: do not write; disk lacks what the event brought: write once
   replica.receive('{}');
   assert.equal(disk.writes, 1);
   replica.receive(JSON.stringify({ c: 3, _at: { c: 40 } }));

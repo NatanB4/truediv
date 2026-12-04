@@ -1,4 +1,4 @@
-"""Parte do `Engine` dos dados locais: relatório de problema (W4) e retenção/exclusão (L12)."""
+"""Part of `Engine` for local data: problem reports (W4) and retention/deletion (L12)."""
 
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,15 +13,15 @@ from truediv.quality_store import CellStatus
 DATA_COMMANDS = {"support_preview", "support_bundle", "data_usage", "data_retention_set", "captures_clear",
                  "session_forget_preview", "capture_protect_set"}
 MODELS = Path("data/models")
-# App instalado: o Electron grava o stderr do motor em logs/engine.log da pasta de dados, onde o motor roda (F9).
+# Installed app: Electron writes engine stderr to logs/engine.log in the data folder, where the engine runs (F9).
 ENGINE_LOG = Path("logs/engine.log")
 DISK_FULL_REPORT = message_text("engine.support.disk_full")
-SEED_STATE = Path("data/.seed-state.json")  # carimbo da semente (tools/packaging/seed_sync.py)
+SEED_STATE = Path("data/.seed-state.json")  # Seed stamp (tools/packaging/seed_sync.py).
 
 
 class DataMixin:
-    """Usa `store`, `quality`, `tracker`, `catalog`, `out` (capturas), `crops`, `log_path`, `capture_log_path`,
-    `capture_status`, `emit` e `log` do `Engine`."""
+    """Uses `store`, `quality`, `tracker`, `catalog`, `out` (captures), `crops`, `log_path`, `capture_log_path`,
+    `capture_status`, `emit`, and `log` from `Engine`."""
 
     def _retention_days(self) -> int:
         return retention.retention_days(self.store.setting(retention.RETENTION_SETTING))
@@ -35,15 +35,15 @@ class DataMixin:
             self.log(f"Capturas antigas apagadas pela retenção: {removed} arquivos.", show=False)
 
     def _forget_session(self, session_id: int, mark: object = retention.UNCHECKED) -> dict | None:
-        """Exclui a sessão (banco numa transação só) e depois os recortes e capturas dos mapas dela
-        (as capturas ficam com a proteção da prova cega ligada). None: o que sairia não é mais o da marca `mark`."""
+        """Deletes the session (one database transaction), then crops and captures for its maps
+        (captures are kept if blind-test protection is on). None: the deletion set no longer matches `mark`."""
         active = self.session_id == session_id
         result = retention.forget_session(self.store.db, session_id, self.crops, self.out, protect=self._capture_protected(),
                                           mark=mark, unsaved=self._unsaved_maps(session_id),
                                           list_sessions=self.sessions.list if active else None)
         if result is None:
             return None
-        forget = getattr(self, "_forget_waiting", None)  # o que esperava o banco nela não volta a ser gravado
+        forget = getattr(self, "_forget_waiting", None)  # Writes that were waiting for the database in that session will not be retried.
         if forget is not None:
             forget(session_id)
         if active:
@@ -53,11 +53,11 @@ class DataMixin:
             self.session_prompt = self.session_resumed = None
         failed = f", {result['failed']} arquivos não puderam ser apagados" if result["failed"] else ""
         self.log(f"Sessão excluída: {result['captures']} capturas e {result['crops']} recortes apagados{failed}.", show=False)
-        self.quality._changed()  # as leituras e as células dos mapas dela saíram: `manual_bases` e `counts` refazem
+        self.quality._changed()  # Its maps' readings and cells were removed, so `manual_bases` and `counts` rebuild.
         return result
 
     def _unsaved_maps(self, session_id: int) -> set:
-        """Mapas da sessão que podem ainda não estar no banco: os dois que o motor regrava e os que não gravaram."""
+        """Session maps that may not be in the database yet: the two the engine rewrites and those that failed to save."""
         runs = [(run, self.session_id) for run in self.tracker.runs[-2:]] + list((self.__dict__.get("_unsaved") or {}).values())
         return {(run.started_at.isoformat(), run.seed) for run, owner in runs if owner == session_id}
 
@@ -71,8 +71,8 @@ class DataMixin:
                 "choices": list(retention.RETENTION_CHOICES), **retention.usage(self.out, self.crops)}
 
     def _agreed(self, message: dict, action: str, days: int | None, files: list, *, always: bool = False) -> bool:
-        """O pedido vale: sem arquivo a sair ele não precisa de confirmação (`always`: precisa assim mesmo); com arquivo,
-        só com `confirm: true` e a marca do que sai agora. Senão devolve a prévia e nada muda."""
+        """Whether the request is valid. With no files to delete, no confirmation is required (`always` requires it anyway). With files,
+        requires `confirm: true` and a marker for the current deletion set. Otherwise, returns a preview and changes nothing."""
         protected = self._capture_protected()
         mark = retention.captures_mark(files, action, days, protected)
         if not files and not always and message.get("confirm", True) is True:
@@ -84,7 +84,7 @@ class DataMixin:
         return False
 
     def _remove_agreed(self, files: list) -> dict:
-        """Apaga os arquivos que a confirmação mostrou e devolve o uso, com o que saiu de fato (`removed`: capturas)."""
+        """Deletes the files shown by confirmation and returns usage along with what was actually removed (`removed`: captures)."""
         gone = retention.remove_captures(files)
         if gone:
             self.log(f"Capturas apagadas a pedido: {len(gone)} de {len(files)} arquivos.", show=False)
@@ -107,7 +107,7 @@ class DataMixin:
             on = message.get("on")
             if not isinstance(on, bool):
                 return
-            # Desligar com a retenção em 7/14/30 apaga já as mais velhas; sem nenhuma, a proteção também só sai confirmada.
+            # Turning protection off with 7/14/30-day retention deletes older captures immediately. Even with no retention, disabling protection requires confirmation.
             days = self._retention_days()
             files = [] if on else retention.older_than(self.out, days, datetime.now(UTC))
             if not on and not self._agreed(message, "unprotect", days, files, always=True):
@@ -131,7 +131,7 @@ class DataMixin:
             self._write_support_bundle(message.get("path"))
 
     def _write_support_bundle(self, path: object) -> None:
-        """Só o processo principal manda este comando, com o caminho escolhido no "Salvar como"."""
+        """Only the main process sends this command, with the path chosen in "Save as"."""
         target = Path(path) if isinstance(path, str) else None
         if target is None or not target.is_absolute() or target.suffix.lower() != ".zip":
             self.emit({"type": "support_bundle", "ok": False, **say("engine.support.zip_required")})
@@ -175,7 +175,7 @@ class DataMixin:
             "session": {"maps": len(runs), "map_seconds": round(sum(r.map_seconds for r in runs)),
                         "deaths": sum(r.deaths for r in runs)},
             "last_map": last_info,
-            # taxa de voltas lidas e motivos de falha (W1), só números e códigos
+            # Fraction of returns read and failure reasons (W1), numbers and codes only.
             "capture_health": health(self.capture_log_path, None, None, datetime.now(UTC)),
             "capture": self.capture_status,
         }

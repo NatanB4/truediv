@@ -1,18 +1,18 @@
-"""Refinos do leitor monetário depois do NCC: variantes pelo algarismo romano e gêmeos.
+"""Refinements after currency reader NCC: Roman numeral variants and twins.
 
-- VariantResolver: famílias de nomes com o mesmo nome-base (sem Greater/Perfect/
-  "(Level N)") e a MESMA arte (hash igual ou NCC 32x32 >= SAME_ART). Ex.: Regal Orb /
-  Greater Regal Orb / Perfect Regal Orb; Uncut Skill Gem (Level 1..20). O membro sai do
-  algarismo do canto (roman.read_level): "(Level N)" = N, Greater = II, Perfect = III.
-  Sem leitura segura, fica o previsto. Waystones normais têm arte por tier: fora daqui.
-- TwinTieBreaker: o NCC do leitor esconde os cantos (pilha, usos, tier), mas nas chaves
-  de relicário o que distingue os ícones é o emblema do canto. Entre ícones gêmeos (NCC
-  32x32 >= TWIN), refaz a comparação sem esconder os cantos; troca só com vantagem clara.
-- Waystones (no MoneyReader): cada tier tem arte própria (a antiga do trade/RePoE e a
-  nova do poe2db, que competem como o mesmo item); o algarismo do tier só troca o tier
-  quando a arte do tier lido empata com a vencedora (artes iguais ou quase iguais).
+- VariantResolver: name families with a common base name (without Greater/Perfect/
+  "(Level N)") and the SAME art (same hash or 32x32 NCC >= SAME_ART). Examples: Regal Orb /
+  Greater Regal Orb / Perfect Regal Orb, and Uncut Skill Gem (Level 1..20). Determine the member from
+  the corner numeral (roman.read_level): "(Level N)" = N, Greater = II, Perfect = III.
+  Without a reliable reading, keep the predicted member. Normal waystones have distinct art per tier, so are excluded here.
+- TwinTieBreaker: the reader's NCC hides the corners (stack count, uses, tier), but the corner emblem
+  distinguishes reliquary key icons. Between twin icons (32x32 NCC
+  >= TWIN), compare again without masking corners. Replace only with a clear lead.
+- Waystones (in MoneyReader): each tier has its own art (old trade/RePoE art and
+  new poe2db art compete as the same item). A tier numeral changes the tier only
+  when art for the read tier ties with the winner (identical or nearly identical art).
 
-Os critérios foram avaliados com inventários de desenvolvimento.
+The criteria were evaluated on development inventories.
 """
 
 import hashlib
@@ -30,7 +30,7 @@ PREFIX = {"Greater ": 2, "Perfect ": 3}
 SAME_ART = 0.95
 TWIN = 0.90
 TWIN_MARGIN = 0.02
-EMBLEM_SPREAD = 40  # diferença (0-255) entre as artes gêmeas para o pixel contar como emblema
+EMBLEM_SPREAD = 40  # Difference (0-255) between twin artworks for the pixel to count as an emblem.
 EMBLEM_MIN_PIXELS = 40
 
 
@@ -58,7 +58,7 @@ def _rgba(path: Path) -> np.ndarray | None:
 
 
 def thumb(path: Path) -> np.ndarray | None:
-    """Miniatura 32x32 em cinza (arte sobre fundo preto), centrada e normalizada."""
+    """Centered, normalized 32x32 grayscale thumbnail (art on black)."""
     img = _rgba(path)
     return None if img is None else thumb_rgba(img)
 
@@ -69,7 +69,7 @@ def thumb_rgba(img: np.ndarray) -> np.ndarray:
 
 
 def outline_thumb_rgba(img: np.ndarray) -> np.ndarray:
-    """Miniatura normalizada do alfa original do ícone."""
+    """Normalized thumbnail of the icon's original alpha."""
     return _normalized_thumb(img[:, :, 3])
 
 
@@ -80,13 +80,13 @@ def _normalized_thumb(channel: np.ndarray) -> np.ndarray:
 
 
 class VariantResolver:
-    # Cotação de um nome (div), ligada pelo UniqueReader. Nas famílias só por "(Level N)" (gemas Uncut, Flux), sem
-    # romano legível ou com um nível que a família não tem, vale o membro mais barato (level_families); sem
-    # cotação ligada (medidas), o menor nível, como antes.
+    # Quote for a name (div), wired by UniqueReader. In families varying only by "(Level N)" (Uncut gems, Flux), with no
+    # readable Roman numeral or a level absent from the family, use the cheapest member (level_families). Without
+    # a quote provider (measurements), use the lowest level as before.
     price: Callable[[str], float | None] | None = None
 
     def __init__(self, named_icons, thumbs: dict | None = None) -> None:
-        """named_icons: (nome, caminho do ícone) das artes monetárias."""
+        """named_icons: (name, icon path) for currency art."""
         icon: dict[str, Path] = {}
         for name, path in named_icons:
             if Path(path).exists() and not name.startswith("[DNT"):
@@ -128,12 +128,12 @@ class VariantResolver:
                         self.family[n] = members
 
     def resolve(self, name: str, cell: np.ndarray) -> str:
-        """Membro pelo algarismo do canto. Entre artes iguais, o NCC escolhia um membro qualquer, às vezes o mais
-        alto (amostra de medição: Exalted Orb → Perfect, Uncut L14 → L20).
-        - Greater/Perfect (a base não tem algarismo): sem algarismo legível, a base.
-        - Só por "(Level N)": sem algarismo legível, ou com um nível que a família não tem, o mais barato pela
-          cotação (`price`); sem cotação, o menor nível. Na gema Uncut Skill o nível 1 cotava 0,78 div e o mais
-          barato 0,0016: o menor nível não é o mais barato."""
+        """Member from the corner numeral. With identical art, NCC chose an arbitrary member, sometimes the highest
+        (measurement sample: Exalted Orb → Perfect, Uncut L14 → L20).
+        - Greater/Perfect (base has no numeral): with no readable numeral, use the base.
+        - Only "(Level N)": without a readable numeral, or with a level absent from the family, take the cheapest by
+          quote (`price`). Without a quote, take the lowest level. Level 1 Uncut Skill Gem was quoted at 0.78 div and the cheapest
+          at 0.0016, so the lowest level is not the cheapest."""
         members = self.family.get(name)
         if not members:
             return name
@@ -149,7 +149,7 @@ class VariantResolver:
 
 class TwinTieBreaker:
     def __init__(self, arts, thumbs: dict | None = None) -> None:
-        """arts: Art monetárias (nome, caminho)."""
+        """arts: currency Art (name, path)."""
         thumbs = thumbs if thumbs is not None else {}
         self.arts, vectors = [], []
         for a in arts:
@@ -162,9 +162,9 @@ class TwinTieBreaker:
         self.thumbs = np.stack(vectors) if vectors else np.zeros((0, 1024), np.float32)
         self.by_name: dict[str, list[int]] = {}
         for i, a in enumerate(self.arts):
-            self.by_name.setdefault(a.name, []).append(i)  # um nome pode ter várias artes (antiga e nova)
+            self.by_name.setdefault(a.name, []).append(i)  # One name can have several artworks (old and new).
         self._templates: dict = {}
-        self._plans: dict = {}  # (nome, tamanho) -> o que não depende do recorte (_plan)
+        self._plans: dict = {}  # (name, size) -> what does not depend on the crop (_plan).
 
     def _template(self, i: int, size: int):
         key = (i, size)
@@ -174,12 +174,12 @@ class TwinTieBreaker:
         return self._templates[key]
 
     def resolve(self, art, region: np.ndarray, size: int):
-        """Devolve a Art vencedora entre os gêmeos (a própria, se nenhum vence com folga).
+        """Returns the winning Art among twins (the original if none wins by a clear lead).
 
-        A comparação é feita SÓ nos pixels em que as artes candidatas diferem (o emblema do
-        canto nas chaves de relicário: estrela branca da Twilight x esfera vermelha da
-        Arbiter's), por nome e com a melhor arte de cada um. No emblema a folga é ~0,10;
-        na arte inteira era 0,007–0,045. Artes idênticas não têm pixel diferente: fica a
+        Compare ONLY pixels where candidate artworks differ (the corner emblem on reliquary keys:
+        Twilight's white star vs. Arbiter's red orb), by name and using each name's best
+        art. The lead on the emblem is ~0.10, versus 0.007–0.045 on the
+        whole art. Identical artworks have no differing pixels, so keep the
         original (Djinn / Test of Strength Barya)."""
         plan = self._plan(art.name, size)
         if plan is None:
@@ -196,8 +196,8 @@ class TwinTieBreaker:
         return self.arts[j] if value > mine + TWIN_MARGIN else art
 
     def _plan(self, name: str, size: int):
-        """Rivais, moldes e máscara do emblema de um nome: só dependem do nome e do tamanho, não do recorte,
-        então são calculados uma vez (antes, a cada leitura). None: sem rival ou sem emblema que distinga."""
+        """Rivals, templates, and emblem mask for a name. They depend only on name and size, so compute them
+        once (formerly on every reading). None if there is no rival or no distinguishing emblem."""
         key = (name, size)
         if key not in self._plans:
             self._plans[key] = self._build_plan(name, size)
@@ -219,5 +219,5 @@ class TwinTieBreaker:
         spread = (stack.max(axis=0) - stack.min(axis=0)).max(axis=2)
         mask = ((spread > EMBLEM_SPREAD) & solid).astype(np.uint8)
         if int(mask.sum()) < EMBLEM_MIN_PIXELS:
-            return None  # artes iguais (ou quase): nada distingue, fica a leitura original
+            return None  # Identical or nearly identical art. Nothing distinguishes them, so keep the original reading.
         return names, temps, cv2.merge([mask] * 3)

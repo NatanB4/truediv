@@ -1,6 +1,7 @@
 import { t } from '../../i18n/index.js';
-// Índice puro das seções e configurações pesquisáveis (sem Vue nem DOM).
-// Testado em tools/dashboard_interactions_test.mjs.
+import { languageRegistry } from '../../i18n/languages.js';
+// Pure index of searchable settings and sections (no Vue or DOM).
+// Tested in tools/dashboard_interactions_test.mjs.
 const GROUPS = {
   appearance: 'settings.groups.appearance',
   operation: 'settings.groups.operation',
@@ -130,7 +131,8 @@ export const SETTING_INDEX = [
       return t('settings.language.label');
     },
     get keywords() {
-      return t('settings.language.search');
+      const languages = languageRegistry.map(({ nativeName }) => nativeName.replace(/[()]/g, '')).join(' ');
+      return t('settings.language.search', { languages });
     },
   },
   {
@@ -310,7 +312,7 @@ export const SETTING_INDEX = [
       return t('settings.search.priceStatusUpdates');
     },
     get keywords() {
-      return t('settings.search.updatePricesCacheDateCategoriesLeague');
+      return `${t('settings.search.updatePricesCacheDateCategoriesLeague')} ${t('settings.search.pricesQuotesPoeNinjaCommunityUpdate')}`;
     },
   },
   {

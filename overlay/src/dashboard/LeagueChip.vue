@@ -1,19 +1,19 @@
 <script setup>
 import { t } from '../i18n/index.js';
 
-// Liga em uso (W7), sempre à vista e a um clique de confirmar ou trocar. Duas formas:
-// - `icon`: botão do cabeçalho (o cabeçalho não tem espaço para o nome; ele vai no title), com um
-//   ponto âmbar enquanto a liga pede atenção (sem confirmação, ou fora da lista do servidor). Só em
-//   janela de 1280 px ou mais: abaixo disso o cabeçalho não tem os 36 px do botão (o chip de estado
-//   iria para baixo das abas), e a liga fica no rodapé e na faixa;
-// - `line`: o nome por extenso no rodapé ("Liga: Runes of Aldur"), em qualquer largura.
-// A liga nunca é escolhida em silêncio: sem confirmação do jogador as duas formas ficam em alerta.
+// Current league (W7), always visible and one click away from confirmation or change. Two forms:
+// - `icon`: header button (the name does not fit in the header, so it goes in the title), with an
+//   amber dot while the league needs attention (unconfirmed or absent from the server list). Only in a
+//   window at least 1280 px wide. Below that the header has no room for the 36 px button (the status chip
+//   would move below the tabs), and the league stays in the footer and banner;
+// - `line`: full name in the footer ("League: Runes of Aldur"), at any width.
+// The league is never chosen silently: without player confirmation, both forms show a warning.
 import { computed } from 'vue';
 import { GlobeAmericasIcon } from '@heroicons/vue/24/outline';
 import { leagueChip } from '../league.js';
 
 const props = defineProps({
-  // state.league do motor; null com motor anterior à W7 (nada aparece).
+  // Engine state.league. Null with a pre-W7 engine (nothing is shown).
   league: { type: Object, default: null },
   variant: { type: String, default: 'icon' },
   buttonClass: { type: String, default: '' },

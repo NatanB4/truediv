@@ -16,7 +16,7 @@ const rows = computed(() => [
   { label: 'poe.ninja', at: props.prices?.ninja_at, cached: props.prices?.ninja_cached },
   { label: t('dashboard.priceStatus.community'), at: props.prices?.community_at, cached: props.prices?.community_cached },
 ]);
-// Data por categoria (W7): a data geral é a da categoria mais nova e esconderia uma que ficou velha.
+// Date by category (W7): the overall date is the newest category's date and would hide a stale one.
 const OLD_MS = 24 * 3600 * 1000;
 const categories = computed(() => {
   const now = Date.now();
@@ -25,7 +25,7 @@ const categories = computed(() => {
 const oldCount = computed(() => categories.value.filter((row) => row.old).length);
 const wait = computed(() => props.prices?.refresh_wait || 0);
 const busy = computed(() => Boolean(props.prices?.refreshing));
-// Sem estado do motor ainda, o botão fica disponível: o pedido vai e o motor responde.
+// With no engine state yet, the button stays available: the request is sent and the engine responds.
 const disabled = computed(() => busy.value || wait.value > 0 || (props.prices != null && !props.prices.enabled));
 const hasQuotes = computed(() => Boolean(props.prices?.ninja_at || props.prices?.community_at));
 const label = computed(() => {

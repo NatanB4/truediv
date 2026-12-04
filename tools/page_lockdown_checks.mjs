@@ -1,5 +1,5 @@
-// O que as páginas e outros programas não podem: overlay/electron/page-lockdown.cjs, a CSP do index.html, os fuses do pacote
-// e o depurador do Chromium. Importado por engine_runtime_test.mjs (não roda sozinho).
+// What pages and other programs are prevented from doing: overlay/electron/page-lockdown.cjs, the index.html CSP, package fuses,
+// and the Chromium debugger. Imported by engine_runtime_test.mjs (does not run on its own).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -43,7 +43,7 @@ test("acesso da página: só arquivo de disco local; a rede, inclusive o compart
   }
   assert.equal(allowed("file:///fixtures/a/x.png", "linux"), true);
   assert.equal(allowed("file:////servidor/x.png", "linux"), false);
-  // App rodado de uma pasta de rede: só a pasta dele.
+  // App run from a network folder: only its own folder.
   const share = "file://servidor/TrueDiv/resources/app.asar/dist/";
   assert.equal(allowedUrl(`${share}index.html`, share, "win32"), true);
   assert.equal(allowedUrl("file://servidor/outra/x.png", share, "win32"), false);
@@ -136,11 +136,11 @@ test("depurador do Chromium: no app instalado só vale com a pasta de dados expl
   const ALL = ["remote-debugging-port", "remote-debugging-pipe", "remote-debugging-address"];
   assert.deepEqual(removed({ packaged: true }), ALL);
   assert.deepEqual(removed({ packaged: true, dataDir: "" }), ALL, "vazio não é outra pasta");
-  // A pasta do jogador, escrita de qualquer jeito, não é a da QA.
+  // The player's folder, however it is written, is not the QA folder.
   const ways = [real, `${real}${path.sep}`, path.join(home, "x", "..", "TrueDiv"), path.relative(process.cwd(), real)];
   if (process.platform === "win32") ways.push(real.toUpperCase(), real.replaceAll("\\", "/"));
-  // Ponto e espaço no fim, que o Windows ignora, o prefixo de dispositivo, e o compartilhamento de rede do próprio disco (só existe
-  // para administrador).
+  // Trailing dot and space, which Windows ignores, the device prefix, and the network share for the disk itself (only available
+  // to administrators).
   const share = `\\\\localhost\\${real.replace(":", "$")}`;
   if (process.platform === "win32") {
     ways.push(`${real}.`, `${real} `, `${real}..\\`, `\\\\?\\${real}`, `\\\\.\\${real}`, ...(fs.existsSync(share) ? [share, `${share}.`] : []));
@@ -149,7 +149,7 @@ test("depurador do Chromium: no app instalado só vale com a pasta de dados expl
   fs.symlinkSync(real, link, "junction");
   for (const dataDir of [...ways, link]) assert.deepEqual(removed({ packaged: true, dataDir }), ALL, dataDir);
   for (const dataDir of [path.join(home, "qa"), path.join(real, "..", "TrueDiv2")]) assert.deepEqual(removed({ packaged: true, dataDir }), [], dataDir);
-  // Primeira abertura: a pasta ainda não existe, e o Windows não distingue maiúscula.
+  // First launch: the folder does not yet exist, and Windows is case-insensitive.
   const fresh = path.join(home, "perfil novo");
   assert.deepEqual(removed({ packaged: true, appData: fresh, dataDir: path.join(fresh, "TRUEDIV") }), ALL);
   assert.deepEqual(removed({ packaged: true, appData: fresh, dataDir: path.join(fresh, "TRUEDIV2") }), []);
@@ -161,7 +161,7 @@ test("depurador do Chromium: no app instalado só vale com a pasta de dados expl
   const letter = [..."QRUVWXYZ"].find((name) => process.platform === "win32" && !fs.existsSync(`${name}:\\`));
   if (letter) assert.deepEqual(removed({ packaged: true, appData: `${letter}:\\perfil`, dataDir: `${letter.toLowerCase()}:\\PERFIL\\truediv` }), ALL, "disco fora do ar");
   assert.deepEqual(removed({ packaged: false }), []);
-  // Sem poder conferir, fica fechado.
+  // Keep it disabled when the path cannot be checked.
   const denied = t.mock.method(fs, "statSync", () => {
     throw Object.assign(new Error("negado"), { code: "EPERM" });
   });
