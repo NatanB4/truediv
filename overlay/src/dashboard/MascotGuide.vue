@@ -1,17 +1,21 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Guia da primeira sessão (docs/mascote-guia.md): o Breu aponta os elementos da dashboard
 // (`data-guide`). Não é modal: o resto da tela continua visível e clicável, o foco vai para o
 // guia uma vez ao abrir e nunca fica preso. "Próximo" (ou Enter no botão) avança; "Pular" ou Esc
 // encerra. No mapa ele pausa e volta no Hideout.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Mascot from '../components/Mascot.vue';
-import { GUIDE_LENGTH, guideCanRun, guideNext, guideNextLabel, guideTarget } from '../mascot-guide.js';
+import { GUIDE_LENGTH, guideCanRun, guideLine, guideNext, guideNextLabel, guideTarget } from '../mascot-guide.js';
 import { bindMascotSound, createSoundPlayer } from '../mascot-sound.js';
 import { GUIDE_STEPS, MASCOT_NAME } from '../mascot-texts.js';
+import { mascotVisible } from '../mascot-visibility.js';
 import { useSettings } from '../settings.js';
 
 const props = defineProps({
   location: { type: String, default: 'unknown' },
+  sessionId: { type: Number, default: null },
 });
 
 const settings = useSettings();
@@ -20,19 +24,20 @@ const line = ref(0);
 const rect = ref(null);
 const next = ref(null);
 const cue = ref(null);
+const running = computed(() => settings.value.guide === 'running');
+const visible = computed(() => running.value && mascotVisible(settings.value, props.sessionId));
 const sound = createSoundPlayer(
   () => ({
     enabled: settings.value.mascotSound,
-    mascot: settings.value.showMascot,
+    mascot: visible.value,
     location: props.location,
     dashboard: true,
     windowHidden: document.hidden || !document.hasFocus(),
   }),
   () => settings.value.mascotVolume,
 );
-bindMascotSound(sound, settings);
+bindMascotSound(sound, settings, () => visible.value);
 
-const running = computed(() => settings.value.guide === 'running');
 const entry = computed(() => GUIDE_STEPS[step.value]);
 const target = computed(() =>
   running.value ? guideTarget(step.value, line.value, (name) => Boolean(document.querySelector(`[data-guide="${name}"]`))) : null,
@@ -42,12 +47,14 @@ const playCue = (gesture) => (cue.value = { gesture, key: `guide:${gesture}:${(s
 
 // Abre (ou retoma) quando pode; pausa no mapa.
 function sync() {
-  const { guide, showMascot } = settings.value;
-  if (guide === 'running' && (!showMascot || props.location === 'map')) settings.value.guide = 'paused';
-  else if (guide !== 'running' && guide !== 'done' && guideCanRun({ guide, showMascot, location: props.location })) begin();
+  const { guide } = settings.value;
+  const canRun = guideCanRun({ guide, location: props.location, sessionId: props.sessionId });
+  if (guide === 'running' && !canRun) settings.value.guide = 'paused';
+  else if (guide !== 'running' && canRun) begin();
 }
 
 function begin() {
+  settings.value.guideSessionId ??= props.sessionId;
   if (settings.value.guide === 'new') settings.value.guideStep = 0;
   step.value = Math.min(settings.value.guideStep, GUIDE_LENGTH - 1);
   line.value = 0;
@@ -57,8 +64,8 @@ function begin() {
 
 async function enterStep(focus = false) {
   cue.value = null;
-  if (entry.value.gesture) playCue(entry.value.gesture);
-  if (entry.value.sound) sound.play(entry.value.sound);
+  if (visible.value && entry.value.gesture) playCue(entry.value.gesture);
+  if (visible.value && entry.value.sound) sound.play(entry.value.sound);
   await nextTick();
   measure();
   if (focus) next.value?.focus({ preventScroll: true });
@@ -115,7 +122,10 @@ const onLeave = () => {
   if (running.value) settings.value.guide = 'paused';
 };
 
-watch(() => [settings.value.guide, settings.value.showMascot, props.location], sync);
+watch([() => settings.value.guide, () => props.location, () => props.sessionId], sync);
+watch(visible, (shown) => {
+  if (!shown) cue.value = null;
+});
 watch(target, () => nextTick(measure));
 onMounted(() => {
   // Janela reaberta no meio do guia: retoma de onde parou.
@@ -151,12 +161,18 @@ onBeforeUnmount(() => {
       aria-labelledby="guide-title"
       aria-describedby="guide-text"
     >
-      <Mascot :pose="entry.pose" :still="entry.still" :cue="cue" talking />
+      <Mascot v-if="visible" :pose="entry.pose" :still="entry.still" :cue="cue" talking />
       <div class="flex-1 min-w-0 flex flex-col gap-2">
-        <div id="guide-title" class="text-[11px] text-slate-300">{{ MASCOT_NAME }} · passo {{ step + 1 }} de {{ GUIDE_LENGTH }}</div>
-        <p id="guide-text" class="m-0 text-[13px] leading-snug text-slate-100" aria-live="polite">{{ entry.lines[line] }}</p>
+        <div id="guide-title" class="text-[11px] text-slate-300">
+          {{
+            t('dashboard.mascot.guideProgress', { name: visible ? MASCOT_NAME : t('settings.mascot.firstSessionGuide'), step: step + 1, total: GUIDE_LENGTH })
+          }}
+        </div>
+        <p id="guide-text" class="m-0 text-[13px] leading-snug text-slate-100" aria-live="polite">{{ guideLine(settings, sessionId, step, line) }}</p>
         <div class="flex items-center justify-end gap-2 pt-1">
-          <button type="button" class="h-7 px-3 rounded-md text-[12px] text-slate-300 hover:text-white hover:bg-white/10" @click="finish">Pular guia</button>
+          <button type="button" class="h-7 px-3 rounded-md text-[12px] text-slate-300 hover:text-white hover:bg-white/10" @click="finish">
+            {{ t('dashboard.mascot.skipGuide') }}
+          </button>
           <button
             ref="next"
             type="button"

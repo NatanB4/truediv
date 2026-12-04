@@ -2,6 +2,7 @@
 
 import json
 
+from truediv.messages import MessageText, message_text
 from truediv.command_input import is_int, strict_id
 from truediv.contracts import Catalog
 from truediv.costs import (MAX_QUANTITY, UNIT_CAP, CostLine, ExtraPrice, InvalidProfile, RunCost, price_profile, tablet_key,
@@ -17,7 +18,7 @@ def suggested_cost(consumed: Inventory, catalog: Catalog) -> RunCost:
     lines = []
     for key, stack in consumed.items():
         if not (0 < stack.quantity <= MAX_QUANTITY and 0 <= stack.value_divine_unit <= UNIT_CAP):
-            raise InvalidProfile("O consumo excede o limite do custo sugerido. Escolha outro custo para este mapa.")
+            raise InvalidProfile(message_text("engine.cost.suggestion_limit"))
         item = catalog.get(key)
         lines.append(CostLine(item.name if item else key, stack.quantity, stack.value_divine_unit, key,
                               unpriced=stack.unpriced > 0))
@@ -28,7 +29,7 @@ def _profile_id(value) -> int:
     """Id da estratégia: inteiro de verdade e positivo (`true` e `1.5` viravam o id 1)."""
     found = strict_id(value)
     if found is None:
-        raise InvalidProfile("perfil inválido")
+        raise InvalidProfile(message_text("engine.cost.profile_invalid"))
     return found
 
 
@@ -93,27 +94,27 @@ class CostDesk:
             out.append({**profile, "components": components, "cost": priced.total, "cost_unpriced": priced.unpriced})
         return out
 
-    def handle(self, command: str, message: dict, tracker: RunTracker) -> str | None:
+    def handle(self, command: str, message: dict, tracker: RunTracker) -> MessageText | None:
         """Executa o comando e devolve a mensagem para o usuário (ou None). Excluir uma estratégia exige `confirm: true`
         no próprio pedido: o diálogo da tela não basta, uma chamada direta o pularia."""
         if command == "profile_delete" and message.get("confirm") is not True:
-            raise InvalidProfile("A estratégia não foi removida: falta confirmar a exclusão.")
+            raise InvalidProfile(message_text("engine.cost.delete_confirm"))
         if command == "profile_save":
             profile = validate_profile(message.get("profile") or {}, self.catalog)
             raw_id = message.get("id")
             self.store.save_profile(profile, self._existing(raw_id) if raw_id is not None else None)
-            return f"Perfil “{profile['name']}” salvo."
+            return message_text("engine.cost.profile_saved", name=profile['name'])
         if command == "profile_delete":
             self.store.delete_profile(self._existing(message.get("id")))
-            return "Perfil removido."
+            return message_text("engine.cost.profile_deleted")
         if command == "profile_activate":
             raw_id = message.get("id")
             if raw_id is None:
                 self.store.set_setting("active_profile", None)
-                return "Nenhum perfil ativo: mapas novos ficam sem custo."
+                return message_text("engine.cost.profile_disabled")
             profile_id = self._existing(raw_id)
             self.store.set_setting("active_profile", str(profile_id))
-            return "Perfil ativo trocado. Vale para os próximos mapas."
+            return message_text("engine.cost.profile_active")
         if command == "run_cost":
             return self._run_cost(message, tracker)
         if command in ("tablet_new", "tablet_restore"):
@@ -124,10 +125,10 @@ class CostDesk:
         """Id de uma estratégia gravada; id que não existe é "não encontrado", nunca "salvo" ou "removido"."""
         profile_id = _profile_id(value)
         if not any(p["id"] == profile_id for p in self.store.profiles()):
-            raise InvalidProfile("perfil não encontrado")
+            raise InvalidProfile(message_text("engine.cost.profile_missing"))
         return profile_id
 
-    def _tablet_count(self, command: str, message: dict) -> str:
+    def _tablet_count(self, command: str, message: dict) -> MessageText:
         """`tablet_new` zera a contagem do tablet (com desfazer); `tablet_restore` volta ao valor anterior."""
         profile_id = _profile_id(message.get("id"))
         profile = next((p for p in self.store.profiles() if p["id"] == profile_id), None)
@@ -135,39 +136,39 @@ class CostDesk:
                    if c.get("kind") == "tablet" and not c.get("invalid")}
         key = str(message.get("key", ""))
         if key not in tablets:
-            raise InvalidProfile("tablet não encontrado")
+            raise InvalidProfile(message_text("engine.cost.tablet_missing"))
         uses = self._tablet_uses()
         label, undo = tablets[key]["label"], None
         if command == "tablet_new":
             undo = {"cmd": "tablet_restore", "id": profile_id, "key": key, "spent": uses.get(key, 0)}
             uses[key] = 0
-            text = f"Contagem do {label} zerada."
+            text = message_text("engine.cost.tablet_reset", label=label)
         else:
             spent = message.get("spent")
             if not is_int(spent) or not 0 <= spent <= int(tablets[key]["uses"]):
-                raise InvalidProfile("contagem inválida")
+                raise InvalidProfile(message_text("engine.cost.count_invalid"))
             uses[key] = spent
-            text = f"Contagem do {label} restaurada."
+            text = message_text("engine.cost.tablet_restored", label=label)
         self.store.set_setting("tablet_uses", json.dumps(uses))
         self.undo = undo or self.undo
         return text
 
-    def _run_cost(self, message: dict, tracker: RunTracker) -> str:
+    def _run_cost(self, message: dict, tracker: RunTracker) -> MessageText:
         started_at, seed = str(message.get("started_at", "")), message.get("seed")
         source = message.get("source")
         if not is_int(seed):
-            raise InvalidProfile("mapa não encontrado")
+            raise InvalidProfile(message_text("engine.cost.run_missing"))
         run = next((r for r in tracker.runs if r.started_at.isoformat() == started_at and r.seed == seed), None)
         record = None
         if run is None:
             record = self.store.run_record(started_at, seed)
             if record is None:
-                raise InvalidProfile("mapa não encontrado")
+                raise InvalidProfile(message_text("engine.cost.run_missing"))
         if source == "profile":
             profile_id = _profile_id(message.get("profile_id"))
             profile = next((p for p in self.store.profiles() if p["id"] == profile_id), None)
             if profile is None:
-                raise InvalidProfile("perfil não encontrado")
+                raise InvalidProfile(message_text("engine.cost.profile_missing"))
             cost = price_profile(profile, self.catalog, self.extra_price)
         elif source == SUGGESTION:
             consumed = run.consumed if run else inventory_from_json(record["consumed"])
@@ -175,7 +176,7 @@ class CostDesk:
         elif source == "none":
             cost = RunCost("custom", [])
         else:
-            raise InvalidProfile("origem de custo desconhecida")
+            raise InvalidProfile(message_text("engine.cost.source_unknown"))
         if run is not None:
             before, run.cost = run.cost, cost
             try:
@@ -186,4 +187,4 @@ class CostDesk:
             tracker.version += 1
         else:
             self.store.set_run_cost(started_at, seed, cost)
-        return "Custo do mapa atualizado."
+        return message_text("engine.cost.run_updated")

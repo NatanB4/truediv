@@ -1,4 +1,9 @@
 <script setup>
+import { engineMessageText } from '../engineTexts.js';
+import { fixed } from '../format.js';
+
+import { isSingular, t } from '../i18n/index.js';
+
 // Configurações › Dados: relatório de problema local (W4), retenção e proteção das capturas (L12, F10).
 // Nada sai do PC: o relatório fica onde o jogador salvar, e ele decide se manda. Nada apaga capturas sem
 // confirmar: o motor responde com o que sairia (`capture_preview`) e só apaga com `confirm: true`.
@@ -12,16 +17,21 @@ const props = defineProps({
   info: { type: Object, required: true },
 });
 const api = window.truediv;
-const RETENTION = { 0: 'Guardar tudo', 7: '7 dias', 14: '14 dias', 30: '30 dias' };
+const RETENTION = {
+  0: 'dashboard.dataSection.keepEverything',
+  7: 'dashboard.dataSection.days',
+  14: 'dashboard.dataSection.days2',
+  30: 'dashboard.dataSection.days3',
+};
 
 onMounted(() => api.command('data_usage'));
 const usage = computed(() => props.info.usage);
-const mb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+const mb = (bytes) => `${fixed(bytes / (1024 * 1024), bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
 const kb = (bytes) => (!bytes ? '0 KB' : bytes >= 1024 * 1024 ? mb(bytes) : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 // B2 (QA de abuso da interface): a mesma unidade do diálogo (o par PNG + JSON de uma volta é uma captura).
 const captureCount = (u) => {
   const n = u.capture_sets ?? u.captures;
-  return `${n} ${n === 1 ? 'captura' : 'capturas'}`;
+  return `${n} ${isSingular(n) ? t('common.capture') : t('common.captures')}`;
 };
 
 // O resultado do último "Salvar" só aparece até pedir uma prévia nova.
@@ -105,47 +115,51 @@ const askClear = (event) => usage.value?.captures && request('captures_clear', {
 
 <template>
   <section class="flex flex-col gap-4">
-    <h3 class="text-[13px] font-semibold text-slate-100">Dados e suporte</h3>
+    <h3 class="text-[13px] font-semibold text-slate-100">{{ t('dashboard.dataSection.dataSupport') }}</h3>
 
     <div class="flex flex-col gap-2">
-      <span class="label">Relatar um problema</span>
+      <span class="label">{{ t('dashboard.dataSection.reportProblem') }}</span>
       <p class="text-[12px] leading-snug text-slate-300">
-        Gera um arquivo .zip no seu PC com o que ajuda a entender uma falha. Nada é enviado: você confere o conteúdo e decide se manda e por onde.
+        {{ t('dashboard.dataSection.createsZipPcInformationHelpsExplain') }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <button :class="pill(false)" @click="showPreview">Ver o que vai no relatório</button>
+        <button :class="pill(false)" @click="showPreview">{{ t('dashboard.dataSection.seeWhatIncludedReport') }}</button>
         <button v-if="info.preview" :class="pill(true)" :disabled="info.savingBundle" @click="info.saveBundle()">
-          {{ info.savingBundle ? 'Salvando…' : 'Salvar o relatório…' }}
+          {{ info.savingBundle ? t('dashboard.dataSection.saving') : t('dashboard.dataSection.saveReport') }}
         </button>
       </div>
-      <ul v-if="info.preview" class="flex flex-col gap-1.5 rounded-lg bg-black/25 ring-1 ring-white/[0.08] p-3" aria-label="Conteúdo do relatório">
+      <ul
+        v-if="info.preview"
+        class="flex flex-col gap-1.5 rounded-lg bg-black/25 ring-1 ring-white/[0.08] p-3"
+        :aria-label="t('dashboard.dataSection.reportContents')"
+      >
         <li v-for="file in info.preview" :key="file.name" class="flex items-baseline gap-2 text-[12px]">
           <span class="font-mono text-slate-100 shrink-0">{{ file.name }}</span>
           <span class="text-slate-300 min-w-0">{{ file.description }}</span>
           <span class="ml-auto font-mono text-slate-300 shrink-0">{{ kb(file.bytes) }}</span>
         </li>
         <li class="pt-1.5 border-t border-white/[0.06] text-[12px] leading-snug text-slate-300">
-          Não vai: o banco de dados, as capturas da tela inteira, o id desta instalação, senhas ou tokens, e o seu nome de usuário do Windows (os caminhos
-          aparecem como &lt;user&gt;).
+          {{ t('dashboard.dataSection.excludedDatabaseFullScreenCapturesInstallation') }}
         </li>
       </ul>
       <p :class="info.bundle && showBundle ? ['text-[12px]', info.bundle.ok ? 'text-emerald-300' : 'text-rose-300'] : 'sr-only'" role="status">
-        <template v-if="info.bundle && showBundle">{{ info.bundle.message }}</template>
+        <template v-if="info.bundle && showBundle">{{ engineMessageText(info.bundle) }}</template>
       </p>
     </div>
 
     <div class="flex flex-col gap-2">
-      <span class="label">Capturas da volta</span>
+      <span class="label">{{ t('dashboard.dataSection.returnCaptures') }}</span>
       <p class="text-[12px] leading-snug text-slate-300">
-        A cada volta de mapa o app guarda a imagem do inventário lida, para conferir e melhorar o leitor.
-        <template v-if="usage">Hoje: {{ captureCount(usage) }} ({{ kb(usage.capture_bytes) }}) e {{ usage.crops }} recortes de itens não lidos.</template>
+        {{ t('dashboard.dataSection.eachTimeReturnMapAppKeeps') }}
+        <template v-if="usage">{{
+          t('dashboard.dataSection.todayUnreadItemCrops', { value1: captureCount(usage), value2: kb(usage.capture_bytes), crops: usage.crops })
+        }}</template>
       </p>
       <div class="flex items-start justify-between gap-4">
         <div class="flex flex-col gap-1">
-          <span :id="protectId" class="text-[12px] text-slate-100">Proteger as capturas (teste do leitor)</span>
+          <span :id="protectId" class="text-[12px] text-slate-100">{{ t('dashboard.dataSection.protectCapturesReaderTesting') }}</span>
           <span :id="protectHelpId" class="text-[12px] leading-snug text-slate-300">
-            Ligada (padrão): a retenção e a exclusão de sessão não apagam as capturas. Elas servem para testar o leitor com imagens que ele nunca viu. "Apagar
-            capturas agora" ainda apaga, com confirmação.
+            {{ t('dashboard.dataSection.defaultRetentionSessionDeletionDoDelete') }}
           </span>
         </div>
         <button
@@ -167,7 +181,7 @@ const askClear = (event) => usage.value?.captures && request('captures_clear', {
           ></span>
         </button>
       </div>
-      <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Guardar as capturas por">
+      <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="t('dashboard.dataSection.keepCaptures')">
         <button
           v-for="days in usage?.choices || [0, 7, 14, 30]"
           :key="days"
@@ -176,13 +190,13 @@ const askClear = (event) => usage.value?.captures && request('captures_clear', {
           :class="pill(usage?.retention_days === days)"
           @click="setRetention(days, $event)"
         >
-          {{ RETENTION[days] }}
+          {{ t(RETENTION[days]) }}
         </button>
       </div>
       <p v-if="usage?.protected !== false && usage?.retention_days" class="text-[12px] leading-snug text-slate-300">
-        A proteção está ligada: a retenção de {{ RETENTION[usage.retention_days] }} só começa a apagar capturas quando você desligá-la.
+        {{ t('dashboard.dataSection.protectionRetentionPeriodStartsDeletingCaptures', { value1: t(RETENTION[usage.retention_days]) }) }}
       </p>
-      <button :class="[pill(false), 'self-start']" :disabled="!usage?.captures" @click="askClear">Apagar capturas agora</button>
+      <button :class="[pill(false), 'self-start']" :disabled="!usage?.captures" @click="askClear">{{ t('dashboard.dataSection.deleteCapturesNow') }}</button>
       <div
         v-if="dialog"
         class="flex flex-wrap items-center gap-2 rounded-md bg-rose-500/10 ring-1 ring-rose-400/30 px-3 py-2"
@@ -201,7 +215,7 @@ const askClear = (event) => usage.value?.captures && request('captures_clear', {
           class="h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white hover:bg-white/10 focus:outline-2 focus:outline-offset-2 focus:outline-gold"
           @click="closeDialog"
         >
-          Cancelar
+          {{ t('dashboard.backupsSection.cancel') }}
         </button>
         <button type="button" class="h-7 px-2 rounded-md text-[12px] font-medium bg-rose-500/25 text-rose-100 hover:bg-rose-500/35" @click="confirmDialog">
           {{ dialog.action }}
@@ -209,7 +223,7 @@ const askClear = (event) => usage.value?.captures && request('captures_clear', {
       </div>
       <p ref="removedLine" :class="removed ? 'text-[12px] text-slate-300 outline-none' : 'sr-only'" role="status" tabindex="-1">{{ removed }}</p>
       <p class="text-[12px] leading-snug text-slate-300">
-        Ao excluir uma sessão, as leituras e os recortes dos mapas dela também saem. As capturas só saem com a proteção desligada. A confirmação mostra quantos.
+        {{ t('dashboard.dataSection.deletingSessionAlsoRemovesMapCaptures') }}
       </p>
     </div>
   </section>

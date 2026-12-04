@@ -38,7 +38,7 @@ def test_profile_ids_must_be_real_positive_integers(tmp_path, bad):
                     {"cmd": "profile_save", "id": bad, "profile": PROFILE}):
         engine.commands.put(message)
     engine._handle_commands()
-    assert _replies(sent) == [("error", "perfil inválido")] * 3
+    assert _replies(sent) == [("error", "Estratégia inválida.")] * 3
     assert [p["id"] for p in engine.store.profiles()] == [1] and engine.costs.active_id() == 1  # nada mudou
     engine.store.close()
 
@@ -50,10 +50,10 @@ def test_profile_that_does_not_exist_is_not_found_instead_of_saved_or_removed(tm
                     {"cmd": "profile_activate", "id": 999}):
         engine.commands.put(message)
     engine._handle_commands()
-    assert _replies(sent) == [("error", "perfil não encontrado")] * 3
+    assert _replies(sent) == [("error", "Estratégia não encontrada.")] * 3
     engine.commands.put({"cmd": "profile_delete", "id": 1, "confirm": True})
     engine._handle_commands()
-    assert _replies(sent)[-1] == ("notice", "Perfil removido.") and engine.store.profiles() == []
+    assert _replies(sent)[-1] == ("notice", "Estratégia removida.") and engine.store.profiles() == []
     engine.store.close()
 
 
@@ -98,7 +98,7 @@ def test_error_says_which_command_it_answers(tmp_path):
     engine, sent = _commands(tmp_path, {"cmd": "profile_delete", "id": True}, {"cmd": "history", "range": []},
                              {"cmd": "session_rename", "id": 1, "name": ""}, {"cmd": "profile_delete", "id": 2**70})
     assert [m["cmd"] for m in sent if m["type"] == "error"] == ["profile_delete", "history", "session_rename", "profile_delete"]
-    assert all(m.keys() == {"type", "message", "cmd"} for m in sent if m["type"] == "error")  # só o campo novo
+    assert all(m.keys() == {"type", "message", "cmd", "code", "params"} for m in sent if m["type"] == "error")
     sent.clear()
 
     def broken(*args):
@@ -138,7 +138,7 @@ def test_database_warning_in_the_middle_of_a_command_is_not_its_answer(tmp_path)
     engine._history = lambda *args: engine._engine_guard.tell(DB_BUSY)
     engine.commands.put({"cmd": "history"})
     engine._handle_commands()
-    assert sent == [{"type": "error", "message": DB_BUSY}]
+    assert sent == [{"type": "error", "code": "engine.error.db_busy", "params": {}, "message": DB_BUSY}]
     engine.store.close()
 
 
@@ -250,6 +250,7 @@ def test_cell_label_command_returns_the_quantity_range_and_correlates_the_reply(
     assert reply == {
         "type": "error",
         "cmd": "cell_label",
+        "code": "engine.quality.quantity_invalid", "params": {"maximum": 100000},
         "message": "A quantidade precisa ser um número inteiro entre 1 e 100000.",
         "cell_request_id": request_id,
     }

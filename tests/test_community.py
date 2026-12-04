@@ -304,8 +304,11 @@ def test_desk_sends_vote_in_background_and_reports(tmp_path, monkeypatch):
     assert sent[0][0] == f"{URL}/community/v1/votes" and sent[0][1]["install_id"] == install_id(store)
     assert sent[0][1]["item_id"] == "exchange:chaos" and set(sent[0][1]) == {
         "install_id", "league", "item_id", "price_divine", "kind"}
-    assert desk.drain() == [{"type": "vote_result", "item_id": "chaos", "ok": False,
-                             "message": "Muitas sugestões agora. Tente em 1 min."}]
+    assert desk.drain() == [{
+        "type": "vote_result", "item_id": "chaos", "ok": False,
+        "code": "engine.community.rate_limited_wait", "params": {"minutes": 1},
+        "message": "Muitas sugestões agora. Tente em 1 min."
+    }]
 
     def offline(url, body):
         raise OSError("sem rede")

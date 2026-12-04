@@ -1,7 +1,9 @@
 // Preferências locais da interface, no localStorage compartilhado pelas duas janelas
 // (mesma origem). O evento `storage` mantém a outra janela em dia (settingsSync.js: uma não apaga a escolha da outra).
 import { ref, watch } from 'vue';
+import { MASCOT_MODES } from './mascot-visibility.js';
 import { createReplica } from './settingsSync.js';
+import { LANGUAGES, resolveLanguage, setLanguage } from './i18n/index.js';
 
 const STORAGE = 'truediv.settings';
 // Opacidade do fundo do overlay (Storybook): mínimo de 40%; abaixo de 70% as letras ganham contorno automático.
@@ -13,7 +15,8 @@ export const FONT_MAX = 1.6;
 // Movimento no app: "full" segue o sistema; "reduced" aplica as regras de prefers-reduced-motion.
 export const MOTIONS = ['full', 'reduced'];
 const THEMES = ['black', 'original'];
-const DEFAULTS_VERSION = 1;
+const DEFAULTS_VERSION = 3;
+const initialLanguage = () => resolveLanguage(window.truediv?.initialLanguage ?? window.truediv?.systemLocale ?? window.navigator?.language ?? 'pt-BR');
 const DEFAULTS = {
   opacity: 0.88,
   fontScale: 1,
@@ -21,7 +24,7 @@ const DEFAULTS = {
   motion: 'full',
   defaultsVersion: 0,
   lootTipDismissed: false,
-  showMascot: true,
+  mascotMode: 'guide',
   mascotMuted: {},
   // Breu: sons opcionais, aviso de inventário quase cheio e guia da primeira sessão.
   mascotSound: false,
@@ -32,6 +35,9 @@ const DEFAULTS = {
   freeCellsLimit: 6,
   guide: 'new',
   guideStep: 0,
+  guideSessionId: null,
+  mascotFirstSessionId: null,
+  mascotFirstSessionEnded: false,
   // Sessão em que o Breu foi silenciado pelo balão (vale até a sessão mudar).
   mascotSilencedSession: null,
 };
@@ -46,12 +52,14 @@ const finite = (value, fallback) =>
 // O que está gravado, com os padrões no que falta e dentro das faixas.
 function normalize(saved) {
   const settings = { ...DEFAULTS, ...saved };
+  settings.language = LANGUAGES.includes(settings.language) ? settings.language : initialLanguage();
   delete settings._at; // a hora de cada escolha é da gravação, não da tela
+  delete settings.showMascot;
   // Preferência antiga fora da faixa nova volta para dentro dela.
   settings.opacity = Math.min(1, Math.max(OPACITY_MIN, finite(settings.opacity, DEFAULTS.opacity) || DEFAULTS.opacity));
   settings.fontScale = Math.min(FONT_MAX, Math.max(0.7, finite(settings.fontScale, DEFAULTS.fontScale) || DEFAULTS.fontScale));
   settings.theme = THEMES.includes(settings.theme) ? settings.theme : DEFAULTS.theme;
-  settings.showMascot = settings.showMascot !== false;
+  if (!MASCOT_MODES.includes(settings.mascotMode)) settings.mascotMode = DEFAULTS.mascotMode;
   settings.mascotSound = settings.mascotSound === true;
   settings.mascotVolume = Math.min(1, Math.max(0, finite(settings.mascotVolume, DEFAULTS.mascotVolume)));
   settings.uiSound = settings.uiSound !== false;
@@ -59,6 +67,9 @@ function normalize(saved) {
   settings.freeCellsLimit = Math.min(FREE_CELLS_MAX, Math.max(0, Math.round(finite(settings.freeCellsLimit, DEFAULTS.freeCellsLimit))));
   if (!GUIDE_STATES.includes(settings.guide)) settings.guide = DEFAULTS.guide;
   settings.guideStep = Math.max(0, Math.floor(finite(settings.guideStep, 0)));
+  if (!Number.isInteger(settings.guideSessionId)) settings.guideSessionId = null;
+  if (!Number.isInteger(settings.mascotFirstSessionId)) settings.mascotFirstSessionId = null;
+  settings.mascotFirstSessionEnded = settings.mascotFirstSessionEnded === true;
   if (!Number.isInteger(settings.mascotSilencedSession)) settings.mascotSilencedSession = null;
   settings.motion = MOTIONS.includes(settings.motion) ? settings.motion : DEFAULTS.motion;
   // Tipos de dica que o usuário escondeu ("Não mostrar de novo"): { kind: true }.
@@ -83,21 +94,28 @@ let shared = null;
 export function useSettings() {
   if (shared) return shared;
   const replica = createReplica({ read, write: (text) => localStorage.setItem(STORAGE, text) });
-  // Migra uma única vez para os padrões v1.2 (Grafite, 88%, 13 px); depois a escolha salva vale. A hora 1 perde de qualquer
-  // escolha que a outra janela já tenha feito.
-  if (Number(replica.doc().defaultsVersion) !== DEFAULTS_VERSION) {
+  const saved = replica.doc();
+  const version = finite(saved.defaultsVersion, 0);
+  if (version < DEFAULTS_VERSION) {
     const { theme, opacity, fontScale } = DEFAULTS;
-    replica.change({ theme, opacity, fontScale, defaultsVersion: DEFAULTS_VERSION }, 1);
+    const changes = version < 1 ? { theme, opacity, fontScale } : {};
+    // Cada ramo da v2 já pode ter gravado uma destas escolhas. Complete só a que falta.
+    if (!MASCOT_MODES.includes(saved.mascotMode)) changes.mascotMode = saved.showMascot === false ? 'off' : 'guide';
+    if (!LANGUAGES.includes(saved.language)) changes.language = Object.keys(saved).length ? 'pt-BR' : initialLanguage();
+    // A hora 1 perde de qualquer escolha que a outra janela já tenha feito.
+    replica.change({ ...changes, defaultsVersion: DEFAULTS_VERSION }, 1);
   }
   shared = ref(normalize(replica.doc()));
+  watch(() => shared.value.language, setLanguage, { immediate: true, flush: 'sync' });
   const known = {}; // o que já foi gravado ou recebido, por chave: só o que sai disto é escolha desta janela
   const note = (keys) => keys.forEach((key) => (known[key] = JSON.stringify(shared.value[key])));
   note(Object.keys(shared.value));
   // Chaves que a outra janela gravou: entram na tela e não voltam para o disco.
   function adopt(keys) {
     const fresh = normalize(replica.doc());
-    for (const key of keys) shared.value[key] = fresh[key];
-    note(keys);
+    const visibleKeys = keys.filter((key) => Object.hasOwn(fresh, key));
+    for (const key of visibleKeys) shared.value[key] = fresh[key];
+    note(visibleKeys);
   }
   watch(
     shared,

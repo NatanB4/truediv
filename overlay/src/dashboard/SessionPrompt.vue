@@ -1,7 +1,10 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Pergunta da abertura do app: continuar a sessão anterior ou começar uma nova, zerada.
 // Foco inicial e Esc ficam no caminho seguro (continuar); Tab fica preso no diálogo.
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import LocalizedText from '../components/LocalizedText.vue';
 import { REASONS } from '../confidence.js';
 import { signed } from '../format.js';
 import { useDialog } from './dialog.js';
@@ -35,7 +38,13 @@ watch(
   { immediate: true },
 );
 useDialog(panel, { close: proceed });
-const maps = (count) => `${count} ${count === 1 ? 'mapa' : 'mapas'}`;
+const reason = computed(() => (props.prompt.unreadable > 0 ? REASONS.unreadable(props.prompt.unreadable) : ''));
+const question = computed(() =>
+  t('dashboard.sessionPrompt.continueQuestion', {
+    maps: t('common.count.maps', { count: props.prompt.maps }),
+    profit: t('dashboard.sessionPrompt.div', { value1: signed(props.prompt.profit_divine) }),
+  }),
+);
 </script>
 
 <template>
@@ -48,23 +57,24 @@ const maps = (count) => `${count} ${count === 1 ? 'mapa' : 'mapas'}`;
       :aria-describedby="textId"
       class="modal-panel w-[440px] max-w-full flex flex-col gap-4 rounded-xl bg-ink ring-1 ring-white/10 shadow-2xl p-5 text-[13px]"
     >
-      <h2 :id="titleId" class="text-[14px] font-semibold text-slate-100">Sessão anterior</h2>
+      <h2 :id="titleId" class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.sessionPrompt.previousSession') }}</h2>
       <p :id="textId" class="text-slate-300">
-        Continuar <strong class="text-slate-100">“{{ props.prompt.name }}”</strong> (<span class="whitespace-nowrap">{{ maps(props.prompt.maps) }}</span
-        >,
-        <span class="whitespace-nowrap"
-          >{{ signed(props.prompt.profit_divine) }} div<span v-if="props.prompt.unreadable > 0" class="font-bold text-amber-300" aria-hidden="true">
-            ?</span
-          ></span
-        >
-        <template v-if="props.prompt.unreadable > 0"> · {{ REASONS.unreadable(props.prompt.unreadable) }}</template
-        >) ou começar uma sessão nova, do zero?
+        <LocalizedText :message="question">
+          <template #name
+            ><strong class="text-slate-100">{{ prompt.name }}</strong></template
+          >
+          <template #unreadable>
+            <LocalizedText v-if="reason" :message="t('dashboard.sessionPrompt.unreadableDetail', { reason })">
+              <template #mark><span class="font-bold text-amber-300" aria-hidden="true">?</span></template>
+            </LocalizedText>
+          </template>
+        </LocalizedText>
       </p>
       <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
         <input v-model="remember" type="checkbox" class="accent-gold w-4 h-4" />
-        Não perguntar de novo
+        {{ t('dashboard.sessionPrompt.donTAsk') }}
       </label>
-      <span class="text-[12px] text-slate-300 -mt-2">Dá para trocar depois em Configurações › Sessões.</span>
+      <span class="text-[12px] text-slate-300 -mt-2">{{ t('dashboard.sessionPrompt.changeLaterSettingsSessions') }}</span>
       <p :class="view.text ? 'text-[12px] text-amber-200' : 'sr-only'" role="status">
         {{ view.text }}
       </p>

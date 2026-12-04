@@ -1,9 +1,13 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Balão da dica do mascote. Não pega foco: nada de autofocus, e os botões não
 // guardam o foco ao clicar (o overlay nunca tira o foco do PoE 2; a janela do
 // Electron já é focusable: false).
 import { BellSlashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
-import { MASCOT_NAME, TIP_LABELS } from '../mascot-texts.js';
+import { MASCOT_NAME, TIP_LABEL_KEYS } from '../mascot-texts.js';
+
+const tipName = (kind) => t(Object.hasOwn(TIP_LABEL_KEYS, kind) ? TIP_LABEL_KEYS[kind] : 'overlay.mascot.thisTip');
 
 defineProps({
   // Fala de nextTip() ({ kind, level, text, silent }) ou null. Fala calada (silent) não abre balão.
@@ -34,12 +38,14 @@ defineEmits(['close', 'mute', 'silence', 'hold']);
       >
         <div class="flex items-start gap-1">
           <p class="flex-1 min-w-0 m-0 pt-0.5">
-            <span class="sr-only">{{ MASCOT_NAME }}{{ tip.level === 'alert' ? ', aviso' : '' }}: </span>{{ tip.text }}
+            <span class="sr-only">{{ t(tip.level === 'alert' ? 'overlay.mascot.noticeSpeaker' : 'overlay.mascot.tipSpeaker', { name: MASCOT_NAME }) }}</span>{{
+              tip.text
+            }}
           </p>
           <button
             class="shrink-0 w-6 h-6 -my-0.5 rounded flex items-center justify-center text-slate-300 hover:text-slate-100 hover:bg-white/10"
-            title="Silenciar o Breu nesta sessão"
-            aria-label="Silenciar o Breu nesta sessão"
+            :title="t('overlay.mascot.silenceSession')"
+            :aria-label="t('overlay.mascot.silenceSession')"
             @mousedown.prevent
             @click="$emit('silence')"
           >
@@ -47,8 +53,8 @@ defineEmits(['close', 'mute', 'silence', 'hold']);
           </button>
           <button
             class="shrink-0 w-6 h-6 -my-0.5 -mr-1.5 rounded flex items-center justify-center text-slate-300 hover:text-slate-100 hover:bg-white/10"
-            title="Fechar dica"
-            aria-label="Fechar dica"
+            :title="t('overlay.stats.closeTip')"
+            :aria-label="t('overlay.stats.closeTip')"
             @mousedown.prevent
             @click="$emit('close', tip)"
           >
@@ -58,11 +64,11 @@ defineEmits(['close', 'mute', 'silence', 'hold']);
         <!-- O balão tem fundo próprio (95%): o texto não depende da opacidade escolhida para o overlay. -->
         <button
           class="mt-0.5 min-h-6 text-[1em] text-slate-300 underline-offset-2 hover:text-slate-100 hover:underline"
-          :title="`Não mostrar de novo: ${TIP_LABELS[tip.kind] || 'esta dica'}`"
+          :title="t('overlay.mascot.hideTipTitle', { tip: tipName(tip.kind) })"
           @mousedown.prevent
           @click="$emit('mute', tip.kind)"
         >
-          Não mostrar de novo
+          {{ t('overlay.mascot.hideTip') }}
         </button>
       </div>
     </Transition>

@@ -1,4 +1,6 @@
 <script setup>
+import { isSingular, t } from '../i18n/index.js';
+
 // Para onde vai o tempo (F10): uma barra segmentada alta (mapa, Hideout, loading, mortes e
 // outros) do período escolhido, legenda com a duração de cada parte e, à direita, a maior
 // perda em Div/h ("sem o Hideout, +3.2 div/h"). Cada parte abre um tooltip no hover e no foco.
@@ -43,39 +45,40 @@ function showTip(part, event) {
 const hideTip = () => (tip.value = null);
 onMounted(() => window.addEventListener('scroll', hideTip, true));
 onBeforeUnmount(() => window.removeEventListener('scroll', hideTip, true));
-const HELP = [
-  ['Janela de cada mapa', 'do mapa carregar até o próximo mapa carregar: inclui o Hideout e os loadings no meio.'],
+const HELP = computed(() => [
+  [t('dashboard.timeSplit.timeWindowPerMap'), t('dashboard.timeSplit.mapLoadsUntilNextMapLoads')],
   ...PARTS.map((part) => [part.label, part.hint]),
-  ['Custo', 'quanto a Div/h com Hideout subiria sem aquela parte, com o mesmo lucro.'],
-];
+  [t('common.cost'), t('dashboard.timeSplit.howMuchDivHHideoutWould')],
+]);
 </script>
 
 <template>
   <section class="shrink-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] px-4 pt-3 pb-3">
     <header class="flex items-center justify-between gap-3 h-7">
       <div class="flex items-center gap-1 min-w-0">
-        <h3 class="text-[14px] font-semibold text-slate-100">Para onde vai o tempo</h3>
-        <InfoPopover label="Como o tempo é dividido" :items="HELP" />
+        <h3 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.timeSplit.whereTimeGoes') }}</h3>
+        <InfoPopover :label="t('dashboard.timeSplit.howTimeSplit')" :items="HELP" />
         <span v-if="measured" class="ml-1 text-[12px] text-slate-300 truncate">
-          {{ durationWords(total) }} em {{ measured }} {{ measured === 1 ? 'mapa' : 'mapas'
-          }}<template v-if="partial"> · {{ time.runs - measured }} mais antigos sem medida</template>{{ leftOutShort(time) }}
+          {{ durationWords(total) }} {{ t('dashboard.timeSplit.in') }} {{ measured }} {{ isSingular(measured) ? t('common.map') : t('common.maps')
+          }}<template v-if="partial"> {{ t('dashboard.timeSplit.olderMapsWithoutMeasurements', { value1: time.runs - measured }) }}</template
+          >{{ leftOutShort(time) }}
         </span>
       </div>
       <p v-if="leak" class="shrink-0 text-[12px] text-slate-300">
-        Maior perda: <span class="font-medium text-slate-100">{{ leak.label }}</span> · custo de
+        {{ t('dashboard.timeSplit.biggestLoss') }} <span class="font-medium text-slate-100">{{ leak.label }}</span> {{ t('dashboard.timeSplit.cost') }}
         <span class="font-mono tabular-nums text-slate-100">{{ leak.text }}</span>
       </p>
     </header>
 
     <p v-if="!measured" class="mt-2 text-[12px] leading-relaxed text-slate-300">
-      <template v-if="waiting">{{ waitText('Carregando as estatísticas…') }}</template>
-      <template v-else-if="time?.runs">Os mapas deste período são de antes da medida do loading. A divisão aparece quando o próximo mapa fechar.</template>
-      <template v-else-if="time?.left_out">{{ leftOutText(time) }}. A divisão aparece quando fechar um mapa com o lucro completo.</template>
-      <template v-else>Nenhum mapa fechado neste período.</template>
+      <template v-if="waiting">{{ waitText(t('dashboard.timeSplit.loadingStatistics')) }}</template>
+      <template v-else-if="time?.runs">{{ t('dashboard.timeSplit.mapsPeriodRecordedBeforeLoadingTime') }}</template>
+      <template v-else-if="time?.left_out">{{ t('dashboard.timeSplit.breakdownAppearsMapClosesCompleteProfit', { value1: leftOutText(time) }) }}</template>
+      <template v-else>{{ t('dashboard.timeSplit.closedMapsPeriod') }}</template>
     </p>
 
     <template v-else>
-      <div class="mt-2 flex h-7 gap-0.5" role="img" :aria-label="`Tempo do período: ${label}`">
+      <div class="mt-2 flex h-7 gap-0.5" role="img" :aria-label="t('dashboard.timeSplit.timePeriod', { label })">
         <div
           v-for="part in visible"
           :key="part.key"
@@ -98,7 +101,7 @@ const HELP = [
           <span class="w-2.5 h-2.5 rounded-sm" :style="{ background: part.color }" aria-hidden="true"></span>
           <span class="text-slate-300">{{ part.label }}</span>
           <span class="font-mono tabular-nums text-slate-100">{{ durationWords(part.seconds) }}</span>
-          <span v-if="part.key === 'deaths'" class="text-slate-300">· {{ deaths }} {{ deaths === 1 ? 'morte' : 'mortes' }}</span>
+          <span v-if="part.key === 'deaths'" class="text-slate-300">· {{ t('common.count.deaths', { count: deaths }) }}</span>
           <span v-else-if="!fits(part) && part.seconds" class="text-slate-300">· {{ pct(part.ratio) }}</span>
         </li>
       </ul>
@@ -118,8 +121,8 @@ const HELP = [
         </div>
         <p class="mt-1 leading-snug text-slate-300">{{ tip.part.hint }}</p>
         <p v-if="gainText(time, tip.part.key)" class="mt-1 text-slate-300">
-          Custo: <span class="font-mono tabular-nums text-slate-100">{{ gainText(time, tip.part.key) }}</span>
-          <span class="text-slate-300">({{ tip.part.without }}, a Div/h com Hideout subiria isso)</span>
+          {{ t('dashboard.timeSplit.cost2') }} <span class="font-mono tabular-nums text-slate-100">{{ gainText(time, tip.part.key) }}</span>
+          <span class="text-slate-300">{{ t('dashboard.timeSplit.divHHideoutWouldRiseMuch', { without: tip.part.without }) }}</span>
         </p>
       </div>
     </Teleport>

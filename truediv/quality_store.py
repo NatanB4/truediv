@@ -15,6 +15,7 @@ import sqlite3
 from truediv import db_schema
 from truediv.consumption_review import difference
 from truediv.costs import RunCost
+from truediv.messages import message_text
 from truediv.run_check import BROKEN, READABLE, BadText, aware, rows as clean_rows
 from truediv.quotes import (Stack, attach, dump_inventory, dump_pairs, dump_quotes, inventory_from_json, stack_from_json,
                             stack_json, usable_unit, whole)
@@ -420,7 +421,7 @@ class QualityStore:
         new = calculate(group)
         saved = self._run(run, "consumed_json", "consumption_untracked")
         if saved is None:
-            raise ValueError("Esse mapa não está mais no histórico.")
+            raise ValueError(message_text("engine.unique.run_missing"))
         consumed, untracked = saved
         pending = bool(untracked) or any(cell["status"] != CellStatus.LABELED for cell in rows)
         return _load(consumed), old, new, pending
@@ -438,9 +439,9 @@ class QualityStore:
         try:
             cursor = self.db.execute(evidence, params)
             if cursor.rowcount != 1:
-                raise StaleCorrection("Essa correção já foi aplicada. Abra o mapa de novo para ver o estado atual.")
+                raise StaleCorrection(message_text("engine.quality.correction_stale"))
             if write_run is not None and write_run() is False:
-                raise ValueError("Esse mapa não está mais no histórico.")
+                raise ValueError(message_text("engine.unique.run_missing"))
             self.db.commit()
         except BaseException:
             self.db.rollback()

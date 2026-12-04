@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 import time
 
+from truediv.messages import message_text, say
 from truediv.game_access import process_alive
 from truediv.log_watcher import ClientTail, is_hideout
 from truediv.screen_doctor import ScreenDoctor
@@ -85,12 +86,12 @@ class InventoryKeyMixin:
         if key is None or confirmed is not True:
             name = None
         elif inventory_vk(key) is None:
-            self.emit({"type": "error", "message": "Tecla não permitida. Use uma letra, um número ou F1–F12."})
+            self.emit({"type": "error", **say("engine.capture.key_not_allowed")})
             return
         else:
             name = str(key).strip().upper()
         self.store.set_setting("inventory_key", name)
         self.health.inventory_key = name
         self._apply_inventory_key()
-        self.log(f"Tecla do inventário: {name} (confirmada)." if name else "Envio da tecla do inventário desligado.")
+        self.log(message_text("engine.capture.key_confirmed", key=name) if name else message_text("engine.capture.key_disabled"))
         self.publish(force=True)

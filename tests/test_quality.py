@@ -288,7 +288,11 @@ def test_base_choice_and_label_on_a_closed_map_keep_the_recorded_quotes(tmp_path
 def test_invalid_label_is_a_clear_error(tmp_path):
     engine = FakeEngine(tmp_path)
     engine.send("cell_label", id=999, item_id=FRAG, quantity=1)
-    assert engine.emitted[-1] == {"type": "error", "message": "Essa célula não está mais à vista."}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.quality.cell_missing", "params": {},
+        "message": "Essa célula não está mais à vista."
+    }
 
 
 # Envio opcional do recorte rotulado

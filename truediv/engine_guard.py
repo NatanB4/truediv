@@ -23,20 +23,18 @@ import threading
 import time
 import traceback
 
+from truediv.messages import MessageText, message_text
 from truediv.db_trouble import Trouble, classify, disk_full  # noqa: F401 - `disk_full` reexportado
 
 _LOG = logging.getLogger(__name__)
 
-GENERIC = "Algo deu errado no motor do TrueDiv. Ele continua rodando; o detalhe ficou no truediv.log."
-COMMAND_FAILED = "Não foi possível concluir isso agora. O detalhe ficou no truediv.log."
-DISK_FULL = "Disco cheio: o TrueDiv não consegue gravar o que leu. Libere espaço no disco para continuar."
-DB_BUSY = ("O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando "
-           "ele liberar; feche o programa que abriu o banco.")
-COMMAND_BUSY = "Banco travado por outro programa; nada foi alterado, tente de novo."
-DB_UNAVAILABLE = ("O TrueDiv não conseguiu usar o banco agora (permissão, disco ou sincronização da pasta). Pause o "
-                  "OneDrive, o Dropbox ou o antivírus nessa pasta; o detalhe ficou no truediv.log.")
-DB_CORRUPT = ("O banco do TrueDiv tem uma parte ilegível. Feche e abra o TrueDiv: se ele não abrir, a tela oferece a "
-              "última cópia. Nada foi apagado.")
+GENERIC = message_text("engine.error.unexpected")
+COMMAND_FAILED = message_text("engine.command.failed")
+DISK_FULL = message_text("engine.error.disk_full")
+DB_BUSY = message_text("engine.error.db_busy")
+COMMAND_BUSY = message_text("engine.command.db_busy")
+DB_UNAVAILABLE = message_text("engine.error.db_unavailable")
+DB_CORRUPT = message_text("engine.error.db_corrupt")
 SHARED = (DISK_FULL, DB_BUSY, DB_UNAVAILABLE, DB_CORRUPT)  # o mesmo problema visto de vários lugares
 REPEAT_SECONDS = 60.0
 
@@ -55,7 +53,16 @@ def note(db_path: Path, text: str) -> None:
         return  # a falha no log não deve esconder a exceção do comando
 
 
-def message_for(error: BaseException, message: str, *, command: bool = False) -> str:
+def validation_message(error: ValueError, fallback: MessageText, log: Callable) -> MessageText:
+    """Mostra a validação explícita do motor e deixa qualquer outro detalhe no log local."""
+    text = error.args[0] if error.args else None
+    if isinstance(text, MessageText):
+        return text
+    log(f"{fallback}\n{stack(error)}", show=False)
+    return fallback
+
+
+def message_for(error: BaseException, message: MessageText, *, command: bool = False) -> MessageText:
     """O motivo que a tela mostra: disco cheio, banco travado, sem acesso ou ilegível; senão `message`. Num
     comando do jogador (`command`), o banco travado é recusado antes de mexer em nada (`engine_commands`)."""
     kind = classify(error)
@@ -71,14 +78,14 @@ def message_for(error: BaseException, message: str, *, command: bool = False) ->
 class Guard:
     """Um por motor. `log` grava no truediv.log; `notify` manda a mensagem para a tela."""
 
-    def __init__(self, log: Callable[[str], None], notify: Callable[[str], None],
+    def __init__(self, log: Callable[[str], None], notify: Callable[[MessageText], None],
                  clock: Callable[[], float] = time.monotonic) -> None:
         self._log, self._notify, self._clock = log, notify, clock
         self._seen: dict[tuple[str, str], tuple[float, int]] = {}  # (onde, tipo) -> (próximo registro, repetidas)
         self._told: dict[str, float] = {}  # aviso do banco -> até quando não se repete
         self.telling = False  # aviso do banco saindo agora: não é a resposta do comando em atendimento
 
-    def report(self, where: str, error: BaseException, message: str = GENERIC, *, every: bool = False,
+    def report(self, where: str, error: BaseException, message: MessageText = GENERIC, *, every: bool = False,
                command: bool = False) -> None:
         """`every`: registra e avisa toda vez (comando do jogador sempre tem resposta); sem ele, o mesmo erro
         no mesmo lugar só volta depois de `REPEAT_SECONDS` (fases do laço de 50 ms)."""
@@ -96,7 +103,7 @@ class Guard:
         else:
             self.tell(text)
 
-    def tell(self, text: str) -> None:
+    def tell(self, text: MessageText) -> None:
         """Aviso do banco ou do disco, no máximo um a cada `REPEAT_SECONDS`: a mesma trava é achada em vários
         lugares (a tela, a leitura, o mapa, o custo), e para o jogador é um problema só."""
         now = self._clock()
@@ -112,7 +119,7 @@ class Guard:
         """O problema do banco passou: o próximo avisa na hora."""
         self._told.clear()
 
-    def run(self, where: str, step: Callable, *args, message: str = GENERIC, default=None, every: bool = False,
+    def run(self, where: str, step: Callable, *args, message: MessageText = GENERIC, default=None, every: bool = False,
             command: bool = False):
         """`step(*args)`; erro inesperado vai para `report` e devolve `default`."""
         try:

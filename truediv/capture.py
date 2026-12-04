@@ -21,6 +21,7 @@ from typing import Callable, Protocol
 import cv2
 import numpy as np
 
+from truediv.messages import MESSAGES
 from truediv.atomic_file import write_atomic
 from truediv.capture_art import MAX_BLANK, art_report, blank_ratio, icons_ready
 from truediv.contracts import GridRect, SnapshotResult
@@ -60,16 +61,22 @@ _DARK_LEVEL = 8
 
 
 class Outcome(Enum):
-    CAPTURED = "Capturado (inventário aberto e fechado pelo TrueDiv)."
-    CAPTURED_OPEN = "Capturado (inventário já estava aberto)."
-    CAPTURED_LEFT_OPEN = "Capturado, mas não foi possível fechar o inventário."
-    NO_FOCUS = "Captura ignorada: o jogo perdeu o foco."
-    LEFT_HIDEOUT = "Captura ignorada: a área mudou antes da captura."
-    DARK_SCREEN = "Captura ignorada: a tela continuou escura."
-    KEY_BLOCKED = "Captura ignorada: tecla não enviada (modificador ou tecla do inventário pressionada)."
-    NO_KEY = "Captura ignorada: a tecla do inventário não foi confirmada (nada foi enviado)."
-    GRID_TIMEOUT = "Captura ignorada: a grade do inventário não apareceu."
-    NO_ICONS = "Captura ignorada: os ícones do inventário ficaram incompletos."
+    def __new__(cls, code: str):
+        member = object.__new__(cls)
+        member._value_ = MESSAGES[code].removesuffix(" ({elapsed} ms)")
+        member.code = code
+        return member
+
+    CAPTURED = 'engine.capture.captured'
+    CAPTURED_OPEN = 'engine.capture.captured_open'
+    CAPTURED_LEFT_OPEN = 'engine.capture.captured_left_open'
+    NO_FOCUS = 'engine.capture.no_focus'
+    LEFT_HIDEOUT = 'engine.capture.left_hideout'
+    DARK_SCREEN = 'engine.capture.dark_screen'
+    KEY_BLOCKED = 'engine.capture.key_blocked'
+    NO_KEY = 'engine.capture.no_key'
+    GRID_TIMEOUT = 'engine.capture.grid_timeout'
+    NO_ICONS = 'engine.capture.no_icons'
 
 
 REASONS = {

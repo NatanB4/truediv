@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Cores categóricas por categoria do catálogo: fixas por entidade, nunca por
 // posição. Paleta validada no fundo escuro (#11161f) com o validador do dataviz.
 export const CATEGORY_COLORS = {
@@ -8,7 +9,12 @@ export const CATEGORY_COLORS = {
   Ritual: '#d55181',
   Únicos: '#9b6cf0',
 };
-export const OTHER = { name: 'Outros', color: '#6b7280' };
+export const OTHER = {
+  get name() {
+    return t('dashboard.categories.other');
+  },
+  color: '#6b7280',
+};
 
 export function distribution(items) {
   const groups = new Map();

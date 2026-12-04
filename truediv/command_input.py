@@ -7,8 +7,9 @@ A ponte do Electron só filtra os nomes dos campos. Sem esta conferência, `int(
 
 import math
 
+from truediv.messages import message_text
 SQLITE_MAX = 2**63 - 1  # maior inteiro que o SQLite guarda
-OUT_OF_RANGE = "Pedido com número fora da faixa; nada foi alterado."
+OUT_OF_RANGE = message_text("engine.command.number_out_of_range")
 
 
 def is_int(value: object) -> bool:

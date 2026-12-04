@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Faixa de lucro por mapa e por estratégia: a metade do meio dos mapas (p25–p75) com a
 // mediana, numa escala comum com eixo e zero contínuo. Ordenado pela Div/h com Hideout.
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -6,7 +8,7 @@ import { SparklesIcon } from '@heroicons/vue/16/solid';
 import { writable } from '../format.js';
 import InfoPopover from './InfoPopover.vue';
 import {
-  GLOSSARY,
+  glossary,
   MIN_RUNS,
   axisTicks,
   decisionRate,
@@ -82,27 +84,29 @@ const cellRight = 'flex items-center justify-end font-mono text-[12px] tabular-n
   <section class="flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
     <header class="flex items-center justify-between gap-3 pl-4 pr-3 h-11 border-b border-white/[0.06] shrink-0">
       <div class="flex items-center gap-1">
-        <h3 class="text-[14px] font-semibold text-slate-100">Por mapa</h3>
-        <InfoPopover label="O que cada termo quer dizer" :items="GLOSSARY" />
+        <h3 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.maps.stats.map') }}</h3>
+        <InfoPopover :label="t('dashboard.maps.stats.whatEachTermMeans')" :items="glossary()" />
       </div>
       <div class="flex items-center gap-3 text-[11px] text-slate-300" aria-hidden="true">
-        <span class="flex items-center gap-2"><span class="w-3 h-2 rounded-sm bg-emerald-400/70"></span>faixa típica (metade dos mapas)</span>
-        <span class="flex items-center gap-2"><span class="w-0.5 h-3 rounded-full bg-slate-100"></span>mediana</span>
+        <span class="flex items-center gap-2"
+          ><span class="w-3 h-2 rounded-sm bg-emerald-400/70"></span>{{ t('dashboard.maps.stats.typicalRangeHalfMaps') }}</span
+        >
+        <span class="flex items-center gap-2"><span class="w-0.5 h-3 rounded-full bg-slate-100"></span>{{ t('dashboard.maps.stats.median') }}</span>
       </div>
     </header>
 
     <div v-if="!groups.length" class="flex-1 flex items-center justify-center px-8 py-12 text-center text-[12px] leading-relaxed text-slate-300">
-      <template v-if="waiting">{{ waitText('Carregando as estatísticas…') }}</template>
-      <template v-else>Nenhum mapa neste período. A faixa de lucro de um mapa aparece quando ele tiver {{ MIN_RUNS }} mapas com a mesma estratégia.</template>
+      <template v-if="waiting">{{ waitText(t('dashboard.maps.stats.loadingStatistics')) }}</template>
+      <template v-else>{{ t('dashboard.maps.stats.mapsPeriodMapSProfitRange', { MIN_RUNS }) }}</template>
     </div>
 
     <div v-else class="overflow-x-auto" @scroll="hideTip">
       <div class="min-w-[620px] pb-1">
         <div :class="[COLS, 'sticky top-0 z-10 h-11 px-4 label bg-card border-b border-white/[0.06]']">
-          <span class="self-end pb-2">Estratégia</span>
-          <span class="self-end pb-2 text-right">Mapas</span>
+          <span class="self-end pb-2">{{ t('dashboard.maps.stats.strategy') }}</span>
+          <span class="self-end pb-2 text-right">{{ t('dashboard.maps.title') }}</span>
           <div class="relative">
-            <span class="absolute left-0 top-1.5">Lucro por mapa (div)</span>
+            <span class="absolute left-0 top-1.5">{{ t('dashboard.maps.stats.profitPerMapDiv') }}</span>
             <div class="absolute inset-x-10 bottom-0 top-0">
               <span
                 v-for="tick in ticks"
@@ -113,9 +117,9 @@ const cellRight = 'flex items-center justify-end font-mono text-[12px] tabular-n
               >
             </div>
           </div>
-          <span class="self-end pb-1 text-right whitespace-normal leading-tight">Sem jackpot</span>
-          <span class="self-end pb-2 text-right">Jackpots</span>
-          <span class="self-end pb-1 text-right whitespace-normal leading-tight">Div/h com Hideout</span>
+          <span class="self-end pb-1 text-right whitespace-normal leading-tight">{{ t('dashboard.maps.stats.withoutJackpots') }}</span>
+          <span class="self-end pb-2 text-right">{{ t('dashboard.maps.stats.jackpots') }}</span>
+          <span class="self-end pb-1 text-right whitespace-normal leading-tight">{{ t('dashboard.kpiCards.divHHideout') }}</span>
         </div>
 
         <div v-for="group in groups" :key="group.area" class="border-b border-white/[0.04]">
@@ -205,19 +209,19 @@ const cellRight = 'flex items-center justify-end font-mono text-[12px] tabular-n
           {{ strategyName(tip.row) }}
         </div>
         <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono tabular-nums">
-          <dt class="font-sans text-slate-300">Mapas</dt>
+          <dt class="font-sans text-slate-300">{{ t('dashboard.maps.title') }}</dt>
           <dd class="text-right">{{ tip.row.runs }}{{ leftOutShort(tip.row) }}</dd>
-          <dt class="font-sans text-slate-300">Faixa típica</dt>
-          <dd class="text-right">{{ profitText(tip.row, 'p25') }} a {{ profitText(tip.row, 'p75') }} div</dd>
-          <dt class="font-sans text-slate-300">Mediana</dt>
+          <dt class="font-sans text-slate-300">{{ t('dashboard.maps.stats.typicalRange') }}</dt>
+          <dd class="text-right">{{ profitText(tip.row, 'p25') }} {{ t('dashboard.maps.stats.to') }} {{ profitText(tip.row, 'p75') }} div</dd>
+          <dt class="font-sans text-slate-300">{{ t('dashboard.maps.stats.median2') }}</dt>
           <dd class="text-right text-slate-100">{{ profitText(tip.row, 'p50') }} div</dd>
-          <dt class="font-sans text-slate-300">Sem jackpot</dt>
+          <dt class="font-sans text-slate-300">{{ t('dashboard.maps.stats.withoutJackpots') }}</dt>
           <dd class="text-right">{{ tip.row.base_p50 == null ? '—' : `${profitText(tip.row, 'base_p50')} div` }}</dd>
-          <dt class="font-sans text-slate-300">Jackpots</dt>
+          <dt class="font-sans text-slate-300">{{ t('dashboard.maps.stats.jackpots') }}</dt>
           <dd class="text-right">{{ tip.row.jackpots || 0 }}</dd>
-          <dt class="font-sans text-slate-300">Div/h com Hideout</dt>
+          <dt class="font-sans text-slate-300">{{ t('dashboard.kpiCards.divHHideout') }}</dt>
           <dd class="text-right">{{ rowRate(tip.row, 'div_per_hour_real').text }}</dd>
-          <dt class="font-sans text-slate-300">Div/h em mapa</dt>
+          <dt class="font-sans text-slate-300">{{ t('dashboard.kpiCards.divHMaps') }}</dt>
           <dd class="text-right">{{ rowRate(tip.row, 'div_per_hour_map').text }}</dd>
         </dl>
       </div>

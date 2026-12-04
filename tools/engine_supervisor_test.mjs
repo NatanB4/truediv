@@ -270,3 +270,16 @@ test("código 76 sem a linha db_problem: mensagem padrão do banco", () => {
   assert.equal(status.message, MESSAGES.database);
   assert.equal(h.pending(), null);
 });
+
+test("código 76 mantém o código e os parâmetros da mensagem do banco", async () => {
+  const h = dbProblemHarness();
+  h.proc().emit("spawn");
+  const engineMessage = { code: "engine.recovery.newer_without_copy", params: { new_command: "truediv-engine.exe new" }, message: "Mensagem de reserva." };
+  h.proc().stdout.write(`${JSON.stringify({ type: "db_problem", ...engineMessage })}\n`);
+  await tick();
+  h.proc().emit("exit", DB_PROBLEM_EXIT);
+  const status = h.sent.findLast((event) => event.type === "engine_status");
+  assert.equal(status.code, DB_PROBLEM_EXIT);
+  assert.deepEqual(status.engineMessage, engineMessage);
+  assert.deepEqual(h.sent.findLast((event) => event.type === "log"), { type: "log", ...engineMessage });
+});

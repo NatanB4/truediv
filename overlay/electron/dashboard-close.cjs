@@ -1,3 +1,4 @@
+const { t } = require('./i18n.cjs');
 const RENDERER_TIMEOUT_MS = 2_000;
 const CHOICES = ['quit', 'minimize', 'cancel'];
 
@@ -29,9 +30,9 @@ function createDashboardClose({ dialog, quit, log }) {
       const { response } = await dialog.showMessageBox(request.window, {
         type: 'none',
         title: 'TrueDiv',
-        message: 'Fechar ou minimizar o TrueDiv?',
-        detail: 'Fechar encerra o TrueDiv. Minimizar mantém o acompanhamento ativo.',
-        buttons: ['Fechar', 'Minimizar', 'Cancelar'],
+        message: t('electron.dashboardClose.question'),
+        detail: t('electron.dashboardClose.detail'),
+        buttons: [t('dashboard.dashboardCloseDialog.close'), t('dashboard.dashboardCloseDialog.minimize'), t('dashboard.backupsSection.cancel')],
         defaultId: 1,
         cancelId: 2,
         noLink: true,

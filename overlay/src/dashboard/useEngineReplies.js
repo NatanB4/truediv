@@ -1,15 +1,22 @@
+import { t } from '../i18n/index.js';
 // Respostas do motor que só viram dado na tela da dashboard: catálogos, conferência do mapa,
 // saúde da captura, Configurações › Dados, recibo da sessão, voto de preço e cópias do banco.
 import { onBeforeUnmount, reactive, ref } from 'vue';
 import { createPending } from './clickGuard.js';
 
-function useFileSave(timeoutMessage) {
+function useFileSave(timeoutKey) {
   const busy = ref(false);
   const result = ref(null);
   let attempt = null;
   const pending = createPending({
     timeoutMs: 120_000,
-    onTimeout: () => finish({ ok: false, message: timeoutMessage }),
+    onTimeout: () =>
+      finish({
+        ok: false,
+        get message() {
+          return t(timeoutKey);
+        },
+      }),
   });
   function finish(reply) {
     pending.done();
@@ -32,7 +39,12 @@ function useFileSave(timeoutMessage) {
     try {
       reply = await request();
     } catch {
-      reply = { ok: false, message: 'Não foi possível pedir o salvamento. Tente de novo.' };
+      reply = {
+        ok: false,
+        get message() {
+          return t('dashboard.useEngineReplies.couldRequestSaveTry');
+        },
+      };
     }
     if (current !== attempt) return;
     if (expectEngineReply && reply?.ok === true) pending.start();
@@ -48,7 +60,7 @@ export function useEngineReplies(api) {
   const labelCatalog = ref([]);
   const runCheck = ref(null); // células e bases do mapa escolhido (resposta do run_check)
   const captureHealth = ref(null); // saúde da captura (resposta do capture_health)
-  const report = useFileSave('O TrueDiv não recebeu a confirmação do relatório a tempo.');
+  const report = useFileSave('dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime');
   const dataInfo = reactive({
     usage: null,
     preview: null,
@@ -58,7 +70,7 @@ export function useEngineReplies(api) {
     saveBundle: () => report.start() && report.invoke(() => api.saveSupportBundle(), true),
   });
   const receipt = ref(null); // recibo de sessão aberto (F2) e o resultado da exportação dele
-  const csv = useFileSave('O motor demorou a preparar o CSV. Tente exportar de novo.');
+  const csv = useFileSave('dashboard.useEngineReplies.engineTookTooLongPrepareCsv');
   let exportSession = null;
   const voteResult = ref(null);
   const priceResult = ref(null);
@@ -92,10 +104,10 @@ export function useEngineReplies(api) {
     else if (message.type === 'session_csv') saveCsv(message);
     else if (message.type === 'error' && (message.undelivered ?? message.cmd) === 'session_csv' && csv.busy.value && exportSession !== null) {
       exportSession = null;
-      csv.finish({ ok: false, message: message.message });
+      csv.finish({ ...message, ok: false });
       return false; // mantém também o aviso que a dashboard já exibia
     } else if (message.type === 'error' && message.cmd === 'support_bundle' && report.busy.value) {
-      report.finish({ ok: false, message: message.message });
+      report.finish({ ...message, ok: false });
       return false;
     } else if (message.type === 'vote_result') voteResult.value = message;
     else if (message.type === 'price_refresh') priceResult.value = message;
@@ -114,7 +126,7 @@ export function useEngineReplies(api) {
     } else if (message.type === 'error' && message.cmd === 'backup_restore' && message.backup_name && backups.value?.items) {
       backups.value = {
         ...backups.value,
-        items: backups.value.items.map((item) => (item.name === message.backup_name ? { ...item, restorable: false, reason: message.message } : item)),
+        items: backups.value.items.map((item) => (item.name === message.backup_name ? { ...item, restorable: false, reason_message: message } : item)),
       };
       return false;
     } else return false;

@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 import time
 
+from truediv.messages import MessageText, message_text
 from truediv.engine_catalog import open_local
 from truediv.league import LeagueDesk, LeagueError, label, scope_name
 from truediv.league_return import carry
@@ -82,13 +83,13 @@ class LeagueMixin:
         try:
             notice = self._choose_league(message.get("league"), message.get("include_session") is True)
         except LeagueError as error:  # validação: vai para o jogador
-            self.emit({"type": "error", "message": str(error)})
+            self.emit({"type": "error", **error.args[0].fields})
             return
-        self.emit({"type": "notice", "message": notice})
+        self.emit({"type": "notice", **notice.fields})
         self.stats.invalidate()
         self.publish(force=True)
 
-    def _choose_league(self, league: object, include_session: bool) -> str:
+    def _choose_league(self, league: object, include_session: bool) -> MessageText:
         previous = self.league.choice
         choice = self.league.choose(league, _now())
         if choice.id != previous.id:
@@ -101,9 +102,9 @@ class LeagueMixin:
             self.store.save(run, self.session_id)
         self.tracker.version += 1
         self.log(f"Liga confirmada: {choice.id}.", show=False)
-        return f"Liga confirmada: {choice.id}."
+        return message_text("engine.league.confirmed", league=choice.id)
 
-    def _switch_league(self, league: str, previous: str | None) -> str:
+    def _switch_league(self, league: str, previous: str | None) -> MessageText:
         # A memória troca inteira antes de o banco ser tocado: uma gravação que falha no meio não pode deixar a liga
         # nova com as cotações, a base ou o mapa aberto da anterior.
         # Primeira escolha com a volta ainda por ler: a volta é do mesmo personagem e vai junto (league_return.py).
@@ -125,9 +126,9 @@ class LeagueMixin:
         self._persist()
         self._tag_session()
         self.log(f"Liga trocada: {label(previous)} → {league}.", show=False)
-        mixed = " Esta sessão já tem mapas de antes da troca: comece uma sessão nova para não somar economias diferentes." \
-            if tracker.runs else ""
-        return f"Liga em uso: {league}. A próxima leitura do inventário vira a base.{mixed}"
+        if tracker.runs:
+            return message_text("engine.league.active_mixed", league=league)
+        return message_text("engine.league.active", league=league)
 
     def _tag_session(self) -> None:
         """Sessão ativa ainda sem mapas fica na liga em uso (na partida e quando o jogador troca de liga).

@@ -335,7 +335,11 @@ def test_report_that_does_not_fit_says_disk_full_and_leaves_no_half_zip(tmp_path
     engine.commands.put({"cmd": "support_bundle", "path": str(target)})
     engine._handle_commands()
     answer = [m for m in engine.sent if m["type"] == "support_bundle"][-1]
-    assert answer == {"type": "support_bundle", "ok": False, "message": DISK_FULL_REPORT}
+    assert answer == {
+        "type": "support_bundle", "ok": False,
+        "code": "engine.support.disk_full", "params": {},
+        "message": DISK_FULL_REPORT
+    }
     assert target.read_bytes() == b"relatorio anterior" and not list(tmp_path.glob("*.tmp"))
     engine.store.close()
 

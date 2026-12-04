@@ -54,7 +54,7 @@ def test_rapid_requests_keep_the_original_until_the_window_expires(engine, monke
     for _ in range(30):
         now += 0.25
         notice, listing = _copy_now(engine)
-        assert notice["message"] == f"Cópia já feita agora: {first}."
+        assert notice["message"] == f"Cópia feita há instantes: {first}."
         assert [item["name"] for item in listing["items"]] == [first]
 
     now = 110.0

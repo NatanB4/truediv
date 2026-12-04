@@ -24,6 +24,7 @@ const CHANNELS = {
   'dashboard-close-shown': DASHBOARD,
   'dashboard-close-choice': DASHBOARD,
   'get-mode': ANY_WINDOW,
+  'set-language': ANY_WINDOW,
   'get-overlay-visible': ANY_WINDOW,
   'display-check': DASHBOARD,
   'client-log-status': DASHBOARD,

@@ -1,7 +1,10 @@
 <script setup>
+import { engineMessageText } from '../engineTexts.js';
+import { t } from '../i18n/index.js';
+
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { UserGroupIcon } from '@heroicons/vue/16/solid';
-import { div } from '../format.js';
+import { div, number } from '../format.js';
 import { RANGE_SOURCE_TEXT, hasRange, votesText } from '../prices.js';
 import { isUnpriced, partlyUnpriced, quoteLines } from '../quotes.js';
 import Drawer from './Drawer.vue';
@@ -87,7 +90,7 @@ function submit() {
   const text = String(price.value).trim();
   const value = DECIMAL.test(text) ? Number(text.replace(',', '.')) : NaN;
   if (!Number.isFinite(value) || value <= 0 || value > MAX_PRICE) {
-    invalid.value = `Informe um preço em divine maior que zero e até ${MAX_PRICE.toLocaleString('pt-BR')}.`;
+    invalid.value = t('dashboard.itemDetail.enterPriceDivineGreaterThanZero', { value1: number(MAX_PRICE) });
     return;
   }
   invalid.value = '';
@@ -95,7 +98,7 @@ function submit() {
   sending.value = true;
   sendTimer = setTimeout(() => {
     sending.value = false;
-    timedOut.value = 'O motor não respondeu. Confira o aviso no topo da dashboard e tente de novo.';
+    timedOut.value = t('dashboard.itemDetail.engineDidnTRespondCheckNotice');
   }, SEND_TIMEOUT_MS);
   emit('suggest', { item_id: props.item.id, price: value, kind: kind.value });
 }
@@ -111,19 +114,22 @@ function submit() {
 
     <section class="flex flex-col gap-1">
       <div class="flex items-baseline gap-2">
-        <span v-if="unidentified" class="num-display text-[20px] leading-7 text-amber-200">sem nome</span>
-        <span v-else-if="unpriced" class="num-display text-[20px] leading-7 text-amber-200">sem cotação</span>
+        <span v-if="unidentified" class="num-display text-[20px] leading-7 text-amber-200">{{ t('dashboard.itemDetail.unnamed') }}</span>
+        <span v-else-if="unpriced" class="num-display text-[20px] leading-7 text-amber-200">{{ t('dashboard.itemDetail.price') }}</span>
         <template v-else>
           <span class="num-display text-[24px] leading-7 text-slate-100">{{ div(item.unit) }}</span>
-          <span class="text-[12px] text-slate-300">div/un</span>
+          <span class="text-[12px] text-slate-300">{{ t('dashboard.itemDetail.divUnit') }}</span>
         </template>
       </div>
       <span v-if="unidentified" class="text-[12px] text-amber-200">
-        Abra o mapa na aba Mapas e clique em "Escolher" no card dele: o valor do único entra no lucro.
+        {{ t('dashboard.itemDetail.openMapMapsTabClickChoose') }}
       </span>
-      <span v-else-if="unpriced" class="text-[12px] text-slate-300"> {{ item.quantity }} no loot, fora da soma: sem cotação não é o mesmo que valer 0. </span>
+      <span v-else-if="unpriced" class="text-[12px] text-slate-300">
+        {{ t('dashboard.itemDetail.lootExcludedTotalPriceDoesMean', { quantity: item.quantity }) }}
+      </span>
       <span v-else class="text-[12px] text-slate-300">
-        {{ item.quantity }} no loot = {{ div(item.total) }} div<template v-if="partial"> · {{ partial }} (fora da soma)</template>
+        {{ t('dashboard.itemDetail.lootDiv', { quantity: item.quantity, value2: div(item.total) })
+        }}<template v-if="partial"> {{ t('dashboard.itemDetail.excludedTotal', { partial }) }}</template>
       </span>
       <div v-if="hasRange(item)" class="mt-2 flex flex-col gap-1">
         <div class="relative h-2 rounded-full bg-white/[0.06]">
@@ -131,16 +137,17 @@ function submit() {
           <span class="absolute -top-1 w-0.5 h-4 -ml-px rounded-full bg-slate-100" :style="{ left: rangePos }"></span>
         </div>
         <div class="flex justify-between font-mono text-[11px] text-slate-300 tabular-nums">
-          <span>baixa {{ div(item.low) }}</span
-          ><span class="text-slate-200">média {{ div(item.mid) }}</span
-          ><span>alta {{ div(item.high) }}</span>
+          <span>{{ t('dashboard.itemDetail.low', { value1: div(item.low) }) }}</span><span class="text-slate-200">{{
+            t('dashboard.itemDetail.mid', { value1: div(item.mid) })
+          }}</span
+          ><span>{{ t('dashboard.itemDetail.high', { value1: div(item.high) }) }}</span>
         </div>
         <span v-if="RANGE_SOURCE_TEXT[item.range_source]" class="text-[11px] text-slate-300">{{ RANGE_SOURCE_TEXT[item.range_source] }}</span>
       </div>
     </section>
 
     <section class="flex flex-col gap-2" data-record>
-      <span class="label">Valor gravado no loot</span>
+      <span class="label">{{ t('dashboard.itemDetail.valueSavedLoot') }}</span>
       <template v-if="lines.length">
         <ul class="flex flex-col gap-2">
           <li v-for="(line, index) in lines.slice(0, MAX_LINES)" :key="index" class="flex flex-col">
@@ -151,28 +158,28 @@ function submit() {
             <span class="text-[11px] text-slate-300">{{ line.detail }}</span>
           </li>
         </ul>
-        <span v-if="lines.length > MAX_LINES" class="text-[11px] text-slate-300">e mais {{ lines.length - MAX_LINES }} cotações de outros mapas.</span>
+        <span v-if="lines.length > MAX_LINES" class="text-[11px] text-slate-300">{{
+          t('dashboard.itemDetail.moreQuotesOtherMaps', { value1: lines.length - MAX_LINES })
+        }}</span>
         <span class="text-[11px] text-slate-300">{{
-          unpriced
-            ? 'Não havia cotação quando o inventário foi lido. Uma cotação que apareça depois não muda este loot.'
-            : 'É o que valia quando o inventário foi lido. Não muda com as cotações de hoje.'
+          unpriced ? t('dashboard.itemDetail.priceAvailableInventoryCapturedAnyLater') : t('dashboard.itemDetail.valueInventoryCapturedDoesnTChange')
         }}</span>
       </template>
       <span v-else class="text-[12px] text-slate-300">
-        Procedência não registrada: este loot é de antes de o TrueDiv gravar a fonte e a data da cotação com o mapa. O valor é o da época.
+        {{ t('dashboard.itemDetail.priceSourceRecordedLootPredatesSaving') }}
       </span>
     </section>
 
     <section v-if="!unidentified" class="flex flex-col gap-2">
-      <span class="label">Cotações de agora (div por unidade)</span>
-      <span class="-mt-1 mb-1 text-[12px] text-slate-300">Para comparar e sugerir preço. Não mudam o valor gravado.</span>
+      <span class="label">{{ t('dashboard.itemDetail.currentPricesDivPerUnit') }}</span>
+      <span class="-mt-1 mb-1 text-[12px] text-slate-300">{{ t('dashboard.itemDetail.comparingSuggestingPricesTheyDoChange') }}</span>
       <div class="flex items-baseline justify-between gap-3">
         <span class="text-slate-200">poe.ninja</span>
-        <span class="font-mono tabular-nums text-slate-100">{{ item.ninja_divine != null ? div(item.ninja_divine) : 'sem cotação' }}</span>
+        <span class="font-mono tabular-nums text-slate-100">{{ item.ninja_divine != null ? div(item.ninja_divine) : t('dashboard.itemDetail.price') }}</span>
       </div>
       <div class="flex items-baseline justify-between gap-3">
         <span class="flex items-center gap-1 text-slate-200">
-          <UserGroupIcon class="w-3 h-3 text-sky-300/80" />Comunitário
+          <UserGroupIcon class="w-3 h-3 text-sky-300/80" />{{ t('dashboard.itemDetail.community') }}
           <span class="ml-2 text-[11px] text-slate-300">{{ votesText(item.votes) }}</span>
         </span>
         <span class="font-mono tabular-nums text-slate-100">{{ item.community_divine != null ? div(item.community_divine) : '—' }}</span>
@@ -180,10 +187,14 @@ function submit() {
     </section>
 
     <form v-if="!unidentified" class="flex flex-col gap-3" @submit.prevent="submit">
-      <span class="label">Sugerir preço</span>
+      <span class="label">{{ t('dashboard.itemDetail.suggestPrice') }}</span>
       <div class="flex gap-2">
-        <button type="button" :class="pill(kind === 'estimate')" :aria-pressed="kind === 'estimate'" @click="kind = 'estimate'">Acho que vale</button>
-        <button type="button" :class="pill(kind === 'sold')" :aria-pressed="kind === 'sold'" @click="kind = 'sold'">Vendi por</button>
+        <button type="button" :class="pill(kind === 'estimate')" :aria-pressed="kind === 'estimate'" @click="kind = 'estimate'">
+          {{ t('dashboard.itemDetail.estimatedValue') }}
+        </button>
+        <button type="button" :class="pill(kind === 'sold')" :aria-pressed="kind === 'sold'" @click="kind = 'sold'">
+          {{ t('dashboard.itemDetail.sold') }}
+        </button>
       </div>
       <div class="flex items-center gap-2">
         <input
@@ -192,31 +203,28 @@ function submit() {
           v-model="price"
           type="text"
           inputmode="decimal"
-          placeholder="ex.: 0.15"
-          aria-label="Preço em divine por unidade"
+          :placeholder="t('dashboard.itemDetail.eG')"
+          :aria-label="t('dashboard.itemDetail.priceDivinePerUnit')"
           class="w-28 h-8 px-3 rounded-md bg-black/40 ring-1 ring-white/10 focus:ring-gold/50 outline-none font-mono text-[13px]"
         />
-        <span class="text-slate-300">div por unidade</span>
+        <span class="text-slate-300">{{ t('dashboard.itemDetail.divPerUnit') }}</span>
       </div>
       <button
         type="submit"
         :disabled="sending"
         class="self-start h-8 px-4 rounded-md bg-gold/20 text-gold hover:bg-gold/30 disabled:opacity-50 text-[13px] font-medium"
       >
-        {{ sending ? 'Enviando…' : 'Enviar' }}
+        {{ sending ? t('dashboard.itemDetail.sending') : t('dashboard.itemDetail.submit') }}
       </button>
       <span v-if="invalid" class="text-[12px] text-rose-300">{{ invalid }}</span>
       <span v-else-if="timedOut" class="text-[12px] text-amber-300">{{ timedOut }}</span>
       <span v-else-if="feedback" :class="['text-[12px]', feedback.ok ? 'text-emerald-300' : 'text-amber-300']">
-        {{ feedback.message }}
+        {{ engineMessageText(feedback) }}
         <span v-if="feedback.ok" class="block mt-1 text-[11px] text-slate-300">
-          O comunitário usa a mediana de pelo menos 5 votos e entra na próxima atualização das cotações.
+          {{ t('dashboard.itemDetail.communityPricingUsesMedianLeastVotes') }}
         </span>
       </span>
-      <span class="text-[12px] text-slate-300"
-        >Vai o preço, o item, a liga e um código aleatório desta instalação. O servidor guarda por 14 dias uma marca embaralhada da sua rede (não o IP) para
-        contar uma voz por rede.</span
-      >
+      <span class="text-[12px] text-slate-300">{{ t('dashboard.itemDetail.priceItemLeagueRandomCodeInstallation') }}</span>
     </form>
   </Drawer>
 </template>

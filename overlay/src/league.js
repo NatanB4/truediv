@@ -1,15 +1,17 @@
+import { isSingular, t } from './i18n/index.js';
 // Liga em uso (W7): a que o jogador escolheu, nunca uma adivinhada. O motor manda em `state.league`
 // { id, name, confirmed, chosen_by, listed, available: [{ id, name, fetched_at }], session: [{ league, maps }] }
 // e, em cada mapa, `league` (null = mapa de antes do registro) e `league_confirmed`.
 // Só funções puras: os textos são os mesmos no cabeçalho, nos avisos e nos filtros.
+import { list } from './format.js';
 import { olderOf } from './olderMaps.js';
 
-export const NO_LEAGUE = 'Liga não registrada';
+export const noLeague = () => t('dashboard.league.recordedLeague');
 // No protocolo: o grupo dos mapas sem liga registrada e "a liga em uso".
 export const UNKNOWN = 'unknown';
 export const CURRENT = 'current';
 
-export const leagueLabel = (league) => league || NO_LEAGUE;
+export const leagueLabel = (league) => league || noLeague();
 const nameOf = (league) => league?.name || league?.id || '';
 
 // Chip do cabeçalho: { text, tone: 'ok' | 'warn', title }; null com motor anterior à W7.
@@ -17,19 +19,19 @@ export function leagueChip(league) {
   if (!league) return null;
   const name = nameOf(league);
   if (!name) {
-    return { text: 'Escolher a liga', tone: 'warn', title: 'Nenhuma liga em uso: os itens ficam sem cotação até você escolher a sua.' };
+    return { text: t('dashboard.league.chooseLeague'), tone: 'warn', title: t('dashboard.league.leagueUseItemsPricesUntilChoose') };
   }
   if (!league.confirmed) {
     return {
-      text: `${name} · confirmar`,
+      text: t('dashboard.league.confirm', { name }),
       tone: 'warn',
-      title: `As cotações em uso são de ${name}, mas você ainda não confirmou que joga nessa liga. Clique para confirmar ou trocar.`,
+      title: t('dashboard.league.pricesButHavenTConfirmedPlay', { name }),
     };
   }
   if (league.listed === false) {
-    return { text: name, tone: 'warn', title: `${name} saiu da lista do servidor de cotações (liga encerrada?). Clique para escolher outra.` };
+    return { text: name, tone: 'warn', title: t('dashboard.league.removedPriceServerListLeagueEnded', { name }) };
   }
-  return { text: name, tone: 'ok', title: `Liga em uso: ${name}. Clique para trocar.` };
+  return { text: name, tone: 'ok', title: t('dashboard.league.currentLeagueClickSwitch', { name }) };
 }
 
 // Avisos de faixa inteira: liga sem confirmação, liga que saiu da lista do servidor e sessão com mapas
@@ -39,26 +41,26 @@ export function leagueWarnings(league) {
   const name = nameOf(league);
   const warnings = [];
   if (!name) {
-    warnings.push({ kind: 'missing', text: 'Nenhuma liga em uso: os itens ficam sem cotação. Escolha a liga em que você joga.', action: 'Escolher a liga' });
+    warnings.push({ kind: 'missing', text: t('dashboard.league.leagueUseSoItemsPricesChoose'), action: t('dashboard.league.chooseLeague') });
   } else if (league.listed === false) {
     warnings.push({
       kind: 'unlisted',
-      text: `${name} saiu da lista do servidor de cotações (a liga acabou?): os preços dela não são mais atualizados. Escolha a liga em que você joga agora.`,
-      action: 'Escolher a liga',
+      text: t('dashboard.league.removedPriceServerListDidLeague', { name }),
+      action: t('dashboard.league.chooseLeague'),
     });
   } else if (!league.confirmed) {
     warnings.push({
       kind: 'unconfirmed',
-      text: `Os preços em uso são de ${name}. É a liga em que você joga? Até confirmar, o lucro dos mapas fica marcado como estimativa.`,
-      action: `Confirmar ${name}`,
-      other: 'É outra liga',
+      text: t('dashboard.league.pricesComeLeaguePlayUntilConfirm', { name }),
+      action: t('dashboard.league.confirm2', { name }),
+      other: t('dashboard.league.sAnotherLeague'),
     });
   }
   const played = (league.session || []).map((row) => row.league);
   if (mixKind(played) === 'mixed') {
     warnings.push({
       kind: 'mixed',
-      text: `Esta sessão tem mapas de ${listText([...new Set(played)].map(leagueLabel))}: os totais dela somam economias diferentes.`,
+      text: t('dashboard.league.sessionMapsSoTotalsCombineDifferent', { value1: list([...new Set(played)].map(leagueLabel)) }),
     });
   }
   return warnings;
@@ -75,10 +77,7 @@ export function mixKind(leagues) {
 }
 
 // "A", "A e B", "A, B e C".
-export function listText(names) {
-  if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
-}
+export { list as listText } from './format.js';
 
 // Marca ao lado de um mapa cuja liga pede atenção: não registrada, não confirmada ou outra que a em uso.
 // { text, title, warn } ou null (mapa da liga em uso, confirmada, ou payload anterior à W7).
@@ -86,19 +85,20 @@ export function runLeagueMark(run, league) {
   if (!run || !('league' in run)) return null;
   if (!run.league)
     return {
-      text: 'liga não registrada',
-      title: 'Mapa sem liga registrada (antigo ou feito sem liga escolhida): não dá para saber de qual economia era o preço.',
+      text: t('dashboard.league.recordedLeague2'),
+      title: t('dashboard.league.mapRecordedLeagueOlderMapPlayed'),
       warn: false,
     };
   if (!run.league_confirmed) {
     return {
       // Na liga em uso o nome já está no rodapé e na faixa: a marca fica curta.
-      text: league?.id && run.league === league.id ? 'liga não confirmada' : `${run.league} · não confirmada`,
-      title: `Os preços deste mapa são de ${run.league}, liga que você não tinha confirmado na hora.`,
+      text: league?.id && run.league === league.id ? t('dashboard.league.unconfirmedLeague') : t('dashboard.league.unconfirmed', { league: run.league }),
+      title: t('dashboard.league.mapSPricesWhichHadnT', { league: run.league }),
       warn: true,
     };
   }
-  if (league?.id && run.league !== league.id) return { text: run.league, title: `Mapa feito em ${run.league}, não na liga em uso.`, warn: false };
+  if (league?.id && run.league !== league.id)
+    return { text: run.league, title: t('dashboard.league.mapPlayedDifferentLeagueCurrentOne', { league: run.league }), warn: false };
   return null;
 }
 
@@ -123,14 +123,14 @@ export function mixedNote(runs) {
   if (kind === 'mixed')
     return {
       warn: true,
-      text: `Estes mapas são de ${listText(leagues.map(leagueLabel))}: o total soma economias diferentes.`,
-      short: `Soma economias diferentes: ${listText(leagues.map(leagueLabel))}`,
+      text: t('dashboard.league.mapsSoTotalCombinesDifferentEconomies', { value1: list(leagues.map(leagueLabel)) }),
+      short: t('dashboard.league.combinesDifferentEconomies', { value1: list(leagues.map(leagueLabel)) }),
     };
   if (kind === 'legacy')
     return {
       warn: false,
-      text: 'Parte destes mapas não tem liga registrada (antigos ou feitos sem liga escolhida): o total pode somar economias diferentes.',
-      short: 'Inclui mapas sem liga registrada',
+      text: t('dashboard.league.someMapsRecordedLeagueOlderMaps'),
+      short: t('dashboard.league.includesMapsRecordedLeague'),
     };
   return null;
 }
@@ -157,7 +157,7 @@ export function leagueTabs(buckets, shown, inUse) {
 export function receiptLeagues(leagues) {
   if (!leagues?.length) return '';
   if (leagues.length === 1) return leagueLabel(leagues[0].league);
-  return listText(leagues.map((row) => `${leagueLabel(row.league)} (${row.maps} ${row.maps === 1 ? 'mapa' : 'mapas'})`));
+  return list(leagues.map((row) => `${leagueLabel(row.league)} (${row.maps} ${isSingular(row.maps) ? t('common.map') : t('common.maps')})`));
 }
 
 // Opções do seletor: as ligas do servidor e, se ficou de fora, a que está em uso.

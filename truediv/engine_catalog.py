@@ -13,14 +13,13 @@ from enum import StrEnum
 import os
 from pathlib import Path
 
+from truediv.messages import EMPTY_MESSAGE, message_text
 from truediv.catalog import LocalCatalog
 from truediv.contracts import CatalogItem, PriceSnapshot
 from truediv.engine_guard import stack
 
 _set_aside: set[Path] = set()  # postos de lado neste processo: outra tentativa de subir diz o mesmo motivo
 CATALOG_OFF = "catálogo de itens fora do ar"  # motivo de leitura parcial
-_TAIL = ("O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, "
-         "reinstale (seus mapas ficam guardados).")
 
 
 class CatalogProblem(StrEnum):
@@ -29,10 +28,10 @@ class CatalogProblem(StrEnum):
     UNAVAILABLE = "unavailable"
 
 
-MESSAGES = {
-    CatalogProblem.MISSING: f"O catálogo de itens não foi encontrado. {_TAIL}",
-    CatalogProblem.BROKEN: f"O catálogo de itens está corrompido e foi posto de lado. {_TAIL}",
-    CatalogProblem.UNAVAILABLE: f"O catálogo de itens não abriu agora (permissão, disco ou antivírus). {_TAIL}",
+PROBLEMS = {
+    CatalogProblem.MISSING: message_text("engine.catalog.missing"),
+    CatalogProblem.BROKEN: message_text("engine.catalog.broken"),
+    CatalogProblem.UNAVAILABLE: message_text("engine.catalog.unavailable"),
 }
 
 
@@ -107,9 +106,9 @@ class CatalogMixin:
     def _warn_catalog(self) -> None:
         """Aviso ao jogador, quando o laço do motor começa (depois das mensagens da partida)."""
         if self.catalog_problem is not None:
-            self.log(MESSAGES[self.catalog_problem])
+            self.log(PROBLEMS[self.catalog_problem])
 
     def _catalog_state(self) -> dict:
         problem = self.catalog_problem
         return {"ok": problem is None, "problem": problem.value if problem else None,
-                "message": MESSAGES[problem] if problem else None}
+                **(PROBLEMS[problem].fields if problem else EMPTY_MESSAGE)}

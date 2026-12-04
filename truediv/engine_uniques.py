@@ -8,9 +8,10 @@ O nome só vale se estiver no catálogo de únicos (`UniqueReader.label_item`); 
 from datetime import datetime
 import sqlite3
 
+from truediv.messages import message_text, say
 from truediv import base_choice
 from truediv.contracts import UNIDENTIFIED_UNIQUE_KEY
-from truediv.engine_guard import message_for
+from truediv.engine_guard import message_for, validation_message
 from truediv.quality_store import RunKey
 from truediv.runs import Inventory, Spot, Stack, counted
 from truediv.quotes import resized
@@ -71,12 +72,13 @@ class UniquesMixin:
         try:
             notice = self._u_identify(message) if command == "unique_identify" else self._u_unidentify(message)
         except ValueError as error:  # entrada inválida: a mensagem é esperada e vai para o usuário
-            self.emit({"type": "error", "message": str(error)})
+            text = validation_message(error, message_text("engine.unique.invalid_data"), self.log)
+            self.emit({"type": "error", **text.fields})
             return
         except (sqlite3.Error, OSError) as error:  # nunca erro cru na tela; o detalhe fica no log
             self.log(f"Nome do único não gravado: {type(error).__name__}.", show=False)
-            text = message_for(error, "Não foi possível salvar o nome do único. Tente de novo.", command=True)
-            self.emit({"type": "error", "message": text})
+            text = message_for(error, message_text("engine.unique.save_failed"), command=True)
+            self.emit({"type": "error", **text.fields})
             return
         self.emit(notice)
         self.stats.invalidate()  # o lucro do mapa mudou
@@ -87,10 +89,10 @@ class UniquesMixin:
         """(chave, nome, valor) de um único do catálogo; qualquer outra coisa é recusada."""
         reader = getattr(self, "unique_reader", None)
         if reader is None:
-            raise ValueError("O catálogo de únicos ainda não carregou. Tente de novo em instantes.")
+            raise ValueError(message_text("engine.unique.catalog_loading"))
         found = reader.label_item(item_id) if isinstance(item_id, str) and item_id.startswith(UNIQUE_PREFIX) else None
         if found is None or item_id == UNIDENTIFIED_UNIQUE_KEY:
-            raise ValueError("Escolha o único na lista do catálogo.")
+            raise ValueError(message_text("engine.unique.choose_item"))
         return item_id, found[0], found[1]
 
     def _counted_loot(self, key: RunKey) -> Inventory:
@@ -99,7 +101,7 @@ class UniquesMixin:
             return run.counted_loot
         state, found = self.quality.run_state(key), self.store.run_loot(*key)
         if state is None or found is None:
-            raise ValueError("Esse mapa não está mais no histórico.")
+            raise ValueError(message_text("engine.unique.run_missing"))
         return counted(state[0], found[1])
 
     def _raw_loot(self, key: RunKey) -> Inventory:
@@ -109,7 +111,7 @@ class UniquesMixin:
             return run.loot
         state = self.quality.run_state(key)
         if state is None:
-            raise ValueError("Esse mapa não está mais no histórico.")
+            raise ValueError(message_text("engine.unique.run_missing"))
         return state[0]
 
     def _u_identify(self, message: dict) -> dict:
@@ -118,16 +120,16 @@ class UniquesMixin:
         loot = self._counted_loot(key)
         unknown = loot.get(UNIDENTIFIED_UNIQUE_KEY)
         if unknown is None:
-            raise ValueError("Este mapa não tem mais único a confirmar.")
+            raise ValueError(message_text("engine.unique.none_to_name"))
         pick_id, pending = message.get("id"), self.picks.pending(key)
         if pick_id is None and len(pending) >= unknown.quantity:
             pick_id = pending[0]["id"]  # todas as peças têm linha: a primeira à vista
         if pick_id is not None:
             pick = self.picks.get(pick_id)
             if pick is None or (pick["started_at"], pick["seed"]) != key:
-                raise ValueError("Essa peça não está mais à vista neste mapa.")
+                raise ValueError(message_text("engine.unique.piece_missing"))
             if pick["status"] != PickStatus.PENDING:
-                raise ValueError("Esse único já tem nome. Abra o mapa de novo para ver o estado atual.")
+                raise ValueError(message_text("engine.unique.already_named"))
         stack = self.community.pricing.reprice({item_id: Stack(1, unit)})[item_id]
         gone = resized(unknown, 1)
         at, made = datetime.now().astimezone(), [pick_id]
@@ -143,19 +145,19 @@ class UniquesMixin:
                 base_choice.swap_entry_loot(run_loot, {UNIDENTIFIED_UNIQUE_KEY: gone}, {item_id: stack}), missing, stale),
             evidence)
         pick_id = made[0]
-        return {"type": "notice", "message": f"{name} entrou no loot deste mapa no lugar do único a confirmar.",
+        return {"type": "notice", **say("engine.unique.named", name=name),
                 "undo": {"cmd": "unique_unidentify", "id": pick_id, "item_id": UNIDENTIFIED_UNIQUE_KEY}}
 
     def _u_unidentify(self, message: dict) -> dict:
         pick = self.picks.get(message.get("id"))
         if pick is None or pick["status"] != PickStatus.NAMED:
-            raise ValueError("Esse único já voltou a ficar sem nome.")
+            raise ValueError(message_text("engine.unique.already_unnamed"))
         key, item_id, stack, gone = (pick["started_at"], pick["seed"]), pick["item_id"], pick["stack"], pick["removed"]
         present = self._raw_loot(key).get(item_id)
         if present is None or present.quantity < stack.quantity:  # a base trocada à mão já tirou a peça do loot
-            raise ValueError("A base deste mapa mudou e esse único saiu do loot. Volte à base automática para desfazer.")
+            raise ValueError(message_text("engine.unique.base_changed"))
         self._change_run(
             key, lambda run_loot, missing, stale: (
                 base_choice.swap_entry_loot(run_loot, {item_id: stack}, {UNIDENTIFIED_UNIQUE_KEY: gone}), missing, stale),
             lambda write: self.picks.unname(pick["id"], datetime.now().astimezone(), write))
-        return {"type": "notice", "message": "O único voltou a ficar sem nome neste mapa."}
+        return {"type": "notice", **say("engine.unique.name_removed")}

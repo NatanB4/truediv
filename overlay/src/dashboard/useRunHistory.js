@@ -1,10 +1,9 @@
 // Mapas da sessão e do período escolhidos: histórico do banco, o mapa em andamento do estado e os totais.
 import { computed, ref, shallowRef, watch } from 'vue';
 import { withOlder } from '../olderMaps.js';
-import { perTime } from '../format.js';
+import { perTime, clock } from '../format.js';
+export { clock } from '../format.js';
 import { cumulativeProfit, keyOf, periodConfidence, periodRuns, sumPeriod } from './periodTotals.js';
-
-export const clock = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 const NOTHING = { runs: [], total: 0, totals: null, older: null };
 

@@ -1,3 +1,4 @@
+import { isSingular, t } from '../i18n/index.js';
 // Regras de exibição das estatísticas da Sprint 5 (o cálculo é do motor, campo `stats`).
 import { signed, signedRate, writable } from '../format.js';
 import { RATE_MIN_SECONDS, markedRate, outText } from '../rates.js';
@@ -6,39 +7,39 @@ import { RATE_MIN_SECONDS, markedRate, outText } from '../rates.js';
 export const MIN_RUNS = 5;
 // Estratégia vencedora com menos mapas que isso ganha o aviso "amostra pequena".
 export const SMALL_SAMPLE = 10;
-export const JACKPOT_TITLE = 'Jackpot: mapa fora da curva';
-export const PAUSE_TITLE = 'Pausa no Hideout ligada: o tempo no Hideout não conta na sessão nem no Div/h com Hideout';
-export const NO_STRATEGY = 'Sem estratégia';
+export const jackpotTitle = () => t('dashboard.stats.jackpotExceptionalMap');
+export const pauseTitle = () => t('dashboard.stats.hideoutPauseEnabledTimeHideoutDoes');
+export const noStrategy = () => t('dashboard.stats.strategy');
 
 // Glossário único (dashboard, overlay e configurações usam os mesmos termos).
-export const GLOSSARY = [
-  ['~', 'estimativa. Algum valor da conta é incerto ou ficou de fora. No Div/h, também pode indicar menos de 10 min de mapa.'],
-  ['Mediana', 'lucro do mapa do meio: metade dos mapas lucrou mais, metade menos.'],
-  ['Faixa típica', 'onde cai a metade do meio dos mapas.'],
-  ['Jackpot', 'mapa fora da curva, bem acima do normal.'],
-  ['Sem jackpot', 'lucro mediano sem os jackpots: o que a estratégia rende normalmente.'],
-  ['Div/h em mapa', 'lucro por hora contando só o tempo dentro dos mapas.'],
-  ['Div/h com Hideout', 'lucro por hora contando também o tempo no Hideout. É a métrica que decide a melhor estratégia.'],
+export const glossary = () => [
+  ['~', t('dashboard.stats.estimatedSomeValueUncertainExcludedDiv')],
+  [t('common.median'), t('dashboard.stats.profitMiddleMapHalfMapsEarned')],
+  [t('dashboard.stats.typicalRange'), t('dashboard.stats.whereMiddleHalfMapsFall')],
+  ['Jackpot', t('dashboard.stats.exceptionalMapFarAboveNormal')],
+  [t('dashboard.stats.withoutJackpots'), t('dashboard.stats.medianProfitExcludingJackpotsWhatStrategy')],
+  [t('dashboard.kpiCards.divHMaps'), t('dashboard.stats.profitPerHourCountingTimeInside')],
+  [t('dashboard.kpiCards.divHHideout'), t('dashboard.stats.profitPerHourIncludingTimeHideout')],
 ];
 
 export const enough = (group) => (group?.runs || 0) >= MIN_RUNS;
-export const strategyName = (row) => row?.profile_name || NO_STRATEGY;
+export const strategyName = (row) => row?.profile_name || noStrategy();
 
 export function missingText(runs) {
   const done = runs || 0;
   const left = Math.max(0, MIN_RUNS - done);
-  return left === 1 ? `Falta 1 mapa (${done} de ${MIN_RUNS})` : `Faltam ${left} mapas (${done} de ${MIN_RUNS})`;
+  return isSingular(left) ? t('dashboard.stats.missingOneMap', { done, MIN_RUNS }) : t('dashboard.stats.missingMaps', { left, done, MIN_RUNS });
 }
 // Mapas "?" que o motor deixou fora das contas da linha (`left_out`); vazio quando não há. Sem dizer isso, "faltam 5" com
 // mapas feitos pareceria perda de mapas.
-export const leftOutShort = (row) => (row?.left_out > 0 ? ` · ${row.left_out} fora (?)` : '');
+export const leftOutShort = (row) => (row?.left_out > 0 ? t('dashboard.stats.excludedCount', { left_out: row.left_out }) : '');
 export const leftOutText = (row) => outText(row?.left_out);
 
 // Os percentis e o Div/h vêm do mesmo conjunto de mapas. A marca do lucro independe da duração da taxa.
 export const markEstimate = (text, level) => (level === 'approx' ? `~${text}` : text);
 export const profitText = (row, key) => (writable(row?.[key]) ? markEstimate(signed(row[key]), row.rate_level) : '—');
 export const profitTitle = (row, key) =>
-  row?.rate_level === 'approx' && writable(row[key]) ? 'Lucro estimado (~): algum mapa da conta tem lucro estimado' : undefined;
+  row?.rate_level === 'approx' && writable(row[key]) ? t('dashboard.stats.estimatedProfitLeastOneCountedMap') : undefined;
 
 // Métrica de decisão: Div/h com Hideout; sem ela, Div/h em mapa.
 const MIN_SPAN = 1e-5;
@@ -107,7 +108,7 @@ export function groupByMap(rows) {
   for (const row of rows || []) {
     // Mapa × nível: o mesmo mapa em níveis diferentes vira grupos separados.
     const key = `${row.area || row.area_name || '?'}|${row.area_level ?? ''}`;
-    if (!groups.has(key)) groups.set(key, { area: key, name: row.area_name || row.area || 'Mapa', level: row.area_level ?? null, rows: [] });
+    if (!groups.has(key)) groups.set(key, { area: key, name: row.area_name || row.area || t('common.mapTitle'), level: row.area_level ?? null, rows: [] });
     groups.get(key).rows.push(row);
   }
   const list = [...groups.values()];
@@ -120,9 +121,12 @@ export const rankStrategies = (rows) => [...(rows || [])].sort(byDecision);
 // Os três vereditos do topo da vista.
 // "ainda é ruído (faltam ~14 mapas)": o mesmo texto no card, no painel e no "Por nível".
 export function noiseText(noise) {
-  if (noise?.maps_needed == null) return 'ainda é ruído (medianas empatadas)';
-  if (noise.over_limit) return 'ainda é ruído (faltam mais de 500 mapas)';
-  return `ainda é ruído (faltam ~${noise.maps_needed} ${noise.maps_needed === 1 ? 'mapa' : 'mapas'})`;
+  if (noise?.maps_needed == null) return t('dashboard.stats.stillInconclusiveTiedMedians');
+  if (noise.over_limit) return t('dashboard.stats.stillInconclusiveMoreThanMapsNeeded');
+  return t('dashboard.stats.stillInconclusiveNeeded', {
+    maps_needed: noise.maps_needed,
+    value2: isSingular(noise.maps_needed) ? t('common.map') : t('common.maps'),
+  });
 }
 // Com os intervalos de 95% das duas primeiras se cruzando, ninguém é coroado.
 export const isNoise = (noise) => noise?.status === 'noise';
@@ -134,17 +138,17 @@ function verdictNote(strategies, ranked) {
   if (!first) return null;
   if (!second) {
     const others = strategies.filter((row) => row !== first && enough(row)).length;
-    if (others) return others === 1 ? 'A outra com amostra ainda não tem Div/h' : 'As outras com amostra ainda não têm Div/h';
-    return 'Única estratégia com amostra';
+    if (others) return isSingular(others) ? t('dashboard.stats.otherSampledStrategyDivHYet') : t('dashboard.stats.otherSampledStrategiesDivHYet');
+    return t('dashboard.stats.strategySample');
   }
   const lead = leadPercent(decision(first), decision(second));
   if (lead != null) {
     const level = [first, second].some((row) => decisionRate(row).state !== 'firm') ? 'approx' : 'firm';
-    return `${markEstimate(`${lead}%`, level)} acima de ${strategyName(second)}`;
+    return t('dashboard.stats.above', { value1: markEstimate(`${lead}%`, level), value2: strategyName(second) });
   }
   // Só as com amostra e taxa na tela: de uma escondida por falta de tempo não se sabe se passa, e a de menos de 5 mapas pode passar.
-  const which = ranked.length === 2 ? 'A outra com amostra e Div/h não passa de' : 'As outras com amostra e Div/h não passam de';
-  return `${which} ${rateLabel(decision(second), decisionRate(second).text)} ${decisionKey(second) === REAL ? 'com Hideout' : 'em mapa'}`;
+  const which = ranked.length === 2 ? t('dashboard.stats.otherStrategySampleDivHDoesn') : t('dashboard.stats.otherStrategiesSamplesDivHDon');
+  return `${which} ${rateLabel(decision(second), decisionRate(second).text)} ${decisionKey(second) === REAL ? t('dashboard.stats.hideout') : t('dashboard.stats.maps')}`;
 }
 
 export function verdicts(stats) {
@@ -195,4 +199,4 @@ export const percent = (rate) => (rate == null || !writable(Number(rate)) ? '—
 export const rateLabel = (value, text = signedRate(value)) => (value == null || !writable(Number(value)) ? '—' : `${text} div/h`);
 
 // Nível da área: "nível 79". Runs antigas não têm (null).
-export const levelText = (level) => (level == null ? 'nível ?' : `nível ${level}`);
+export const levelText = (level) => (level == null ? t('dashboard.stats.level') : t('dashboard.stats.level2', { level }));

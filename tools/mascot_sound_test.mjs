@@ -8,6 +8,7 @@ import {
   SAME_GROUP_GAP_MS, SOUND_GROUPS, VOICE_GROUPS, VOICE_READY, canPlay, pickVariant, soundForTip,
 } from '../overlay/src/mascot-sound-rules.js';
 import { bindMascotSound, createPlayer } from '../overlay/src/mascot-sound-player.js';
+import { mascotVisible } from '../overlay/src/mascot-visibility.js';
 
 test('a pasta sfx contém exatamente os arquivos dos grupos', () => {
   const dir = new URL('../overlay/src/assets/mascot/sfx/', import.meta.url);
@@ -224,13 +225,32 @@ test('sons da interface: desligado ou volume zero não abre o áudio nem toca; e
 
 test('Breu: o tocador ouve as três preferências na hora (ligado, volume e Breu à vista)', async () => {
   const { ref } = await import('../overlay/node_modules/vue/index.mjs');
-  const settings = ref({ mascotSound: true, mascotVolume: 0.3, showMascot: true });
+  const settings = ref({ mascotSound: true, mascotVolume: 0.3, mascotMode: 'on' });
   let synced = 0;
-  bindMascotSound({ sync: () => synced++ }, settings);
+  bindMascotSound({ sync: () => synced++ }, settings, () => mascotVisible(settings.value, 1));
   settings.value.mascotVolume = 0;
   settings.value.mascotSound = false;
-  settings.value.showMascot = false;
+  settings.value.mascotMode = 'off';
   assert.equal(synced, 3);
+});
+
+test('concluir o guia corta o som que já tocava e impede novos sons no modo automático', async () => {
+  const { ref } = await import('../overlay/node_modules/vue/index.mjs');
+  const settings = ref({ mascotSound: true, mascotVolume: 0.3, mascotMode: 'guide', guide: 'running' });
+  const { made } = stage();
+  const visible = () => mascotVisible(settings.value, 1);
+  const player = createPlayer({ tip: 'tip' }, () => ({ mascot: visible() }), () => settings.value.mascotVolume, {
+    makeAudio: (url) => {
+      const sound = { url, paused: false, play: () => Promise.resolve(), pause() { this.paused = true; } };
+      made.push(sound);
+      return sound;
+    },
+  });
+  bindMascotSound(player, settings, visible);
+  assert.equal(player.play('tip'), true);
+  settings.value.guide = 'done';
+  assert.equal(made[0].paused, true);
+  assert.equal(player.play('tip'), false);
 });
 
 test('Breu: som que acaba, falha ou é bloqueado sai do conjunto, e mexer no volume não toca nele', async () => {

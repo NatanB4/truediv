@@ -20,6 +20,7 @@ from typing import Callable
 
 import numpy as np
 
+from truediv.messages import EMPTY_MESSAGE, message_text
 BLACK_SECONDS = 5.0
 BLACK_GAP = 1.0  # sem ver a tela por mais que isto (jogo sem foco), a contagem recomeça
 STALE_SECONDS = 120.0
@@ -30,11 +31,9 @@ class Problem(StrEnum):
     BLACK = "black_screen"
 
 
-MESSAGES = {
-    Problem.EXCLUSIVE: "O jogo está em tela cheia exclusiva e a captura vem preta: o TrueDiv não vê o inventário. Nas "
-                       "opções de vídeo do jogo, use \"Janela sem bordas\".",
-    Problem.BLACK: "A captura da tela do jogo vem toda preta: o TrueDiv não vê o inventário. Se o jogo estiver em tela "
-                   "cheia, use \"Janela sem bordas\" nas opções de vídeo.",
+PROBLEMS = {
+    Problem.EXCLUSIVE: message_text("engine.screen.exclusive"),
+    Problem.BLACK: message_text("engine.screen.black"),
 }
 
 
@@ -59,7 +58,7 @@ class ScreenDoctor:
     def _over(self) -> None:
         self._black_since = None
         if self.problem is not None:
-            text, self.problem = MESSAGES[self.problem], None
+            text, self.problem = PROBLEMS[self.problem], None
             self.retract(text)
 
     def frame(self, desktop, window: int, frame: np.ndarray) -> None:
@@ -80,7 +79,7 @@ class ScreenDoctor:
         self.problem = Problem.EXCLUSIVE if exclusive else Problem.BLACK
         if self.problem not in self._told:  # piscando, é dito uma vez; depois fica no estado
             self._told.add(self.problem)
-            self.notify(MESSAGES[self.problem])
+            self.notify(PROBLEMS[self.problem])
 
     def check(self, pid: int | None, running: bool | None) -> None:
         """Volta do laço: o motivo não sobrevive ao jogo fechado, a outro processo do jogo nem a ninguém mais vê-lo."""
@@ -92,4 +91,4 @@ class ScreenDoctor:
 
     def payload(self) -> dict:
         return {"problem": self.problem.value if self.problem else None,
-                "message": MESSAGES[self.problem] if self.problem else None}
+                **(PROBLEMS[self.problem].fields if self.problem else EMPTY_MESSAGE)}

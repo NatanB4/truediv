@@ -23,6 +23,7 @@ import seed_sync
 if not getattr(sys, "frozen", False):  # rodado do repositório (testes): o pacote já leva o truediv
     sys.path.append(str(Path(__file__).resolve().parents[2]))
 from truediv import engine_lock  # noqa: E402
+from truediv.messages import MessageText, message_text, say  # noqa: E402
 
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 SEED = BUNDLE / "seed" / "data"
@@ -33,10 +34,7 @@ USAGE = "uso: truediv-engine.exe engine <Client.txt> --json | demo | repair | db
 DB_MODES = {"db-status": ["status"], "restore": ["restore"], "new-db": ["new"]}
 ANNOUNCE_MIN = 20  # menos que isto copia num instante
 FREE_MIN = 2 * 1024 * 1024  # menos que isto livre: a cópia falhou por falta de espaço
-FIRST_TIME = "Preparando os dados pela primeira vez ({} arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
-UPDATING = "Atualizando os dados do TrueDiv ({} arquivos). Pode levar um minuto; ele abre sozinho em seguida."
-SEED_FULL = "Disco cheio: os dados do TrueDiv não foram preparados por inteiro. Libere espaço no disco e abra de novo."
-SEED_FAILED = "{} arquivos do TrueDiv não foram preparados: alguns itens podem não ser reconhecidos. Abra de novo."
+SEED_FULL = message_text("engine.seed.disk_full")
 
 
 def sync_user_data(repair: bool = False) -> seed_sync.SyncReport | None:
@@ -68,9 +66,9 @@ def announce(manifest: dict | None, target: Path) -> int:
     count, first = len(missing) + len(changed), not stamps
     if count < ANNOUNCE_MIN:
         return 0
-    text = FIRST_TIME if first else UPDATING
-    _say({"type": "preparing", "done": False, "first": first, "files": count, "message": text.format(count)})
-    _say({"type": "log", "message": text.format(count)})
+    text = say("engine.seed.first_time", files=count) if first else say("engine.seed.updating", files=count)
+    _say({"type": "preparing", "done": False, "first": first, "files": count, **text})
+    _say({"type": "log", **text})
     return count
 
 
@@ -78,7 +76,7 @@ def _say(message: dict) -> None:
     print(json.dumps(message, ensure_ascii=False), flush=True)
 
 
-def _prepare() -> str | None:
+def _prepare() -> MessageText | None:
     """Semente antes de subir o motor. Com outro motor aberto, não mexe nos arquivos que ele está lendo: o `main` do
     motor diz que já há um e sai. Devolve o que o jogador precisa saber, se algo não copiou."""
     lock = engine_lock.hold()
@@ -95,7 +93,7 @@ def _prepare() -> str | None:
     if not failed:
         return None
     full = shutil.disk_usage(DATA if DATA.exists() else Path()).free < FREE_MIN
-    return SEED_FULL if full else SEED_FAILED.format(failed)
+    return SEED_FULL if full else message_text("engine.seed.files_failed", files=failed)
 
 
 def _reconfigure_streams() -> None:
@@ -111,7 +109,7 @@ def main() -> int:
     if mode in ("repair", "--repair"):
         lock = engine_lock.hold()
         if lock is None:  # o motor está lendo os mesmos arquivos
-            _say({"type": "seed_repair", "ok": False, "message": "Feche o TrueDiv antes (o motor está aberto)."})
+            _say({"type": "seed_repair", "ok": False, **say("engine.recovery.engine_open")})
             return 2
         try:
             report = sync_user_data(repair=True)

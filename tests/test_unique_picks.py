@@ -11,6 +11,8 @@ from datetime import timedelta
 import json
 import sqlite3
 
+import pytest
+
 from truediv import db_schema
 from truediv.contracts import UNIDENTIFIED_UNIQUE_KEY as UNID, UnidentifiedUnique
 from truediv.engine_uniques import UniquesMixin
@@ -62,6 +64,26 @@ def map_with(engine, base, after, base_pieces=(), pieces=()):
     return engine.tracker.runs[-1]
 
 
+@pytest.mark.parametrize("command", ["unique_identify", "unique_unidentify"])
+def test_unique_correction_reports_when_its_map_is_gone_at_write_time(tmp_path, monkeypatch, command):
+    engine = UniqueEngine(tmp_path)
+    run = map_with(engine, {}, {UNID: Stack(1, 0.0)}, pieces=[piece(1, 4, "Headhunter")])
+    pick_id = engine.payload(run)["unidentified"][0]["id"]
+    if command == "unique_unidentify":
+        assert engine.send("unique_identify", **_key(run), id=pick_id, item_id=HH)["type"] == "notice"
+    engine.tracker = RunTracker()
+    before = engine.picks.get(pick_id)
+    monkeypatch.setattr(engine.quality, "update_run", lambda *args, **kwargs: False)
+
+    reply = engine.send(command, **_key(run), id=pick_id, item_id=HH)
+
+    assert reply == {
+        "type": "error", "code": "engine.unique.run_missing", "params": {},
+        "message": "Esse mapa não está mais no histórico.",
+    }
+    assert engine.picks.get(pick_id) == before
+
+
 def test_two_pieces_get_two_different_names_and_the_profit_follows(tmp_path):
     engine = UniqueEngine(tmp_path)
     old = piece(0, 0, "Astramentis")  # já estava na bolsa antes do mapa: não é loot
@@ -96,7 +118,11 @@ def test_name_outside_the_unique_catalog_is_refused(tmp_path):
     pick = engine.payload(run)["unidentified"][0]["id"]
     for bad in ("Headhunter", "exalted", "tablet:Breach Precursor Tablet", "unique:Não Existe", UNID, None, 3):
         answer = engine.send("unique_identify", **_key(run), id=pick, item_id=bad)
-        assert answer == {"type": "error", "message": "Escolha o único na lista do catálogo."}, bad
+        assert answer == {
+            "type": "error",
+            "code": "engine.unique.choose_item", "params": {},
+            "message": "Escolha o único na lista do catálogo."
+        }, bad
     assert run.loot == {UNID: Stack(1, 0.0)}
     assert engine.send("unique_identify", started_at="x", seed=7, id=pick, item_id=HH)["type"] == "error"
 
@@ -183,8 +209,11 @@ def test_undo_after_manual_base_never_counts_the_unique_twice(tmp_path):
     engine.send("run_base_set", **_key(run), entry=1, read_id=with_piece)  # 2
     assert run.loot == {} and run.loot_divine == 0.0
     answer = engine.send("unique_unidentify", id=pick)  # 3: recusado, nada de não identificado fantasma
-    assert answer == {"type": "error",
-                      "message": "A base deste mapa mudou e esse único saiu do loot. Volte à base automática para desfazer."}
+    assert answer == {
+        "type": "error",
+        "code": "engine.unique.base_changed", "params": {},
+        "message": "A base deste mapa mudou e esse único saiu do loot. Volte à base automática para desfazer."
+    }
     assert run.loot == {} and engine.payload(run)["unidentified"] == []
     assert engine.send("unique_identify", **_key(run), id=pick, item_id=HH)["type"] == "error"  # 4: sem peça para nomear
     assert run.loot == {}

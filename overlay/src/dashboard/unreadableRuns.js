@@ -1,42 +1,62 @@
-import { ref } from 'vue';
+import { t } from '../i18n/index.js';
+import ptBR from '../i18n/pt-BR/engine.js';
+import { computed, ref } from 'vue';
 
 const LIST = 'unreadable_runs';
 const PREVIEW = 'unreadable_preview';
 const REPAIR = 'unreadable_repair';
 const DELETE = 'unreadable_delete';
-// O protocolo atual não diferencia validação de falha interna. Só textos conhecidos podem ir para a tela.
 const EXPECTED_ERRORS = new Set([
-  'Período inválido.',
-  'Confirme a exclusão de 1 mapa.',
-  'Mapa inválido.',
-  'Esse mapa já saiu da lista de ilegíveis.',
-  'A soma dos itens não corrige o problema desse mapa.',
-  'Ação inválida para esse mapa.',
-  'Pedido com número fora da faixa; nada foi alterado.',
-  'Banco travado por outro programa; nada foi alterado, tente de novo.',
+  'engine.command.period_invalid',
+  'engine.run.delete_confirm',
+  'engine.run.invalid',
+  'engine.run.no_longer_unreadable',
+  'engine.run.repair_mismatch',
+  'engine.run.action_invalid',
+  'engine.command.number_out_of_range',
+  'engine.command.db_busy',
 ]);
+// Compatibilidade com respostas anteriores ao campo code.
+const legacyErrors = new Map([...EXPECTED_ERRORS].map((code) => [ptBR[code], code]));
 export const SHOW_UNREADABLE = Symbol('showUnreadable');
-export const UNREADABLE_LABEL = 'Ver os mapas ilegíveis';
+export const unreadableLabel = () => t('dashboard.maps.unreadable.viewUnreadableMaps');
 
 const REASONS = {
-  loot_mismatch: 'O total gravado é diferente da soma dos itens do mapa.',
-  negative_duration: 'A duração gravada é negativa.',
-  invalid_price: 'Há um preço ou uma quantidade inválida nos itens.',
-  invalid_loot: 'A lista gravada de itens está danificada.',
-  invalid_date: 'A data de início ou de fim está ilegível.',
-  invalid_number: 'Há um número inválido no registro do mapa.',
-  invalid_cost_or_quotes: 'O custo de entrada ou as cotações estão ilegíveis.',
-  invalid_exclusions: 'A lista de itens marcados como “não foi drop” está ilegível.',
+  get loot_mismatch() {
+    return t('dashboard.maps.unreadable.savedTotalDiffersSumMapS');
+  },
+  get negative_duration() {
+    return t('dashboard.maps.unreadable.savedDurationNegative');
+  },
+  get invalid_price() {
+    return t('dashboard.maps.unreadable.itemInvalidPriceQuantity');
+  },
+  get invalid_loot() {
+    return t('dashboard.maps.unreadable.savedListItemsDamaged');
+  },
+  get invalid_date() {
+    return t('dashboard.maps.unreadable.startEndDateUnreadable');
+  },
+  get invalid_number() {
+    return t('dashboard.maps.unreadable.mapRecordContainsInvalidNumber');
+  },
+  get invalid_cost_or_quotes() {
+    return t('dashboard.maps.unreadable.entryCostPricesUnreadable');
+  },
+  get invalid_exclusions() {
+    return t('dashboard.maps.unreadable.listItemsMarkedDropUnreadable');
+  },
 };
 
-export const unreadableReason = (reason) => REASONS[reason] ?? 'Há um campo ilegível no registro do mapa.';
+export const unreadableReason = (reason) => REASONS[reason] ?? t('dashboard.maps.unreadable.fieldMapRecordUnreadable');
 
 export function useUnreadableRuns(api, changed = () => {}) {
   const scope = ref(null);
   const runs = ref(null);
   const confirmation = ref(null);
   const busy = ref(null);
-  const feedback = ref('');
+  const feedbackKey = ref(null);
+  const feedback = computed(() => (feedbackKey.value ? t(feedbackKey.value) : ''));
   const pendingKey = ref(null);
   let timer;
 
@@ -53,10 +73,10 @@ export function useUnreadableRuns(api, changed = () => {}) {
       finish();
       confirmation.value = null;
       runs.value = null;
-      feedback.value =
+      feedbackKey.value =
         cmd === DELETE || cmd === REPAIR
-          ? 'O motor ainda não confirmou o resultado. Atualize a lista para conferir.'
-          : 'O motor demorou para responder. Atualize a lista para tentar de novo.';
+          ? 'dashboard.maps.unreadable.engineHasnTConfirmedResultYet'
+          : 'dashboard.maps.unreadable.engineTookTooLongRespondRefresh';
     }, 12000);
     timer.unref?.();
   }
@@ -71,7 +91,7 @@ export function useUnreadableRuns(api, changed = () => {}) {
     if (!selection || busy.value) return;
     const { session, range = 'all', league } = selection;
     scope.value = { ...(session == null ? {} : { session }), range, ...(league == null ? {} : { league }) };
-    feedback.value = '';
+    feedbackKey.value = null;
     refresh();
   }
 
@@ -83,7 +103,7 @@ export function useUnreadableRuns(api, changed = () => {}) {
 
   function preview(run) {
     if (busy.value || !runs.value?.some(({ key }) => key === run.key)) return;
-    feedback.value = '';
+    feedbackKey.value = null;
     confirmation.value = { run };
     send(PREVIEW, { key: run.key });
   }
@@ -95,7 +115,7 @@ export function useUnreadableRuns(api, changed = () => {}) {
 
   function repair(run) {
     if (busy.value || !runs.value?.some(({ key, can_repair }) => key === run.key && can_repair)) return;
-    feedback.value = '';
+    feedbackKey.value = null;
     confirmation.value = null;
     send(REPAIR, { key: run.key });
   }
@@ -112,11 +132,12 @@ export function useUnreadableRuns(api, changed = () => {}) {
       finish();
       confirmation.value = null;
       runs.value = null;
-      feedback.value = EXPECTED_ERRORS.has(message.message)
-        ? message.message
+      const code = message.code ?? legacyErrors.get(message.message);
+      feedbackKey.value = EXPECTED_ERRORS.has(code)
+        ? code
         : cmd === DELETE || cmd === REPAIR
-          ? 'Não foi possível confirmar a alteração. Atualize a lista para conferir.'
-          : 'Não foi possível consultar os mapas ilegíveis. Tente atualizar a lista.';
+          ? 'dashboard.maps.unreadable.couldConfirmChangeRefreshListCheck'
+          : 'dashboard.maps.unreadable.couldLoadUnreadableMapsTryRefreshing';
       return true;
     }
     if (message.type !== cmd) return false;
@@ -129,12 +150,12 @@ export function useUnreadableRuns(api, changed = () => {}) {
       finish();
       if (cmd === PREVIEW && message.maps === 1) confirmation.value = { ...confirmation.value, maps: message.maps };
       else if (cmd === PREVIEW) {
-        feedback.value = 'Esse mapa já saiu da lista de ilegíveis.';
+        feedbackKey.value = 'engine.run.no_longer_unreadable';
         refresh();
       } else {
         confirmation.value = null;
         runs.value = runs.value.filter(({ key }) => key !== message.key);
-        feedback.value = cmd === REPAIR ? 'Total corrigido. O mapa voltou às somas.' : 'Mapa excluído.';
+        feedbackKey.value = cmd === REPAIR ? 'dashboard.maps.unreadable.totalCorrectedMapBackTotals' : 'dashboard.maps.unreadable.mapDeleted';
         changed();
       }
     }

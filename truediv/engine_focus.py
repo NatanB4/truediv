@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import time
 
+from truediv.messages import message_text
 from truediv import capture_status as status
 from truediv.layout import inventory_is_open
 from truediv.log_watcher import HideoutArrival
@@ -41,7 +42,7 @@ class FocusWaitMixin:
         """Jogo sem foco na volta: espera o foco voltar, sem tecla e sem limite de tempo."""
         self._focus_wait = _FocusWait(arrival, ours)
         at = datetime.now().astimezone()
-        self.log("Jogo sem foco: a volta será lida quando o jogo voltar ao foco.")
+        self.log(message_text("engine.capture.focus_wait"))
         record = status.attempt_record(at, "return", reason=status.GAME_UNFOCUSED, base_id=self.tracker.entry_base_ref,
                                        base_at=self.tracker.entry_base_at)
         self._log_attempt({**record, "event": "wait"})  # evento: a saúde da captura não conta como volta
@@ -57,7 +58,7 @@ class FocusWaitMixin:
         pid = wait.arrival.pid
         if self.tail.poll() is not wait.arrival:
             self._focus_wait = None
-            self.log("Espera pelo foco cancelada: você saiu do Hideout.")
+            self.log(message_text("engine.capture.focus_left"))
             self._return_failed(status.LEFT_HIDEOUT)
             return
         now = time.monotonic()
@@ -65,7 +66,7 @@ class FocusWaitMixin:
             wait.next_alive = now + ALIVE_CHECK_SECONDS
             if not getattr(desktop, "game_alive", lambda pid: True)(pid):
                 self._focus_wait = None
-                self.log("Espera pelo foco cancelada: o jogo foi fechado.")
+                self.log(message_text("engine.capture.focus_closed"))
                 self._return_failed(status.GAME_CLOSED)
                 return
         if wait.ours:

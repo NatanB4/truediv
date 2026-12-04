@@ -1,0 +1,958 @@
+{
+  "engine.backup.copied": {
+    "params": ["filename"],
+    "pt-BR": "Cópia feita: {filename}."
+  },
+  "engine.backup.copy_busy": {
+    "params": [],
+    "pt-BR": "Não foi possível fazer a cópia agora: banco travado por outro programa."
+  },
+  "engine.backup.copy_disk_full": {
+    "params": [],
+    "pt-BR": "Não foi possível fazer a cópia agora. Confira o espaço em disco."
+  },
+  "engine.backup.copy_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível fazer a cópia agora."
+  },
+  "engine.backup.copy_reused": {
+    "params": ["filename"],
+    "pt-BR": "Cópia feita há instantes: {filename}."
+  },
+  "engine.backup.damaged": {
+    "params": [],
+    "pt-BR": "Cópia danificada: não dá para restaurar."
+  },
+  "engine.backup.demo_restored": {
+    "params": ["at"],
+    "pt-BR": "Banco restaurado da cópia de {at}. O anterior ficou guardado (demo: nada foi trocado). O motor está reiniciando."
+  },
+  "engine.backup.list_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível conferir as cópias agora."
+  },
+  "engine.backup.pending_writes": {
+    "params": [],
+    "pt-BR": "Restauração não feita: há mapas lidos que ainda não foram gravados (disco cheio ou banco travado), e eles se perderiam. Libere espaço ou feche o programa que abriu o banco e tente de novo. Nada foi alterado."
+  },
+  "engine.backup.restore_apply_failed": {
+    "params": [],
+    "pt-BR": "Restauração não feita: não foi possível aplicar a cópia. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_busy": {
+    "params": [],
+    "pt-BR": "Restauração não feita: banco travado por outro programa. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_busy_retry": {
+    "params": [],
+    "pt-BR": "Restauração não feita: banco travado por outro programa; nada foi trocado, tente de novo. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_changed": {
+    "params": [],
+    "pt-BR": "Restauração não feita: outro programa gravou no banco durante a restauração; nada foi trocado, tente de novo. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_confirm": {
+    "params": [],
+    "pt-BR": "Escolha uma cópia da lista e confirme a restauração."
+  },
+  "engine.backup.restore_corrupt": {
+    "params": [],
+    "pt-BR": "Restauração não feita: cópia corrompida (integrity_check). O banco atual ficou como estava."
+  },
+  "engine.backup.restore_empty": {
+    "params": [],
+    "pt-BR": "Restauração não feita: cópia vazia. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_failed": {
+    "params": [],
+    "pt-BR": "Restauração não feita. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_missing": {
+    "params": [],
+    "pt-BR": "Restauração não feita: cópia não encontrada. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_restarting": {
+    "params": [],
+    "pt-BR": "A restauração falhou. O motor está reiniciando; confira as cópias."
+  },
+  "engine.backup.restore_save_busy": {
+    "params": [],
+    "pt-BR": "Restauração não feita: não foi possível fazer a cópia antes, porque o banco está travado por outro programa. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_save_failed": {
+    "params": [],
+    "pt-BR": "Restauração não feita: não foi possível fazer a cópia antes. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_temporary": {
+    "params": [],
+    "pt-BR": "Restauração não feita: arquivo temporário de uma cópia ou restauração, não uma cópia. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_too_new": {
+    "params": ["schema", "supported_schema"],
+    "pt-BR": "Restauração não feita: cópia de uma versão mais nova do app (esquema {schema} > {supported_schema}). O banco atual ficou como estava."
+  },
+  "engine.backup.restored": {
+    "params": ["at", "filename"],
+    "pt-BR": "Banco restaurado da cópia de {at}. O anterior ficou guardado ({filename}). O motor está reiniciando."
+  },
+  "engine.backup.too_new": {
+    "params": [],
+    "pt-BR": "Cópia de uma versão mais nova do app: atualize o TrueDiv para restaurar."
+  },
+  "engine.backup.unchecked": {
+    "params": [],
+    "pt-BR": "Não foi possível conferir esta cópia agora."
+  },
+  "engine.capture.captured": {
+    "params": ["elapsed"],
+    "pt-BR": "Capturado (inventário aberto e fechado pelo TrueDiv). ({elapsed} ms)"
+  },
+  "engine.capture.captured_left_open": {
+    "params": ["elapsed"],
+    "pt-BR": "Capturado, mas não foi possível fechar o inventário. ({elapsed} ms)"
+  },
+  "engine.capture.captured_open": {
+    "params": ["elapsed"],
+    "pt-BR": "Capturado (inventário já estava aberto). ({elapsed} ms)"
+  },
+  "engine.capture.dark_screen": {
+    "params": ["elapsed"],
+    "pt-BR": "Captura ignorada: a tela continuou escura. ({elapsed} ms)"
+  },
+  "engine.capture.failed": {
+    "params": [],
+    "pt-BR": "Não foi possível ler o inventário nesta volta. O detalhe ficou no truediv.log."
+  },
+  "engine.capture.focus_closed": {
+    "params": [],
+    "pt-BR": "Espera pelo foco cancelada: o jogo foi fechado."
+  },
+  "engine.capture.focus_left": {
+    "params": [],
+    "pt-BR": "Espera pelo foco cancelada: você saiu do Hideout."
+  },
+  "engine.capture.focus_wait": {
+    "params": [],
+    "pt-BR": "Jogo sem foco: a volta será lida quando o jogo voltar ao foco."
+  },
+  "engine.capture.grid_timeout": {
+    "params": ["elapsed"],
+    "pt-BR": "Captura ignorada: a grade do inventário não apareceu. ({elapsed} ms)"
+  },
+  "engine.capture.hideout_return": {
+    "params": ["area"],
+    "pt-BR": "Retorno de {area} ao Hideout detectado."
+  },
+  "engine.capture.image_disk_full": {
+    "params": [],
+    "pt-BR": "Disco cheio: a volta foi lida e o loot entrou, mas a imagem da captura não foi salva. Libere espaço no disco."
+  },
+  "engine.capture.image_missing": {
+    "params": [],
+    "pt-BR": "A imagem da captura não foi salva."
+  },
+  "engine.capture.image_unsaved": {
+    "params": [],
+    "pt-BR": "A volta foi lida e o loot entrou, mas a imagem da captura não foi salva. O detalhe ficou no truediv.log."
+  },
+  "engine.capture.key_blocked": {
+    "params": ["elapsed"],
+    "pt-BR": "Captura ignorada: tecla não enviada (modificador ou tecla do inventário pressionada). ({elapsed} ms)"
+  },
+  "engine.capture.key_confirmed": {
+    "params": ["key"],
+    "pt-BR": "Tecla do inventário: {key} (confirmada)."
+  },
+  "engine.capture.key_disabled": {
+    "params": [],
+    "pt-BR": "Envio da tecla do inventário desligado."
+  },
+  "engine.capture.key_invalid": {
+    "params": [],
+    "pt-BR": "Tecla inválida; nada foi alterado."
+  },
+  "engine.capture.key_not_allowed": {
+    "params": [],
+    "pt-BR": "Tecla não permitida. Use uma letra, um número ou F1–F12."
+  },
+  "engine.capture.left_hideout": {
+    "params": ["elapsed"],
+    "pt-BR": "Captura ignorada: a área mudou antes da captura. ({elapsed} ms)"
+  },
+  "engine.capture.no_focus": {
+    "params": ["elapsed"],
+    "pt-BR": "Captura ignorada: o jogo perdeu o foco. ({elapsed} ms)"
+  },
+  "engine.capture.no_icons": {
+    "params": ["elapsed"],
+    "pt-BR": "Captura ignorada: os ícones do inventário ficaram incompletos. ({elapsed} ms)"
+  },
+  "engine.capture.no_key": {
+    "params": ["elapsed"],
+    "pt-BR": "Captura ignorada: a tecla do inventário não foi confirmada (nada foi enviado). ({elapsed} ms)"
+  },
+  "engine.capture.unique_reader_off": {
+    "params": [],
+    "pt-BR": "Leitor de únicos desligado: o modelo não abriu. Únicos, Tablets, Waystones, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale."
+  },
+  "engine.capture.waiting_return": {
+    "params": [],
+    "pt-BR": "Aguardando o retorno de um mapa."
+  },
+  "engine.catalog.broken": {
+    "params": [],
+    "pt-BR": "O catálogo de itens está corrompido e foi posto de lado. O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados)."
+  },
+  "engine.catalog.missing": {
+    "params": [],
+    "pt-BR": "O catálogo de itens não foi encontrado. O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados)."
+  },
+  "engine.catalog.unavailable": {
+    "params": [],
+    "pt-BR": "O catálogo de itens não abriu agora (permissão, disco ou antivírus). O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados)."
+  },
+  "engine.command.db_busy": {
+    "params": [],
+    "pt-BR": "Banco travado por outro programa; nada foi alterado, tente de novo."
+  },
+  "engine.command.failed": {
+    "params": [],
+    "pt-BR": "Não foi possível concluir isso agora. O detalhe ficou no truediv.log."
+  },
+  "engine.command.number_out_of_range": {
+    "params": [],
+    "pt-BR": "Pedido com número fora da faixa; nada foi alterado."
+  },
+  "engine.command.period_invalid": {
+    "params": [],
+    "pt-BR": "Período inválido."
+  },
+  "engine.community.disabled": {
+    "params": [],
+    "pt-BR": "Preço comunitário desligado nesta instalação."
+  },
+  "engine.community.divine_not_votable": {
+    "params": [],
+    "pt-BR": "A Divine é a unidade de preço e não recebe sugestão."
+  },
+  "engine.community.item_not_votable": {
+    "params": [],
+    "pt-BR": "Este item ainda não pode receber sugestão de preço."
+  },
+  "engine.community.league_unknown": {
+    "params": [],
+    "pt-BR": "Liga ainda desconhecida. Tente depois de atualizar as cotações."
+  },
+  "engine.community.price_invalid": {
+    "params": ["limit"],
+    "pt-BR": "Informe um preço em divine maior que zero e até {limit}."
+  },
+  "engine.community.rate_limited": {
+    "params": [],
+    "pt-BR": "Muitas sugestões agora. Tente mais tarde."
+  },
+  "engine.community.rate_limited_wait": {
+    "params": ["minutes"],
+    "pt-BR": "Muitas sugestões agora. Tente em {minutes} min."
+  },
+  "engine.community.source_community": {
+    "params": [],
+    "pt-BR": "Fonte de preço: comunitário. Vale a partir da próxima leitura."
+  },
+  "engine.community.source_invalid": {
+    "params": [],
+    "pt-BR": "Fonte de preço inválida."
+  },
+  "engine.community.source_ninja": {
+    "params": [],
+    "pt-BR": "Fonte de preço: só poe.ninja. Vale a partir da próxima leitura."
+  },
+  "engine.community.unavailable": {
+    "params": [],
+    "pt-BR": "Preço comunitário indisponível no momento. Tente mais tarde."
+  },
+  "engine.community.vote_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível enviar agora. Tente de novo mais tarde."
+  },
+  "engine.community.vote_kind_invalid": {
+    "params": [],
+    "pt-BR": "Escolha \"vendi por\" ou \"acho que vale\"."
+  },
+  "engine.community.vote_offline": {
+    "params": [],
+    "pt-BR": "Sem conexão com o servidor. Tente mais tarde."
+  },
+  "engine.community.vote_rejected": {
+    "params": [],
+    "pt-BR": "O servidor recusou a sugestão. Confira o valor."
+  },
+  "engine.community.vote_sending": {
+    "params": [],
+    "pt-BR": "Enviando a sugestão..."
+  },
+  "engine.community.vote_sent": {
+    "params": [],
+    "pt-BR": "Sugestão enviada. Obrigado!"
+  },
+  "engine.community.vote_unexpected": {
+    "params": [],
+    "pt-BR": "Não foi possível enviar a sugestão. Tente mais tarde."
+  },
+  "engine.cost.cache_unsupported": {
+    "params": [],
+    "pt-BR": "Cotação do cache só para Tablets e Waystones."
+  },
+  "engine.cost.choose_item": {
+    "params": [],
+    "pt-BR": "Escolha o item na lista do catálogo."
+  },
+  "engine.cost.component_invalid": {
+    "params": [],
+    "pt-BR": "Componente inválido."
+  },
+  "engine.cost.component_name_missing": {
+    "params": [],
+    "pt-BR": "Componente sem nome."
+  },
+  "engine.cost.component_unknown": {
+    "params": [],
+    "pt-BR": "Tipo de componente desconhecido."
+  },
+  "engine.cost.count_invalid": {
+    "params": [],
+    "pt-BR": "Contagem inválida."
+  },
+  "engine.cost.currency_invalid": {
+    "params": [],
+    "pt-BR": "Moeda do preço deve ser div ou ex."
+  },
+  "engine.cost.delete_confirm": {
+    "params": [],
+    "pt-BR": "A estratégia não foi removida: falta confirmar a exclusão."
+  },
+  "engine.cost.item_unknown": {
+    "params": ["item_id"],
+    "pt-BR": "Item fora do catálogo: {item_id}."
+  },
+  "engine.cost.number_limit": {
+    "params": ["field", "limit", "unit"],
+    "pt-BR": "{field}: valor alto demais (máximo {limit}{unit})."
+  },
+  "engine.cost.number_negative": {
+    "params": ["field"],
+    "pt-BR": "{field}: informe zero ou um valor positivo."
+  },
+  "engine.cost.number_required": {
+    "params": ["field"],
+    "pt-BR": "{field}: informe um número."
+  },
+  "engine.cost.price_limit": {
+    "params": ["limit"],
+    "pt-BR": "Preço: valor alto demais (máximo {limit} div)."
+  },
+  "engine.cost.profile_active": {
+    "params": [],
+    "pt-BR": "Estratégia ativa trocada. Vale para os próximos mapas."
+  },
+  "engine.cost.profile_deleted": {
+    "params": [],
+    "pt-BR": "Estratégia removida."
+  },
+  "engine.cost.profile_disabled": {
+    "params": [],
+    "pt-BR": "Nenhuma estratégia ativa: mapas novos ficam sem custo."
+  },
+  "engine.cost.profile_invalid": {
+    "params": [],
+    "pt-BR": "Estratégia inválida."
+  },
+  "engine.cost.profile_missing": {
+    "params": [],
+    "pt-BR": "Estratégia não encontrada."
+  },
+  "engine.cost.profile_name_missing": {
+    "params": [],
+    "pt-BR": "A estratégia precisa de um nome."
+  },
+  "engine.cost.profile_saved": {
+    "params": ["name"],
+    "pt-BR": "Estratégia “{name}” salva."
+  },
+  "engine.cost.run_missing": {
+    "params": [],
+    "pt-BR": "Mapa não encontrado."
+  },
+  "engine.cost.run_updated": {
+    "params": [],
+    "pt-BR": "Custo do mapa atualizado."
+  },
+  "engine.cost.source_unknown": {
+    "params": [],
+    "pt-BR": "Origem de custo desconhecida."
+  },
+  "engine.cost.suggestion_limit": {
+    "params": [],
+    "pt-BR": "O consumo excede o limite do custo sugerido. Escolha outro custo para este mapa."
+  },
+  "engine.cost.tablet_missing": {
+    "params": [],
+    "pt-BR": "Tablet não encontrado."
+  },
+  "engine.cost.tablet_needs_use": {
+    "params": [],
+    "pt-BR": "O Tablet precisa de pelo menos 1 uso."
+  },
+  "engine.cost.tablet_reset": {
+    "params": ["label"],
+    "pt-BR": "Contagem do {label} zerada."
+  },
+  "engine.cost.tablet_restored": {
+    "params": ["label"],
+    "pt-BR": "Contagem do {label} restaurada."
+  },
+  "engine.cost.uses_integer": {
+    "params": [],
+    "pt-BR": "Usos: só número inteiro, sem casas decimais."
+  },
+  "engine.data.capture_removed": {
+    "params": [],
+    "pt-BR": "1 arquivo de captura da volta apagado."
+  },
+  "engine.data.captures_removed": {
+    "params": ["files"],
+    "pt-BR": "{files} arquivos de captura da volta apagados."
+  },
+  "engine.data.retention_invalid": {
+    "params": [],
+    "pt-BR": "Escolha uma retenção da lista."
+  },
+  "engine.demo.simulated": {
+    "params": [],
+    "pt-BR": "Modo demo: dados simulados."
+  },
+  "engine.error.db_busy": {
+    "params": [],
+    "pt-BR": "O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele liberar; feche o programa que abriu o banco."
+  },
+  "engine.error.db_corrupt": {
+    "params": [],
+    "pt-BR": "O banco do TrueDiv tem uma parte ilegível. Feche e abra o TrueDiv: se ele não abrir, a tela oferece a última cópia. Nada foi apagado."
+  },
+  "engine.error.db_unavailable": {
+    "params": [],
+    "pt-BR": "O TrueDiv não conseguiu usar o banco agora (permissão, disco ou sincronização da pasta). Pause o OneDrive, o Dropbox ou o antivírus nessa pasta; o detalhe ficou no truediv.log."
+  },
+  "engine.error.disk_full": {
+    "params": [],
+    "pt-BR": "Disco cheio: o TrueDiv não consegue gravar o que leu. Libere espaço no disco para continuar."
+  },
+  "engine.error.quit_unsaved": {
+    "params": ["maps"],
+    "pt-BR": "O TrueDiv fechou sem conseguir gravar {maps} mapa(s) no banco. O detalhe ficou no truediv.log."
+  },
+  "engine.error.saved_late": {
+    "params": [],
+    "pt-BR": "Banco de volta: o que ficou guardado foi gravado."
+  },
+  "engine.error.unexpected": {
+    "params": [],
+    "pt-BR": "Algo deu errado no motor do TrueDiv. Ele continua rodando; o detalhe ficou no truediv.log."
+  },
+  "engine.league.active": {
+    "params": ["league"],
+    "pt-BR": "Liga em uso: {league}. A próxima leitura do inventário vira a base."
+  },
+  "engine.league.active_mixed": {
+    "params": ["league"],
+    "pt-BR": "Liga em uso: {league}. A próxima leitura do inventário vira a base. Esta sessão já tem mapas de antes da troca: comece uma sessão nova para não somar economias diferentes."
+  },
+  "engine.league.choose": {
+    "params": [],
+    "pt-BR": "Escolha uma liga da lista."
+  },
+  "engine.league.confirmed": {
+    "params": ["league"],
+    "pt-BR": "Liga confirmada: {league}."
+  },
+  "engine.league.demo_active": {
+    "params": ["league"],
+    "pt-BR": "Liga em uso: {league} (demo: as cotações não mudam)."
+  },
+  "engine.league.list_unavailable": {
+    "params": [],
+    "pt-BR": "A lista de ligas do servidor de cotações não chegou: sem ela não dá para escolher nem confirmar a liga. Confira a conexão e tente de novo."
+  },
+  "engine.league.not_listed": {
+    "params": [],
+    "pt-BR": "Essa liga não está na lista do servidor de cotações (a liga acabou?). Escolha a liga em que você joga agora."
+  },
+  "engine.loot.excluded": {
+    "params": ["name"],
+    "pt-BR": "{name} saiu do loot deste mapa."
+  },
+  "engine.loot.item_missing": {
+    "params": [],
+    "pt-BR": "Esse item não está no loot deste mapa."
+  },
+  "engine.loot.restored": {
+    "params": ["name"],
+    "pt-BR": "{name} voltou ao loot deste mapa."
+  },
+  "engine.loot.target_invalid": {
+    "params": [],
+    "pt-BR": "Mapa ou item inválido."
+  },
+  "engine.price.already_downloading": {
+    "params": [],
+    "pt-BR": "As cotações já estão sendo baixadas."
+  },
+  "engine.price.clock_ahead": {
+    "params": [],
+    "pt-BR": "As cotações estão à frente do relógio do PC: os itens ficam sem cotação, fora da soma, até a próxima atualização."
+  },
+  "engine.price.cooldown": {
+    "params": ["wait"],
+    "pt-BR": "Aguarde {wait} s para atualizar de novo."
+  },
+  "engine.price.disabled": {
+    "params": [],
+    "pt-BR": "Atualização de preços desligada nesta instalação."
+  },
+  "engine.price.downloading": {
+    "params": [],
+    "pt-BR": "Baixando as cotações..."
+  },
+  "engine.price.expired": {
+    "params": [],
+    "pt-BR": "As cotações venceram (mais de 7 dias): os itens ficam sem cotação, fora da soma, até a próxima atualização."
+  },
+  "engine.price.failed_cached": {
+    "params": [],
+    "pt-BR": "Não foi possível atualizar. Seguindo com os preços do cache."
+  },
+  "engine.price.failed_no_cache": {
+    "params": [],
+    "pt-BR": "Não foi possível atualizar. Sem cotações salvas."
+  },
+  "engine.price.league_required": {
+    "params": [],
+    "pt-BR": "Escolha a liga em que você joga: sem ela não há cotações para atualizar."
+  },
+  "engine.price.railway_updated": {
+    "params": ["league"],
+    "pt-BR": "Cotações do servidor atualizadas: {league}."
+  },
+  "engine.price.unchanged": {
+    "params": [],
+    "pt-BR": "Preços sem mudança desde o último download."
+  },
+  "engine.price.updated": {
+    "params": [],
+    "pt-BR": "Preços atualizados."
+  },
+  "engine.price.updated_deferred": {
+    "params": [],
+    "pt-BR": "Preços baixados. Entram quando você sair do mapa."
+  },
+  "engine.price.updated_deferred_partial": {
+    "params": ["feeds"],
+    "pt-BR": "Preços baixados. Entram quando você sair do mapa. Falhou: {feeds}."
+  },
+  "engine.price.updated_partial": {
+    "params": ["feeds"],
+    "pt-BR": "Preços atualizados. Falhou: {feeds}."
+  },
+  "engine.quality.base_already_automatic": {
+    "params": [],
+    "pt-BR": "Esta entrada já usa a base automática."
+  },
+  "engine.quality.base_cleared": {
+    "params": [],
+    "pt-BR": "O mapa voltou a ficar sem base."
+  },
+  "engine.quality.base_reset": {
+    "params": [],
+    "pt-BR": "O mapa voltou para a base automática."
+  },
+  "engine.quality.base_set": {
+    "params": [],
+    "pt-BR": "Base escolhida: o loot deste mapa foi recalculado."
+  },
+  "engine.quality.cell_added": {
+    "params": ["name", "quantity"],
+    "pt-BR": "{name} ×{quantity} entrou no loot deste mapa."
+  },
+  "engine.quality.cell_already_checked": {
+    "params": [],
+    "pt-BR": "Essa célula já foi conferida."
+  },
+  "engine.quality.cell_already_pending": {
+    "params": [],
+    "pt-BR": "Essa célula já está à espera de conferência."
+  },
+  "engine.quality.cell_dismissed": {
+    "params": [],
+    "pt-BR": "Célula marcada como \"não conta\"."
+  },
+  "engine.quality.cell_missing": {
+    "params": [],
+    "pt-BR": "Essa célula não está mais à vista."
+  },
+  "engine.quality.cell_restored": {
+    "params": [],
+    "pt-BR": "A célula voltou para conferir."
+  },
+  "engine.quality.cell_unpriced": {
+    "params": ["name"],
+    "pt-BR": "{name} confirmado. Sem cotação para somar ao lucro."
+  },
+  "engine.quality.choose_item": {
+    "params": [],
+    "pt-BR": "Escolha o item na lista do catálogo."
+  },
+  "engine.quality.choose_previous_read": {
+    "params": [],
+    "pt-BR": "Escolha uma das leituras de antes deste mapa."
+  },
+  "engine.quality.choose_waystone_level": {
+    "params": [],
+    "pt-BR": "Escolha um tier de Waystone na lista do catálogo."
+  },
+  "engine.quality.confirm_consumed_item": {
+    "params": [],
+    "pt-BR": "Confirme a quantidade do item indicado para o consumo."
+  },
+  "engine.quality.confirm_consumption": {
+    "params": [],
+    "pt-BR": "Confirme a quantidade para recalcular o consumo."
+  },
+  "engine.quality.confirm_dismiss": {
+    "params": [],
+    "pt-BR": "Confirme para marcar que essa célula não conta."
+  },
+  "engine.quality.consumption_confirmed": {
+    "params": ["name"],
+    "pt-BR": "Quantidade de {name} confirmada no consumo."
+  },
+  "engine.quality.correction_stale": {
+    "params": [],
+    "pt-BR": "Essa correção já foi aplicada. Abra o mapa de novo para ver o estado atual."
+  },
+  "engine.quality.entry_read_missing": {
+    "params": [],
+    "pt-BR": "Esta entrada do mapa não tem leitura gravada para trocar a base."
+  },
+  "engine.quality.invalid_data": {
+    "params": [],
+    "pt-BR": "Não foi possível salvar a conferência. Tente de novo."
+  },
+  "engine.quality.item_not_stackable": {
+    "params": ["name"],
+    "pt-BR": "{name} não empilha: a quantidade é 1."
+  },
+  "engine.quality.quantity_invalid": {
+    "params": ["maximum"],
+    "pt-BR": "A quantidade precisa ser um número inteiro entre 1 e {maximum}."
+  },
+  "engine.quality.read_missing": {
+    "params": [],
+    "pt-BR": "Essa leitura não está mais gravada."
+  },
+  "engine.quality.save_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível salvar a conferência. Tente de novo."
+  },
+  "engine.quality.subtotal_missing": {
+    "params": [],
+    "pt-BR": "A leitura antiga não tem o subtotal necessário para recalcular o consumo."
+  },
+  "engine.quality.upload_disabled": {
+    "params": [],
+    "pt-BR": "Envio de recortes rotulados desligado."
+  },
+  "engine.quality.upload_enabled": {
+    "params": [],
+    "pt-BR": "Envio de recortes rotulados ligado."
+  },
+  "engine.quality.upload_invalid": {
+    "params": [],
+    "pt-BR": "Valor inválido para o envio de recortes."
+  },
+  "engine.recovery.busy": {
+    "params": [],
+    "pt-BR": "O banco está ocupado, travado por outro programa. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.copy_missing": {
+    "params": [],
+    "pt-BR": "Cópia não encontrada em data/backups."
+  },
+  "engine.recovery.copy_unreadable": {
+    "params": [],
+    "pt-BR": "Não foi possível abrir a cópia escolhida. Escolha outra cópia e tente de novo."
+  },
+  "engine.recovery.corrupt_with_copy": {
+    "params": ["at", "restore_command", "new_command"],
+    "pt-BR": "O banco do TrueDiv está corrompido e não abre. Para voltar à cópia de {at}, feche o TrueDiv e rode \"{restore_command}\". Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+  },
+  "engine.recovery.corrupt_without_copy": {
+    "params": ["new_command"],
+    "pt-BR": "O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+  },
+  "engine.recovery.disk_full": {
+    "params": [],
+    "pt-BR": "Não há espaço para concluir a operação no banco. Libere espaço no disco e tente de novo."
+  },
+  "engine.recovery.engine_open": {
+    "params": [],
+    "pt-BR": "Feche o TrueDiv antes (o motor está aberto)."
+  },
+  "engine.recovery.failed": {
+    "params": [],
+    "pt-BR": "Não foi possível concluir a operação no banco. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.inaccessible": {
+    "params": [],
+    "pt-BR": "Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.newer_with_copy": {
+    "params": ["at", "restore_command", "new_command"],
+    "pt-BR": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Para voltar à cópia de {at}, feche o TrueDiv e rode \"{restore_command}\". Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+  },
+  "engine.recovery.newer_without_copy": {
+    "params": ["new_command"],
+    "pt-BR": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Não há cópia que este app consiga abrir. Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+  },
+  "engine.recovery.no_copy": {
+    "params": [],
+    "pt-BR": "Não há cópia que este app consiga abrir."
+  },
+  "engine.recovery.restore_failed": {
+    "params": [],
+    "pt-BR": "Operação de restauração não feita. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.write_incomplete": {
+    "params": [],
+    "pt-BR": "Não foi possível concluir a última gravação do banco e nada foi trocado. Tente de novo."
+  },
+  "engine.run.action_invalid": {
+    "params": [],
+    "pt-BR": "Ação inválida para esse mapa."
+  },
+  "engine.run.delete_confirm": {
+    "params": [],
+    "pt-BR": "Confirme a exclusão de 1 mapa."
+  },
+  "engine.run.invalid": {
+    "params": [],
+    "pt-BR": "Mapa inválido."
+  },
+  "engine.run.no_longer_unreadable": {
+    "params": [],
+    "pt-BR": "Esse mapa já saiu da lista de ilegíveis."
+  },
+  "engine.run.repair_mismatch": {
+    "params": [],
+    "pt-BR": "A soma dos itens não corrige o problema desse mapa."
+  },
+  "engine.screen.black": {
+    "params": [],
+    "pt-BR": "A captura da tela do jogo vem toda preta: o TrueDiv não vê o inventário. Se o jogo estiver em tela cheia, use \"Janela sem bordas\" nas opções de vídeo."
+  },
+  "engine.screen.exclusive": {
+    "params": [],
+    "pt-BR": "O jogo está em tela cheia exclusiva e a captura vem preta: o TrueDiv não vê o inventário. Nas opções de vídeo do jogo, use \"Janela sem bordas\"."
+  },
+  "engine.seed.dev_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível preparar todos os modelos e catálogos: alguns itens podem não ser reconhecidos."
+  },
+  "engine.seed.dev_preparing": {
+    "params": ["files"],
+    "pt-BR": "Preparando {files} arquivos do catálogo e dos modelos (só na primeira abertura)."
+  },
+  "engine.seed.disk_full": {
+    "params": [],
+    "pt-BR": "Disco cheio: os dados do TrueDiv não foram preparados por inteiro. Libere espaço no disco e abra de novo."
+  },
+  "engine.seed.files_failed": {
+    "params": ["files"],
+    "pt-BR": "{files} arquivos do TrueDiv não foram preparados: alguns itens podem não ser reconhecidos. Abra de novo."
+  },
+  "engine.seed.first_time": {
+    "params": ["files"],
+    "pt-BR": "Preparando os dados pela primeira vez ({files} arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
+  },
+  "engine.seed.updating": {
+    "params": ["files"],
+    "pt-BR": "Atualizando os dados do TrueDiv ({files} arquivos). Pode levar um minuto; ele abre sozinho em seguida."
+  },
+  "engine.session.activated": {
+    "params": [],
+    "pt-BR": "Sessão ativada. A próxima leitura do inventário vira a base."
+  },
+  "engine.session.command_unknown": {
+    "params": [],
+    "pt-BR": "Comando de sessão desconhecido."
+  },
+  "engine.session.continued": {
+    "params": [],
+    "pt-BR": "Sessão anterior continuada."
+  },
+  "engine.session.delete_confirm": {
+    "params": [],
+    "pt-BR": "A sessão não foi excluída: falta confirmar a exclusão."
+  },
+  "engine.session.deleted": {
+    "params": [],
+    "pt-BR": "Sessão excluída com os mapas dela."
+  },
+  "engine.session.deleted_start_failed": {
+    "params": [],
+    "pt-BR": "Sessão excluída; a nova não pôde ser criada."
+  },
+  "engine.session.missing": {
+    "params": [],
+    "pt-BR": "Sessão não encontrada."
+  },
+  "engine.session.name_invalid": {
+    "params": ["maximum"],
+    "pt-BR": "O nome da sessão precisa ter de 1 a {maximum} caracteres."
+  },
+  "engine.session.no_longer_exists": {
+    "params": [],
+    "pt-BR": "Essa sessão não existe mais."
+  },
+  "engine.session.open_choice_applied": {
+    "params": [],
+    "pt-BR": "Escolha da abertura aplicada."
+  },
+  "engine.session.open_choice_invalid": {
+    "params": [],
+    "pt-BR": "Escolha inválida."
+  },
+  "engine.session.open_mode_invalid": {
+    "params": [],
+    "pt-BR": "Escolha inválida para a abertura do app."
+  },
+  "engine.session.open_preference_saved": {
+    "params": [],
+    "pt-BR": "Preferência de abertura salva."
+  },
+  "engine.session.renamed": {
+    "params": [],
+    "pt-BR": "Sessão renomeada."
+  },
+  "engine.session.started": {
+    "params": [],
+    "pt-BR": "Sessão nova começada. A próxima leitura do inventário vira a base."
+  },
+  "engine.startup.already_running": {
+    "params": [],
+    "pt-BR": "Outro motor do TrueDiv já está rodando. Este fecha sem enviar teclas."
+  },
+  "engine.startup.failed": {
+    "params": [],
+    "pt-BR": "Não foi possível iniciar a captura. Confira o Client.txt, o cache e a sessão do Windows. O detalhe ficou no truediv.log."
+  },
+  "engine.startup.reading": {
+    "params": ["log_path", "captures_path"],
+    "pt-BR": "Lendo {log_path}. Capturas em {captures_path}."
+  },
+  "engine.startup.restarting": {
+    "params": [],
+    "pt-BR": "O motor parou por um erro inesperado e vai reiniciar."
+  },
+  "engine.startup.wait_busy": {
+    "params": [],
+    "pt-BR": "O banco do TrueDiv está em uso por outro programa. Feche esse programa. O TrueDiv continua sozinho quando o banco for liberado."
+  },
+  "engine.startup.wait_full": {
+    "params": [],
+    "pt-BR": "Disco cheio: o TrueDiv não consegue abrir. Libere espaço no disco: ele abre sozinho em seguida."
+  },
+  "engine.startup.wait_unavailable": {
+    "params": [],
+    "pt-BR": "O TrueDiv não conseguiu abrir o banco agora (permissão, disco ou sincronização da pasta). Pause o OneDrive, o Dropbox ou o antivírus nessa pasta: ele abre sozinho em seguida."
+  },
+  "engine.stats.hideout_counted": {
+    "params": [],
+    "pt-BR": "Tempo no Hideout volta a contar."
+  },
+  "engine.stats.hideout_paused": {
+    "params": [],
+    "pt-BR": "Tempo no Hideout pausado."
+  },
+  "engine.stats.pause_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível concluir isso agora. O detalhe ficou no truediv.log."
+  },
+  "engine.stats.pause_invalid": {
+    "params": [],
+    "pt-BR": "Pausa do Hideout precisa ser verdadeiro ou falso."
+  },
+  "engine.support.disk_full": {
+    "params": [],
+    "pt-BR": "Disco cheio: o relatório não foi salvo. Libere espaço ou escolha outro disco."
+  },
+  "engine.support.save_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível salvar o relatório. Escolha outra pasta."
+  },
+  "engine.support.saved": {
+    "params": ["filename", "kb"],
+    "pt-BR": "Relatório salvo em {filename} ({kb} KB)."
+  },
+  "engine.support.zip_required": {
+    "params": [],
+    "pt-BR": "Escolha um arquivo .zip."
+  },
+  "engine.unique.already_named": {
+    "params": [],
+    "pt-BR": "Esse único já tem nome. Abra o mapa de novo para ver o estado atual."
+  },
+  "engine.unique.already_unnamed": {
+    "params": [],
+    "pt-BR": "Esse único já voltou a ficar sem nome."
+  },
+  "engine.unique.base_changed": {
+    "params": [],
+    "pt-BR": "A base deste mapa mudou e esse único saiu do loot. Volte à base automática para desfazer."
+  },
+  "engine.unique.catalog_loading": {
+    "params": [],
+    "pt-BR": "O catálogo de únicos ainda não carregou. Tente de novo em instantes."
+  },
+  "engine.unique.choose_item": {
+    "params": [],
+    "pt-BR": "Escolha o único na lista do catálogo."
+  },
+  "engine.unique.invalid_data": {
+    "params": [],
+    "pt-BR": "Não foi possível salvar o nome do único. Tente de novo."
+  },
+  "engine.unique.name_removed": {
+    "params": [],
+    "pt-BR": "O único voltou a ficar sem nome neste mapa."
+  },
+  "engine.unique.named": {
+    "params": ["name"],
+    "pt-BR": "{name} entrou no loot deste mapa no lugar do único a confirmar."
+  },
+  "engine.unique.none_to_name": {
+    "params": [],
+    "pt-BR": "Este mapa não tem mais único a confirmar."
+  },
+  "engine.unique.piece_missing": {
+    "params": [],
+    "pt-BR": "Essa peça não está mais à vista neste mapa."
+  },
+  "engine.unique.run_missing": {
+    "params": [],
+    "pt-BR": "Esse mapa não está mais no histórico."
+  },
+  "engine.unique.save_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível salvar o nome do único. Tente de novo."
+  }
+}

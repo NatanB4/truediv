@@ -124,7 +124,7 @@ def test_return_read_under_the_lock_is_kept_whole_and_saved_with_its_link_when_t
     engine.now += DB_RETRY_SECONDS + 0.01
     engine._retry_writes()  # volta do laço, sem nenhum evento do jogo
     assert engine._late_reads == [] and engine._unsaved == {} and not engine.db_quiet()
-    assert {"type": "notice", "message": SAVED_LATE} in engine.sent
+    assert {"type": "notice", "code": "engine.error.saved_late", "params": {}, "message": SAVED_LATE} in engine.sent
     engine.publish(force=True)
     assert states(engine)[-1]["db_busy"] is False and states(engine)[-1]["db_pending"] == 0
     engine.store.close()

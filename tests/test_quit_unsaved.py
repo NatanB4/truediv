@@ -9,10 +9,13 @@ from test_db_locked import ARRIVAL, Lock, capture_ready, errors, unknown_frame, 
 from test_engine_capture import HIDEOUT, T0
 from test_late_read import open_engine
 from truediv.engine_late import LateRead
-from truediv.engine_loop import QUIT_UNSAVED
+from truediv.messages import MESSAGES
 from truediv.engine_screen import DB_RETRY_SECONDS
 from truediv.log_watcher import AreaGenerated, AreaLoaded
 from truediv.runs import Stack
+
+
+QUIT_UNSAVED = MESSAGES["engine.error.quit_unsaved"]
 
 BASE = {"chaos": Stack(10, 0.1)}
 LOCKS = pytest.mark.parametrize("kind", ["EXCLUSIVE", "IMMEDIATE", "READER"])
@@ -65,7 +68,7 @@ class Game:
         said = [text for text in errors(engine) if text.startswith(QUIT_UNSAVED.split("{")[0])]
         engine.store.close()
         assert len(said) <= 1
-        return next((n for n in range(9) if said == [QUIT_UNSAVED.format(n)]), None), missing
+        return next((n for n in range(9) if said == [QUIT_UNSAVED.format(maps=n)]), None), missing
 
     def logged(self):
         path = self.folder / "truediv.log"
@@ -195,7 +198,7 @@ def test_map_that_never_saves_is_the_only_one_counted(game):
     game.engine._persist()
     game.engine.commands.put({"cmd": "quit"})
     assert game.engine._handle_commands() is True
-    assert errors(game.engine)[-1] == QUIT_UNSAVED.format(1)
+    assert errors(game.engine)[-1] == QUIT_UNSAVED.format(maps=1)
     game.engine.store.close()
 
 

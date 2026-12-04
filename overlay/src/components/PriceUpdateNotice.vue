@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed } from 'vue';
 import { quoteTime } from '../format.js';
 
@@ -8,7 +10,7 @@ const notices = computed(() => {
   const { prices, price_source: source, league, location } = props.live;
   if (!prices?.updates) return [];
   if (prices.enabled && !prices.ninja_at && !prices.community_at && league?.id === null && league.list === 'unavailable') {
-    return ['Sem cotações salvas · lista de ligas indisponível'];
+    return [t('overlay.prices.savedPricesLeagueListUnavailable')];
   }
 
   const sources = source === 'community' ? ['ninja', 'community'] : ['ninja'];
@@ -16,21 +18,21 @@ const notices = computed(() => {
     const status = prices.updates[key];
     if (!status && !prices.refreshing) return [];
     const at = prices[`${key}_at`];
-    const label = sources.length === 1 ? '' : key === 'ninja' ? 'poe.ninja · ' : 'Comunitário · ';
-    if (status === 'loading') return [`${label}Buscando cotações…`];
+    const label = sources.length === 1 ? '' : key === 'ninja' ? 'poe.ninja · ' : t('overlay.prices.community');
+    if (status === 'loading') return [t('overlay.prices.fetchingPrices', { label })];
     const categories = key === 'ninja' ? (prices.categories ?? []) : [];
     const oldest = categories.reduce((date, row) => (Date.parse(row.fetched_at) < Date.parse(date) ? row.fetched_at : date), at);
-    const stamp = quoteTime(oldest);
-    const period = oldest === at ? 'de' : 'desde';
-    const saved = at && stamp !== 'sem cotação' ? `Cotações ${period} ${stamp}` : at ? 'Cotações salvas sem data' : 'Sem cotações salvas';
+    const stamp = Number.isFinite(Date.parse(oldest)) ? quoteTime(oldest) : '';
+    const period = oldest === at ? t('overlay.prices.at') : t('overlay.prices.since');
+    const saved = at && stamp ? t('overlay.prices.prices', { period, stamp }) : at ? t('overlay.prices.savedPricesDate') : t('overlay.prices.savedPrices');
     if (status === 'pending') {
-      const waiting = location === 'map' || location === 'loading' ? 'entram ao sair do mapa' : 'aguardam aplicação';
-      return [`${label}${at ? `${saved} · novas` : 'Cotações baixadas ·'} ${waiting}`];
+      const waiting = location === 'map' || location === 'loading' ? t('overlay.prices.applyAfterLeavingMap') : t('overlay.prices.waitingApply');
+      return [`${label}${at ? t('overlay.prices.newPrices', { saved }) : t('overlay.prices.pricesDownloaded')} ${waiting}`];
     }
-    if (status === 'disabled') return [`${label}${saved} · atualização desligada`];
-    if (status === 'failed' && !prices.refreshing) return [`${label}${saved} · atualização indisponível`];
-    if (prices.refreshing && !at) return [`${label}Buscando cotações…`];
-    if (status === 'failed') return [`${label}${saved} · tentando atualizar…`];
+    if (status === 'disabled') return [t('overlay.prices.updatesOff', { label, saved })];
+    if (status === 'failed' && !prices.refreshing) return [t('overlay.prices.updateUnavailable', { label, saved })];
+    if (prices.refreshing && !at) return [t('overlay.prices.fetchingPrices', { label })];
+    if (status === 'failed') return [t('overlay.prices.tryingUpdate', { label, saved })];
     return [];
   });
 });

@@ -17,6 +17,7 @@ from typing import Callable
 
 from mss.exception import ScreenShotError
 
+from truediv.messages import MessageText, message_text, say
 from truediv import community as community_prices, db_backup, db_recovery, dev_seed, engine_start, label_bridge, wire
 from truediv.db_schema import NewerSchemaError
 from truediv.engine_backups import BackgroundBackupMixin
@@ -60,7 +61,7 @@ from truediv.vision import InventoryReader
 from truediv.windows_capture import WindowsInventory
 
 POLL_SECONDS = 0.05
-WAITING_RETURN = "Aguardando o retorno de um mapa."
+WAITING_RETURN = message_text("engine.capture.waiting_return")
 LOG_MAX_BYTES = 1_000_000
 
 
@@ -187,11 +188,13 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             self.tracker.resume(area, seed, datetime.now().astimezone() - shift, getattr(watcher, "instance", None))
 
     def log(self, message: str, *, show: bool = True) -> None:
+        if show and not isinstance(message, MessageText):
+            raise TypeError("O log visível precisa de uma mensagem do catálogo.")
         at = datetime.now().astimezone()
         self._write_log(f"{at:%Y-%m-%d %H:%M:%S%z} {message}")
         if show:
             self._message = message
-            self.emit({"type": "log", "at": at.isoformat(), "message": message})
+            self.emit({"type": "log", "at": at.isoformat(), **message.fields})
 
     def _take_back(self, text: str) -> None:
         """O motivo acabou: o rodapé não segue com o texto dele (uma mensagem mais nova fica)."""
@@ -277,12 +280,12 @@ def main() -> int:
     startup_problem = None
     try:
         if not lock.acquire():
-            emit({"type": "log", "message": "Outro motor do TrueDiv já está rodando. Este fecha sem enviar teclas."})
+            emit({"type": "log", **say("engine.startup.already_running")})
             return 1
         if args.json:  # desde já: o pedido de sair é ouvido mesmo enquanto o banco não abre
             threading.Thread(target=stdin_reader, args=(commands,), daemon=True).start()
         # Rodando do repositório, completa o que falta em data/ antes dos leitores (o app instalado não passa aqui).
-        seeded = dev_seed.complete(args.cache, lambda text: emit({"type": "log", "message": text}))
+        seeded = dev_seed.complete(args.cache, lambda text: emit({"type": "log", **text.fields}))
         feed_url = os.environ.get("TRUEDIV_PRICE_FEED_URL", DEFAULT_URL).strip()
         # A liga é a que o jogador escolhe na dashboard; a variável só vale enquanto ele não escolheu.
         env_league = os.environ.get("TRUEDIV_PRICE_FEED_LEAGUE", "").strip()
@@ -334,7 +337,8 @@ def main() -> int:
             closing.append(("o envio de recortes", engine.label_uploader.close))
         try:
             with WindowsInventory() as desktop:
-                engine.log(f"Lendo {args.client_log}. Capturas em {args.out.resolve()}.")
+                engine.log(message_text("engine.startup.reading", log_path=str(args.client_log),
+                                        captures_path=str(args.out.resolve())))
                 for message, show in seeded:  # depois do "Lendo", que sobrescreveria o aviso de falha
                     engine.log(message, show=show)
                 for feed in (feeds.price_feed, feeds.community, feeds.exchange):
@@ -355,7 +359,7 @@ def main() -> int:
                     # Escapou dos cercos do laço: a pilha fica no truediv.log e a tela diz que o motor vai
                     # reiniciar (o Electron sobe outro); não é a mensagem de partida, o motor já rodava.
                     engine.log(f"O motor parou por erro inesperado: {type(error).__name__}\n{stack(error)}", show=False)
-                    emit({"type": "log", "message": "O motor parou por um erro inesperado e vai reiniciar."})
+                    emit({"type": "log", **say("engine.startup.restarting")})
                     raise
         finally:
             # Tudo já foi gravado no `quit`: o banco fecha aqui, por último, e não na morte do processo.
@@ -377,7 +381,7 @@ def main() -> int:
                 return DB_BUSY_EXIT  # não deixa gravar, e não está corrompido
             raise  # o banco abre: o erro é outro, segue o caminho de sempre (traceback e reinício)
         emit(found)
-        emit({"type": "log", "message": found["message"]})
+        emit({"type": "log", **{key: found[key] for key in ("code", "params", "message")}})
         return db_recovery.DB_PROBLEM_EXIT
     except Exception as error:
         if running:

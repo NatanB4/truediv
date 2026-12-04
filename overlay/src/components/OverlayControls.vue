@@ -9,7 +9,7 @@ import { LABELS, MOTIONS, THEMES } from './overlayOptions.js';
 // Ajustes visuais no painel do próprio overlay, com os mesmos rótulos das Configurações da dashboard (o localStorage é
 // compartilhado; o modo vai pelo processo principal). Os cantos são a alternativa a arrastar.
 const settings = defineModel({ type: Object, required: true });
-defineProps({ mode: { type: String, default: 'extended' } });
+defineProps({ mode: { type: String, default: 'extended' }, sessionId: { type: Number, default: null } });
 defineEmits(['mode', 'corner']);
 </script>
 
@@ -63,5 +63,5 @@ defineEmits(['mode', 'corner']);
     </div>
     <span class="text-[12px] text-slate-300">{{ LABELS.positionHelp }}</span>
   </div>
-  <MascotSettings v-model="settings" />
+  <MascotSettings v-model="settings" :session-id="sessionId" />
 </template>

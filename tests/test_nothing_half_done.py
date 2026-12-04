@@ -16,6 +16,7 @@ from truediv.engine_backups import NOT_SAVED, RESTART_EXIT
 from truediv.engine_guard import COMMAND_BUSY, DISK_FULL
 from truediv.engine_screen import DB_RETRY_SECONDS
 from truediv.log_watcher import AreaGenerated, AreaLoaded
+from truediv.messages import message_text
 from truediv.read_quality import Assessment, Quality
 from truediv.runs import Stack
 
@@ -164,11 +165,11 @@ def test_order_refused_for_its_content_leaves_no_transaction_open(tmp_path, monk
 
     def refuse(message):
         engine.store.db.execute("INSERT INTO settings VALUES ('meia', 'x')")
-        raise ValueError("Escolha inválida.")
+        raise ValueError(message_text("engine.quality.confirm_dismiss"))
 
     monkeypatch.setattr(engine, "_q_cell_dismiss", refuse)
     ask(engine, "cell_dismiss", id=1)
-    assert errors(engine) == ["Escolha inválida."] and not engine.store.db.in_transaction
+    assert errors(engine) == ["Confirme para marcar que essa célula não conta."] and not engine.store.db.in_transaction
     assert engine.store.setting("meia") is None
     engine.store.close()
 

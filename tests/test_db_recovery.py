@@ -59,6 +59,16 @@ def test_corrupted_db_really_fails_to_open_and_is_diagnosed(tmp_path):
     assert db_recovery.diagnose(db)["state"] == "corrupt"
 
 
+@pytest.mark.parametrize("damage", [_corrupt, _newer])
+def test_recovery_advice_sends_an_iso_backup_date_with_timezone(tmp_path, damage):
+    db, _ = _good_db_with_backup(tmp_path)
+    damage(db)
+
+    advice = db_recovery.problem(db, frozen=True)
+    assert advice["params"]["at"] == NOW.astimezone().isoformat()
+    assert f"cópia de {NOW:%d/%m %H:%M}," in advice["message"]
+
+
 def test_newer_db_is_diagnosed_and_the_message_says_to_install_the_newer_app(tmp_path):
     db, copy = _good_db_with_backup(tmp_path)
     _newer(db)

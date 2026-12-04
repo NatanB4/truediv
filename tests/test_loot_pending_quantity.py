@@ -171,6 +171,23 @@ def _confirm_quantity(world, run, item_id, quantity, side=None):
     return cell["id"]
 
 
+def test_label_reports_a_missing_map_when_recalculating_consumption(consumption_map):
+    world, run = consumption_map()
+    trigger = """CREATE TEMP TRIGGER remove_run_after_label AFTER UPDATE ON unknown_cells
+                 BEGIN DELETE FROM runs WHERE seed = 7; END"""
+    world.engine.store.db.execute(trigger)
+    review = world.send(cmd="run_check", **_key(run))
+    cell, = [cell for cell in review["cells"] if cell.get("consumption_side")]
+    world.engine.commands.put({"cmd": "cell_label", "id": cell["id"], "item_id": "exalted", "quantity": 2})
+    world.engine._handle_commands()
+
+    assert next(reply for reply in world.engine.emitted if reply["type"] == "error") == {
+        "type": "error", "code": "engine.unique.run_missing", "params": {},
+        "message": "Esse mapa não está mais no histórico.", "cmd": "cell_label",
+    }
+    assert _consumption_view(world, run)[0]["consumption_pending"]
+
+
 @pytest.mark.parametrize("previous_pending", [False, True])
 def test_label_clears_consumption_pending_and_restores_div_per_hour(consumption_map, previous_pending):
     world, run = consumption_map(previous_pending=previous_pending)

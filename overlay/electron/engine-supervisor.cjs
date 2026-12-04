@@ -1,3 +1,4 @@
+const { t } = require('./i18n.cjs');
 // Sobe o motor e cuida dele: reinício com espera crescente e um limite para o motor que não sobe
 // (exe ausente ou bloqueado pelo antivírus) ou que cai logo depois de subir. Sem Electron aqui:
 // `spawn`, `launch` e os relógios são injetados, para os testes.
@@ -20,13 +21,27 @@ const MAX_FAILURES = 5;
 
 const MESSAGES = {
   // Ainda tentando: reinstalar e antivírus só depois de desistir ('start').
-  starting: 'Não foi possível iniciar o motor. Tentando de novo…',
-  start: 'Não foi possível iniciar o motor. Reinstale o TrueDiv ou confira se o antivírus bloqueou o arquivo.',
-  crash: 'O motor parou várias vezes seguidas. Feche e abra o TrueDiv; se continuar, reinstale.',
-  restarting: 'O motor parou. Reiniciando…',
-  busy: 'O banco do TrueDiv está indisponível agora (em uso por outro programa ou sem acesso). O TrueDiv tenta de novo e volta sozinho.',
-  restored: 'Banco restaurado. Reiniciando o motor…',
-  database: 'O banco do TrueDiv não abre. Feche o TrueDiv e restaure a última cópia (truediv-engine.exe restore).',
+  get starting() {
+    return t('electron.engineSupervisor.couldStartEngineTrying');
+  },
+  get start() {
+    return t('electron.engineSupervisor.couldStartEngineReinstallTruedivCheck');
+  },
+  get crash() {
+    return t('electron.engineSupervisor.engineStoppedSeveralTimesRowClose');
+  },
+  get restarting() {
+    return t('electron.engineSupervisor.engineStoppedRestarting');
+  },
+  get busy() {
+    return t('electron.engineSupervisor.truedivDatabaseCurrentlyUnavailableUseAnother');
+  },
+  get restored() {
+    return t('electron.engineSupervisor.databaseRestoredRestartingEngine');
+  },
+  get database() {
+    return t('electron.engineSupervisor.truedivDatabaseWonTOpenClose');
+  },
 };
 
 function retryDelay(failures) {
@@ -56,9 +71,11 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   const status = (payload) => send({ type: 'engine_status', seq: ++seq, at: new Date(now()).toISOString(), ...payload });
 
   function databaseStopped() {
-    const message = dbProblem || MESSAGES.database;
-    status({ status: 'stopped', code: DB_PROBLEM_EXIT, restart_in: null, reason: 'database', message });
-    send({ type: 'log', message });
+    const { code, params, message = MESSAGES.database } = dbProblem ?? {};
+    const engineMessage = typeof code === 'string' ? { code, params, message } : null;
+    // engine_status usa code para o código numérico de saída do processo.
+    status({ status: 'stopped', code: DB_PROBLEM_EXIT, restart_in: null, reason: 'database', message, ...(engineMessage && { engineMessage }) });
+    send({ type: 'log', ...(engineMessage ?? { message }) });
   }
 
   function databaseBusy(stable) {
@@ -160,8 +177,8 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
         waiting = false;
         status({ status: 'running' });
       }
-      if (message?.type === 'db_problem' && typeof message.message === 'string' && proc === latest) {
-        dbProblem = message.message;
+      if (message?.type === 'db_problem' && (typeof message.code === 'string' || typeof message.message === 'string') && proc === latest) {
+        dbProblem = message;
         if (done && exitCode === DB_PROBLEM_EXIT && !quitting) databaseStopped();
       }
       if (!done || (message?.type !== 'state' && message?.type !== 'db_wait')) onLine(text);

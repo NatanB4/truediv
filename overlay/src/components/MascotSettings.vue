@@ -1,43 +1,36 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Bloco "Mascote" das configurações visuais do overlay: mostrar, sons e volume (preferência de
 // experiência). O limiar do inventário e o guia ficam na dashboard.
 import { computed } from 'vue';
 import { pill } from '../dashboard/ui.js';
+import { mascotStatus } from '../mascot-visibility.js';
+import MascotModeControl from './MascotModeControl.vue';
 import { LABELS } from './overlayOptions.js';
 
 const settings = defineModel({ type: Object, required: true });
+const props = defineProps({ sessionId: { type: Number, default: null } });
+const status = computed(() => mascotStatus(settings.value, props.sessionId));
+const visible = computed(() => status.value === 'visible');
 const mutedCount = computed(() => Object.values(settings.value.mascotMuted || {}).filter(Boolean).length);
-const OPTIONS = [
-  [true, 'Mostrar'],
-  [false, 'Esconder'],
-];
 const SOUND_OPTIONS = [
-  [true, 'Ligados'],
-  [false, 'Desligados'],
+  [true, 'settings.mascot.soundsOn'],
+  [false, 'settings.mascot.soundsOff'],
 ];
 </script>
 
 <template>
   <div class="flex flex-col gap-1">
-    <span id="mascot-label" class="text-[12px] font-medium text-slate-300">Mascote (Breu)</span>
-    <div class="flex gap-2" role="group" aria-labelledby="mascot-label">
-      <button
-        v-for="[value, label] in OPTIONS"
-        :key="label"
-        :class="pill(settings.showMascot === value)"
-        :aria-pressed="settings.showMascot === value"
-        @click="settings.showMascot = value"
-      >
-        {{ label }}
-      </button>
-    </div>
-    <span class="text-[12px] text-slate-300">O gatinho dá as dicas e os avisos. Escondido, os avisos continuam em texto.</span>
-    <button v-if="mutedCount" :class="[pill(false), 'self-start']" @click="settings.mascotMuted = {}">Reativar dicas escondidas ({{ mutedCount }})</button>
-    <button v-if="settings.mascotSilencedSession != null" :class="[pill(false), 'self-start']" @click="settings.mascotSilencedSession = null">
-      Reativar o Breu nesta sessão
+    <MascotModeControl :settings="settings" :session-id="sessionId" :label="t('settings.mascot.title')" />
+    <button v-if="mutedCount" :class="[pill(false), 'self-start']" @click="settings.mascotMuted = {}">
+      {{ t('settings.mascot.restoreTips', { count: mutedCount }) }}
+    </button>
+    <button v-if="status === 'silenced'" :class="[pill(false), 'self-start']" @click="settings.mascotSilencedSession = null">
+      {{ t('settings.mascot.unmuteSession') }}
     </button>
   </div>
-  <div v-if="settings.showMascot" class="flex flex-col gap-1">
+  <div v-if="visible" class="flex flex-col gap-1">
     <span id="mascot-sound-label" class="text-[12px] font-medium text-slate-300">{{ LABELS.sound }}</span>
     <div class="flex gap-2" role="group" aria-labelledby="mascot-sound-label">
       <button
@@ -47,7 +40,7 @@ const SOUND_OPTIONS = [
         :aria-pressed="settings.mascotSound === value"
         @click="settings.mascotSound = value"
       >
-        {{ label }}
+        {{ t(label) }}
       </button>
     </div>
     <label v-if="settings.mascotSound" class="flex flex-col gap-1">

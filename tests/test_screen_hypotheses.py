@@ -162,6 +162,9 @@ def test_successful_undo_does_not_report_failure_if_database_locks_after_commit(
     assert engine.quality.cell(cell)["status"] == "pending"
     assert "chaos" not in engine.quality.run_state(key_of(run))[0]
     assert [m["message"] for m in messages if m["type"] == "error" and m.get("cmd") == "cell_restore"] == []
-    assert {"type": "notice", "message": "A célula voltou para conferir."} in messages
+    assert {
+        "type": "notice", "code": "engine.quality.cell_restored", "params": {},
+        "message": "A célula voltou para conferir."
+    } in messages
     state = states(engine)[-1]
     assert state["db_busy"] and state["current"]["unknown_pending"] == 1

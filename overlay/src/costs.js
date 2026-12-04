@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js';
 // Custo de entrada (N2): de onde veio o preço de cada linha, usos dos tablets e as cotações
 // do cache que um tablet ou waystone da estratégia pode usar no lugar do preço digitado.
 
@@ -27,9 +28,15 @@ export function componentNeedsFix(component) {
 }
 
 const SOURCES = {
-  catalog: 'cotação do catálogo',
-  cache: 'cotação do cache',
-  manual: 'preço informado',
+  get catalog() {
+    return t('common.costs.catalogPrice');
+  },
+  get cache() {
+    return t('common.costs.cachedPrice');
+  },
+  get manual() {
+    return t('common.costs.enteredPrice');
+  },
 };
 
 // Fonte do preço de uma linha congelada no mapa; null em custos gravados antes da fonte.
@@ -40,7 +47,7 @@ export function sourceText(line) {
 // "uso 3 de 10" numa linha de tablet do mapa; null fora de tablet ou sem contagem.
 export function useText(line) {
   if (!line?.uses || !line.use) return null;
-  return `uso ${line.use} de ${line.uses}`;
+  return t('common.costs.tabletUse', { used: line.use, total: line.uses });
 }
 
 // Mesma chave do motor (truediv/costs.py: tablet_key) para o comando "tablet_new".
@@ -88,5 +95,5 @@ export function componentUnpriced(component, catalog, cached, exaltedPerDivine) 
 // "2 itens sem cotação agora: fora do custo (não custam 0)"; '' sem nenhum.
 export function costUnpricedText(count) {
   if (!count) return '';
-  return count === 1 ? '1 item sem cotação agora: fora do custo (não custa 0)' : `${count} itens sem cotação agora: fora do custo (não custam 0)`;
+  return count === 1 ? t('common.costs.itemCurrentPriceExcludedCostDoes') : t('common.costs.itemsCurrentPriceExcludedCostDo', { count });
 }

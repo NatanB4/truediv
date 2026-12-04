@@ -76,7 +76,7 @@ def test_command_with_a_field_of_the_wrong_shape_is_a_validation_error(tmp_path)
     engine.commands.put({"cmd": "profile_save", "profile": "não é um objeto"})
     engine.commands.put({"cmd": "profile_save", "profile": {"name": "x", "components": ["não é objeto"]}})
     assert engine._handle_commands() is False
-    assert _errors(engine) == ["perfil inválido", "componente inválido"]
+    assert _errors(engine) == ["Estratégia inválida.", "Componente inválido."]
     engine.store.close()
 
 
@@ -275,7 +275,11 @@ def test_saves_that_fail_are_kept_and_written_when_the_disk_recovers(tmp_path, m
 
     engine.commands.put({"cmd": "session_new"})
     assert engine._handle_commands() is False
-    assert {"type": "error", "cmd": "session_new", "message": DISK_FULL} in engine.emitted
+    assert {
+        "type": "error", "cmd": "session_new",
+        "code": "engine.error.disk_full", "params": {},
+        "message": DISK_FULL
+    } in engine.emitted
     assert engine.session_id == played_in and engine.store.setting(ACTIVE_SETTING) == str(played_in)
     assert engine.tracker is tracker and tracker.current is current and current.ended_at is None
     assert engine.sessions.list() == sessions and engine._unsaved == pending

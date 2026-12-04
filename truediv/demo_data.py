@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from truediv.messages import say
 from truediv import retention, support_bundle
 from truediv.demo_sessions import DEMO_MARK
 
@@ -70,7 +71,7 @@ class DemoData:
             if pending:
                 return pending
             usage = self.remove_agreed()
-            return [{"type": "notice", "message": retention.removed_text(usage["removed_files"])}, usage]
+            return [{"type": "notice", **retention.removed_text(usage["removed_files"]).fields}, usage]
         if command == "session_forget_preview":
             return [{"type": "session_forget_preview", "id": message.get("id"), "runs": 0, "crops": 0,
                      "captures": len(retention.capture_files(self.captures)), "protected": self.protected,
@@ -80,8 +81,8 @@ class DemoData:
         if command == "support_bundle":
             target = Path(message["path"]) if isinstance(message.get("path"), str) else None
             if target is None or target.suffix.lower() != ".zip":
-                return [{"type": "support_bundle", "ok": False, "message": "Escolha um arquivo .zip."}]
+                return [{"type": "support_bundle", "ok": False, **say("engine.support.zip_required")}]
             size = support_bundle.write(target, self.files(info))
             return [{"type": "support_bundle", "ok": True, "bytes": size,
-                     "message": f"Relatório salvo em {target.name} ({max(1, size // 1024)} KB)."}]
+                     **say("engine.support.saved", filename=target.name, kb=max(1, size // 1024))}]
         return []

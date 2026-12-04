@@ -1,6 +1,9 @@
+import { date } from './format.js';
+import { t } from './i18n/index.js';
+import { engineMessageText } from './engineTexts.js';
 // Estado do motor para o overlay e a dashboard (L16) e itens da verificação ao abrir (W6).
 // Só funções puras: os componentes passam o estado do motor, a hora e o que o processo principal mediu.
-import { KEY_RISK } from './keyRisk.js';
+import { keyRiskText } from './keyRisk.js';
 
 // Sem `state` por este tempo, o motor travou ou caiu sem avisar: os números na tela ficam velhos.
 export const STALE_MS = 5000;
@@ -8,30 +11,39 @@ export const STALE_MS = 5000;
 export const OLD_QUOTE_MS = 24 * 3600 * 1000;
 
 const LOG_PROBLEM = {
-  missing: 'Client.txt não encontrado',
-  denied: 'Client.txt bloqueado',
-  error: 'Client.txt inacessível',
-  waiting: 'Abrindo o Client.txt',
+  get missing() {
+    return t('engineUi.health.clientTxtFound');
+  },
+  get denied() {
+    return t('engineUi.health.clientTxtLocked');
+  },
+  get error() {
+    return t('engineUi.health.clientTxtInaccessible');
+  },
+  get waiting() {
+    return t('engineUi.health.openingClientTxt');
+  },
 };
 
-const DB_WAIT_TITLE = new Map([
-  ['busy', 'Banco em uso'],
-  ['full', 'Disco cheio'],
-  ['unavailable', 'Banco indisponível'],
-]);
+const DB_WAIT_TITLE = {
+  busy: 'engineUi.health.databaseUse',
+  full: 'engineUi.health.diskFull',
+  unavailable: 'engineUi.health.databaseUnavailable',
+};
 
 // Problema que invalida os números na tela, ou null. `live`: estado do motor com `alive`, `health`;
 // `engineStatus`: último engine_status do processo principal; `engineDetail`: a mensagem dele (o motor que
 // não sobe ou que desistiu de reiniciar diz o que fazer); `lastStateAt`: ms do último state.
 export function engineProblem({ alive, health, engineStatus, engineDetail, dbWait, lastStateAt }, now = Date.now()) {
-  if (engineStatus === 'stopped') return { kind: 'stopped', title: 'Motor parado', detail: engineDetail || 'Reiniciando o motor…' };
+  if (engineStatus === 'stopped')
+    return { kind: 'stopped', title: t('engineUi.health.engineStopped'), detail: engineDetail || t('engineUi.health.restartingEngine') };
   if (dbWait) return dbWait;
   if (alive && lastStateAt && now - lastStateAt > STALE_MS) {
-    return { kind: 'stale', title: 'Motor sem resposta', detail: 'Os números abaixo podem estar velhos.' };
+    return { kind: 'stale', title: t('engineUi.health.engineResponding'), detail: t('engineUi.health.figuresBelowMayBeOutDate') };
   }
   const log = health?.log;
   if (alive && log && !log.ok) {
-    return { kind: 'log', title: LOG_PROBLEM[log.status] || 'Client.txt inacessível', detail: log.path || '' };
+    return { kind: 'log', title: LOG_PROBLEM[log.status] || t('engineUi.health.clientTxtInaccessible'), detail: log.path || '' };
   }
   return null;
 }
@@ -53,7 +65,9 @@ export function engineStatusStep(previous, message, now) {
   const code = Number.isFinite(message.code) ? message.code : null;
   const next = {
     status: message.status,
-    detail: typeof message.message === 'string' ? message.message : null,
+    get detail() {
+      return engineMessageText(message.engineMessage ?? message) || null;
+    },
     restartAt: stopped && restartIn !== null ? now + restartIn * 1000 : null,
     code,
     gaveUp: stopped && restartIn === null && code !== DB_PROBLEM_EXIT,
@@ -84,8 +98,22 @@ export const ENGINE_UNKNOWN = {
 export function engineMessageStep(previous, message, now) {
   if (message.type === 'engine_status') return engineStatusStep(previous, message, now);
   if (message.type === 'db_wait' && previous.status !== 'stopped') {
-    const title = DB_WAIT_TITLE.get(message.kind);
-    const dbWait = title && typeof message.message === 'string' ? { kind: 'db_wait', title, detail: message.message } : null;
+    const titleKey = Object.hasOwn(DB_WAIT_TITLE, message.kind) ? DB_WAIT_TITLE[message.kind] : null;
+    const dbWait =
+      titleKey && engineMessageText(message)
+        ? {
+            kind: 'db_wait',
+            get title() {
+              return t(titleKey);
+            },
+            get detail() {
+              return engineMessageText(message);
+            },
+            matches(log) {
+              return message.code && log.code ? message.code === log.code : message.message === log.message;
+            },
+          }
+        : null;
     return { next: { ...previous, dbWait }, recovered: false };
   }
   const answered = message.type === 'state' && previous.status !== 'stopped' && (!previous.ready || previous.dbWait);
@@ -110,40 +138,47 @@ export function startupChecks(live, display, now = Date.now(), wait = (text) => 
   const rows = [];
   rows.push(
     !log
-      ? { id: 'log', label: 'Client.txt', ok: null, detail: wait('Aguardando o motor…'), action: null }
+      ? { id: 'log', label: 'Client.txt', ok: null, detail: wait(t('engineUi.health.waitingEngine')), action: null }
       : log.ok
-        ? { id: 'log', label: 'Client.txt encontrado e sendo lido', ok: true, detail: log.path, action: null }
+        ? { id: 'log', label: t('engineUi.health.clientTxtFoundBeingRead'), ok: true, detail: log.path, action: null }
         : {
             id: 'log',
-            label: LOG_PROBLEM[log.status] || 'Client.txt inacessível',
+            label: LOG_PROBLEM[log.status] || t('engineUi.health.clientTxtInaccessible'),
             ok: false,
             detail: log.path,
-            action: { kind: 'choose-log', label: 'Indicar o Client.txt' },
+            action: { kind: 'choose-log', label: t('engineUi.health.selectClientTxt') },
           },
   );
   const game = health.game;
   rows.push(
     game?.running
-      ? { id: 'game', label: 'Jogo detectado', ok: true, detail: `Cliente do PoE 2 aberto (PID ${game.pid}).`, action: null }
+      ? { id: 'game', label: t('engineUi.health.gameDetected'), ok: true, detail: t('engineUi.health.poeClientOpenPid', { pid: game.pid }), action: null }
       : {
           id: 'game',
-          label: 'Aguardando o jogo',
+          label: t('engineUi.health.waitingGame'),
           ok: null, // estado de espera (o normal ao abrir o app), não problema
-          detail: 'Abra o Path of Exile 2. O TrueDiv acompanha pelo Client.txt.',
+          detail: t('engineUi.health.openPathExileTruedivTracksThrough'),
           action: null,
         },
   );
   const key = health.inventory_key;
   rows.push(
     key?.confirmed
-      ? { id: 'key', label: `Tecla do inventário: ${key.key}`, ok: true, detail: 'Confirmada por você.', warning: KEY_RISK, action: null }
+      ? {
+          id: 'key',
+          label: t('engineUi.health.inventoryKey', { key: key.key }),
+          ok: true,
+          detail: t('engineUi.health.confirmed'),
+          warning: keyRiskText(),
+          action: null,
+        }
       : {
           id: 'key',
-          label: 'Tecla do inventário não confirmada',
+          label: t('engineUi.health.inventoryKeyUnconfirmed'),
           ok: key ? false : null,
-          detail: 'Sem confirmação o TrueDiv não envia tecla: só lê o inventário quando você o abre.',
-          warning: KEY_RISK, // antes do botão que leva a ligar a tecla
-          action: { kind: 'settings-key', label: 'Confirmar a tecla' },
+          detail: t('engineUi.health.withoutConfirmationTruedivDoesSendKey'),
+          warning: keyRiskText(), // antes do botão que leva a ligar a tecla
+          action: { kind: 'settings-key', label: t('engineUi.health.confirmKey') },
         },
   );
   rows.push(...priceRows(live, health, now));
@@ -151,14 +186,21 @@ export function startupChecks(live, display, now = Date.now(), wait = (text) => 
     const overlayOk = display.overlay_visible && display.overlay_on_screen;
     rows.push({
       id: 'screen',
-      label: overlayOk ? 'Overlay na tela' : display.overlay_visible ? 'Overlay fora da tela' : 'Overlay escondido',
+      label: overlayOk
+        ? t('engineUi.health.overlayScreen')
+        : display.overlay_visible
+          ? t('engineUi.health.overlayOffScreen')
+          : t('engineUi.health.overlayHidden'),
       ok: overlayOk,
-      detail: `Escala do Windows ${Math.round((display.scale || 1) * 100)}%${display.displays > 1 ? ` · ${display.displays} telas` : ''}.`,
+      detail: t('engineUi.health.windowsScale', {
+        value1: Math.round((display.scale || 1) * 100),
+        value2: display.displays > 1 ? ' ' + t('engineUi.health.monitorCount', { count: display.displays }) : '',
+      }),
       action: overlayOk
         ? null
         : display.overlay_visible
-          ? { kind: 'place-overlay', label: 'Trazer para a tela' }
-          : { kind: 'show-overlay', label: 'Mostrar o overlay' },
+          ? { kind: 'place-overlay', label: t('engineUi.health.bringScreen') }
+          : { kind: 'show-overlay', label: t('engineUi.health.showOverlay') },
     });
   }
   return rows;
@@ -174,17 +216,21 @@ function priceRows(live, health, now) {
   const rows = [
     {
       id: 'league',
-      label: !league ? 'Liga não definida' : unconfirmed ? `Liga: ${league} · não confirmada` : `Liga: ${league}`,
+      label: !league
+        ? t('engineUi.health.leagueSet')
+        : unconfirmed
+          ? t('engineUi.health.leagueUnconfirmed', { league })
+          : t('engineUi.health.leagueLabel', { league }),
       ok: !league ? null : !unconfirmed,
       detail: unconfirmed
-        ? 'Confirme a liga na faixa do topo da dashboard.'
+        ? t('engineUi.health.confirmLeagueBannerTopDashboard')
         : league
           ? prices?.loaded === false
-            ? 'Ainda sem as cotações do poe.ninja desta liga.'
-            : 'É desta liga que vêm as cotações.'
+            ? t('engineUi.health.poeNinjaPricesLeagueYet')
+            : t('engineUi.health.pricesComeLeague')
           : chosen || prices
-            ? 'Sem liga definida, os itens ficam sem cotação.'
-            : 'Aguardando o motor…',
+            ? t('engineUi.health.itemsPricesUntilLeagueSet')
+            : t('engineUi.health.waitingEngine'),
       action: null,
     },
   ];
@@ -192,16 +238,26 @@ function priceRows(live, health, now) {
   const categories = Array.isArray(prices?.categories) && prices.categories.length ? prices.categories : null;
   const entries = categories
     ? categories.map((c) => ({ id: `price:${c.category}`, name: c.label || c.category, at: c.fetched_at }))
-    : [{ id: 'price', name: 'Cotações', at: prices?.ninja_at }];
+    : [{ id: 'price', name: t('engineUi.health.prices'), at: prices?.ninja_at }];
   for (const entry of entries) {
     const age = quoteAge(entry.at, now);
     const old = age === null || age > OLD_QUOTE_MS;
     rows.push({
       id: entry.id,
-      label: `${entry.name}: ${age === null ? 'sem data' : old ? 'cotação antiga' : 'atualizada'}`,
+      label: t('engineUi.health.priceStatus', {
+        name: entry.name,
+        status: age === null ? t('engineUi.health.date') : old ? t('engineUi.health.oldPrice') : t('engineUi.health.updated'),
+      }),
       ok: age === null ? false : !old,
-      detail: entry.at ? new Date(entry.at).toLocaleString('pt-BR') : 'Ainda sem cotação.',
-      action: old && !offline ? { kind: 'refresh-prices', label: 'Atualizar preços' } : old ? { kind: null, label: 'Modo sem rede: usando o cache' } : null,
+      detail: entry.at
+        ? date(entry.at, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+        : t('engineUi.health.priceYet'),
+      action:
+        old && !offline
+          ? { kind: 'refresh-prices', label: t('engineUi.health.updatePrices') }
+          : old
+            ? { kind: null, label: t('engineUi.health.offlineModeUsingCache') }
+            : null,
     });
   }
   return rows;

@@ -42,10 +42,16 @@ const ops = {
     const el = Object.assign(node(tag), {
       addEventListener() {},
       select() {},
+      getBoundingClientRect: () => ({ left: 100, right: 120, top: 100, bottom: 120, width: 20, height: 20 }),
       getRootNode: () => ({}),
       querySelector: () => null,
       querySelectorAll: () => [],
+      classList: { add() {}, remove() {} },
+      ownerDocument: globalThis.document,
+      contains: (child) => all(el, (node) => node === child).length > 0,
+      getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, width: 0, height: 0 }),
     });
+    if (tag === 'select') Object.defineProperty(el, 'options', { get: () => el.kids.filter((child) => child.tag === 'option') });
     el.focus = () => (focused = el);
     if (tag === 'dialog') {
       let before;
@@ -73,7 +79,11 @@ const ops = {
     el.props[key] = value;
     if (key === 'type') el.type = value;
   },
-  insertStaticContent: () => [node('#s'), node('#s')],
+  insertStaticContent(html, parent, anchor) {
+    const el = node('#s', html);
+    ops.insert(el, parent, anchor);
+    return [el, el];
+  },
 };
 const all = (el, ok, found = []) => (ok(el) && found.push(el), el.kids.forEach((kid) => all(kid, ok, found)), found);
 export const text = (el) => el.text + el.kids.map(text).join('');
@@ -82,9 +92,9 @@ export async function settle() {
 }
 
 // `render`: a função de desenho. Depois de `ms`, `click` aciona o elemento como o navegador: desabilitado não responde.
-export function mount(render) {
+export function mount(render, runtime = vue) {
   const root = node('root');
-  const app = vue.createRenderer(ops).createApp({ render });
+  const app = runtime.createRenderer({ ...ops, querySelector: (selector) => (selector === 'body' ? root : null) }).createApp({ render });
   app.mount(root);
   const buttons = (el = root) => all(el, (one) => one.tag === 'button');
   const dialog = () => all(root, (el) => el.props.role === 'alertdialog')[0];
@@ -98,6 +108,7 @@ export function mount(render) {
     async click(el, ms = 0) {
       time.now += ms;
       if (el && !el.disabled) el.props.onClick({ currentTarget: el });
+      await runtime.nextTick();
       await settle();
     },
   };

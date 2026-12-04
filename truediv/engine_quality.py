@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import sqlite3
 
+from truediv.messages import message_text, say
 from truediv import base_choice, label_bridge
 from truediv.command_input import is_int, strict_id
 from truediv.confidence import combine, confidence
@@ -12,7 +13,7 @@ from truediv.consumption_review import read_evidence
 from truediv.contracts import WAYSTONE_LEVEL_PENDING
 from truediv.cost_desk import SUGGESTION, suggested_cost
 from truediv.coverage import RunState, in_seal
-from truediv.engine_guard import message_for
+from truediv.engine_guard import message_for, validation_message
 from truediv.engine_late import LateReadsMixin
 from truediv.engine_start import waits
 from truediv.money_reader import WAYSTONE
@@ -172,7 +173,8 @@ class QualityMixin(LateReadsMixin):
             notice = getattr(self, f"_q_{command}")(message)
         except ValueError as error:  # entrada inválida: a mensagem é esperada e vai para o usuário
             self._undo()
-            self.emit({"type": "error", "message": str(error), **reply})
+            text = validation_message(error, message_text("engine.quality.invalid_data"), self.log)
+            self.emit({"type": "error", **text.fields, **reply})
             return
         except (sqlite3.Error, OSError) as error:
             self._undo()  # o que ficou por confirmar não entra na próxima gravação (o envio de recortes, por exemplo)
@@ -180,8 +182,8 @@ class QualityMixin(LateReadsMixin):
             if trouble is not None and isinstance(error, sqlite3.Error):
                 trouble(error)
             self.log(f"Conferência falhou: {type(error).__name__}.", show=False)
-            text = message_for(error, "Não foi possível salvar a conferência. Tente de novo.", command=True)
-            self.emit({"type": "error", "message": text, **reply})
+            text = message_for(error, message_text("engine.quality.save_failed"), command=True)
+            self.emit({"type": "error", **text.fields, **reply})
             return
         if notice:
             self.emit({**notice, **reply})
@@ -194,14 +196,14 @@ class QualityMixin(LateReadsMixin):
     def _run_key(message: dict) -> RunKey:
         started_at, seed = message.get("started_at"), message.get("seed")
         if not isinstance(started_at, str) or not isinstance(seed, int) or isinstance(seed, bool):
-            raise ValueError("Mapa inválido.")
+            raise ValueError(message_text("engine.run.invalid"))
         return started_at, seed
 
     def _cell(self, message: dict) -> dict:
         cell_id = message.get("id")
         cell = self.quality.cell(cell_id) if isinstance(cell_id, int) and not isinstance(cell_id, bool) else None
         if cell is None:
-            raise ValueError("Essa célula não está mais à vista.")
+            raise ValueError(message_text("engine.quality.cell_missing"))
         return cell
 
     def _change_run(self, key: RunKey, change, evidence, *, consumption_cell: dict | None = None) -> None:
@@ -325,21 +327,21 @@ class QualityMixin(LateReadsMixin):
     def _q_cell_label(self, message: dict) -> dict:
         item_id, quantity = message.get("item_id"), message.get("quantity")
         if not is_int(quantity) or not 1 <= quantity <= MAX_LABEL_QUANTITY:
-            raise ValueError(f"A quantidade precisa ser um número inteiro entre 1 e {MAX_LABEL_QUANTITY}.")
+            raise ValueError(message_text("engine.quality.quantity_invalid", maximum=MAX_LABEL_QUANTITY))
         cell = self._cell(message)
         found = self._label_target(item_id) if isinstance(item_id, str) and item_id.strip() else None
         if found is None:
-            raise ValueError("Escolha o item na lista do catálogo.")
+            raise ValueError(message_text("engine.quality.choose_item"))
         item_id, name, unit, stackable = found
         if cell["waystone"] and (stackable or not WAYSTONE.fullmatch(name)):
-            raise ValueError("Escolha um nível de Waystone na lista do catálogo.")
+            raise ValueError(message_text("engine.quality.choose_waystone_level"))
         if not stackable and quantity != 1:  # único, tábua e waystone: a pilha do recorte não multiplica o valor
-            raise ValueError(f"{name} não empilha: a quantidade é 1.")
+            raise ValueError(message_text("engine.quality.item_not_stackable", name=name))
         if cell["status"] != CellStatus.PENDING:
-            raise ValueError("Essa célula já foi conferida.")
+            raise ValueError(message_text("engine.quality.cell_already_checked"))
         consumption = cell["consumption_review"] is not None
         if consumption and item_id != cell["suggested_id"]:
-            raise ValueError("Confirme a quantidade do item indicado para o consumo.")
+            raise ValueError(message_text("engine.quality.confirm_consumed_item"))
         self._check_consumption_evidence(cell)
         stack = self.community.pricing.reprice({item_id: Stack(quantity, unit)})[item_id]
         unpriced = bool(cell["waystone"] and stack.unpriced)
@@ -352,12 +354,12 @@ class QualityMixin(LateReadsMixin):
             consumption_cell=cell if consumption else None)
         if not cell["suggested_id"]:  # o rótulo do loot é um delta, não a quantidade no recorte
             self._offer_upload(cell, item_id, quantity)
-        text = f"{name} ×{quantity} entrou no loot deste mapa."
+        text = message_text("engine.quality.cell_added", name=name, quantity=quantity)
         if unpriced:
-            text = f"{name} confirmado. Sem cotação para somar ao lucro."
+            text = message_text("engine.quality.cell_unpriced", name=name)
         if consumption:
-            text = f"Quantidade de {name} confirmada no consumo."
-        return {"type": "notice", "message": text,
+            text = message_text("engine.quality.consumption_confirmed", name=name)
+        return {"type": "notice", **text.fields,
                 "undo": {"cmd": "cell_restore", "id": cell["id"]}}
 
     def _label_target(self, item_id: str) -> tuple[str, str, float, bool] | None:
@@ -373,20 +375,20 @@ class QualityMixin(LateReadsMixin):
     def _q_cell_dismiss(self, message: dict) -> dict:
         cell = self._cell(message)
         if cell["status"] != CellStatus.PENDING:
-            raise ValueError("Essa célula já foi conferida.")
+            raise ValueError(message_text("engine.quality.cell_already_checked"))
         if cell["consumption_review"] is not None:
-            raise ValueError("Confirme a quantidade para recalcular o consumo.")
+            raise ValueError(message_text("engine.quality.confirm_consumption"))
         if message.get("confirm") is not True:
-            raise ValueError("Confirme para marcar que essa célula não conta.")
+            raise ValueError(message_text("engine.quality.confirm_dismiss"))
         self.quality.dismiss_cell(cell["id"], datetime.now().astimezone())
-        return {"type": "notice", "message": "Célula marcada como \"não conta\".",
+        return {"type": "notice", **say("engine.quality.cell_dismissed"),
                 "undo": {"cmd": "cell_restore", "id": cell["id"]}}
 
     def _q_cell_restore(self, message: dict) -> dict:
         cell, at = self._cell(message), datetime.now().astimezone()
         self._check_consumption_evidence(cell)
         if cell["status"] == CellStatus.PENDING:
-            raise ValueError("Essa célula já está à espera de conferência.")
+            raise ValueError(message_text("engine.quality.cell_already_pending"))
         key = cell["started_at"], cell["seed"]
         if cell["status"] == CellStatus.LABELED:
             consumption = cell["consumption_review"] is not None
@@ -399,19 +401,19 @@ class QualityMixin(LateReadsMixin):
                 consumption_cell=cell if consumption else None)
         else:
             self.quality.restore_cell(cell["id"], cell["status"], at, run=key)
-        return {"type": "notice", "message": "A célula voltou para conferir."}
+        return {"type": "notice", **say("engine.quality.cell_restored")}
 
     @staticmethod
     def _check_consumption_evidence(cell: dict) -> None:
         if cell["consumption_review"] is not None and read_evidence(cell["consumption_review"])[2] is None:
-            raise ValueError("A leitura antiga não tem o subtotal necessário para recalcular o consumo.")
+            raise ValueError(message_text("engine.quality.subtotal_missing"))
 
     def _entry(self, message: dict):
         key = self._run_key(message)
         number = strict_id(message.get("entry"))  # M3: `true` não é a entrada 1
         entry = next((e for e in self.quality.entries(key) if e.entry == number), None) if number else None
         if entry is None:
-            raise ValueError("Esta entrada do mapa não tem leitura gravada para trocar a base.")
+            raise ValueError(message_text("engine.quality.entry_read_missing"))
         return key, entry
 
     def _set_entry_base(self, key: RunKey, entry, read_id: int | None) -> None:
@@ -422,7 +424,7 @@ class QualityMixin(LateReadsMixin):
         else:
             found = self.quality.read_inventory(read_id)
             if found is None:
-                raise ValueError("Essa leitura não está mais gravada.")
+                raise ValueError(message_text("engine.quality.read_missing"))
             pending = self.quality.pending_quantities(read_id) | self.quality.pending_quantities(entry.read_id)
             review = {item_id: name for item_id, name in pending.items() if item_id not in entry.reviewed_quantities}
             new = base_choice.entry_loot(entry, found[1], review)
@@ -447,28 +449,29 @@ class QualityMixin(LateReadsMixin):
         read_id = strict_id(message.get("read_id"))  # M3 e B1: `true` não é a leitura 1; lista não quebra
         allowed = {c["read_id"] for c in self.quality.candidates(entry, key)}
         if read_id is None or read_id not in allowed:
-            raise ValueError("Escolha uma das leituras de antes deste mapa.")
+            raise ValueError(message_text("engine.quality.choose_previous_read"))
         self._set_entry_base(key, entry, read_id)
-        return {"type": "notice", "message": "Base escolhida: o loot deste mapa foi recalculado.",
+        return {"type": "notice", **say("engine.quality.base_set"),
                 "undo": {"cmd": "run_base_reset", "started_at": key[0], "seed": key[1], "entry": entry.entry}}
 
     def _q_run_base_reset(self, message: dict) -> dict:
         key, entry = self._entry(message)
         if entry.manual_read_id is None:
-            raise ValueError("Esta entrada já usa a base automática.")
+            raise ValueError(message_text("engine.quality.base_already_automatic"))
         self._set_entry_base(key, entry, None)
-        text = "sem base" if entry.base_kind is BaseKind.NONE else "base automática"
-        return {"type": "notice", "message": f"O mapa voltou para a {text}."}
+        text = (message_text("engine.quality.base_cleared") if entry.base_kind is BaseKind.NONE
+                else message_text("engine.quality.base_reset"))
+        return {"type": "notice", **text.fields}
 
     def _q_label_upload_set(self, message: dict) -> dict:
         on = message.get("on")
         if not isinstance(on, bool):
-            raise ValueError("Valor inválido para o envio de recortes.")
+            raise ValueError(message_text("engine.quality.upload_invalid"))
         self.store.set_setting(LABEL_UPLOAD, "on" if on else None)
         self.label_upload_on = on  # lido pela thread do cliente: sem tocar no SQLite fora da thread principal
         self.store.set_setting(f"{LABEL_UPLOAD}_at", datetime.now().astimezone().isoformat() if on else None)
-        text = "Envio de recortes rotulados ligado." if on else "Envio de recortes rotulados desligado."
-        return {"type": "notice", "message": text}
+        text = say("engine.quality.upload_enabled") if on else say("engine.quality.upload_disabled")
+        return {"type": "notice", **text}
 
     def _offer_upload(self, cell: dict, item_id: str, quantity: int) -> None:
         """Com o consentimento dado, o recorte rotulado vai para o servidor (fila do cliente, sem esperar)."""

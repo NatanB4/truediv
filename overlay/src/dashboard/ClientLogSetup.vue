@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Passo de primeiro uso do Client.txt: aparece quando a busca automática não achou o arquivo (ou ele
 // existe vazio). Explica para que serve, ensina a achar (Steam e cliente da GGG) e oferece buscar de
 // novo ou escolher o arquivo. A resposta fica aqui; só no sucesso (o cartão some) ela sobe para a
@@ -17,19 +19,19 @@ const result = ref(null); // { ok, message }
 const chooseFirst = computed(() => need.value === 'missing' && !install.value);
 const retry = computed(() =>
   need.value === 'empty'
-    ? { label: 'Conferir de novo', busyLabel: 'Conferindo…', call: recheck }
-    : { label: 'Procurar de novo', busyLabel: 'Procurando…', call: search },
+    ? { label: t('dashboard.clientLogSetup.check'), busyLabel: t('dashboard.clientLogSetup.checking'), call: recheck }
+    : { label: t('dashboard.clientLogSetup.search'), busyLabel: t('dashboard.clientLogSetup.searching'), call: search },
 );
 // O primário vem antes (na tela e na ordem do Tab).
 const buttons = computed(() => {
   const list = [
     { id: 'retry', label: retry.value.label, call: retry.value.call, primary: !chooseFirst.value },
-    { id: 'choose', label: 'Escolher o arquivo', call: choose, primary: chooseFirst.value },
+    { id: 'choose', label: t('dashboard.clientLogSetup.chooseFile'), call: choose, primary: chooseFirst.value },
   ];
   return chooseFirst.value ? list.reverse() : list;
 });
-const STILL_EMPTY = 'O Client.txt continua vazio. Abra o jogo uma vez e confira de novo.';
-const NOW_READY = 'O Client.txt já tem dados. Tudo certo.';
+const stillEmpty = () => t('dashboard.clientLogSetup.clientTxtStillEmptyOpenGame');
+const nowReady = () => t('dashboard.clientLogSetup.clientTxtNowDataReAll');
 
 // Sem `disabled` durante a busca: o botão manteria o foco do teclado (aria-disabled + guarda aqui).
 async function act(call) {
@@ -38,7 +40,7 @@ async function act(call) {
   result.value = null;
   const reply = await call();
   await nextTick();
-  const message = reply.message || (wasEmpty ? (need.value ? STILL_EMPTY : NOW_READY) : '');
+  const message = reply.message || (wasEmpty ? (need.value ? stillEmpty() : nowReady()) : '');
   if (!message) return;
   if (!need.value) emit('note', message);
   else result.value = { ok: reply.ok ?? !need.value, message };
@@ -55,44 +57,59 @@ const secondary = 'h-8 px-4 rounded-md bg-white/[0.06] hover:bg-white/10 text-sl
     :aria-labelledby="titleId"
   >
     <h2 :id="titleId" class="text-[14px] font-semibold text-slate-100">
-      {{ need === 'empty' ? 'O Client.txt ainda está vazio' : 'Onde está o Client.txt?' }}
+      {{ need === 'empty' ? t('dashboard.clientLogSetup.clientTxtStillEmpty') : t('dashboard.clientLogSetup.whereClientTxt') }}
     </h2>
-    <p>O TrueDiv lê o Client.txt do jogo para saber quando você entra e sai de um mapa.</p>
+    <p>{{ t('dashboard.clientLogSetup.truedivReadsGameSClientTxt') }}</p>
 
     <template v-if="need === 'missing'">
-      <p>Não achamos o arquivo nos lugares de costume. Mostre onde ele está:</p>
+      <p>{{ t('dashboard.clientLogSetup.weCouldnTFindFileUsual') }}</p>
       <div class="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
         <div class="flex flex-col gap-1">
           <h3 class="font-semibold text-slate-100">Steam</h3>
           <ol class="list-decimal pl-4 flex flex-col gap-0.5">
-            <li>Na biblioteca, clique com o botão direito em <strong class="text-slate-100">Path of Exile 2</strong>.</li>
-            <li>Gerenciar → Procurar arquivos locais.</li>
-            <li>Abra a pasta <strong class="text-slate-100">logs</strong>, clique na barra de endereço e copie (Ctrl+C).</li>
+            <li>{{ t('dashboard.clientLogSetup.libraryRightClick') }} <strong class="text-slate-100">Path of Exile 2</strong>.</li>
+            <li>{{ t('dashboard.clientLogSetup.manageBrowseLocalFiles') }}</li>
             <li>
-              Aqui, clique em <strong class="text-slate-100">Escolher o arquivo</strong>, cole o endereço (Ctrl+V) e escolha o
+              {{ t('dashboard.clientLogSetup.openFolder') }} <strong class="text-slate-100">logs</strong
+              >{{ t('dashboard.clientLogSetup.clickAddressBarCopyCtrlC') }}
+            </li>
+            <li>
+              {{ t('dashboard.clientLogSetup.hereClick') }} <strong class="text-slate-100">{{ t('dashboard.clientLogSetup.chooseFile') }}</strong>{{
+                t('dashboard.clientLogSetup.pasteAddressCtrlVChoose')
+              }}
               <strong class="text-slate-100">Client.txt</strong>.
             </li>
           </ol>
         </div>
         <div class="flex flex-col gap-1">
-          <h3 class="font-semibold text-slate-100">Cliente da GGG</h3>
+          <h3 class="font-semibold text-slate-100">{{ t('dashboard.clientLogSetup.gggClient') }}</h3>
           <ol class="list-decimal pl-4 flex flex-col gap-0.5">
-            <li>Clique com o botão direito no atalho do jogo e escolha <strong class="text-slate-100">Abrir local do arquivo</strong>.</li>
-            <li>Abra a pasta <strong class="text-slate-100">logs</strong>, clique na barra de endereço e copie (Ctrl+C).</li>
             <li>
-              Aqui, clique em <strong class="text-slate-100">Escolher o arquivo</strong>, cole o endereço (Ctrl+V) e escolha o
+              {{ t('dashboard.clientLogSetup.rightClickGameShortcutChoose') }}
+              <strong class="text-slate-100">{{ t('dashboard.clientLogSetup.openFileLocation') }}</strong>.
+            </li>
+            <li>
+              {{ t('dashboard.clientLogSetup.openFolder') }} <strong class="text-slate-100">logs</strong
+              >{{ t('dashboard.clientLogSetup.clickAddressBarCopyCtrlC') }}
+            </li>
+            <li>
+              {{ t('dashboard.clientLogSetup.hereClick') }} <strong class="text-slate-100">{{ t('dashboard.clientLogSetup.chooseFile') }}</strong>{{
+                t('dashboard.clientLogSetup.pasteAddressCtrlVChoose')
+              }}
               <strong class="text-slate-100">Client.txt</strong>.
             </li>
           </ol>
         </div>
       </div>
       <p v-if="install" class="text-amber-200">
-        Achamos o jogo em <span class="break-all">{{ install }}</span>, mas sem o Client.txt. Abra o jogo uma vez, volte aqui e clique em Procurar de novo.
+        {{ t('dashboard.clientLogSetup.weFoundGame') }} <span class="break-all">{{ install }}</span>{{
+          t('dashboard.clientLogSetup.butWithoutClientTxtOpenGame')
+        }}
       </p>
     </template>
-    <p v-else class="text-amber-200">O arquivo existe, mas o jogo ainda não escreveu nele. Abra o jogo uma vez e volte aqui.</p>
+    <p v-else class="text-amber-200">{{ t('dashboard.clientLogSetup.fileExistsButGameHasnT') }}</p>
 
-    <p class="text-slate-400 break-all">Procuramos em: {{ status.path }}</p>
+    <p class="text-slate-400 break-all">{{ t('dashboard.clientLogSetup.searched', { path: status.path }) }}</p>
     <div class="flex flex-wrap gap-2">
       <button
         v-for="button in buttons"

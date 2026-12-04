@@ -11,6 +11,7 @@ from copy import copy
 from datetime import datetime, timedelta
 import sqlite3
 
+from truediv.messages import MessageText, message_text
 from truediv import coverage
 from truediv.engine_capture import _Passive
 from truediv.engine_guard import stack
@@ -176,7 +177,7 @@ class SessionsMixin:
             lost = len(unreadable(self.store.db, session_id))
             self.store.set_setting(ACTIVE_SETTING, str(session_id))
             if not self.sessions.set_ended(session_id, None):
-                raise SessionError("Sessão não encontrada.")
+                raise SessionError(message_text("engine.session.missing"))
             if close:
                 self._settle(session_id, runs, keep=True, strict=True)
         tracker = self._fresh_tracker()
@@ -196,7 +197,7 @@ class SessionsMixin:
     def _session_id(self, message: dict) -> int:
         value = message.get("id")
         if not isinstance(value, int) or isinstance(value, bool) or self.sessions.get(value) is None:
-            raise SessionError("Sessão não encontrada.")
+            raise SessionError(message_text("engine.session.missing"))
         return value
 
     @staticmethod
@@ -204,7 +205,7 @@ class SessionsMixin:
         name = message.get("name")
         name = name.strip() if isinstance(name, str) else ""
         if not name or len(name) > MAX_NAME:
-            raise SessionError(f"O nome da sessão precisa ter de 1 a {MAX_NAME} caracteres.")
+            raise SessionError(message_text("engine.session.name_invalid", maximum=MAX_NAME))
         return name
 
     def _session_command(self, command: str, message: dict) -> None:
@@ -214,11 +215,11 @@ class SessionsMixin:
             else:
                 notice, remaining = self._apply_session_command(command, message), None
         except SessionError as error:  # validação: vai para o usuário; o resto não chega aqui cru
-            self.emit({"type": "error", "message": str(error)})
+            self.emit({"type": "error", **error.args[0].fields})
             return
         if notice:
             self.session_resumed = None  # o aviso de "continuando" só vale até o jogador mexer nas sessões
-            self.emit({"type": "notice", "message": notice})
+            self.emit({"type": "notice", **notice.fields})
             self.stats.invalidate()
             self.publish(force=True)
         sessions = self.sessions.list() if remaining is None else remaining
@@ -234,7 +235,7 @@ class SessionsMixin:
         if receipt is not None and session_id is not None:
             receipt(session_id)
 
-    def _delete_session(self, message: dict) -> tuple[str | None, list[dict] | None]:
+    def _delete_session(self, message: dict) -> tuple[MessageText | None, list[dict] | None]:
         session_id = self._session_id(message)
         active = session_id == self.session_id
         # F10: a confirmação vale para a marca e, se houver arquivos a apagar, para a proteção mostrada.
@@ -257,10 +258,10 @@ class SessionsMixin:
                 if isinstance(error, sqlite3.Error) and trouble is not None:
                     trouble(error)
                 self.log(f"Erro ao criar sessão após exclusão: {type(error).__name__}\n{stack(error)}", show=False)
-                return "Sessão excluída; a nova não pôde ser criada.", deleted["sessions"]
-        return "Sessão excluída com os mapas dela.", None
+                return message_text("engine.session.deleted_start_failed"), deleted["sessions"]
+        return message_text("engine.session.deleted"), None
 
-    def _apply_session_command(self, command: str, message: dict) -> str | None:
+    def _apply_session_command(self, command: str, message: dict) -> MessageText | None:
         if command == "sessions":
             return None
         if command == "session_new":
@@ -268,33 +269,33 @@ class SessionsMixin:
             self._start_session(self._session_name(message) if message.get("name") else None)
             self.session_prompt = None
             self._closed_receipt(closed)
-            return "Sessão nova começada. A próxima leitura do inventário vira a base."
+            return message_text("engine.session.started")
         if command == "session_rename":
             session_id, name = self._session_id(message), self._session_name(message)
             self.sessions.rename(session_id, name)
-            return "Sessão renomeada."
+            return message_text("engine.session.renamed")
         if command == "session_activate":
             session_id = self._session_id(message)
             if session_id != self.session_id:
                 self._continue(session_id, close=True)
             self.session_prompt = None
-            return "Sessão ativada. A próxima leitura do inventário vira a base."
+            return message_text("engine.session.activated")
         if command == "session_open_mode":
             value = message.get("value")
             if value not in OPEN_MODES:
-                raise SessionError("Escolha inválida para a abertura do app.")
+                raise SessionError(message_text("engine.session.open_mode_invalid"))
             self.store.set_setting(OPEN_SETTING, value)
-            return "Preferência de abertura salva."
+            return message_text("engine.session.open_preference_saved")
         if command == "session_open_recent":
             value = message.get("value")
             if not isinstance(value, int) or isinstance(value, bool) or value not in OPEN_RECENT_CHOICES:
-                raise SessionError("Escolha inválida para a abertura do app.")
+                raise SessionError(message_text("engine.session.open_mode_invalid"))
             self.store.set_setting(OPEN_RECENT_SETTING, str(value))
-            return "Preferência de abertura salva."
+            return message_text("engine.session.open_preference_saved")
         if command == "session_open_choice":
             choice = message.get("choice")
             if choice not in OPEN_CHOICES:
-                raise SessionError("Escolha inválida.")
+                raise SessionError(message_text("engine.session.open_choice_invalid"))
             if self.session_prompt is None:
                 return None  # já respondida (duplo clique ou resposta atrasada): não cria outra sessão
             remember = message.get("remember") is True
@@ -303,9 +304,9 @@ class SessionsMixin:
                 self._start_session(None, remember=remember)
                 self.session_prompt = None
                 self._closed_receipt(closed)
-                return "Sessão nova começada. A próxima leitura do inventário vira a base."
+                return message_text("engine.session.started")
             if remember:
                 self.store.set_setting(OPEN_SETTING, choice)
             self.session_prompt = None
-            return "Sessão anterior continuada."
+            return message_text("engine.session.continued")
         return None

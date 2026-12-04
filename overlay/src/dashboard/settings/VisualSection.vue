@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../../i18n/index.js';
+
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { MODES } from '../../components/modes.js';
 import { LABELS } from '../../components/overlayOptions.js';
@@ -20,9 +22,33 @@ const props = defineProps({
 const emit = defineEmits(['mode', 'corner', 'show-overlay']);
 
 const MODE_CARDS = [
-  { id: 'extended', name: 'Estendido', desc: 'Lucro, sessão e lista de loot' },
-  { id: 'compact', name: 'Compacto', desc: 'Lucro do mapa e taxa atual' },
-  { id: 'minimal', name: 'Mínimo', desc: 'Barra fina horizontal' },
+  {
+    id: 'extended',
+    get name() {
+      return t('settings.visualSection.extended');
+    },
+    get desc() {
+      return t('settings.visualSection.profitSessionLootList');
+    },
+  },
+  {
+    id: 'compact',
+    get name() {
+      return t('settings.visualSection.compact');
+    },
+    get desc() {
+      return t('settings.visualSection.mapProfitCurrentRate');
+    },
+  },
+  {
+    id: 'minimal',
+    get name() {
+      return t('settings.visualSection.minimal');
+    },
+    get desc() {
+      return t('settings.visualSection.thinHorizontalBar');
+    },
+  },
 ];
 
 // As prévias se movem como o overlay: a chave do app ou a opção do Windows.
@@ -87,7 +113,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
         tabindex="-1"
         :class="['surface-l1 rounded-2xl p-5 flex flex-col gap-3.5 focus:outline-none', focusRing('visual-preview')]"
       >
-        <div class="label">Prévia do overlay com dados de exemplo</div>
+        <div class="label">{{ t('settings.visualSection.overlayPreviewSampleData') }}</div>
         <div aria-hidden="true" class="settings-preview-host relative w-full h-[340px] rounded-xl overflow-hidden ring-1 ring-white/[0.08] bg-[#09090b]">
           <div class="absolute inset-0 bg-black/20 pointer-events-none" aria-hidden="true"></div>
           <div :class="['absolute z-10 pointer-events-none', activeCorner.previewPos]">

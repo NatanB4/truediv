@@ -95,11 +95,11 @@ Conexões feitas pelo código do TrueDiv:
 - Windows de 64 bits (x64).
 - Path of Exile 2 com o `Client.txt` acessível e o inventário visível, na posição normal. A grade é calibrada em
   1920×1080 e ajustada pela altura da janela.
-- Interface só em português.
+- Interface em português (Brasil), inglês e japonês. O japonês ainda não foi revisado por um falante nativo.
 
 ## Instalação
 
-Consulte a [release v1.0.0](https://github.com/NatanB4/truediv/releases/tag/v1.0.0) para obter o instalador.
+Baixe o instalador na [última release](https://github.com/NatanB4/truediv/releases/latest).
 
 - Instala **por usuário**, sem pedir administrador numa instalação nova, e deixa escolher a pasta.
 - O instalador **não tem assinatura de código**: o Windows pode mostrar "O Windows protegeu o computador". Baixe só da

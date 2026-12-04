@@ -1,4 +1,8 @@
 <script setup>
+import { LANGUAGES, t } from '../i18n/index.js';
+
+const languageNames = { 'pt-BR': 'Português (Brasil)', en: 'English', ja: '日本語' };
+
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import PixelIcon from '../components/PixelIcon.vue';
 import { useReducedMotion } from '../effects.js';
@@ -195,8 +199,8 @@ onBeforeUnmount(() => clearTimeout(focusTimer));
           <button
             type="button"
             class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-white hover:bg-[#18181c]"
-            title="Fechar"
-            aria-label="Fechar configurações"
+            :title="t('dashboard.dashboardCloseDialog.close')"
+            :aria-label="t('settings.closeSettings')"
             data-autofocus
             @click="emit('close')"
           >
@@ -207,6 +211,12 @@ onBeforeUnmount(() => clearTimeout(focusTimer));
         <div ref="contentPane" class="flex-1 overflow-y-auto p-6" @mousedown="sidebar?.closeDropdown()">
           <Transition name="t-panel" mode="out-in" @after-enter="onPanelEntered">
             <div :key="activeId" class="space-y-5">
+              <div v-if="activeId === 'visual'" data-setting-id="language" tabindex="-1" class="flex flex-wrap items-center justify-between gap-2">
+                <label for="interface-language" class="text-sm font-medium">{{ t('settings.language.label') }}</label>
+                <select id="interface-language" v-model="settings.language" class="max-w-full rounded-md bg-[#18181c] px-3 py-2 text-sm ring-1 ring-white/15">
+                  <option v-for="locale in LANGUAGES" :key="locale" :value="locale" :lang="locale">{{ languageNames[locale] }}</option>
+                </select>
+              </div>
               <VisualSection
                 v-if="activeId === 'visual'"
                 v-model="settings"
@@ -218,7 +228,7 @@ onBeforeUnmount(() => clearTimeout(focusTimer));
                 @show-overlay="showOverlay"
               />
 
-              <MascotSection v-else-if="activeId === 'mascot'" v-model="settings" :focused-setting-id="focusedSettingId" />
+              <MascotSection v-else-if="activeId === 'mascot'" v-model="settings" :focused-setting-id="focusedSettingId" :session-id="activeSession" />
 
               <CaptureSection
                 v-else-if="activeId === 'capture'"

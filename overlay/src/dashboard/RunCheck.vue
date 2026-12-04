@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, onMounted, ref, watch } from 'vue';
 import { CheckCircleIcon, ExclamationTriangleIcon, QuestionMarkCircleIcon } from '@heroicons/vue/16/solid';
 import { LEVEL_TEXT, reasonLines, shownFirmPercent } from '../confidence.js';
@@ -57,11 +59,11 @@ const TONE = { firm: 'text-emerald-300', approx: 'text-amber-200', unknown: 'tex
 <template>
   <section v-if="visible" class="rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]" aria-labelledby="run-check-title">
     <header class="flex items-center justify-between gap-2 pl-4 pr-4 h-10 border-b border-white/[0.06]">
-      <h2 id="run-check-title" class="text-[13px] font-semibold text-slate-100 whitespace-nowrap">Conferir o lucro</h2>
+      <h2 id="run-check-title" class="text-[13px] font-semibold text-slate-100 whitespace-nowrap">{{ t('dashboard.maps.review.reviewProfit') }}</h2>
       <span :class="['flex items-center gap-1 min-w-0 text-[11px] font-medium', TONE[level]]">
         <component :is="ICONS[level]" class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span class="truncate">{{ title }}</span>
-        <span v-if="share != null" class="text-slate-300 font-normal whitespace-nowrap">· {{ share }}% firme</span>
+        <span v-if="share != null" class="text-slate-300 font-normal whitespace-nowrap">{{ t('dashboard.maps.review.confirmed', { share }) }}</span>
       </span>
     </header>
     <div class="px-4 py-3 flex flex-col gap-3">
@@ -89,15 +91,15 @@ const TONE = { firm: 'text-emerald-300', approx: 'text-amber-200', unknown: 'tex
         @choose="send('run_base_set', { ...key, ...$event })"
         @reset="send('run_base_reset', { ...key, entry: $event })"
       />
-      <p v-if="oldMap" class="text-[11px] text-slate-300">Este mapa é de antes da conferência: a base dele não pode ser trocada.</p>
+      <p v-if="oldMap" class="text-[11px] text-slate-300">{{ t('dashboard.maps.review.mapBeforeReviewFeatureBaselineCannot') }}</p>
 
       <div
         v-if="showTip"
         class="flex items-start gap-2 rounded-lg bg-sky-400/[0.06] ring-1 ring-sky-400/20 px-3 py-2 text-[11px] leading-snug text-sky-100"
         role="note"
       >
-        <span class="flex-1">Quer ajudar o leitor a reconhecer esse item? O envio do recorte rotulado é opcional e fica em Configurações › Privacidade.</span>
-        <button class="shrink-0 h-6 px-2 rounded text-sky-200 hover:bg-sky-400/10" @click="closeTip">Entendi</button>
+        <span class="flex-1">{{ t('dashboard.maps.review.wantHelpReaderRecognizeItemSending') }}</span>
+        <button class="shrink-0 h-6 px-2 rounded text-sky-200 hover:bg-sky-400/10" @click="closeTip">{{ t('dashboard.maps.review.got') }}</button>
       </div>
     </div>
   </section>

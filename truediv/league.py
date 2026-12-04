@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 import sqlite3
 from typing import Callable
 
+from truediv.messages import message_text
 from truediv import quote_age
 from truediv.league_open import SETTING_OPEN_SINCE, instant as _instant, made_without_league
 from truediv.price_client import league_name
@@ -40,10 +41,8 @@ LIST_CACHED = "cached"  # a última que o servidor mandou, em disco
 LIST_EMPTY = "empty"  # o servidor respondeu sem nenhuma liga
 LIST_WAITING = "waiting"  # o pedido ainda não voltou
 LIST_UNAVAILABLE = "unavailable"  # sem rede, servidor fora do ar ou sem lista
-NO_LIST = ("A lista de ligas do servidor de cotações não chegou: sem ela não dá para escolher nem confirmar a liga. "
-           "Confira a conexão e tente de novo.")
-NOT_LISTED = ("Essa liga não está na lista do servidor de cotações (a liga acabou?). Escolha a liga em que você "
-              "joga agora.")
+NO_LIST = message_text("engine.league.list_unavailable")
+NOT_LISTED = message_text("engine.league.not_listed")
 UNKNOWN = "unknown"  # no protocolo: o grupo dos mapas sem liga registrada (antes da W7)
 
 
@@ -127,7 +126,7 @@ class LeagueDesk:
         uso: sem a lista não há como saber se ela existe, e a confirmação só tiraria a marca."""
         name = _clean(league)
         if name is None:
-            raise LeagueError("Escolha uma liga da lista.")
+            raise LeagueError(message_text("engine.league.choose"))
         again = name == self.choice.id and self.choice.confirmed  # já confirmada: repetir não muda nada
         if not again and not self._listed(name):
             raise LeagueError(NOT_LISTED if self.available else NO_LIST)

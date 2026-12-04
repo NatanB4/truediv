@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from truediv.messages import say
 from truediv import coverage
 from truediv.run_check import unreadable
 from truediv.session_receipt import csv_filename, csv_text, receipt
@@ -17,7 +18,7 @@ class ReceiptMixin:
         session_id = session if isinstance(session, int) and not isinstance(session, bool) else self.session_id
         meta = self.sessions.get(session_id)
         if meta is None:
-            self.emit({"type": "error", "message": "Essa sessão não existe mais."})
+            self.emit({"type": "error", **say("engine.session.no_longer_exists")})
             return
         runs = self._history_runs(None, session_id)
         if command == "session_csv":

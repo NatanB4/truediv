@@ -257,8 +257,11 @@ def test_recovery_refuses_with_the_engine_open_and_holds_its_lock_until_the_end(
     before = files(db.parent)
     monkeypatch.setattr(engine_lock, "hold", lambda: None)
     assert db_recovery.main(["--db", str(db), *command]) == 2
-    assert json.loads(capsys.readouterr().out) == {"type": f"db_{command[0]}", "ok": False,
-                                                   "message": "Feche o TrueDiv antes (o motor está aberto)."}
+    assert json.loads(capsys.readouterr().out) == {
+        "type": f"db_{command[0]}", "ok": False,
+        "code": "engine.recovery.engine_open", "params": {},
+        "message": "Feche o TrueDiv antes (o motor está aberto)."
+    }
     assert files(db.parent) == before
     events = []
     monkeypatch.setattr(engine_lock, "hold", lambda: events.append("hold") or SimpleNamespace(release=lambda: events.append("release")))

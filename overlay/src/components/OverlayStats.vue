@@ -1,10 +1,12 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
 import { captureAlert } from '../capture.js';
 import { costOnly, coverageNote, mapRate } from '../coverage.js';
 import { useCountUp } from '../effects.js';
-import { LOOT_TIP, STALE_BASELINE, perTime, staleText } from '../format.js';
+import { lootTip, staleBaseline, perTime, staleText } from '../format.js';
 import { ENTRY_ONLY, mapRateText, markedRate } from '../rates.js';
 import CaptureStatus from './CaptureStatus.vue';
 import HeroProfit from './HeroProfit.vue';
@@ -74,20 +76,20 @@ const rateClass = computed(() =>
         />
         <span v-else class="font-mono leading-none font-medium text-[1.45em] text-white tabular-nums">–</span>
         <span class="font-mono text-[0.78em] text-[#a1a1aa]">div</span>
-        <span :class="['ml-auto font-mono text-[0.82em] tabular-nums shrink-0', rateClass]" :title="runRateText.title || 'Div/h do mapa atual'">
-          {{ run ? runRateText.text : '–' }} div/h
+        <span :class="['ml-auto font-mono text-[0.82em] tabular-nums shrink-0', rateClass]" :title="runRateText.title || t('overlay.stats.divHCurrentMap')">
+          {{ t('overlay.stats.divH', { value1: run ? runRateText.text : '–' }) }}
         </span>
       </div>
 
       <div v-if="extended" class="mt-[0.35em] flex flex-wrap items-center justify-between gap-x-2 text-[0.72em] text-[#a1a1aa] font-mono tabular-nums">
-        <span :title="sessionRateText.title || 'Div/h em mapa da sessão'">
-          Sessão:
+        <span :title="sessionRateText.title || t('overlay.stats.sessionDivHMaps')">
+          {{ t('overlay.stats.session') }}
           <template v-if="session.runs">{{ sessionRateText.text }}</template>
           <template v-else>–</template>
           div/h
         </span>
         <span>
-          <template v-if="session.runs">{{ session.runs }} {{ session.runs === 1 ? 'mapa' : 'mapas' }}</template>
+          <template v-if="session.runs">{{ t('common.count.maps', { count: session.runs }) }}</template>
           <template v-else>–</template><span v-if="coverage" class="text-amber-300" :title="coverage.title" role="img" :aria-label="coverage.title">*</span>
         </span>
       </div>
@@ -105,7 +107,7 @@ const rateClass = computed(() =>
       :title="stale"
     >
       <span aria-hidden="true" class="font-semibold">!</span>
-      <span class="line-clamp-2 leading-snug">{{ STALE_BASELINE }}</span>
+      <span class="line-clamp-2 leading-snug">{{ staleBaseline() }}</span>
     </div>
     <div
       v-if="warning"
@@ -117,16 +119,17 @@ const rateClass = computed(() =>
       <span class="truncate">{{ warning }}</span>
     </div>
 
+    <slot name="notices" />
     <div
       v-if="extended && firstSession && !tipDismissed"
       class="flex items-start gap-2 border-t border-white/[0.08] px-[0.75em] py-[0.35em] text-[0.72em] leading-snug text-[#a1a1aa]"
       data-interactive="true"
     >
-      <span class="flex-1 min-w-0">{{ LOOT_TIP }}</span>
+      <span class="flex-1 min-w-0">{{ lootTip() }}</span>
       <button
         class="shrink-0 w-5 h-5 -mr-0.5 rounded flex items-center justify-center text-[#a1a1aa] hover:text-white hover:bg-white/10"
-        title="Fechar dica"
-        aria-label="Fechar dica"
+        :title="t('overlay.stats.closeTip')"
+        :aria-label="t('overlay.stats.closeTip')"
         @click="$emit('dismiss-tip')"
       >
         <XMarkIcon class="w-3 h-3" />

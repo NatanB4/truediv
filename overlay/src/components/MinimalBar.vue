@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, ref } from 'vue';
 import { ArrowsPointingOutIcon, ChartBarSquareIcon, CursorArrowRaysIcon } from '@heroicons/vue/24/outline';
 import { injectReducedMotion, useCountUp } from '../effects.js';
@@ -49,7 +51,7 @@ const dot = computed(() => {
   const pulse = !reducedMotion.value ? 'animate-pulse motion-reduce:animate-none' : '';
   return { map: `bg-emerald-400 ${pulse}`, hideout: 'bg-sky-400', loading: `bg-amber-300 ${pulse}` }[props.location] || 'bg-slate-400';
 });
-const modeTitle = `Modo atual: ${MODE_LABEL.minimal} · clique para ${MODE_LABEL[NEXT_MODE.minimal]}`;
+const modeTitle = computed(() => t('overlay.minimal.currentModeClick', { minimal: MODE_LABEL.minimal, value2: MODE_LABEL[NEXT_MODE.minimal] }));
 const fade = 'transition-opacity duration-200 motion-reduce:transition-none';
 const shown = (on) => (on ? 'opacity-100' : 'opacity-0');
 const button = 'relative w-6 h-6 rounded-md flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors';
@@ -82,20 +84,25 @@ const button = 'relative w-6 h-6 rounded-md flex items-center justify-center tex
         <span class="text-[0.72em] text-[#a1a1aa] ml-0.5">div</span>
       </span>
       <span class="font-mono text-[0.9em] text-[#d4d4d8] tabular-nums">{{ run ? duration(run.seconds) : '–' }}</span>
-      <span :class="['font-mono text-[0.9em] tabular-nums', rateClass]" :title="rateText.title || 'Div/h do mapa atual'">
+      <span :class="['font-mono text-[0.9em] tabular-nums', rateClass]" :title="rateText.title || t('overlay.minimal.divHCurrentMap')">
         {{ run ? rateText.text : '–' }}<span class="text-[#a1a1aa]">/h</span>
       </span>
       <span class="w-px h-[0.9em] bg-white/15 shrink-0" aria-hidden="true"></span>
       <span
         class="max-w-[96px] truncate font-sans text-[0.75em] text-[#d4d4d8]"
-        :title="strategy ? `Estratégia: ${strategy.name} (custo ${div(strategy.cost)} div)` : undefined"
+        :title="strategy ? t('overlay.minimal.strategyCostDiv', { name: strategy.name, value2: div(strategy.cost) }) : undefined"
         >{{ strategy?.name || '–' }}</span
       >
     </div>
     <!-- Sempre no DOM (só some pela opacidade): a área no-drag entrega o mouse no hover. -->
     <div data-bar class="no-drag relative shrink-0 flex items-center gap-0.5 rounded-xl px-1.5 py-1">
       <div :class="['absolute inset-0 rounded-xl ring-1 ring-white/15 shadow-xl', fade, shown(hovered)]" :style="background" aria-hidden="true"></div>
-      <button :class="[button, fade, shown(hovered)]" title="Abrir dashboard" aria-label="Abrir dashboard" @click="$emit('dashboard')">
+      <button
+        :class="[button, fade, shown(hovered)]"
+        :title="t('overlay.minimal.openDashboard')"
+        :aria-label="t('overlay.minimal.openDashboard')"
+        @click="$emit('dashboard')"
+      >
         <ChartBarSquareIcon class="w-4 h-4" />
       </button>
       <button :class="[button, fade, shown(hovered)]" :title="modeTitle" :aria-label="modeTitle" @click="$emit('next-mode')">
@@ -104,8 +111,8 @@ const button = 'relative w-6 h-6 rounded-md flex items-center justify-center tex
       <span :class="['relative rounded-md', fade, shown(hovered || passthrough)]" :style="passthrough && !hovered ? background : {}">
         <button
           :class="[button, passthrough ? '!text-rose-300 bg-rose-500/20' : '']"
-          title="Clique atravessa"
-          aria-label="Clique atravessa"
+          :title="t('overlay.minimal.clickThrough')"
+          :aria-label="t('overlay.minimal.clickThrough')"
           :aria-pressed="passthrough"
           @click="$emit('toggle-passthrough')"
         >
@@ -119,7 +126,7 @@ const button = 'relative w-6 h-6 rounded-md flex items-center justify-center tex
         role="status"
         class="max-w-full px-[0.55em] py-[0.2em] rounded-md ring-1 ring-amber-300/40 bg-[#18181c]/90 text-amber-100 text-[0.75em] leading-snug font-medium"
       >
-        {{ problem.title }} · {{ problem.kind === 'db_wait' ? problem.detail : 'números parados' }}
+        {{ problem.title }} · {{ problem.kind === 'db_wait' ? problem.detail : t('overlay.minimal.figuresPaused') }}
       </p>
       <CaptureStatus v-if="alert" class="text-[0.75em] [&_.truncate]:whitespace-normal" :capture="capture" :stale="stale" variant="compact" />
       <!-- O ×N fica por último: os avisos não saem do lugar por causa dele. -->
@@ -127,7 +134,7 @@ const button = 'relative w-6 h-6 rounded-md flex items-center justify-center tex
         v-if="run?.entries > 1"
         class="max-w-full px-[0.55em] py-[0.2em] rounded-md ring-1 ring-white/[0.08] bg-[#18181c]/85 text-[#d4d4d8] text-[0.75em] leading-snug"
       >
-        <span class="font-mono">×{{ run.entries }}</span> no mesmo mapa
+        <span class="font-mono">×{{ run.entries }}</span> {{ t('overlay.minimal.sameMap') }}
       </p>
     </div>
   </div>

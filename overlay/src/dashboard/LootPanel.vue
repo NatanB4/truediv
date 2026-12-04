@@ -1,10 +1,12 @@
 <script setup>
+import { isSingular, t } from '../i18n/index.js';
+
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
 import { ChevronRightIcon, NoSymbolIcon, UserGroupIcon } from '@heroicons/vue/16/solid';
 import { isCommunity } from '../prices.js';
 import { isUnpriced, partMark, recordTitle, totalText, unitText, unpricedItems, unpricedText } from '../quotes.js';
-import { div, writable } from '../format.js';
+import { div, writable, percent } from '../format.js';
 import { distribution } from './categories.js';
 import ExcludedLoot from './ExcludedLoot.vue';
 import { ENGINE_WAIT } from '../engineTexts.js';
@@ -14,7 +16,7 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   // Itens tirados ("não foi drop") do mapa escolhido, para devolver depois que o aviso some.
   excluded: { type: Array, default: () => [] },
-  title: { type: String, default: 'Período' },
+  title: { type: String, default: '' },
   selected: Boolean,
   icon: { type: String, default: null },
   openId: { type: String, default: null },
@@ -36,9 +38,9 @@ function open(item) {
   else emit('select', item);
 }
 const cardTitle = (item) => {
-  if (canName(item)) return 'Escolher o nome deste único';
-  if (unnamed(item)) return 'Abra o mapa na aba Mapas para escolher o nome do único';
-  return 'Ver de onde veio o valor e sugerir preço';
+  if (canName(item)) return t('dashboard.lootPanel.chooseNameUnique');
+  if (unnamed(item)) return t('dashboard.lootPanel.openMapMapsTabChooseUnique');
+  return t('dashboard.lootPanel.seePriceSourceSuggestPrice');
 };
 // Confirmação leve no próprio card: o primeiro clique pergunta, o segundo tira do loot.
 const confirming = ref(null);
@@ -81,13 +83,15 @@ watch([() => props.items, () => props.focusId], async ([items]) => {
 const total = computed(() => props.items.reduce((sum, item) => sum + item.total, 0));
 const groups = computed(() => distribution(props.items));
 const hover = ref(null);
-const pct = (share) => (writable(share) ? `${(share * 100).toFixed(1)}%` : '—');
+const pct = (share) => (writable(share) ? percent(share, 1) : '—');
 const anyCommunity = computed(() => props.items.some(isCommunity));
 // Itens sem cotação ficam fora do total (não entram como 0): a lista diz quantos.
 const unpricedNote = computed(() => {
   const unnamedCount = props.items.filter(unnamed).reduce((sum, item) => sum + item.quantity, 0);
   const priced = unpricedText(unpricedItems(props.items.filter((item) => !unnamed(item))));
-  const pieces = unnamedCount ? `${unnamedCount} ${unnamedCount === 1 ? 'único sem nome' : 'únicos sem nome'}: fora do total` : '';
+  const pieces = unnamedCount
+    ? t('dashboard.lootPanel.excludedTotal', { unnamedCount, value2: isSingular(unnamedCount) ? t('common.unnamedUnique') : t('common.unnamedUniques') })
+    : '';
   return [priced, pieces].filter(Boolean).join(' · ');
 });
 
@@ -108,14 +112,14 @@ watch(
   <section class="flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
     <header class="flex items-center justify-between pl-4 pr-4 h-11 border-b border-white/[0.06]">
       <div class="flex items-center gap-2 min-w-0">
-        <h2 class="text-[14px] font-semibold text-slate-100">Loot</h2>
-        <span class="text-[12px] text-slate-300 truncate">{{ title }}</span>
+        <h2 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.lootPanel.loot') }}</h2>
+        <span class="text-[12px] text-slate-300 truncate">{{ title || t('dashboard.lootPanel.period') }}</span>
         <button
           v-if="selected"
           ref="clearButton"
           class="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
-          title="Ver o período inteiro"
-          aria-label="Ver o período inteiro"
+          :title="t('dashboard.lootPanel.viewWholePeriod')"
+          :aria-label="t('dashboard.lootPanel.viewWholePeriod')"
           @click="$emit('clear')"
         >
           <XMarkIcon class="w-3.5 h-3.5" />
@@ -141,7 +145,7 @@ watch(
           class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-1 rounded bg-black/90 ring-1 ring-white/10 text-[11px] whitespace-nowrap z-10"
         >
           <span class="text-slate-300">{{ hover.name }}</span>
-          <span class="ml-2 font-mono text-slate-100">{{ div(hover.value) }} div · {{ pct(hover.share) }}</span>
+          <span class="ml-2 font-mono text-slate-100">{{ t('dashboard.lootPanel.div', { value1: div(hover.value), value2: pct(hover.share) }) }}</span>
         </div>
       </div>
       <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2">
@@ -153,9 +157,11 @@ watch(
     </div>
 
     <div v-if="items.length" class="flex items-center justify-between gap-3 px-4 pt-1 pb-2 text-[11px] text-slate-300">
-      <span class="truncate">Clique num item para ver de onde veio o valor e sugerir preço</span>
+      <span class="truncate">{{ t('dashboard.lootPanel.clickItemSeePriceSourceSuggest') }}</span>
       <span v-if="unpricedNote" class="shrink-0 text-amber-200" role="status">{{ unpricedNote }}</span>
-      <span v-else-if="anyCommunity" class="flex items-center gap-1 shrink-0"> <UserGroupIcon class="w-2.5 h-2.5 text-sky-300/70" />valor comunitário </span>
+      <span v-else-if="anyCommunity" class="flex items-center gap-1 shrink-0">
+        <UserGroupIcon class="w-2.5 h-2.5 text-sky-300/70" />{{ t('dashboard.lootPanel.communityPrice') }}
+      </span>
     </div>
     <div class="flex-1 overflow-y-auto min-h-0 px-3 pb-3">
       <div class="grid grid-cols-2 gap-2">
@@ -164,14 +170,14 @@ watch(
             v-if="confirming === item.id"
             class="h-full min-h-[52px] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 pl-3 pr-2 rounded-lg ring-1 ring-rose-400/40 bg-rose-500/[0.08] text-[12px]"
             role="group"
-            :aria-label="`Tirar ${item.name} do loot deste mapa`"
+            :aria-label="t('dashboard.lootPanel.removeMapSLoot', { name: item.name })"
             data-not-drop-confirm
             @keydown.esc.stop.prevent="cancelNotDrop(item)"
           >
             <!-- Base de 126 px: em card estreito (abaixo de ~260 px) o texto ocupa a linha e os botões descem. -->
             <span class="min-w-0 flex-[1_1_126px] flex flex-col">
-              <span class="text-[12px] text-slate-100">Não foi drop?</span>
-              <span class="text-[11px] leading-tight text-slate-300">Sai do loot deste mapa.</span>
+              <span class="text-[12px] text-slate-100">{{ t('dashboard.lootPanel.drop') }}</span>
+              <span class="text-[11px] leading-tight text-slate-300">{{ t('dashboard.lootPanel.removesItemMapSLoot') }}</span>
             </span>
             <span class="ml-auto flex gap-1 shrink-0">
               <button
@@ -180,9 +186,11 @@ watch(
                 class="h-7 px-2 rounded-md font-medium bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
                 @click="confirmNotDrop(item)"
               >
-                Tirar
+                {{ t('dashboard.lootPanel.remove') }}
               </button>
-              <button type="button" class="h-7 px-2 rounded-md text-slate-300 hover:text-white hover:bg-white/10" @click="cancelNotDrop(item)">Cancelar</button>
+              <button type="button" class="h-7 px-2 rounded-md text-slate-300 hover:text-white hover:bg-white/10" @click="cancelNotDrop(item)">
+                {{ t('dashboard.backupsSection.cancel') }}
+              </button>
             </span>
           </div>
           <button
@@ -213,7 +221,7 @@ watch(
                     'shrink-0 px-1.5 rounded text-[11px] leading-[16px] font-medium',
                     canExclude ? 'bg-gold/90 text-ink group-hover:bg-gold' : 'bg-white/10 text-slate-300',
                   ]"
-                  >{{ canExclude ? 'Escolher' : 'sem nome' }}</span
+                  >{{ canExclude ? t('common.choose') : t('dashboard.lootPanel.unnamed') }}</span
                 >
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-x-2 font-mono text-[11px]">
@@ -223,8 +231,8 @@ watch(
                   :class="['ml-auto flex items-center gap-1 whitespace-nowrap', isUnpriced(item) || partMark(item) ? 'text-amber-200' : 'text-slate-300']"
                   :title="recordTitle(item, div)"
                 >
-                  <span v-if="isCommunity(item)" class="flex" title="Valor comunitário">
-                    <UserGroupIcon class="w-2.5 h-2.5 text-sky-300/70" aria-label="Valor comunitário" /> </span
+                  <span v-if="isCommunity(item)" class="flex" :title="t('dashboard.lootPanel.communityPrice2')">
+                    <UserGroupIcon class="w-2.5 h-2.5 text-sky-300/70" :aria-label="t('dashboard.lootPanel.communityPrice2')" /> </span
                   >{{ partMark(item) || unitText(item, div) }}
                 </span>
               </div>
@@ -242,15 +250,17 @@ watch(
             type="button"
             :data-not-drop="item.id"
             class="absolute top-1/2 -translate-y-1/2 right-1.5 w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-200 hover:bg-rose-500/20 opacity-60 group-hover/card:opacity-100 focus-visible:opacity-100"
-            :aria-label="`Não foi drop: ${item.name}`"
-            title="Não foi drop (troca, compra ou algo do baú)"
+            :aria-label="t('dashboard.lootPanel.drop2', { name: item.name })"
+            :title="t('dashboard.lootPanel.dropTradePurchaseItemStash')"
             @click="askNotDrop(item)"
           >
             <NoSymbolIcon class="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
-      <div v-if="!items.length" class="py-16 text-center text-[13px] text-slate-300">{{ loading ? waitText('Carregando…') : 'Nenhum loot registrado.' }}</div>
+      <div v-if="!items.length" class="py-16 text-center text-[13px] text-slate-300">
+        {{ loading ? waitText(t('dashboard.lootPanel.loading')) : t('dashboard.lootPanel.lootRecorded') }}
+      </div>
     </div>
   </section>
 </template>

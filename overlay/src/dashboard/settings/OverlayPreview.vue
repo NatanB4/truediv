@@ -1,6 +1,9 @@
 <script setup>
+import { t } from '../../i18n/index.js';
+
 import { computed, onBeforeUpdate, onUpdated, ref } from 'vue';
 import BrandLogo from '../../components/BrandLogo.vue';
+import { fixed, signed } from '../../format.js';
 import { OUTLINE_BELOW } from '../../settings.js';
 
 const props = defineProps({
@@ -59,10 +62,11 @@ onUpdated(() => {
   el.style.removeProperty('transform');
 });
 
+const decimal = computed(() => fixed(0, 1).replace(/\d/g, ''));
 const SAMPLE_LOOT = [
-  { name: 'Divine Orb', qty: 1, val: '+1.00' },
-  { name: 'Exalted Orb', qty: 42, val: '+0.84' },
-  { name: 'Chaos Orb', qty: 18, val: '+0.36' },
+  { name: 'Divine Orb', qty: 1, val: 1 },
+  { name: 'Exalted Orb', qty: 42, val: 0.84 },
+  { name: 'Chaos Orb', qty: 18, val: 0.36 },
 ];
 </script>
 
@@ -81,11 +85,12 @@ const SAMPLE_LOOT = [
     <div class="absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" aria-hidden="true"></div>
     <span :class="['w-[0.45em] h-[0.45em] rounded-full bg-emerald-400 shrink-0', !reduced && 'animate-pulse']"></span>
     <span :key="`${animKey}-${motion}`" :class="['font-mono font-medium text-[1.15em] text-white tabular-nums', !reduced && 't-digit-group is-animating']">
-      <span class="t-digit">+18</span><span class="t-digit" data-stagger="1">.</span><span class="t-digit" data-stagger="2">40</span>
+      <span class="t-digit">+18</span><span class="t-digit" data-stagger="1">{{ decimal }}</span
+      ><span class="t-digit" data-stagger="2">40</span>
       <span class="text-[0.72em] text-[#a1a1aa] ml-0.5">div</span>
     </span>
     <span class="font-mono text-[0.9em] text-[#d4d4d8] tabular-nums">04:12</span>
-    <span class="font-mono text-[0.9em] text-emerald-300 tabular-nums">24.5<span class="text-[#a1a1aa]">/h</span></span>
+    <span class="font-mono text-[0.9em] text-emerald-300 tabular-nums">{{ fixed(24.5, 1) }}<span class="text-[#a1a1aa]">/h</span></span>
     <span class="w-px h-[0.9em] bg-white/15" aria-hidden="true"></span>
     <span class="text-[0.75em] text-[#d4d4d8]">Delirium</span>
   </div>
@@ -102,7 +107,7 @@ const SAMPLE_LOOT = [
         <BrandLogo size="xs" />
         <span class="flex items-center gap-[0.35em] text-[0.74em] text-[#d4d4d8] truncate">
           <span :class="['w-[0.42em] h-[0.42em] rounded-full bg-emerald-400 shrink-0', !reduced && 'animate-pulse']"></span>
-          <span>No mapa</span>
+          <span>{{ t('settings.overlayPreview.map') }}</span>
         </span>
       </div>
       <span class="font-mono text-[0.72em] text-[#a1a1aa] tabular-nums">04:12</span>
@@ -119,15 +124,16 @@ const SAMPLE_LOOT = [
           :key="`${animKey}-${motion}`"
           :class="['font-mono font-medium text-[1.45em] leading-none text-white tabular-nums', !reduced && 't-digit-group is-animating']"
         >
-          <span class="t-digit">+18</span><span class="t-digit" data-stagger="1">.</span><span class="t-digit" data-stagger="2">40</span>
+          <span class="t-digit">+18</span><span class="t-digit" data-stagger="1">{{ decimal }}</span
+          ><span class="t-digit" data-stagger="2">40</span>
         </span>
         <span class="font-mono text-[0.78em] text-[#a1a1aa]">div</span>
-        <span class="ml-auto font-mono text-[0.82em] text-emerald-300 tabular-nums">24.5 div/h</span>
+        <span class="ml-auto font-mono text-[0.82em] text-emerald-300 tabular-nums">{{ fixed(24.5, 1) }} div/h</span>
       </div>
 
       <div v-if="mode === 'extended'" class="mt-[0.35em] flex items-center justify-between text-[0.72em] text-[#a1a1aa] font-mono tabular-nums">
-        <span>Sessão: 19.2 div/h</span>
-        <span>6 mapas</span>
+        <span>{{ t('settings.overlayPreview.sessionDivH') }}</span>
+        <span>{{ t('settings.overlayPreview.maps') }}</span>
       </div>
     </div>
 
@@ -136,7 +142,7 @@ const SAMPLE_LOOT = [
         <span class="text-[#e4e4e7] truncate">
           {{ item.name }} <span class="text-[#71717a] font-mono">×{{ item.qty }}</span>
         </span>
-        <span class="font-mono text-[#f4f4f5] tabular-nums shrink-0">{{ item.val }}</span>
+        <span class="font-mono text-[#f4f4f5] tabular-nums shrink-0">{{ signed(item.val) }}</span>
       </div>
     </div>
   </div>

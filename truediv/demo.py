@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 
+from truediv.messages import say
 from truediv.catalog import LocalCatalog
 from truediv.cost_desk import CostDesk
 from truediv.costs import InvalidProfile
@@ -67,7 +68,7 @@ def _demo_not_drop(command: str, message: dict, tracker: RunTracker, store: RunS
     run = next((r for r in tracker.runs if r.started_at.isoformat() == started_at and r.seed == seed), None)
     found = (run.loot, run.excluded) if run else store.run_loot(started_at, seed)
     if found is None or item_id not in found[0]:
-        return {"type": "error", "message": "Esse item não está no loot deste mapa."}
+        return {"type": "error", **say("engine.loot.item_missing")}
     excluded = [key for key in found[1] if key != item_id] + ([item_id] if command == "loot_exclude" else [])
     if run:
         run.excluded = excluded
@@ -77,8 +78,8 @@ def _demo_not_drop(command: str, message: dict, tracker: RunTracker, store: RunS
     rows = payloads.excluded([item_id]) if payloads is not None else []
     name = rows[0]["name"] if rows else "O item"  # como o motor real: o aviso diz qual item
     if command == "loot_restore":
-        return {"type": "notice", "message": f"{name} voltou ao loot deste mapa."}
-    return {"type": "notice", "message": f"{name} saiu do loot deste mapa.",
+        return {"type": "notice", **say("engine.loot.restored", name=name)}
+    return {"type": "notice", **say("engine.loot.excluded", name=name),
             "undo": {"cmd": "loot_restore", "started_at": started_at, "seed": seed, "item_id": item_id}}
 
 
@@ -130,11 +131,10 @@ class DemoBackups(BackupMixin):
             return
         chosen = next((b for b in db_backup.list_backups(self._backup_folder()) if b.path.name == message.get("name")), None)
         if message.get("confirm") is not True or chosen is None:
-            _emit({"type": "error", "message": "Escolha uma cópia da lista e confirme a restauração."})
+            _emit({"type": "error", **say("engine.backup.restore_confirm")})
             return
         _emit({"type": "backup_restored", "name": chosen.path.name, "saved": "truediv-…-pre_restore.db",
-               "message": f"Banco restaurado da cópia de {chosen.at:%d/%m %H:%M}. O anterior ficou guardado "
-                          "(demo: nada foi trocado). O motor está reiniciando."})
+               **say("engine.backup.demo_restored", at=chosen.at.astimezone().isoformat())})
 
 
 _answering: dict[str, str | None] = {"cmd": None}  # o comando em atendimento
@@ -300,7 +300,7 @@ def _demo(store: RunStore) -> int:
             elif command in RECEIPT_COMMANDS:
                 session = message.get("session") if isinstance(message.get("session"), int) else sessions.active
                 found = quality.receipt_message(command, session, sessions, everything)
-                _emit(found or {"type": "error", "message": "Essa sessão não existe mais."})
+                _emit(found or {"type": "error", **say("engine.session.no_longer_exists")})
             elif command.startswith("session") or command == "reset":
                 closing = sessions.active
                 if command != "sessions":
@@ -322,12 +322,12 @@ def _demo(store: RunStore) -> int:
             elif command == "unreadable_runs":
                 period = message.get("range", "all")
                 if not isinstance(period, str) or period not in unreadable_runs.RANGES:
-                    _emit({"type": "error", "message": "Período inválido."})
+                    _emit({"type": "error", **say("engine.command.period_invalid")})
                 else:
                     _emit({"type": command, "range": period, "session": message.get("session", sessions.active),
                            **({"league": message["league"]} if "league" in message else {}), "runs": []})
             elif command in unreadable_runs.COMMANDS:
-                _emit({"type": "error", "message": "Mapa inválido."})
+                _emit({"type": "error", **say("engine.run.invalid")})
             elif command == "set_pause_hideout":
                 pause_hideout = bool(message.get("on"))
             elif command == "catalog":
@@ -350,9 +350,9 @@ def _demo(store: RunStore) -> int:
                 try:
                     notice = desk.handle(command, message, tracker)
                     undo, desk.undo = desk.undo, None
-                    _emit({"type": "notice", "message": notice, **({"undo": undo} if undo else {})})
+                    _emit({"type": "notice", **notice.fields, **({"undo": undo} if undo else {})})
                 except InvalidProfile as error:
-                    _emit({"type": "error", "message": str(error)})
+                    _emit({"type": "error", **error.args[0].fields})
         _answering["cmd"] = None
         if time.monotonic() < next_state:
             time.sleep(0.05)  # comandos atendidos logo; o estado sai a cada 1 s
@@ -381,7 +381,7 @@ def _demo(store: RunStore) -> int:
             "profiles": desk.profiles(), "active_profile": desk.active_id(),
             "map_stock": _demo_stock(time.monotonic() - started, desk.active_profile(), catalog, clock),
             "exalted_per_divine": catalog.snapshot().exalted_per_divine,
-            "divine_icon": payloads.icon("divine"), "message": "Modo demo: dados simulados.",
+            "divine_icon": payloads.icon("divine"), **say("engine.demo.simulated"),
             "session_info": sessions.info(), "session_prompt": sessions.prompt, "session_resumed": sessions.resumed,
             "baseline_read_at": baseline_read_at(shown),
             **dict(zip(("free_cells", "free_cells_at"), free_cells_state(shown))),

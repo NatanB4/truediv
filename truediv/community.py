@@ -31,6 +31,7 @@ from .quotes import SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY, SOURCE_NINJA
 from .runs import Inventory, Stack
 from .store import RunStore
 
+from truediv.messages import MessageText, message_text, say
 MODE_NINJA = "ninja"
 MODE_COMMUNITY = "community"
 MODES = (MODE_NINJA, MODE_COMMUNITY)
@@ -282,33 +283,34 @@ def build_vote(install: str, league: str, item_id: object, price: object, kind: 
     """Corpo do POST (exatamente os 5 campos do contrato), validado antes de qualquer rede.
     `item_id` já é o id do catálogo do servidor (veja `server_ids`)."""
     if not isinstance(item_id, str) or not item_id.strip() or len(item_id) > MAX_ITEM_ID:
-        raise VoteError("Este item ainda não pode receber sugestão de preço.")
+        raise VoteError(message_text("engine.community.item_not_votable"))
     if item_id in NON_VOTABLE:
-        raise VoteError("A Divine é a unidade de preço e não recebe sugestão.")
+        raise VoteError(message_text("engine.community.divine_not_votable"))
     value = _positive(price)
     if value is None or value > MAX_PRICE_DIVINE:
-        raise VoteError(f"Informe um preço em divine maior que zero e até {MAX_PRICE_DIVINE:,.0f}.".replace(",", "."))
+        raise VoteError(message_text("engine.community.price_invalid", limit=MAX_PRICE_DIVINE))
     if kind not in VOTE_KINDS:
-        raise VoteError("Escolha \"vendi por\" ou \"acho que vale\".")
+        raise VoteError(message_text("engine.community.vote_kind_invalid"))
     if not league or league == "auto" or len(league) > 100:
-        raise VoteError("Liga ainda desconhecida. Tente depois de atualizar as cotações.")
+        raise VoteError(message_text("engine.community.league_unknown"))
     return {"install_id": install, "league": league, "item_id": item_id, "price_divine": round(value, 4),
             "kind": kind}
 
 
-def vote_message(status: int, headers: dict[str, str]) -> tuple[bool, str]:
+def vote_message(status: int, headers: dict[str, str]) -> tuple[bool, MessageText]:
     if status in (200, 201, 202):
-        return True, "Sugestão enviada. Obrigado!"
+        return True, message_text("engine.community.vote_sent")
     if status == 429:
         retry = next((v for k, v in headers.items() if k.lower() == "retry-after"), "")
         minutes = math.ceil(int(retry) / 60) if retry.isdigit() and int(retry) > 0 else 0
-        wait = f" em {minutes} min" if minutes else " mais tarde"
-        return False, f"Muitas sugestões agora. Tente{wait}."
+        text = (message_text("engine.community.rate_limited_wait", minutes=minutes) if minutes
+                else message_text("engine.community.rate_limited"))
+        return False, text
     if status == 400:
-        return False, "O servidor recusou a sugestão. Confira o valor."
+        return False, message_text("engine.community.vote_rejected")
     if status == 503:
-        return False, "Preço comunitário indisponível no momento. Tente mais tarde."
-    return False, "Não foi possível enviar agora. Tente de novo mais tarde."
+        return False, message_text("engine.community.unavailable")
+    return False, message_text("engine.community.vote_failed")
 
 
 @dataclass
@@ -362,30 +364,30 @@ class CommunityDesk:
         if command == "price_source":
             value = message.get("value")
             if value not in MODES:
-                return {"type": "error", "message": "Fonte de preço inválida."}
+                return {"type": "error", **say("engine.community.source_invalid")}
             self.pricing.mode = value
             self.store.set_setting(SETTING_MODE, value)
-            label = "comunitário" if value == MODE_COMMUNITY else "só poe.ninja"
-            return {"type": "notice", "message": f"Fonte de preço: {label}. Vale a partir da próxima leitura."}
+            text = say("engine.community.source_community") if value == MODE_COMMUNITY else say("engine.community.source_ninja")
+            return {"type": "notice", **text}
         item_id = message.get("item_id")
         if self.client is None:
-            return _vote_result(item_id, False, "Preço comunitário desligado nesta instalação.")
+            return _vote_result(item_id, False, message_text("engine.community.disabled"))
         try:
             ids = server_ids(item_id, self.pricing._names()) if isinstance(item_id, str) and item_id else []
             vote = build_vote(install_id(self.store), self.league(), ids[0] if ids else None,
                               message.get("price"), message.get("kind"))
         except VoteError as error:
-            return _vote_result(item_id, False, str(error))
+            return _vote_result(item_id, False, error.args[0])
         Thread(target=self._send, args=(vote, item_id), name="community-vote", daemon=True).start()
-        return {"type": "notice", "message": "Enviando a sugestão..."}
+        return {"type": "notice", **say("engine.community.vote_sending")}
 
     def _send(self, vote: dict, item_id: str) -> None:
-        ok, text = False, "Não foi possível enviar a sugestão. Tente mais tarde."  # a tela nunca fica esperando
+        ok, text = False, message_text("engine.community.vote_unexpected")  # a tela nunca fica esperando
         try:
             ok, text = vote_message(*self.post(f"{self.client.base}/votes", vote))
         except ERRORS as error:
             _LOG.warning("Envio da sugestão falhou (%s).", type(error).__name__)
-            ok, text = False, "Sem conexão com o servidor. Tente mais tarde."
+            ok, text = False, message_text("engine.community.vote_offline")
         except Exception:  # noqa: BLE001 - não previsto: a pilha vai para o log (F8) e a tela recebe a falha
             _LOG.exception("Envio da sugestão falhou por erro inesperado.")
         finally:
@@ -400,6 +402,6 @@ class CommunityDesk:
                 return found
 
 
-def _vote_result(item_id: object, ok: bool, message: str) -> dict:
+def _vote_result(item_id: object, ok: bool, message: MessageText) -> dict:
     return {"type": "vote_result", "item_id": item_id if isinstance(item_id, str) else None, "ok": ok,
-            "message": message}
+            **message.fields}

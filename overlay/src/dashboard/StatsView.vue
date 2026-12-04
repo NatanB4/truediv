@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Vista "Estatísticas": no topo, três vereditos (no lugar dos KPIs da sessão) e para onde vai
 // o tempo; embaixo, o detalhe por mapa (e nível), por estratégia (com "ainda é ruído?") e por
 // nível. Tudo do período escolhido no cabeçalho.
@@ -9,7 +11,7 @@ import LevelStats from './LevelStats.vue';
 import MapStats from './MapStats.vue';
 import StrategyCompare from './StrategyCompare.vue';
 import TimeSplit from './TimeSplit.vue';
-import { TOO_SHORT } from '../rates.js';
+import { tooShort } from '../rates.js';
 import {
   MIN_RUNS,
   SMALL_SAMPLE,
@@ -35,11 +37,13 @@ const props = defineProps({
 const verdict = computed(() => verdicts(props.period));
 const mapContext = computed(() => {
   const map = verdict.value.map;
-  return map ? `com ${map.strategy}${map.level != null ? ` · ${levelText(map.level)}` : ''}` : '';
+  if (!map) return '';
+  const strategy = t('dashboard.statsView.withStrategy', { strategy: map.strategy });
+  return map.level == null ? strategy : `${strategy} · ${levelText(map.level)}`;
 });
 const waiting = computed(() => !props.period);
 const leftOut = computed(() => leftOutText(props.period?.overall));
-const empty = `Aparece com ${MIN_RUNS} mapas neste período`;
+const empty = computed(() => t('dashboard.statsView.shownMapsPeriod', { MIN_RUNS }));
 const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] px-4 pt-3 pb-3 flex flex-col';
 </script>
 
@@ -47,7 +51,7 @@ const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] p
   <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4">
     <div class="grid grid-cols-3 gap-4 shrink-0">
       <article :class="card">
-        <div class="label">{{ verdict.best?.uncertain ? 'Provável melhor estratégia' : 'Melhor estratégia' }}</div>
+        <div class="label">{{ verdict.best?.uncertain ? t('dashboard.statsView.likelyBestStrategy') : t('dashboard.statsView.bestStrategy') }}</div>
         <template v-if="verdict.best">
           <div class="mt-1 flex items-baseline gap-2 min-w-0">
             <span :class="['num-display text-[24px] leading-7 truncate', verdict.best.uncertain ? 'text-slate-400' : 'text-slate-100']">{{
@@ -59,22 +63,22 @@ const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] p
           </div>
           <div v-if="verdict.best.uncertain && verdict.best.noise" class="mt-auto text-[12px] text-slate-300 truncate">{{ noiseText(verdict.best.noise) }}</div>
           <div v-else class="mt-auto text-[12px] text-slate-300 truncate">
-            {{ verdict.best.note }}<template v-if="verdict.best.small"> · amostra pequena (menos de {{ SMALL_SAMPLE }} mapas)</template>
+            {{ verdict.best.note }}<template v-if="verdict.best.small"> {{ t('dashboard.statsView.smallSampleFewerThanMaps', { SMALL_SAMPLE }) }}</template>
           </div>
         </template>
         <div v-else class="mt-auto text-[12px] text-slate-300">
           {{
             waiting
-              ? waitText('Carregando as estatísticas…')
+              ? waitText(t('dashboard.statsView.loadingStatistics'))
               : someTooShort(period?.strategies)
-                ? TOO_SHORT
-                : `Exige ${MIN_RUNS} mapas na mesma estratégia e Div/h calculável neste período.`
+                ? tooShort()
+                : t('dashboard.statsView.requiresMapsSameStrategyCalculableDiv', { MIN_RUNS })
           }}
         </div>
       </article>
 
       <article :class="card">
-        <div class="label">{{ verdict.map?.uncertain ? 'Provável melhor mapa' : 'Melhor mapa' }}</div>
+        <div class="label">{{ verdict.map?.uncertain ? t('dashboard.statsView.likelyBestMap') : t('dashboard.statsView.bestMap') }}</div>
         <template v-if="verdict.map">
           <div class="mt-1 flex items-baseline gap-2 min-w-0">
             <span :class="['num-display text-[24px] leading-7 truncate', verdict.map.uncertain ? 'text-slate-400' : 'text-slate-100']">{{
@@ -97,16 +101,16 @@ const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] p
         <div v-else class="mt-auto text-[12px] text-slate-300">
           {{
             waiting
-              ? waitText('Carregando as estatísticas…')
+              ? waitText(t('dashboard.statsView.loadingStatistics'))
               : someTooShort(period?.by_map)
-                ? TOO_SHORT
-                : `Exige ${MIN_RUNS} mapas do mesmo tipo, nível e estratégia, com Div/h calculável neste período.`
+                ? tooShort()
+                : t('dashboard.statsView.requiresMapsSameTypeLevelStrategy', { MIN_RUNS })
           }}
         </div>
       </article>
 
       <article :class="card">
-        <div class="label">Lucro típico por mapa</div>
+        <div class="label">{{ t('dashboard.statsView.typicalProfitPerMap') }}</div>
         <template v-if="verdict.typical">
           <div class="mt-1 flex items-baseline gap-2">
             <span class="num-display text-[24px] leading-7 text-slate-100" :title="profitTitle(period.overall, 'p50')">{{
@@ -115,12 +119,12 @@ const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] p
             <span class="text-[12px] text-slate-300">div</span>
           </div>
           <div class="mt-auto text-[12px] text-slate-300 truncate" :title="profitTitle(period.overall, 'p25')">
-            metade dos mapas entre {{ profitText(period.overall, 'p25') }} e {{ profitText(period.overall, 'p75')
-            }}<template v-if="leftOut"> · {{ leftOut }}</template>
+            {{ t('dashboard.statsView.halfMapsBetween') }} {{ profitText(period.overall, 'p25') }} {{ t('dashboard.statsView.and') }}
+            {{ profitText(period.overall, 'p75') }}<template v-if="leftOut"> · {{ leftOut }}</template>
           </div>
         </template>
         <div v-else class="mt-auto text-[12px] text-slate-300">
-          {{ waiting ? waitText('Carregando as estatísticas…') : empty }}<template v-if="!waiting && leftOut"> · {{ leftOut }}</template>
+          {{ waiting ? waitText(t('dashboard.statsView.loadingStatistics')) : empty }}<template v-if="!waiting && leftOut"> · {{ leftOut }}</template>
         </div>
       </article>
     </div>

@@ -22,6 +22,7 @@ import sqlite3
 import time
 from typing import TypeVar
 
+from truediv.messages import message_text
 from truediv import db_schema
 from truediv.db_backup import BackupBusy, BackupError
 from truediv.db_trouble import Trouble, classify, disk_full
@@ -34,14 +35,11 @@ PROVE_SECONDS = 0.25  # espera pela trava em cada prova de escrita
 WAIT_SECONDS = 2.0  # entre uma tentativa de abrir e a outra
 CHECK_SECONDS = 0.1  # o pedido de sair é atendido logo, mesmo esperando
 WAITING = {
-    Trouble.BUSY: "O banco do TrueDiv está em uso por outro programa. Feche esse programa. "
-                  "O TrueDiv continua sozinho quando o banco for liberado.",
-    Trouble.FULL: "Disco cheio: o TrueDiv não consegue abrir. Libere espaço no disco: ele abre sozinho em seguida.",
-    Trouble.UNAVAILABLE: "O TrueDiv não conseguiu abrir o banco agora (permissão, disco ou sincronização da pasta). Pause o "
-                         "OneDrive, o Dropbox ou o antivírus nessa pasta: ele abre sozinho em seguida.",
+    Trouble.BUSY: message_text("engine.startup.wait_busy"),
+    Trouble.FULL: message_text("engine.startup.wait_full"),
+    Trouble.UNAVAILABLE: message_text("engine.startup.wait_unavailable"),
 }
-NOT_STARTED = ("Não foi possível iniciar a captura. Confira o Client.txt, o cache e a sessão do Windows. O detalhe ficou "
-               "no truediv.log.")
+NOT_STARTED = message_text("engine.startup.failed")
 Built = TypeVar("Built")
 
 
@@ -118,8 +116,8 @@ def open_when_possible(build: Callable[[], Built], emit: Callable[[dict], None],
         gc.collect()  # um motor que chegou a ser montado tem referências em círculo: sai da memória já
         if kind is not told:
             told = kind
-            emit({"type": "db_wait", "kind": kind.value, "message": WAITING[kind]})
-            emit({"type": "log", "message": WAITING[kind]})
+            emit({"type": "db_wait", "kind": kind.value, **WAITING[kind].fields})
+            emit({"type": "log", **WAITING[kind].fields})
         waited = 0.0
         while waited < WAIT_SECONDS:
             if _asked_to_quit(commands):
@@ -136,7 +134,7 @@ def _asked_to_quit(commands: queue.Queue) -> bool:
 def failed(db_path: Path, error: BaseException, emit: Callable[[dict], None]) -> None:
     """Erro que impediu a partida: a pilha no log e, na tela, o motivo certo quando é disco cheio."""
     note(db_path, f"O motor não subiu: {type(error).__name__}\n{stack(error)}")
-    emit({"type": "log", "message": WAITING[Trouble.FULL] if disk_full(error) else NOT_STARTED})
+    emit({"type": "log", **(WAITING[Trouble.FULL] if disk_full(error) else NOT_STARTED).fields})
 
 
 def close_all(steps: Iterable[tuple[str, Callable[[], object]]], log: Callable[[str], None]) -> None:

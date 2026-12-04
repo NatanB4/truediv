@@ -178,7 +178,7 @@ def test_corrupted_unique_model_turns_off_only_the_unique_reader(tmp_path, broke
     assert logged.startswith(f"Reconhecimento de únicos desligado: {error}.") and "Traceback" in logged and not shown
     host._warn_reader_off()  # quando o laço do motor começa: aviso ao jogador
     message, shown = host.logs[-1]
-    assert shown and error not in message and "tábuas" in message and "moedas do catálogo continuam" in message
+    assert shown and error not in message and "Tablets, Waystones" in message and "moedas do catálogo continuam" in message
     assert "Reabra o TrueDiv" in message
 
 

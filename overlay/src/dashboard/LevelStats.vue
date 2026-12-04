@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Por nível (F4): todos os mapas do período juntos, um nível por linha, para responder
 // "nível 80 compensa mais que 79?". Barras de Div/h com Hideout numa escala comum, com o
 // zero marcado; a mediana do lucro por mapa ao lado. Mapas antigos (sem nível) no fim.
@@ -18,7 +20,7 @@ import {
   someTooShort,
   spanOf,
 } from './stats.js';
-import { TOO_SHORT } from '../rates.js';
+import { tooShort } from '../rates.js';
 import { ENGINE_WAIT } from '../engineTexts.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
@@ -47,9 +49,7 @@ const best = computed(() => {
   const ranked = props.rows.filter((row) => ready(row) && row.level != null).sort((a, b) => decision(b) - decision(a));
   return ranked.length > 1 && props.noise?.status === 'real' ? ranked[0] : null;
 });
-const HELP =
-  'Nível da área do mapa, lido do log do jogo. O tier do waystone é o nível − 64 (T15 = 79). ' +
-  'Junta todos os mapas e estratégias do período; a barra é a Div/h com Hideout.';
+const help = computed(() => t('dashboard.levelStats.mapAreaLevelReadGameLog') + t('dashboard.levelStats.combinesAllMapsStrategiesPeriodBar'));
 const COLS = 'grid grid-cols-[minmax(104px,max-content)_44px_minmax(120px,1fr)_64px] gap-x-3 items-center';
 </script>
 
@@ -57,28 +57,29 @@ const COLS = 'grid grid-cols-[minmax(104px,max-content)_44px_minmax(120px,1fr)_6
   <section class="flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
     <header class="flex items-center justify-between gap-3 px-4 h-11 border-b border-white/[0.06] shrink-0">
       <div class="flex items-center gap-1">
-        <h3 class="text-[14px] font-semibold text-slate-100">Por nível</h3>
-        <InfoPopover label="O que é o nível" :text="HELP" />
+        <h3 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.levelStats.level') }}</h3>
+        <InfoPopover :label="t('dashboard.levelStats.whatLevelMeans')" :text="help" />
       </div>
-      <span class="text-[11px] text-slate-300">Div/h com Hideout</span>
+      <span class="text-[11px] text-slate-300">{{ t('dashboard.kpiCards.divHHideout') }}</span>
     </header>
 
     <div v-if="!rows.length" class="px-6 py-8 text-center text-[12px] leading-relaxed text-slate-300">
-      <template v-if="waiting">{{ waitText('Carregando as estatísticas…') }}</template>
-      <template v-else>Nenhum mapa neste período.</template>
+      <template v-if="waiting">{{ waitText(t('dashboard.levelStats.loadingStatistics')) }}</template>
+      <template v-else>{{ t('dashboard.levelStats.mapsPeriod') }}</template>
     </div>
 
     <div v-else class="overflow-x-auto">
       <div :class="[COLS, 'sticky top-0 z-10 h-8 px-4 label bg-card border-b border-white/[0.06]']">
-        <span>Nível</span><span class="text-right">Mapas</span><span>Div/h com Hideout</span>
-        <span class="text-right whitespace-normal leading-tight">Lucro mediano</span>
+        <span>{{ t('dashboard.levelStats.level2') }}</span><span class="text-right">{{ t('dashboard.maps.title') }}</span
+        ><span>{{ t('dashboard.kpiCards.divHHideout') }}</span>
+        <span class="text-right whitespace-normal leading-tight">{{ t('dashboard.levelStats.medianProfit') }}</span>
       </div>
       <div v-for="row in rows" :key="row.level ?? 'none'" :class="[COLS, 'h-9 px-4 border-b border-white/[0.04]']">
         <span class="flex items-center gap-2 min-w-0">
           <span :class="['text-[13px] whitespace-nowrap', row.level == null ? 'italic text-slate-300' : 'text-slate-100']">
-            {{ row.level == null ? 'Sem nível' : levelText(row.level) }}
+            {{ row.level == null ? t('dashboard.levelStats.level3') : levelText(row.level) }}
           </span>
-          <span v-if="best === row" class="sr-only">(melhor nível)</span>
+          <span v-if="best === row" class="sr-only">{{ t('dashboard.levelStats.bestLevel') }}</span>
         </span>
         <span class="text-right font-mono text-[12px] tabular-nums text-slate-300" :title="leftOutText(row) || undefined">{{ row.runs }}</span>
         <div v-if="ready(row)" class="relative h-full min-w-0">
@@ -99,7 +100,7 @@ const COLS = 'grid grid-cols-[minmax(104px,max-content)_44px_minmax(120px,1fr)_6
           >
         </div>
         <span v-else class="text-[12px] italic text-slate-300 truncate" :title="(enough(row) && decisionRate(row).title) || undefined">{{
-          row.level == null ? 'Mapas de antes da leitura do nível' : enough(row) ? '—' : missingText(row.runs) + leftOutShort(row)
+          row.level == null ? t('dashboard.levelStats.mapsBeforeLevelTracking') : enough(row) ? '—' : missingText(row.runs) + leftOutShort(row)
         }}</span>
         <span
           class="text-right font-mono text-[12px] tabular-nums"
@@ -110,8 +111,8 @@ const COLS = 'grid grid-cols-[minmax(104px,max-content)_44px_minmax(120px,1fr)_6
         </span>
       </div>
       <p v-if="rows.every((row) => !ready(row))" class="px-4 py-3 text-[12px] leading-relaxed text-slate-300">
-        <template v-if="someTooShort(rows)">{{ TOO_SHORT }}: o nível entra na comparação a partir de 5 min.</template>
-        <template v-else>Cada nível entra na comparação a partir de {{ MIN_RUNS }} mapas.</template>
+        <template v-if="someTooShort(rows)">{{ t('dashboard.levelStats.levelEntersComparisonAfterMin', { TOO_SHORT: tooShort() }) }}</template>
+        <template v-else>{{ t('dashboard.levelStats.levelEntersComparisonAfterMaps', { MIN_RUNS }) }}</template>
       </p>
     </div>
   </section>

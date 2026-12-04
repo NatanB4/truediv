@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, ref, watch } from 'vue';
 import { injectReducedMotion, useBoom, useCountUp } from '../effects.js';
 import { signed } from '../format.js';
@@ -82,7 +84,7 @@ watch(
         },
       ]"
       :style="{ '--profit-shift': boom.shift.value }"
-      :title="pending ? 'Custo de entrada: o loot é lido na volta ao Hideout' : 'Saldo líquido do mapa'"
+      :title="pending ? t('overlay.profit.entryCostLootCapturedReturnHideout') : t('overlay.profit.netProfitMap')"
       ><Uncertain :confidence="pending ? null : confidence"
         ><span :key="runKey ?? 'idle'" :class="[!reducedMotion && 't-digit-group is-animating']"
           ><span class="t-digit">{{ parts[0] }}</span

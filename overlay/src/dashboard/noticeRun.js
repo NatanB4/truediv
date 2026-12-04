@@ -2,7 +2,7 @@
 // ("Escolher a base" ou o primeiro recorte a rotular), no painel "Conferir o lucro".
 import { nextTick } from 'vue';
 
-const NOTICE_TARGETS = { base: '[data-focus="choose-base"]', label: '[aria-label^="Item não lido"]' };
+const NOTICE_TARGETS = { base: '[data-focus="choose-base"]', label: '[data-focus="unread-cell"]' };
 
 export async function openNoticeRun(run, action, { view, sessions, mapsRange, selected }) {
   if (!run) return;

@@ -1,7 +1,7 @@
 // Testes da regra única dos números na interface (overlay/src/coverage.js). Rodar: node --test tools/coverage_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { costOnly, coverageNote, rateBlocked, rateTotals, RATE_PARTIAL, RATE_WAITING } from '../overlay/src/coverage.js';
+import { costOnly, coverageNote, rateBlocked, rateTotals, ratePartial, rateWaiting } from '../overlay/src/coverage.js';
 
 const run = (state, profit, seconds, loot = []) => ({ state, profit_divine: profit, seconds, loot, active: state === 'waiting' });
 
@@ -43,6 +43,6 @@ test('aviso de cobertura só aparece quando algum mapa fica fora das taxas', () 
 
 test('mapa fora do Div/h diz o motivo', () => {
   assert.equal(rateBlocked(run('confirmed', 1, 600)), '');
-  assert.equal(rateBlocked(run('waiting', -1, 60)), RATE_WAITING);
-  assert.equal(rateBlocked(run('partial', 3, 600)), RATE_PARTIAL);
+  assert.equal(rateBlocked(run('waiting', -1, 60)), rateWaiting());
+  assert.equal(rateBlocked(run('partial', 3, 600)), ratePartial());
 });

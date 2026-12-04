@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClickGuard } from '../overlay/src/dashboard/clickGuard.js';
-import { NO_ANSWER, RESTORE_NO_ANSWER, useActionLocks } from '../overlay/src/dashboard/useActionLocks.js';
+import { noAnswer, restoreNoAnswer, useActionLocks } from '../overlay/src/dashboard/useActionLocks.js';
 import { useLootUndo } from '../overlay/src/dashboard/useLootUndo.js';
 
 function clock() {
@@ -42,7 +42,7 @@ test('item 12: excluir estratégia manda um pedido só até a estratégia sair d
   locks.deleteProfile(4);
   assert.equal(log.sent.length, 2);
   expire();
-  assert.deepEqual(log.flashed, [[NO_ANSWER, 'error']]);
+  assert.deepEqual(log.flashed, [[noAnswer(), 'error']]);
   assert.equal(locks.busy.profile, false, 'sem resposta, o prazo destrava');
 });
 
@@ -91,7 +91,7 @@ test('item 12: restaurar cópia manda um pedido só; lista nova não destrava, r
   locks.onMessage({ type: 'error', message: 'aviso do banco' });
   assert.equal(locks.busy.backup, 'backup_restore', 'motor que já disse nomes: erro sem nome não é resposta de ninguém');
   expire();
-  assert.deepEqual(log.flashed, [[RESTORE_NO_ANSWER, 'error']], 'o prazo destrava; resultado incerto: pede para conferir');
+  assert.deepEqual(log.flashed, [[restoreNoAnswer(), 'error']], 'o prazo destrava; resultado incerto: pede para conferir');
   restore();
   locks.reset(); // motor reiniciado
   assert.equal(locks.busy.backup, false);

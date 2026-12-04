@@ -8,7 +8,8 @@ import pytest
 from test_late_read import IN_HIDEOUT, open_engine
 from truediv import engine as engine_module, engine_capture
 from truediv.runs import Location
-from truediv.screen_doctor import BLACK_GAP, BLACK_SECONDS, MESSAGES, STALE_SECONDS, Problem, ScreenDoctor, is_black
+from truediv.messages import message_text
+from truediv.screen_doctor import BLACK_GAP, BLACK_SECONDS, PROBLEMS, STALE_SECONDS, Problem, ScreenDoctor, is_black
 
 BLACK = np.zeros((262, 630, 3), np.uint8)
 DARK = np.full((262, 630, 3), 1, np.uint8)
@@ -59,10 +60,10 @@ def test_black_capture_with_the_game_in_focus_is_told_after_five_seconds(doctor)
     watch(doctor, desktop, BLACK, BLACK_SECONDS)
     assert problem(doctor) is None and doctor.told == []
     watch(doctor, desktop, BLACK, 0.3)
-    assert problem(doctor) == "black_screen" and doctor.told == [MESSAGES[Problem.BLACK]]
-    assert doctor.payload()["message"] == MESSAGES[Problem.BLACK]
+    assert problem(doctor) == "black_screen" and doctor.told == [PROBLEMS[Problem.BLACK]]
+    assert doctor.payload()["message"] == PROBLEMS[Problem.BLACK]
     watch(doctor, desktop, BLACK, 60)
-    assert doctor.told == [MESSAGES[Problem.BLACK]]  # uma vez só
+    assert doctor.told == [PROBLEMS[Problem.BLACK]]  # uma vez só
     watch(doctor, desktop, DARK, 0.1)
     assert problem(doctor) is None and doctor.payload()["message"] is None  # voltou a ver: o aviso some
 
@@ -70,7 +71,7 @@ def test_black_capture_with_the_game_in_focus_is_told_after_five_seconds(doctor)
 def test_exclusive_fullscreen_is_only_named_when_windows_confirms_it(doctor):
     watch(doctor, Desktop(exclusive=True), BLACK, BLACK_SECONDS + 1)
     assert problem(doctor) == "exclusive_fullscreen"
-    assert doctor.told == [MESSAGES[Problem.EXCLUSIVE]]
+    assert doctor.told == [PROBLEMS[Problem.EXCLUSIVE]]
 
 
 @pytest.mark.parametrize("exclusive", [False, None])
@@ -122,13 +123,13 @@ def test_same_reason_that_comes_and_goes_is_told_once_and_a_new_game_starts_over
     for _ in range(5):
         watch(doctor, desktop, BLACK, BLACK_SECONDS + 1)
         watch(doctor, desktop, DARK, 1.0)
-    assert doctor.told == [MESSAGES[Problem.BLACK]]
+    assert doctor.told == [PROBLEMS[Problem.BLACK]]
     watch(doctor, desktop, BLACK, BLACK_SECONDS + 1)
     assert problem(doctor) == "black_screen"
     doctor.check(8, None)  # o jogo foi reaberto: nada do anterior vale
     assert problem(doctor) is None
     watch(doctor, desktop, BLACK, BLACK_SECONDS + 1)
-    assert doctor.told == [MESSAGES[Problem.BLACK]] * 2
+    assert doctor.told == [PROBLEMS[Problem.BLACK]] * 2
 
 
 # O aviso acaba com o motivo (M3)
@@ -146,7 +147,7 @@ def shown(doctor):
 def test_closed_game_ends_the_warning_at_once(shown):
     shown.check(7, False)
     assert problem(shown) is None and shown.payload()["message"] is None
-    assert shown.taken == [MESSAGES[Problem.BLACK]]
+    assert shown.taken == [PROBLEMS[Problem.BLACK]]
 
 
 @pytest.mark.parametrize("running", [True, None])
@@ -156,9 +157,9 @@ def test_game_that_may_be_open_keeps_the_warning_only_while_it_may_still_be_true
     assert problem(shown) == "black_screen"  # alt-tab para ler o aviso não o apaga
     shown.now[0] += 2
     shown.check(7, running)
-    assert problem(shown) is None and shown.taken == [MESSAGES[Problem.BLACK]]
+    assert problem(shown) is None and shown.taken == [PROBLEMS[Problem.BLACK]]
     watch(shown, Desktop(), BLACK, BLACK_SECONDS + 1)
-    assert problem(shown) == "black_screen" and shown.told == [MESSAGES[Problem.BLACK]] * 2  # voltou: é dito de novo
+    assert problem(shown) == "black_screen" and shown.told == [PROBLEMS[Problem.BLACK]] * 2  # voltou: é dito de novo
 
 
 def test_warning_that_is_seen_again_and_again_does_not_expire(shown):
@@ -175,7 +176,7 @@ def test_image_that_comes_back_takes_the_text_off_the_screen(doctor, exclusive, 
     doctor.retract = doctor.taken.append
     watch(doctor, Desktop(exclusive=exclusive), BLACK, BLACK_SECONDS + 1)
     watch(doctor, Desktop(), DARK, 0.5)
-    assert doctor.taken == [MESSAGES[which]]  # uma vez, e o texto certo
+    assert doctor.taken == [PROBLEMS[which]]  # uma vez, e o texto certo
 
 
 def test_black_seen_before_the_game_was_reopened_does_not_count_for_the_new_one(doctor):
@@ -193,7 +194,7 @@ def test_windows_is_not_asked_again_while_the_warning_is_on(doctor):
     asked = len(desktop.asked)
     desktop.exclusive = True
     watch(doctor, desktop, BLACK, 30)
-    assert len(desktop.asked) == asked and problem(doctor) == "black_screen" and doctor.told == [MESSAGES[Problem.BLACK]]
+    assert len(desktop.asked) == asked and problem(doctor) == "black_screen" and doctor.told == [PROBLEMS[Problem.BLACK]]
 
 
 def test_nothing_is_asked_to_windows_without_a_streak(doctor):
@@ -241,14 +242,18 @@ def game(tmp_path, monkeypatch):
 def test_engine_sends_the_reason_in_the_state_and_tells_the_player_once(game):
     game.desktop.exclusive = True
     state = game.play()
-    assert state["health"]["screen"] == {"problem": "exclusive_fullscreen", "message": MESSAGES[Problem.EXCLUSIVE]}
-    assert state["message"] == MESSAGES[Problem.EXCLUSIVE]
-    assert [m["message"] for m in game.sent if m["type"] == "log"] == [MESSAGES[Problem.EXCLUSIVE]]
+    assert state["health"]["screen"] == {
+        "problem": "exclusive_fullscreen",
+        "code": "engine.screen.exclusive", "params": {},
+        "message": PROBLEMS[Problem.EXCLUSIVE]
+    }
+    assert state["message"] == PROBLEMS[Problem.EXCLUSIVE]
+    assert [m["message"] for m in game.sent if m["type"] == "log"] == [PROBLEMS[Problem.EXCLUSIVE]]
 
 
 @pytest.mark.parametrize("end", ["image", "closed"])
 def test_footer_does_not_keep_the_text_of_a_problem_that_is_gone(game, end):
-    assert game.play()["message"] == MESSAGES[Problem.BLACK]
+    assert game.play()["message"] == PROBLEMS[Problem.BLACK]
     if end == "image":
         game.desktop.image = DARK
     else:
@@ -259,9 +264,9 @@ def test_footer_does_not_keep_the_text_of_a_problem_that_is_gone(game, end):
 
 def test_newer_message_is_not_taken_off_the_footer_with_the_old_one(game):
     game.play()
-    game.engine.log("Mapa lido.")
+    game.engine.log(message_text("engine.capture.hideout_return", area="Mapa"))
     game.desktop.image = DARK
-    assert game.play()["message"] == "Mapa lido."
+    assert game.play()["message"] == "Retorno de Mapa ao Hideout detectado."
 
 
 def test_process_of_the_game_is_not_asked_by_the_screen_check_without_a_warning(game):
@@ -286,7 +291,7 @@ def test_game_that_was_reopened_is_not_accused_while_it_starts(game, lines):
     reopened(game.engine, *lines)
     assert game.engine.tracker.location is Location.HIDEOUT
     state = game.play(60)
-    assert state["health"]["screen"]["problem"] is None and MESSAGES[Problem.BLACK] not in str(game.sent)
+    assert state["health"]["screen"]["problem"] is None and PROBLEMS[Problem.BLACK] not in str(game.sent)
     reopened(game.engine, *IN_HIDEOUT)  # entrou no Hideout neste processo: daí em diante conta
     assert game.play()["health"]["screen"]["problem"] == "black_screen"
 

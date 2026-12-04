@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed } from 'vue';
 import { ArrowDownCircleIcon, ExclamationCircleIcon, MinusCircleIcon } from '@heroicons/vue/16/solid';
 
@@ -16,26 +18,36 @@ const BADGES = {
   confirmed: {
     icon: ArrowDownCircleIcon,
     color: 'text-slate-300',
-    label: 'Sumiu do inventário',
-    detail:
-      'Os itens de catálogo da estratégia sumiram do inventário antes do mapa. Sumir não prova o gasto: o item pode ter ido para o baú. Tablets com usos, waystones e itens fora do catálogo não são conferidos.',
+    get label() {
+      return t('dashboard.costBadge.removedInventory');
+    },
+    get detail() {
+      return t('dashboard.costBadge.strategySCatalogItemsDisappearedInventory');
+    },
   },
   unseen: {
     icon: MinusCircleIcon,
     color: 'text-slate-300',
-    label: 'Não sumiu do inventário',
-    detail: 'Nenhum item de catálogo da estratégia sumiu do inventário: inventário não lido antes do mapa ou estratégia não usada.',
+    get label() {
+      return t('dashboard.costBadge.stillInventory');
+    },
+    get detail() {
+      return t('dashboard.costBadge.catalogItemsStrategyDisappearedInventoryWasn');
+    },
   },
   partial: {
     icon: ExclamationCircleIcon,
     color: 'text-amber-300',
-    label: 'Sumiu em parte',
-    detail:
-      'Só parte dos itens de catálogo da estratégia sumiu do inventário antes do mapa. Tablets com usos, waystones e itens fora do catálogo não são conferidos.',
+    get label() {
+      return t('dashboard.costBadge.partiallyRemoved');
+    },
+    get detail() {
+      return t('dashboard.costBadge.someStrategySCatalogItemsDisappeared');
+    },
   },
 };
 const badge = computed(() => BADGES[props.check] || null);
-const title = computed(() => badge.value && `${badge.value.label}. ${badge.value.detail}${props.labeled ? '' : ' Abra o mapa para editar o custo.'}`);
+const title = computed(() => badge.value && `${badge.value.label}. ${badge.value.detail}${props.labeled ? '' : t('dashboard.costBadge.openMapEditCost')}`);
 </script>
 
 <template>

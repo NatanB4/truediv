@@ -98,10 +98,19 @@ function packageProblems(out, overlay = OVERLAY) {
   for (const name of ROOT_NOTICES) if (!read(path.join(out, name))?.length) problems.push(`falta ${name}`);
   const files = asarFiles(path.join(out, 'resources', 'app.asar'));
   for (const { name, entry } of files) {
-    if (!ASAR_ROOT.includes(name.split('/')[0])) problems.push(`sobra no app.asar: ${name}`);
+    if (!ASAR_ROOT.includes(name.split('/')[0]) && !path.posix.matchesGlob(name, 'src/i18n/**/*.js')) problems.push(`sobra no app.asar: ${name}`);
     if (entry.unpacked) problems.push(`fora da integridade do app.asar: ${name}`);
   }
-  for (const name of ['electron/main.cjs', 'electron/preload.cjs', 'electron/icon.png', 'dist/index.html']) {
+  for (const name of [
+    'electron/main.cjs',
+    'electron/preload.cjs',
+    'electron/icon.png',
+    'dist/index.html',
+    'src/i18n/core.js',
+    'src/i18n/pt-BR.js',
+    'src/i18n/en.js',
+    'src/i18n/ja.js',
+  ]) {
     if (!files.some((file) => file.name === name)) problems.push(`falta no app.asar: ${name}`);
   }
   for (const name of unknownFiles(out)) problems.push(`o instalador não conhece ${name} (folder.nsh)`);

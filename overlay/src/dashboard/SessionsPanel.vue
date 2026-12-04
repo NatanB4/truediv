@@ -1,7 +1,9 @@
 <script setup>
+import { isSingular, t } from '../i18n/index.js';
+
 // Configurações › Sessões: lista das sessões do jogador, renomear, continuar, excluir e o que
 // fazer ao abrir o app. Sessão ≠ estratégia: estratégias (custo de entrada) ficam em outro lugar.
-import { inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { REASONS } from '../confidence.js';
 import { signed } from '../format.js';
 import { receiptLeagues } from '../league.js';
@@ -26,19 +28,19 @@ const props = defineProps({
 });
 const emit = defineEmits(['new-session', 'session', 'delete-session', 'confirm-delete', 'cancel-delete']);
 
-const OPEN_MODES = [
-  ['ask', 'Sempre perguntar'],
-  ['continue', 'Sempre continuar'],
-  ['new', 'Sempre começar nova'],
-];
+const OPEN_MODES = computed(() => [
+  ['ask', t('dashboard.sessionsPanel.alwaysAsk')],
+  ['continue', t('dashboard.sessionsPanel.alwaysContinue')],
+  ['new', t('dashboard.sessionsPanel.alwaysStartNew')],
+]);
 const openId = useId();
 const recentId = useId();
-const RECENT = [
-  [0, 'Nunca'],
+const RECENT = computed(() => [
+  [0, t('dashboard.sessionsPanel.never')],
   [15, '15 min'],
   [30, '30 min'],
   [60, '1 h'],
-];
+]);
 const editing = ref(null);
 const draft = ref('');
 const nameInput = ref(null);
@@ -139,7 +141,7 @@ watch(
     renameButtons[neighbor]?.focus();
   },
 );
-const maps = (count) => `${count} ${count === 1 ? 'mapa' : 'mapas'}`;
+const maps = (count) => `${count} ${isSingular(count) ? t('common.map') : t('common.maps')}`;
 // Liga(s) da sessão (W7): as dos mapas dela; sem mapas, a liga em que ela começou.
 const leaguesOf = (session) => receiptLeagues(session.leagues?.length ? session.leagues : session.league ? [{ league: session.league, maps: 0 }] : []);
 const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white hover:bg-white/10';
@@ -148,22 +150,19 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex items-center justify-between gap-3">
-      <span class="label">Suas sessões</span>
+      <span class="label">{{ t('dashboard.sessionsPanel.sessions') }}</span>
       <button
         class="h-8 px-3 rounded-md text-[12px] font-medium bg-gold/15 text-gold ring-1 ring-gold/30 hover:bg-gold/25 transition-colors disabled:opacity-50"
         :disabled="starting"
         @click="emit('new-session')"
       >
-        Começar nova sessão
+        {{ t('dashboard.sessionsPanel.startNewSession') }}
       </button>
     </div>
-    <span class="text-[12px] text-slate-300 -mt-1"
-      >Sessão é um período de jogo que começa do zero, sem o inventário e os mapas de antes. Estratégia é o custo de entrada dos mapas e fica em
-      Estratégias.</span
-    >
+    <span class="text-[12px] text-slate-300 -mt-1">{{ t('dashboard.sessionsPanel.sessionPeriodPlayStartsFreshWithout') }}</span>
     <ul
       :class="['flex flex-col divide-y divide-white/[0.06] rounded-lg ring-1 ring-white/[0.07]', deleting && 'pointer-events-none']"
-      aria-label="Sessões"
+      :aria-label="t('dashboard.sessionsPanel.sessions2')"
       :aria-busy="Boolean(deleting)"
     >
       <li v-for="session in props.sessions" :key="session.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
@@ -173,20 +172,21 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
               ref="nameInput"
               v-model="draft"
               maxlength="60"
-              aria-label="Nome da sessão"
+              :aria-label="t('dashboard.sessionsPanel.sessionName')"
               class="flex-1 min-w-0 h-7 px-2 rounded-md bg-black/30 ring-1 ring-white/10 text-[13px] text-slate-100"
               @keydown.esc.stop.prevent="stopRename(session)"
             />
-            <button type="submit" :class="action">Salvar</button>
+            <button type="submit" :class="action">{{ t('dashboard.costProfiles.save') }}</button>
           </form>
           <span v-else class="truncate text-slate-100">
             {{ session.name }}
-            <span v-if="session.id === props.active" class="ml-1 text-[11px] text-emerald-300">ativa</span>
+            <span v-if="session.id === props.active" class="ml-1 text-[11px] text-emerald-300">{{ t('dashboard.sessionsPanel.active') }}</span>
           </span>
           <span class="text-[11px] text-slate-300 font-mono">
             {{ sessionDates(session) }} · <span class="whitespace-nowrap">{{ maps(session.maps) }}</span> ·
             <span :class="['whitespace-nowrap', session.profit_divine < 0 ? 'text-rose-300' : 'text-emerald-300']"
-              >{{ signed(session.profit_divine) }} div<span v-if="session.unreadable > 0" class="font-bold text-amber-300" aria-hidden="true"> ?</span></span
+              >{{ t('dashboard.sessionsPanel.div', { value1: signed(session.profit_divine) })
+              }}<span v-if="session.unreadable > 0" class="font-bold text-amber-300" aria-hidden="true"> ?</span></span
             >
           </span>
           <span v-if="session.unreadable > 0" class="text-[11px] text-amber-200">
@@ -201,10 +201,14 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
           </span>
         </div>
         <div v-if="editing !== session.id" class="flex items-center gap-1 shrink-0">
-          <button v-if="session.maps" :class="action" @click="act(() => emit('session', 'session_receipt', { session: session.id }))">Recibo</button>
-          <button :ref="(el) => (renameButtons[session.id] = el)" :class="action" @click="act(() => startRename(session))">Renomear</button>
+          <button v-if="session.maps" :class="action" @click="act(() => emit('session', 'session_receipt', { session: session.id }))">
+            {{ t('dashboard.sessionsPanel.receipt') }}
+          </button>
+          <button :ref="(el) => (renameButtons[session.id] = el)" :class="action" @click="act(() => startRename(session))">
+            {{ t('dashboard.sessionsPanel.rename') }}
+          </button>
           <button v-if="session.id !== props.active" :class="action" @click="act(() => emit('session', 'session_activate', { id: session.id }))">
-            Continuar
+            {{ t('dashboard.sessionPrompt.continue') }}
           </button>
           <!-- A ativa não se exclui daqui: começa-se ou continua-se outra antes. -->
           <button
@@ -213,7 +217,7 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
             :class="[action, 'hover:!text-rose-200 hover:!bg-rose-500/20']"
             @click="act(() => askDelete(session))"
           >
-            Excluir
+            {{ t('dashboard.sessionsPanel.delete') }}
           </button>
         </div>
         <p
@@ -221,13 +225,13 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
           class="basis-full rounded-md bg-rose-500/10 ring-1 ring-rose-400/30 px-3 py-2 text-[12px] text-rose-100"
           role="status"
         >
-          Excluindo a sessão…
+          {{ t('dashboard.sessionsPanel.deletingSession') }}
         </p>
         <div
           v-else-if="forgetPreview?.id === session.id"
           class="basis-full flex flex-wrap items-center gap-2 rounded-md bg-rose-500/10 ring-1 ring-rose-400/30 px-3 py-2"
           role="alertdialog"
-          :aria-label="`Excluir a sessão ${session.name}`"
+          :aria-label="t('dashboard.sessionsPanel.deleteSession', { name: session.name })"
           @keydown.esc.stop.prevent="cancelDelete(session)"
         >
           <span class="flex-1 min-w-[200px] text-[12px] leading-snug text-rose-100" aria-live="polite">{{ sessionDeleteText(forgetPreview) }}</span>
@@ -237,7 +241,7 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
             :class="[action, 'focus:outline-2 focus:outline-offset-2 focus:outline-gold']"
             @click="cancelDelete(session)"
           >
-            Cancelar
+            {{ t('dashboard.backupsSection.cancel') }}
           </button>
           <button
             type="button"
@@ -245,14 +249,14 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
             :disabled="forgetPreview.captures == null"
             @click="confirmDelete(session)"
           >
-            Excluir sessão
+            {{ t('dashboard.sessionsPanel.deleteSession2') }}
           </button>
         </div>
       </li>
-      <li v-if="!props.sessions.length" class="px-3 py-2 text-[12px] text-slate-300">{{ waitText('Carregando as sessões…') }}</li>
+      <li v-if="!props.sessions.length" class="px-3 py-2 text-[12px] text-slate-300">{{ waitText(t('dashboard.sessionsPanel.loadingSessions')) }}</li>
     </ul>
     <div class="flex flex-col gap-2">
-      <span :id="openId" class="label">Ao abrir o app</span>
+      <span :id="openId" class="label">{{ t('dashboard.sessionsPanel.appLaunch') }}</span>
       <div class="flex flex-wrap gap-2" role="radiogroup" :aria-labelledby="openId">
         <button
           v-for="[key, label] in OPEN_MODES"
@@ -267,7 +271,7 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
       </div>
       <!-- Subopção de "Sempre perguntar" (indentada): pular a pergunta quando a sessão anterior é recente. -->
       <div v-if="props.openMode === 'ask'" class="flex flex-col gap-2 pl-4">
-        <span :id="recentId" class="mt-1 text-[12px] text-slate-300">Pular a pergunta se a sessão anterior teve mapa há menos de:</span>
+        <span :id="recentId" class="mt-1 text-[12px] text-slate-300">{{ t('dashboard.sessionsPanel.skipPromptPreviousSessionHadMap') }}</span>
         <div class="flex flex-wrap gap-2" role="radiogroup" :aria-labelledby="recentId">
           <button
             v-for="[minutes, label] in RECENT"

@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useBackdrop } from './dialog.js';
 
@@ -29,16 +31,16 @@ onBeforeUnmount(() => panel.value.close());
     @click="backdrop.click"
   >
     <section class="w-[420px] max-w-full rounded-xl bg-ink p-5 text-[13px] ring-1 ring-white/10 shadow-2xl">
-      <h2 :id="title" class="text-[15px] font-semibold text-slate-100">Fechar ou minimizar o TrueDiv?</h2>
+      <h2 :id="title" class="text-[15px] font-semibold text-slate-100">{{ t('electron.dashboardClose.question') }}</h2>
       <p :id="description" class="mt-2 text-slate-300">
-        Fechar encerra o TrueDiv. Minimizar leva a dashboard para a barra de tarefas e mantém o acompanhamento ativo.
+        {{ t('dashboard.dashboardCloseDialog.closingExitsTruedivMinimizingSendsDashboard') }}
       </p>
       <footer class="mt-5 flex justify-end gap-2">
         <button type="button" class="h-8 rounded-md px-3 text-rose-200 ring-1 ring-rose-400/25 hover:bg-rose-500/15" @click="emit('choose', 'quit')">
-          Fechar
+          {{ t('dashboard.dashboardCloseDialog.close') }}
         </button>
         <button type="button" autofocus class="h-8 rounded-md bg-gold/90 px-3 font-medium text-ink hover:bg-gold" @click="emit('choose', 'minimize')">
-          Minimizar
+          {{ t('dashboard.dashboardCloseDialog.minimize') }}
         </button>
       </footer>
     </section>

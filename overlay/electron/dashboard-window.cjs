@@ -1,3 +1,4 @@
+const { t } = require('./i18n.cjs');
 // Janela da dashboard: tamanho que cabe na tela e zoom (régua v2, item 5).
 const { BrowserWindow, screen } = require('electron');
 
@@ -31,8 +32,8 @@ function enableZoom(target, { load, save }) {
     target.webContents.setZoomFactor(zoom);
     if (!notify) return;
     const percent = Math.round(zoom * 100);
-    const limited = zoom < wanted() ? ` (o máximo nesta largura; alargue a janela para chegar a ${Math.round(wanted() * 100)}%)` : '';
-    target.webContents.send('engine', { type: 'zoom', zoom, message: `Zoom ${percent}%${limited}. Ctrl 0 volta a 100%.` });
+    const limited = zoom < wanted() ? t('electron.dashboardWindow.maximumWidthWidenWindowReach', { value1: Math.round(wanted() * 100) }) : '';
+    target.webContents.send('engine', { type: 'zoom', zoom, message: t('electron.dashboardWindow.zoomCtrlResets', { percent, limited }) });
   };
   const step = (delta) => {
     // Parte do zoom aplicado (não do desejado): Ctrl − responde já, mesmo com a janela limitando o zoom.
@@ -62,7 +63,7 @@ function createDashboard({ page, icon, webPreferences, settings }) {
     icon,
     frame: false,
     backgroundColor: '#0c1018',
-    title: 'TrueDiv — Dashboard',
+    title: t('electron.dashboardWindow.title'),
     webPreferences,
   });
   dashboard.loadURL(`${page}#dashboard`);

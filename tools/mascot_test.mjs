@@ -6,7 +6,11 @@ import {
   DEFAULT_CONFIG, emptyMemory, markIgnored, markRead, mascotPose, nextTip, tipDuration, tipStillValid,
 } from '../overlay/src/mascot.js';
 import { REACTION_GAP_MS, emptyReactionMemory, nextReaction } from '../overlay/src/mascot-reactions.js';
-import { TIP_LINES } from '../overlay/src/mascot-texts.js';
+import { TIP_LINE_KEYS } from '../overlay/src/mascot-texts.js';
+import { setLanguage, t } from '../overlay/src/i18n/index.js';
+import ptBR from '../overlay/src/i18n/pt-BR/mascot.js';
+import en from '../overlay/src/i18n/en/mascot.js';
+import ja from '../overlay/src/i18n/ja/mascot.js';
 
 const T0 = 1_000_000;
 const GAP = DEFAULT_CONFIG.minGapMs;
@@ -21,8 +25,50 @@ test('primeiro estado: não anuncia a sessão que já estava aberta; base do loo
   const { tip } = nextTip(base(), emptyMemory(), { now: T0 });
   assert.equal(tip.kind, 'loot-base');
   assert.equal(tip.pose, 'tip');
-  assert.ok(TIP_LINES['loot-base'].includes(tip.text));
+  assert.ok(TIP_LINE_KEYS['loot-base'].some((key) => t(key) === tip.text));
   assert.equal(tip.expiresAt, T0 + tipDuration(tip.text));
+});
+
+test('cada fala do Breu vem da chave do gatilho no idioma ativo', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  const inputs = {
+    'loot-base': [base()],
+    'stale-baseline': [inMap({ stale_entries: [1] }), { mode: 'minimal' }],
+    'multi-entry': [inMap({ entries: 2 })],
+    'inventory-unread': [inMap({ incomplete: true })],
+    'new-session': [base()],
+    'inventory-full': [base({ runs: [{}], free_cells: 1, free_cells_at: 'r1' })],
+    jackpot: [base({ runs: [{}] }), { mapResult: { key: 'r1', outcome: 'jackpot' } }],
+    loss: [base({ runs: [{}] }), { mapResult: { key: 'r1', outcome: 'loss' } }],
+  };
+  for (const [locale, catalog] of [['pt-BR', ptBR], ['en', en], ['ja', ja]]) {
+    setLanguage(locale);
+    for (const [kind, keys] of Object.entries(TIP_LINE_KEYS)) {
+      const [state, options] = inputs[kind];
+      for (const [index, key] of keys.entries()) {
+        const { tip } = nextTip(state, { ...emptyMemory(), primed: kind === 'new-session' }, { ...options, now: T0, random: () => (index + 0.5) / keys.length });
+        assert.equal(tip.kind, kind);
+        assert.ok(catalog[key], key);
+        assert.equal(tip.text, catalog[key]);
+        if (locale !== 'pt-BR') assert.ok([...tip.text].length <= 60, key);
+      }
+    }
+  }
+});
+
+test('trocar o idioma muda a próxima fala e mantém a regra de não repetir a variação', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  setLanguage('pt-BR');
+  const kind = 'stale-baseline';
+  const options = { mode: 'minimal', random: () => 0 };
+  const first = nextTip(inMap({ stale_entries: [1] }), emptyMemory(), { ...options, now: T0 });
+  assert.equal(first.tip.text, ptBR[TIP_LINE_KEYS[kind][0]]);
+  setLanguage('en');
+  const second = nextTip(inMap({ started_at: 'r2', stale_entries: [1] }), first.memory, { ...options, now: T0 + GAP });
+  assert.equal(second.tip.text, en[TIP_LINE_KEYS[kind][1]]);
+  setLanguage('ja');
+  const third = nextTip(inMap({ started_at: 'r3', stale_entries: [1] }), second.memory, { ...options, now: T0 + GAP * 2 });
+  assert.equal(third.tip.text, ja[TIP_LINE_KEYS[kind][0]]);
 });
 
 test('base do loot respeita lootTipDismissed e some depois do primeiro mapa', () => {

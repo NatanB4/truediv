@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
+from truediv.messages import message_text, say
 from truediv import retention, support_bundle
 from truediv.app_version import APP_VERSION
 from truediv.capture_health import health
@@ -14,7 +15,7 @@ DATA_COMMANDS = {"support_preview", "support_bundle", "data_usage", "data_retent
 MODELS = Path("data/models")
 # App instalado: o Electron grava o stderr do motor em logs/engine.log da pasta de dados, onde o motor roda (F9).
 ENGINE_LOG = Path("logs/engine.log")
-DISK_FULL_REPORT = "Disco cheio: o relatório não foi salvo. Libere espaço ou escolha outro disco."
+DISK_FULL_REPORT = message_text("engine.support.disk_full")
 SEED_STATE = Path("data/.seed-state.json")  # carimbo da semente (tools/packaging/seed_sync.py)
 
 
@@ -95,7 +96,7 @@ class DataMixin:
         elif command == "data_retention_set":
             days = message.get("days")
             if type(days) is not int or days not in retention.RETENTION_CHOICES:
-                self.emit({"type": "error", "message": "Escolha uma retenção da lista."})
+                self.emit({"type": "error", **say("engine.data.retention_invalid")})
                 return
             files = [] if self._capture_protected() else retention.older_than(self.out, days, datetime.now(UTC))
             if not self._agreed(message, "retention", days, files):
@@ -118,7 +119,7 @@ class DataMixin:
             if not self._agreed(message, "clear", None, files):
                 return
             usage = self._remove_agreed(files)
-            self.emit({"type": "notice", "message": retention.removed_text(usage["removed_files"])})
+            self.emit({"type": "notice", **retention.removed_text(usage["removed_files"]).fields})
             self.emit(usage)
         elif command == "session_forget_preview":
             session_id = message.get("id")
@@ -133,16 +134,16 @@ class DataMixin:
         """Só o processo principal manda este comando, com o caminho escolhido no "Salvar como"."""
         target = Path(path) if isinstance(path, str) else None
         if target is None or not target.is_absolute() or target.suffix.lower() != ".zip":
-            self.emit({"type": "support_bundle", "ok": False, "message": "Escolha um arquivo .zip."})
+            self.emit({"type": "support_bundle", "ok": False, **say("engine.support.zip_required")})
             return
         try:
             size = support_bundle.write(target, self._support_files())
         except OSError as error:
-            text = DISK_FULL_REPORT if disk_full(error) else "Não foi possível salvar o relatório. Escolha outra pasta."
-            self.emit({"type": "support_bundle", "ok": False, "message": text})
+            text = DISK_FULL_REPORT if disk_full(error) else message_text("engine.support.save_failed")
+            self.emit({"type": "support_bundle", "ok": False, **text.fields})
             return
         self.emit({"type": "support_bundle", "ok": True, "bytes": size,
-                   "message": f"Relatório salvo em {target.name} ({max(1, size // 1024)} KB)."})
+                   **say("engine.support.saved", filename=target.name, kb=max(1, size // 1024))})
 
     def _support_files(self) -> dict[str, bytes]:
         crops = []

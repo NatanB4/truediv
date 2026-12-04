@@ -113,7 +113,11 @@ def test_non_stackable_label_is_always_one(tmp_path):
     engine.unique_reader = _reader()
     run, cell = _map_with_unknown(engine)
     engine.send("cell_label", id=cell, item_id="unique:Headhunter", quantity=3)
-    assert engine.emitted[-1] == {"type": "error", "message": "Headhunter não empilha: a quantidade é 1."}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.quality.item_not_stackable", "params": {"name": "Headhunter"},
+        "message": "Headhunter não empilha: a quantidade é 1."
+    }
     assert run.loot == {}
     engine.send("cell_label", id=cell, item_id="tablet:Breach Precursor Tablet", quantity=2)
     assert engine.emitted[-1]["type"] == "error" and run.loot == {}
@@ -186,6 +190,7 @@ def test_label_rejects_invalid_quantities_with_the_exposed_range(tmp_path, quant
     reply = engine.send("cell_label", id=cell, item_id="exalted", quantity=quantity, cell_request_id=request_id)
     assert reply == {
         "type": "error",
+        "code": "engine.quality.quantity_invalid", "params": {"maximum": 100000},
         "message": "A quantidade precisa ser um número inteiro entre 1 e 100000.",
         "cell_request_id": request_id,
     }

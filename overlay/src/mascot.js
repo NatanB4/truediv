@@ -1,10 +1,12 @@
-// Lógica das falas do Breu (mascote): módulo puro, sem Vue nem DOM
+// Lógica das falas do Breu (mascote), sem acesso à interface ou ao DOM
 // (testes em tools/mascot_test.mjs).
 //
 // Recebe o mesmo estado do motor que o overlay já mostra (mensagem `state`) e, no fim
 // de cada mapa, o resultado da revelação. Decide a fala de agora; a memória é um
 // objeto simples que o chamador guarda e devolve na próxima chamada.
-import { TIP_LINES, TIP_POSES } from './mascot-texts.js';
+import { t } from './i18n/index.js';
+import { TIP_LINE_KEYS, TIP_POSES } from './mascot-texts.js';
+import { inventoryAlmostFull } from './capture.js';
 
 export const MASCOT_POSES = ['idle', 'tip', 'alert', 'sleep', 'happy'];
 // Prioridade: inventário não lido > base velha > jackpot > prejuízo > demais.
@@ -83,7 +85,7 @@ export function candidates(
   }
   if (mapResult?.outcome === 'jackpot') list.push({ kind: 'jackpot', key: `jackpot:${mapResult.key}` });
   // Inventário quase cheio: no Hideout, antes do mapa, pela última leitura (uma vez por leitura).
-  if (state.location === 'hideout' && Number.isInteger(state.free_cells) && state.free_cells <= freeCellsLimit && state.free_cells_at) {
+  if (inventoryAlmostFull(state, freeCellsLimit)) {
     list.push({ kind: 'inventory-full', key: `inventory-full:${state.free_cells_at}` });
   }
   if (mapResult?.outcome === 'loss' && (lossSeq - 1) % lossEvery === 0) list.push({ kind: 'loss', key: `loss:${mapResult.key}` });
@@ -101,8 +103,8 @@ export function candidates(
 }
 
 // Sorteia uma variação sem repetir a última usada naquele gatilho.
-function pickLine(kind, last, random) {
-  const lines = TIP_LINES[kind];
+function pickLineKey(kind, last, random) {
+  const lines = TIP_LINE_KEYS[kind];
   const pool = lines.length > 1 ? lines.filter((line) => line !== last) : lines;
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
 }
@@ -199,8 +201,9 @@ export function nextTip(state, memory = emptyMemory(), options = {}) {
   const level = ALERT_KINDS.has(pick.kind) ? 'alert' : 'tip';
   const base = { kind: pick.kind, key: pick.key, level, pose: TIP_POSES[pick.kind], shownAt: now, expiresAt: now + config.tipTtlMs };
   if (isSilent(pick)) return { tip: { ...base, text: '', silent: true }, memory: next };
-  const text = pickLine(pick.kind, next.lastLine[pick.kind], random);
-  next.lastLine[pick.kind] = text;
+  const lineKey = pickLineKey(pick.kind, next.lastLine[pick.kind], random);
+  const text = t(lineKey);
+  next.lastLine[pick.kind] = lineKey;
   next.count[pick.kind] = (next.count[pick.kind] || 0) + 1;
   base.expiresAt = now + tipDuration(text, config);
   // O jackpot é exceção: não conta no intervalo das falas não pedidas.

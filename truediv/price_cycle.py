@@ -11,6 +11,7 @@ from threading import Thread
 import time
 from typing import Callable
 
+from truediv.messages import MessageText, message_text
 from truediv.community import MODE_COMMUNITY, CommunityDesk, CommunityPriceClient
 from truediv.price_client import FAILED, UNCHANGED, UPDATED, FeedCatalog, PolledFeed, PriceFeedClient
 from truediv.quote_ranges import ExchangeFeed, QuoteRanges
@@ -21,7 +22,6 @@ MANUAL_GAP_SECONDS = 60
 COMMAND = "refresh_prices"
 AGE_SECONDS = 10.0  # de quanto em quanto tempo se confere se alguma cotação venceu
 _AGE_KEYS = ("state", "valid", "expired", "unverified", "rate", "community")
-_LABELS = {"ninja": "poe.ninja", "community": "comunitário"}
 
 
 def _start_thread(target: Callable[[], None]) -> None:
@@ -48,15 +48,15 @@ class ManualRefresh:
 
     def request(self) -> dict:
         if not self.feeds:
-            return _message("error", "Atualização de preços desligada nesta instalação.")
+            return _message("error", message_text("engine.price.disabled"))
         if self.running:
-            return _message("running", "Já estou baixando as cotações.")
+            return _message("running", message_text("engine.price.already_downloading"))
         wait = self.wait()
         if wait:
-            return {**_message("cooldown", f"Aguarde {wait} s para atualizar de novo."), "wait": wait}
+            return {**_message("cooldown", message_text("engine.price.cooldown", wait=wait)), "wait": wait}
         self._last, self.running = self.clock(), True
         self.spawn(self._download)
-        return _message("running", "Baixando as cotações...")
+        return _message("running", message_text("engine.price.downloading"))
 
     def _download(self) -> None:
         statuses = {name: FAILED for name in self.feeds}
@@ -77,23 +77,28 @@ class ManualRefresh:
                 return found
 
 
-def _message(status: str, text: str) -> dict:
-    return {"type": "price_refresh", "status": status, "message": text}
+def _message(status: str, text: MessageText) -> dict:
+    return {"type": "price_refresh", "status": status, **text.fields}
 
 
 def outcome(statuses: dict[str, str], deferred: bool, has_quotes: bool) -> dict:
     """Mensagem final de um pedido manual: atualizado, sem mudança (304) ou falhou."""
-    failed = [_LABELS.get(name, name) for name, status in statuses.items() if status == FAILED]
+    failed = [name for name, status in statuses.items() if status == FAILED]
     if UPDATED in statuses.values():
-        text = "Preços baixados. Entram quando você sair do mapa." if deferred else "Preços atualizados."
         if failed:
-            text += f" Falhou: {', '.join(failed)}."
+            feeds = ",".join(failed)
+            text = (message_text("engine.price.updated_deferred_partial", feeds=feeds) if deferred
+                    else message_text("engine.price.updated_partial", feeds=feeds))
+        else:
+            text = (message_text("engine.price.updated_deferred") if deferred
+                    else message_text("engine.price.updated"))
         status = UPDATED
     elif failed:
-        cache = "Seguindo com os preços do cache." if has_quotes else "Sem cotações salvas."
-        text, status = f"Não foi possível atualizar. {cache}", FAILED
+        text = (message_text("engine.price.failed_cached") if has_quotes
+                else message_text("engine.price.failed_no_cache"))
+        status = FAILED
     else:
-        text, status = "Preços sem mudança desde o último download.", UNCHANGED
+        text, status = message_text("engine.price.unchanged"), UNCHANGED
     return {**_message(status, text), "feeds": statuses, "deferred": deferred and status == UPDATED}
 
 
@@ -128,7 +133,7 @@ class PriceCycle:
             # Download de outra liga (pedido antes de o jogador trocar): nunca entra.
             if prices is not None and prices["league"] == self.price_feed.league:
                 self.use(prices)
-                self.log(f"Cotações do Railway atualizadas: {prices['league']}.")
+                self.log(message_text("engine.price.railway_updated", league=prices['league']))
         if not in_map and self.community.refresh():
             self.version += 1
             self.log("Preço comunitário atualizado.", show=False)
@@ -181,12 +186,13 @@ class PriceCycle:
             if previous is not None:
                 self.version += 1
             if found["state"] in ("expired", "clock") and (previous is None or previous["state"] != found["state"]):
-                why = "estão à frente do relógio do PC" if found["state"] == "clock" else "venceram (mais de 7 dias)"
-                self.log(f"As cotações {why}: os itens ficam sem cotação, fora da soma, até a próxima atualização.")
+                text = (message_text("engine.price.clock_ahead") if found["state"] == "clock"
+                        else message_text("engine.price.expired"))
+                self.log(text)
 
     def request(self) -> dict:
         if not self.catalog.snapshot().league:
-            return _message("error", "Escolha a liga em que você joga: sem ela não há cotações para atualizar.")
+            return _message("error", message_text("engine.price.league_required"))
         return self.manual.request()
 
     def status(self) -> dict:

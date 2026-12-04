@@ -44,6 +44,7 @@ from datetime import datetime, timedelta
 from statistics import median
 from typing import Callable
 
+from truediv.messages import MessageText, message_text
 from truediv import coverage
 from truediv.confidence import Level
 from truediv.coverage import per_hour
@@ -295,12 +296,12 @@ class StatsDesk:
     def pause_hideout(self) -> bool:
         return self.store.setting(PAUSE_SETTING) == "1"
 
-    def set_pause_hideout(self, on: object) -> str:
+    def set_pause_hideout(self, on: object) -> MessageText:
         if not isinstance(on, bool):
-            raise ValueError("pausa do Hideout precisa ser verdadeiro ou falso")
+            raise ValueError(message_text("engine.stats.pause_invalid"))
         self.store.set_setting(PAUSE_SETTING, "1" if on else "0")
         self.invalidate()
-        return "Tempo no Hideout pausado." if on else "Tempo no Hideout volta a contar."
+        return message_text("engine.stats.hideout_paused") if on else message_text("engine.stats.hideout_counted")
 
     def invalidate(self) -> None:
         self._cache.clear()

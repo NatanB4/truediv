@@ -140,13 +140,13 @@ def test_tablet_uses_accept_whole_numbers(uses):
 
 
 @pytest.mark.parametrize("uses,message", [
-    (2.5, "usos: só número inteiro, sem casas decimais"), (1.0000001, "usos: só número inteiro"),
-    (999.5, "usos: só número inteiro"), (True, "usos precisa ser um número"), (False, "usos precisa ser um número"),
-    ("10", "usos precisa ser um número"), ("2,5", "usos precisa ser um número"), ("", "usos precisa ser um número"),
-    (None, "usos precisa ser um número"), ([10], "usos precisa ser um número"), ({}, "usos precisa ser um número"),
-    (math.nan, "usos precisa ser um número"), (math.inf, "usos: valor alto demais"), (1001, "usos: valor alto demais"),
-    (1000.5, "usos: valor alto demais"), (10 ** 400, "usos precisa ser um número"), (0, "pelo menos 1 uso"),
-    (0.5, "pelo menos 1 uso"), (-1, "zero ou positivo"), (-2.5, "zero ou positivo"),
+    (2.5, "Usos: só número inteiro, sem casas decimais"), (1.0000001, "Usos: só número inteiro"),
+    (999.5, "Usos: só número inteiro"), (True, "Usos: informe um número"), (False, "Usos: informe um número"),
+    ("10", "Usos: informe um número"), ("2,5", "Usos: informe um número"), ("", "Usos: informe um número"),
+    (None, "Usos: informe um número"), ([10], "Usos: informe um número"), ({}, "Usos: informe um número"),
+    (math.nan, "Usos: informe um número"), (math.inf, "Usos: valor alto demais"), (1001, "Usos: valor alto demais"),
+    (1000.5, "Usos: valor alto demais"), (10 ** 400, "Usos: informe um número"), (0, "pelo menos 1 uso"),
+    (0.5, "pelo menos 1 uso"), (-1, "Usos: informe zero ou um valor positivo"), (-2.5, "Usos: informe zero ou um valor positivo"),
 ])
 def test_tablet_uses_refuse_anything_else_with_a_clear_message(uses, message):
     with pytest.raises(InvalidProfile, match=message):
@@ -238,5 +238,5 @@ def test_count_of_a_tablet_with_decimal_uses_can_be_restored_only_inside_the_cyc
     desk, profile_id = _stored_desk(tmp_path, 2.5)
     key = f"{profile_id}:Breach Tablet"
     desk.handle("tablet_restore", {"id": profile_id, "key": key, "spent": 2}, RunTracker())
-    with pytest.raises(InvalidProfile, match="contagem inválida"):
+    with pytest.raises(InvalidProfile, match="Contagem inválida"):
         desk.handle("tablet_restore", {"id": profile_id, "key": key, "spent": 3}, RunTracker())

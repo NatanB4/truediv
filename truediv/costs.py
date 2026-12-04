@@ -21,6 +21,7 @@ import logging
 import math
 from typing import Callable
 
+from truediv.messages import message_text
 from truediv.contracts import Catalog, CatalogItem
 
 KINDS = ("catalog", "manual", "tablet")
@@ -131,28 +132,28 @@ def _unreadable_cost() -> None:
     return None
 
 
-def _positive(value, name: str, limit: float, unit: str = "") -> float:
+def _positive(value, field: str, limit: float, unit: str = "") -> float:
     """Número de 0 até `limit`, finito. Booleano não é número."""
     try:
         number = float(value) if not isinstance(value, bool) else math.nan
     except (TypeError, ValueError, OverflowError):
-        raise InvalidProfile(f"{name} precisa ser um número") from None
+        raise InvalidProfile(message_text("engine.cost.number_required", field=field)) from None
     if math.isnan(number):
-        raise InvalidProfile(f"{name} precisa ser um número")
+        raise InvalidProfile(message_text("engine.cost.number_required", field=field))
     if number < 0:
-        raise InvalidProfile(f"{name} precisa ser zero ou positivo")
+        raise InvalidProfile(message_text("engine.cost.number_negative", field=field))
     if number > limit:  # inclui o infinito
-        raise InvalidProfile(f"{name}: valor alto demais (máximo {limit:,.0f}{unit})".replace(",", "."))
+        raise InvalidProfile(message_text("engine.cost.number_limit", field=field, limit=limit, unit=unit))
     return number
 
 
 def _uses(value) -> int:
     """Usos digitados de um tablet: número inteiro de 1 a `MAX_USES`. Texto e booleano não são número."""
-    number = _positive(value if isinstance(value, (int, float)) else None, "usos", MAX_USES)
+    number = _positive(value if isinstance(value, (int, float)) else None, "uses", MAX_USES)
     if number < 1:
-        raise InvalidProfile("o tablet precisa de pelo menos 1 uso")
+        raise InvalidProfile(message_text("engine.cost.tablet_needs_use"))
     if not number.is_integer():
-        raise InvalidProfile("usos: só número inteiro, sem casas decimais")
+        raise InvalidProfile(message_text("engine.cost.uses_integer"))
     return int(number)
 
 
@@ -165,10 +166,10 @@ def whole_uses(component: dict) -> int:
 
 def _price(raw: dict, unit: str, catalog: Catalog | None) -> float:
     """Preço digitado, conferido em div: em exalted, pela taxa da liga quando ela já carregou."""
-    price = _positive(raw.get("price"), "preço", PRICE_CAPS[unit], f" {unit}")
+    price = _positive(raw.get("price"), "price", PRICE_CAPS[unit], unit)
     rate = _rate(catalog) if unit == "ex" else 1.0
     if rate and price / rate > MAX_PRICE:
-        raise InvalidProfile(f"preço: valor alto demais (máximo {MAX_PRICE:,.0f} div)".replace(",", "."))
+        raise InvalidProfile(message_text("engine.cost.price_limit", limit=MAX_PRICE))
     return price
 
 
@@ -254,38 +255,38 @@ def unreadable_profile(profile_id: int, name: str) -> dict:
 def validate_profile(data: dict, catalog: Catalog) -> dict:
     """Allowlist de campos: o que vem da interface nunca entra cru no banco."""
     if not isinstance(data, dict) or not isinstance(data.get("components", []), list):
-        raise InvalidProfile("perfil inválido")
+        raise InvalidProfile(message_text("engine.cost.profile_invalid"))
     name = str(data.get("name", "")).strip()[:60]
     if not name:
-        raise InvalidProfile("o perfil precisa de um nome")
+        raise InvalidProfile(message_text("engine.cost.profile_name_missing"))
     components = []
     for raw in data.get("components", [])[:40]:
         if not isinstance(raw, dict):
-            raise InvalidProfile("componente inválido")
+            raise InvalidProfile(message_text("engine.cost.component_invalid"))
         kind = raw.get("kind")
         if kind not in KINDS:
-            raise InvalidProfile("tipo de componente desconhecido")
+            raise InvalidProfile(message_text("engine.cost.component_unknown"))
         if kind == "catalog":
             item_id = str(raw.get("item_id", "")).strip()
             if not item_id:
-                raise InvalidProfile("escolha o item na lista do catálogo")
+                raise InvalidProfile(message_text("engine.cost.choose_item"))
             if catalog.get(item_id) is None:
-                raise InvalidProfile(f"item fora do catálogo: {item_id}")
+                raise InvalidProfile(message_text("engine.cost.item_unknown", item_id=item_id))
             components.append({"kind": kind, "item_id": item_id,
-                               "quantity": _positive(raw.get("quantity"), "quantidade", MAX_QUANTITY)})
+                               "quantity": _positive(raw.get("quantity"), "quantity", MAX_QUANTITY)})
             continue
         label = str(raw.get("label", "")).strip()[:60]
         if not label:
-            raise InvalidProfile("componente sem nome")
+            raise InvalidProfile(message_text("engine.cost.component_name_missing"))
         unit = raw.get("unit", "div")
         if unit not in UNITS:
-            raise InvalidProfile("moeda do preço deve ser div ou ex")
+            raise InvalidProfile(message_text("engine.cost.currency_invalid"))
         component = {"kind": kind, "label": label, "price": _price(raw, unit, catalog), "unit": unit,
-                     "quantity": _positive(raw.get("quantity", 1), "quantidade", MAX_QUANTITY)}
+                     "quantity": _positive(raw.get("quantity", 1), "quantity", MAX_QUANTITY)}
         cached = str(raw.get("item_id") or "").strip()
         if cached:
             if not cached.startswith(CACHE_PREFIXES) or len(cached) > 120:
-                raise InvalidProfile("cotação do cache só para tablets e waystones")
+                raise InvalidProfile(message_text("engine.cost.cache_unsupported"))
             component["item_id"] = cached
         if kind == "tablet":
             component["uses"] = _uses(raw.get("uses"))

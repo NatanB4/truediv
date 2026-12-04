@@ -15,6 +15,7 @@ import sqlite3
 from threading import Thread
 from time import monotonic
 
+from truediv.messages import MessageText, message_text, say
 from truediv import db_backup
 from truediv.db_schema import SCHEMA_VERSION
 from truediv.engine_guard import stack
@@ -24,11 +25,10 @@ RESTART_EXIT = 75  # o processo principal reconhece: banco restaurado, reinicia 
 MANUAL_REPEAT_SECONDS = 10  # cobre a rajada do QA (30 cliques a cada 250 ms)
 
 
-NOT_SAVED = ("Restauração não feita: há mapas lidos que ainda não foram gravados (disco cheio ou banco travado), e eles se "
-             "perderiam. Libere espaço ou feche o programa que abriu o banco e tente de novo. Nada foi alterado.")
-DAMAGED = "Cópia danificada: não dá para restaurar"
-TOO_NEW = "Cópia de uma versão mais nova do app: atualize o TrueDiv para restaurar."
-UNCHECKED = "Não foi possível conferir esta cópia agora."
+NOT_SAVED = message_text("engine.backup.pending_writes")
+DAMAGED = message_text("engine.backup.damaged")
+TOO_NEW = message_text("engine.backup.too_new")
+UNCHECKED = message_text("engine.backup.unchecked")
 
 
 def backup_reply_fields(message: dict) -> dict:
@@ -36,10 +36,10 @@ def backup_reply_fields(message: dict) -> dict:
     return {"backup_id": request_id} if isinstance(request_id, str) and len(request_id) == 36 else {}
 
 
-BackupChecks = dict[tuple[Path, int, int], tuple[int | None, str | None]]
+BackupChecks = dict[tuple[Path, int, int], tuple[int | None, MessageText | None]]
 
 
-def _check_backup(path: Path, log: Callable[[str], None]) -> tuple[int | None, str | None]:
+def _check_backup(path: Path, log: Callable[[str], None]) -> tuple[int | None, MessageText | None]:
     try:
         return db_backup._check(path), None
     except db_backup.BackupDamaged as error:
@@ -78,7 +78,8 @@ def _scan_backups(folder: Path, previous: BackupChecks, log: Callable[[str], Non
             if reason != UNCHECKED:
                 checks[key] = schema, reason
         items.append({"name": item.path.name, "kind": item.kind, "at": item.at.isoformat(),
-                      "size": size, "schema": schema, "restorable": reason is None, "reason": reason})
+                      "size": size, "schema": schema, "restorable": reason is None, "reason": reason,
+                      **({"reason_message": reason.fields} if reason is not None else {})})
     return {"type": "backups", "items": items, "schema": SCHEMA_VERSION}, checks
 
 
@@ -109,10 +110,11 @@ class BackupMixin:
             try:
                 path, reused = self._manual_backup()
             except (db_backup.BackupError, OSError, sqlite3.Error) as error:
-                self.emit({"type": "error", "cmd": command, "message": db_backup.report_manual_failure(error), **reply})
+                self.emit({"type": "error", "cmd": command, **db_backup.report_manual_failure(error).fields, **reply})
             else:
-                result = "Cópia já feita agora" if reused else "Cópia feita"
-                self.emit({"type": "notice", "message": f"{result}: {path.name}.", **reply})
+                result = (say("engine.backup.copy_reused", filename=path.name) if reused
+                          else say("engine.backup.copied", filename=path.name))
+                self.emit({"type": "notice", **result, **reply})
             self._reply_backup_list(reply)
             return False
         return self._backup_restore(message)
@@ -146,16 +148,16 @@ class BackupMixin:
         name = message.get("name")
         chosen = next((b for b in db_backup.list_backups(self._backup_folder()) if b.path.name == name), None)
         if message.get("confirm") is not True or chosen is None:
-            self.emit({"type": "error", "message": "Escolha uma cópia da lista e confirme a restauração."})
+            self.emit({"type": "error", **say("engine.backup.restore_confirm")})
             return False
         _, reason = _check_backup(chosen.path, self._backup_log)  # a lista pode estar desatualizada: confira sem o cache
         if reason is not None:
             self._backup_checks = {key: check for key, check in (self._backup_checks or {}).items() if key[0] != chosen.path}
-            self.emit({"type": "error", "message": reason, "backup_name": chosen.path.name})
+            self.emit({"type": "error", **reason.fields, "backup_name": chosen.path.name})
             return False
         if not self._everything_saved():
             self.log("Restauração recusada: há mapas por gravar.", show=False)
-            self.emit({"type": "error", "message": NOT_SAVED})
+            self.emit({"type": "error", **NOT_SAVED.fields})
             return False
         self.store.close()  # o motor para de gravar; o próximo motor abre o banco restaurado
         self.exit_code = RESTART_EXIT  # daqui em diante o motor encerra de qualquer jeito: o banco está fechado
@@ -163,15 +165,14 @@ class BackupMixin:
             saved = db_backup.restore(self.store.path, chosen.path)
         except db_backup.BackupError as error:
             self.log(f"Restauração não feita:\n{stack(error)}", show=False)
-            self.emit({"type": "error", "message": f"Restauração não feita: {error}. O banco atual ficou como estava."})
+            self.emit({"type": "error", **db_backup.restore_failure(error)})
         except Exception as error:  # noqa: BLE001 - pilha no log e o motor encerra mesmo assim
             self.log(f"Restauração falhou:\n{stack(error)}", show=False)
-            self.emit({"type": "error", "message": "A restauração falhou. O motor está reiniciando; confira as cópias."})
+            self.emit({"type": "error", **say("engine.backup.restore_restarting")})
         else:
             self.log(f"Banco restaurado de {chosen.path.name}; o anterior ficou em {saved.name}.", show=False)
             self.emit({"type": "backup_restored", "name": chosen.path.name, "saved": saved.name,
-                       "message": f"Banco restaurado da cópia de {chosen.at:%d/%m %H:%M}. O anterior ficou guardado "
-                                  f"({saved.name}). O motor está reiniciando."})
+                       **say("engine.backup.restored", at=chosen.at.astimezone().isoformat(), filename=saved.name)})
         return True  # mesmo na falha: o banco foi fechado, um motor novo reabre limpo
 
 
@@ -210,7 +211,7 @@ class BackgroundBackupMixin(BackupMixin):
             listing, checks = result.result()
         except Exception as error:  # noqa: BLE001 - a resposta nunca leva a exceção da thread
             self._backup_log(f"Falha ao listar cópias:\n{stack(error)}")
-            listing = {"type": "error", "cmd": "backups", "message": "Não foi possível conferir as cópias agora."}
+            listing = {"type": "error", "cmd": "backups", **say("engine.backup.list_failed")}
         else:
             if self._backup_checks is previous:
                 self._backup_checks = checks

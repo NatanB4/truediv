@@ -1,13 +1,15 @@
+import { t } from '../i18n/index.js';
+import { engineMessageText } from '../engineTexts.js';
 // Ações que não podem repetir (excluir estratégia, começar sessão, cópia e restauração do banco): um pedido por vez até a
 // resposta do motor; sem resposta, o prazo destrava e avisa. Testado em tools/dashboard_interactions_test.mjs.
 import { reactive, ref } from 'vue';
 import { undoText } from './captureDialog.js';
 import { createClickGuard, createPending } from './clickGuard.js';
 
-export const NO_ANSWER = 'O TrueDiv não respondeu. Confira se o motor está rodando e tente de novo.';
-const COPY_NO_ANSWER = 'O TrueDiv não confirmou a cópia a tempo. Confira a lista de cópias antes de tentar de novo.';
-export const RESTORE_NO_ANSWER = 'O TrueDiv não respondeu à restauração. Confira a lista de cópias e os seus mapas antes de tentar de novo.';
-const BACKUP_TIMEOUT = { backup_now: COPY_NO_ANSWER, backup_restore: RESTORE_NO_ANSWER };
+export const noAnswer = () => t('dashboard.useActionLocks.truedivDidnTRespondCheckEngine');
+const copyNoAnswer = () => t('dashboard.useActionLocks.truedivDidnTConfirmBackupTime');
+export const restoreNoAnswer = () => t('dashboard.useActionLocks.truedivDidnTRespondRestoreRequest');
+const BACKUP_TIMEOUT = { backup_now: copyNoAnswer(), backup_restore: restoreNoAnswer() };
 const KIND_OF = { profile_delete: 'profile', session_new: 'session', backup_restore: 'backup' };
 const LIMIT_MS = { profile: 8000, session: 8000, backup: 60_000 }; // a cópia e a restauração leem o banco inteiro
 
@@ -25,7 +27,7 @@ export function useActionLocks({ api, flash, ask, current, timers = globalThis, 
         timeoutMs,
         timers,
         onTimeout: () => {
-          const text = kind === 'backup' ? BACKUP_TIMEOUT[busy.backup] : NO_ANSWER;
+          const text = kind === 'backup' ? BACKUP_TIMEOUT[busy.backup] : noAnswer();
           if (busy[kind] === 'backup_now') copyFeedback.value = { text, kind: 'error' };
           busy[kind] = false;
           flash(text, 'error');
@@ -46,7 +48,7 @@ export function useActionLocks({ api, flash, ask, current, timers = globalThis, 
   // B10 (QA de abuso da interface): o 2º clique de um duplo clique na lixeira abria outra confirmação depois da primeira.
   function deleteProfile(id) {
     if (guard.blocked() || busy.profile !== false) return;
-    const ok = ask(`Remover esta estratégia? Os mapas já feitos mantêm o custo gravado. ${undoText('a estratégia')}`);
+    const ok = ask(t('dashboard.useActionLocks.removeStrategyCompletedMapsKeepTheir', { value1: undoText(t('dashboard.useActionLocks.strategy')) }));
     guard.hold(); // conta a partir do fim do diálogo: o clique enfileirado durante ele é ignorado
     if (ok && start('profile', id)) api.command('profile_delete', { id, confirm: true });
   }
@@ -54,7 +56,7 @@ export function useActionLocks({ api, flash, ask, current, timers = globalThis, 
   // true quando o pedido saiu. `confirmed`: o aviso da abertura ("Começar nova") já é a escolha do jogador.
   function newSession({ confirmed = false } = {}) {
     if (guard.blocked() || busy.session !== false) return false;
-    const ok = confirmed || ask('Começar uma nova sessão zerada? A atual fica guardada em Configurações › Sessões.');
+    const ok = confirmed || ask(t('dashboard.useActionLocks.startNewSessionScratchCurrentOne'));
     guard.hold();
     if (!ok || !start('session', current() ?? 'none')) return false;
     api.command('session_new');
@@ -71,10 +73,20 @@ export function useActionLocks({ api, flash, ask, current, timers = globalThis, 
     } else api.command(cmd, extra);
   }
 
-  function answerCopy({ backup_id: id, type, message }) {
+  function answerCopy(event) {
+    const { backup_id: id, type } = event;
     if (copyId === null || id !== copyId) return;
     copyId = null;
-    if (copyFeedback.value) copyFeedback.value = message ? { text: message, kind: type } : null;
+    if (copyFeedback.value) {
+      copyFeedback.value = engineMessageText(event)
+        ? {
+            get text() {
+              return engineMessageText(event);
+            },
+            kind: type,
+          }
+        : null;
+    }
     if (busy.backup === 'backup_now') done('backup');
   }
 

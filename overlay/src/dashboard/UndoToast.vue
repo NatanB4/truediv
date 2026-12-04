@@ -1,4 +1,7 @@
 <script setup>
+import { t } from '../i18n/index.js';
+import { engineMessageText } from '../engineTexts.js';
+
 // Aviso com "Desfazer" por alguns segundos (ex.: item marcado como "não foi drop").
 // Fica no canto inferior direito, fora da tabela de mapas e da paginação (perto do loot), anuncia por leitor de tela e não rouba o foco; o mouse em cima pausa o tempo.
 import { onBeforeUnmount, onMounted, watch } from 'vue';
@@ -42,14 +45,15 @@ onBeforeUnmount(pause);
     @focusout="resume"
   >
     <span
-      >{{ notice.text }}<span v-if="more" class="text-slate-400"> · mais {{ more }} para desfazer</span></span
+      >{{ notice.event ? engineMessageText(notice.event) : notice.text
+      }}<span v-if="more" class="text-slate-400"> {{ t('dashboard.undoToast.moreUndo', { more }) }}</span></span
     >
     <button
       type="button"
       class="h-7 px-3 rounded-md font-medium text-gold hover:bg-gold/15 focus-visible:ring-2 focus-visible:ring-gold/60"
       @click="emit('undo', notice.undo)"
     >
-      {{ notice.action || 'Desfazer' }}
+      {{ notice.action || t('common.undo') }}
     </button>
   </div>
 </template>
