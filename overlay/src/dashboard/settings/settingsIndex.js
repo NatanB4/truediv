@@ -1,129 +1,377 @@
+import { t } from '../../i18n/index.js';
 // Índice puro das seções e configurações pesquisáveis (sem Vue nem DOM).
 // Testado em tools/dashboard_interactions_test.mjs.
-export const GROUPS = ['Aparência', 'Operação', 'Sistema'];
+const GROUPS = {
+  appearance: 'settings.groups.appearance',
+  operation: 'settings.groups.operation',
+  system: 'settings.groups.system',
+};
 
 export const SECTIONS = [
   {
     id: 'visual',
-    group: 'Aparência',
-    label: 'Overlay & Visual',
-    subtitle: 'Modo de exibição, tema, opacidade, escala de fonte e posição na tela.',
+    group: 'appearance',
+    get label() {
+      return t('settings.search.overlayAppearance');
+    },
+    get subtitle() {
+      return t('settings.search.displayModeThemeOpacityFontScale');
+    },
     icon: 'colors-swatch',
-    keywords:
-      'overlay visual modo estendido compacto minimo tema grafite azulado preto opacidade transparencia fonte tamanho escala posicao canto monitor movimento janela dica loot',
+    get keywords() {
+      return t('settings.search.overlayAppearanceModeExtendedCompactMinimal');
+    },
   },
   {
     id: 'mascot',
-    group: 'Aparência',
-    label: 'Mascote (Breu)',
-    subtitle: 'Exibição do gatinho, sons, volume, guia e alerta de inventário quase cheio.',
+    group: 'appearance',
+    get label() {
+      return t('settings.mascot.title');
+    },
+    get subtitle() {
+      return t('settings.mascot.summary');
+    },
     icon: 'sparkles',
-    keywords: 'mascote breu gato som volume audio guia inventario cheio dicas escondidas silenciado',
+    get keywords() {
+      return t('settings.mascot.search');
+    },
   },
   {
     id: 'capture',
-    group: 'Operação',
-    label: 'Captura & Jogo',
-    subtitle: 'Arquivo Client.txt do Path of Exile 2 e tecla configurada do inventário.',
+    group: 'operation',
+    get label() {
+      return t('settings.search.captureGame');
+    },
+    get subtitle() {
+      return t('settings.search.pathExileClientTxtConfiguredInventory');
+    },
     icon: 'camera',
-    keywords: 'captura jogo client.txt log tecla inventario atalho poe2',
+    get keywords() {
+      return t('settings.search.captureGameClientTxtLogInventory');
+    },
   },
   {
     id: 'prices',
-    group: 'Operação',
-    label: 'Preços & Cotações',
-    subtitle: 'Fonte de cotações (poe.ninja ou comunitário) e atualização do cache.',
+    group: 'operation',
+    get label() {
+      return t('settings.search.pricesQuotes');
+    },
+    get subtitle() {
+      return t('settings.search.priceSourcePoeNinjaCommunityCache');
+    },
     icon: 'coins',
-    keywords: 'precos cotacoes poe.ninja comunitario atualizar cache divine exalted liga categorias',
+    get keywords() {
+      return t('settings.search.pricesQuotesPoeNinjaCommunityUpdate');
+    },
   },
   {
     id: 'sessions',
-    group: 'Operação',
-    label: 'Sessões',
-    subtitle: 'Histórico de sessões, pausa no Hideout e comportamento ao abrir o app.',
+    group: 'operation',
+    get label() {
+      return t('dashboard.sessionsPanel.sessions2');
+    },
+    get subtitle() {
+      return t('settings.search.sessionHistoryHideoutPauseWhatHappens');
+    },
     icon: 'clock',
-    keywords: 'sessoes sessao hideout pausa abrir app continuar nova historico recibo renomear excluir',
+    get keywords() {
+      return t('settings.search.sessionsSessionHideoutPauseLaunchContinue');
+    },
   },
   {
     id: 'privacy',
-    group: 'Sistema',
-    label: 'Privacidade',
-    subtitle: 'Envio opcional e anônimo de recortes rotulados para melhorar o leitor.',
+    group: 'system',
+    get label() {
+      return t('dashboard.privacySection.privacy');
+    },
+    get subtitle() {
+      return t('settings.search.optionalAnonymousSendingLabeledCropsImprove');
+    },
     icon: 'shield',
-    keywords: 'privacidade envio recorte rotulo consentimento anonimo opt-in',
+    get keywords() {
+      return t('settings.search.privacySendingCropLabelConsentAnonymous');
+    },
   },
   {
     id: 'backups',
-    group: 'Sistema',
-    label: 'Cópias de segurança',
-    subtitle: 'Backups locais do banco SQLite e restauração segura.',
+    group: 'system',
+    get label() {
+      return t('settings.search.backups');
+    },
+    get subtitle() {
+      return t('settings.search.localSqliteDatabaseBackupsSafeRestoration');
+    },
     icon: 'archive',
-    keywords: 'copias seguranca backup banco sqlite restaurar',
+    get keywords() {
+      return t('settings.search.copiesSafetyBackupDatabaseSqliteRestore');
+    },
   },
   {
     id: 'data',
-    group: 'Sistema',
-    label: 'Dados & Diagnóstico',
-    subtitle: 'Espaço em disco, retenção de capturas e relatório local de problema.',
+    group: 'system',
+    get label() {
+      return t('settings.search.dataDiagnostics');
+    },
+    get subtitle() {
+      return t('settings.search.diskSpaceCaptureRetentionLocalProblem');
+    },
     icon: 'database',
-    keywords: 'dados diagnostico disco retencao capturas relatorio apagar limpar proteger',
+    get keywords() {
+      return t('settings.search.dataDiagnosticsDiskRetentionCapturesReport');
+    },
   },
 ];
 
 export const SETTING_INDEX = [
-  { id: 'visual-preview', sectionId: 'visual', label: 'Prévia do overlay com dados de exemplo', keywords: 'previa overlay visual ao vivo' },
-  { id: 'visual-mode', sectionId: 'visual', label: 'Modo do overlay (Estendido, Compacto, Mínimo)', keywords: 'modo estendido compacto minimo barra layout' },
-  { id: 'visual-theme', sectionId: 'visual', label: 'Fundo do overlay (Grafite ou Azulado)', keywords: 'fundo tema cor grafite preto azulado' },
-  { id: 'visual-motion', sectionId: 'visual', label: 'Movimento e animações', keywords: 'movimento animacao reduzido completo transicoes acessibilidade' },
-  { id: 'visual-opacity', sectionId: 'visual', label: 'Opacidade e contorno automático', keywords: 'opacidade transparencia contorno legibilidade' },
-  { id: 'visual-font', sectionId: 'visual', label: 'Tamanho da fonte do overlay', keywords: 'tamanho fonte texto escala px porcentagem' },
+  {
+    id: 'language',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.language.label');
+    },
+    get keywords() {
+      return t('settings.language.search');
+    },
+  },
+  {
+    id: 'visual-preview',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.overlayPreviewSampleData');
+    },
+    get keywords() {
+      return t('settings.search.previewOverlayAppearanceLive');
+    },
+  },
+  {
+    id: 'visual-mode',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.overlayModeExtendedCompactMinimal');
+    },
+    get keywords() {
+      return t('settings.search.modeExtendedCompactMinimalBarLayout');
+    },
+  },
+  {
+    id: 'visual-theme',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.overlayBackgroundGraphiteBlueTint');
+    },
+    get keywords() {
+      return t('settings.search.backgroundThemeColorGraphiteBlackBlue');
+    },
+  },
+  {
+    id: 'visual-motion',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.motionAnimations');
+    },
+    get keywords() {
+      return t('settings.search.motionAnimationReducedFullTransitionsAccessibility');
+    },
+  },
+  {
+    id: 'visual-opacity',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.opacityAutomaticOutline');
+    },
+    get keywords() {
+      return t('settings.search.opacityTransparencyOutlineReadability');
+    },
+  },
+  {
+    id: 'visual-font',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.overlayFontSize');
+    },
+    get keywords() {
+      return t('settings.search.sizeFontTextScalePxPercentage');
+    },
+  },
   {
     id: 'visual-position',
     sectionId: 'visual',
-    label: 'Posição do overlay no monitor',
-    keywords: 'posicao tela monitor canto superior inferior centro centralizado',
+    get label() {
+      return t('settings.search.overlayPositionMonitor');
+    },
+    get keywords() {
+      return t('settings.search.positionScreenMonitorCornerTopBottom');
+    },
   },
-  { id: 'visual-loot-tip', sectionId: 'visual', label: 'Dica do loot no overlay', keywords: 'dica loot mostrar de novo visivel' },
-  { id: 'visual-window', sectionId: 'visual', label: 'Janela: Mostrar o overlay', keywords: 'janela mostrar overlay trazer tela minimizado' },
+  {
+    id: 'visual-loot-tip',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.overlayLootTip');
+    },
+    get keywords() {
+      return t('settings.search.tipLootShowVisible');
+    },
+  },
+  {
+    id: 'visual-window',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.windowShowOverlay');
+    },
+    get keywords() {
+      return t('settings.search.windowShowOverlayBringScreenMinimized');
+    },
+  },
   {
     id: 'mascot-show',
     sectionId: 'mascot',
-    label: 'Mostrar ou ocultar o mascote (Breu)',
-    keywords: 'mostrar esconder ocultar breu mascote gato triste dicas escondidas reativar sessao',
+    get label() {
+      return t('settings.mascot.visibilitySearchLabel');
+    },
+    get keywords() {
+      return t('settings.mascot.visibilitySearch');
+    },
   },
-  { id: 'mascot-sound', sectionId: 'mascot', label: 'Sons e volume do Breu', keywords: 'som audio volume miado efeitos exemplos' },
-  { id: 'mascot-cells', sectionId: 'mascot', label: 'Aviso de inventário quase cheio', keywords: 'inventario cheio espacos livres celulas alerta' },
-  { id: 'mascot-guide', sectionId: 'mascot', label: 'Guia da primeira sessão (Rever o guia do Breu)', keywords: 'guia primeira sessao rever breu' },
-  { id: 'ui-sound', sectionId: 'visual', label: 'Sons da interface e volume', keywords: 'som sons audio volume clique interface silenciar mudo' },
-  { id: 'capture-log', sectionId: 'capture', label: 'Caminho do Client.txt do jogo', keywords: 'client.txt log caminho pasta poe2 steam trocar' },
+  {
+    id: 'mascot-sound',
+    sectionId: 'mascot',
+    get label() {
+      return t('settings.mascot.soundSearchLabel');
+    },
+    get keywords() {
+      return t('settings.mascot.soundSearch');
+    },
+  },
+  {
+    id: 'mascot-cells',
+    sectionId: 'mascot',
+    get label() {
+      return t('settings.mascot.inventorySearchLabel');
+    },
+    get keywords() {
+      return t('settings.mascot.inventorySearch');
+    },
+  },
+  {
+    id: 'mascot-guide',
+    sectionId: 'mascot',
+    get label() {
+      return t('settings.mascot.guideSearchLabel');
+    },
+    get keywords() {
+      return t('settings.mascot.guideSearch');
+    },
+  },
+  {
+    id: 'ui-sound',
+    sectionId: 'visual',
+    get label() {
+      return t('settings.search.interfaceSoundsVolume');
+    },
+    get keywords() {
+      return t('settings.search.soundAudioVolumeClickInterfaceSilence');
+    },
+  },
+  {
+    id: 'capture-log',
+    sectionId: 'capture',
+    get label() {
+      return t('settings.search.pathGameSClientTxt');
+    },
+    get keywords() {
+      return t('settings.search.clientTxtLogPathFolderPoe2');
+    },
+  },
   {
     id: 'capture-key',
     sectionId: 'capture',
-    label: 'Tecla do inventário',
-    keywords: 'tecla atalho inventario abrir confirmar salvar nao enviar aviso risco regras ggg conta',
+    get label() {
+      return t('settings.search.inventoryKey');
+    },
+    get keywords() {
+      return t('settings.search.keyShortcutInventoryOpenConfirmSave');
+    },
   },
   {
     id: 'prices-source',
     sectionId: 'prices',
-    label: 'Fonte de cotações (poe.ninja / Comunitário)',
-    keywords: 'fonte preco cotacao poe.ninja comunitario usuarios',
+    get label() {
+      return t('settings.search.priceSourcePoeNinjaCommunity');
+    },
+    get keywords() {
+      return t('settings.search.sourcePriceQuotePoeNinjaCommunity');
+    },
   },
-  { id: 'prices-status', sectionId: 'prices', label: 'Status e atualização de preços', keywords: 'atualizar precos cache data categorias liga' },
-  { id: 'sessions-pause', sectionId: 'sessions', label: 'Pausar tempo no Hideout', keywords: 'pausar hideout tempo ocioso div/h' },
+  {
+    id: 'prices-status',
+    sectionId: 'prices',
+    get label() {
+      return t('settings.search.priceStatusUpdates');
+    },
+    get keywords() {
+      return t('settings.search.updatePricesCacheDateCategoriesLeague');
+    },
+  },
+  {
+    id: 'sessions-pause',
+    sectionId: 'sessions',
+    get label() {
+      return t('settings.search.pauseTimeHideout');
+    },
+    get keywords() {
+      return t('settings.search.pauseHideoutIdleTimeDivH');
+    },
+  },
   {
     id: 'sessions-list',
     sectionId: 'sessions',
-    label: 'Sessões e comportamento ao abrir o app',
-    keywords: 'sessoes abrir continuar nova historico recibo renomear excluir',
+    get label() {
+      return t('settings.search.sessionsLaunchBehavior');
+    },
+    get keywords() {
+      return t('settings.search.sessionsLaunchContinueNewHistoryReceipt');
+    },
   },
-  { id: 'privacy-upload', sectionId: 'privacy', label: 'Envio anônimo de recortes rotulados', keywords: 'privacidade envio recorte rotulo consentimento' },
-  { id: 'backups-list', sectionId: 'backups', label: 'Cópias de segurança do banco', keywords: 'backup copia seguranca sqlite restaurar fazer copia' },
-  { id: 'data-support', sectionId: 'data', label: 'Relatar um problema (Dados e suporte)', keywords: 'relatar problema relatorio zip suporte diagnostico' },
+  {
+    id: 'privacy-upload',
+    sectionId: 'privacy',
+    get label() {
+      return t('settings.search.anonymousSendingLabeledCrops');
+    },
+    get keywords() {
+      return t('settings.search.privacySendingCropLabelConsent');
+    },
+  },
+  {
+    id: 'backups-list',
+    sectionId: 'backups',
+    get label() {
+      return t('settings.search.databaseBackups');
+    },
+    get keywords() {
+      return t('settings.search.backupCopySafetySqliteRestoreCreate');
+    },
+  },
+  {
+    id: 'data-support',
+    sectionId: 'data',
+    get label() {
+      return t('settings.search.reportProblemDataSupport');
+    },
+    get keywords() {
+      return t('settings.search.reportProblemZipSupportDiagnostics');
+    },
+  },
   {
     id: 'data-retention',
     sectionId: 'data',
-    label: 'Retenção de capturas e relatório local',
-    keywords: 'dados disco retencao capturas apagar relatorio proteger dias',
+    get label() {
+      return t('settings.search.captureRetentionLocalReport');
+    },
+    get keywords() {
+      return t('settings.search.dataDiskRetentionCapturesDeleteReport');
+    },
   },
 ];
 
@@ -146,9 +394,9 @@ export function sectionById(id) {
 }
 
 export function groupedSections() {
-  return GROUPS.map((group) => ({
-    group,
-    items: SECTIONS.filter((s) => s.group === group),
+  return Object.entries(GROUPS).map(([id, key]) => ({
+    group: t(key),
+    items: SECTIONS.filter((section) => section.group === id),
   }));
 }
 
@@ -158,7 +406,7 @@ export function searchSettings(query) {
   const terms = normalized.split(/\s+/);
   return SETTING_INDEX.filter((entry) => {
     const section = SECTION_MAP[entry.sectionId];
-    const haystack = normalizeQuery(`${entry.label} ${entry.keywords} ${section?.label || ''} ${section?.group || ''}`);
+    const haystack = normalizeQuery(`${entry.label} ${entry.keywords} ${section?.label || ''} ${section ? t(GROUPS[section.group]) : ''}`);
     return terms.every((term) => haystack.includes(term));
   }).map((entry) => ({
     ...entry,

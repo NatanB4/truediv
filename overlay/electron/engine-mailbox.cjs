@@ -1,3 +1,4 @@
+const { t } = require('./i18n.cjs');
 // O que as janelas mandam ao motor, quando ele não está lá para receber (parado, subindo ou trocando o Client.txt):
 // - comando que muda dado e não pôde ser escrito: quem mandou recebe um aviso, uma vez;
 // - comando que muda dado, escrito num motor que saiu sem falar mais nada: avisa que pode não ter sido feito. O protocolo não
@@ -8,9 +9,15 @@
 const CHOICE = 'session_open_choice';
 
 const MESSAGES = {
-  stopped: 'O motor não recebeu isso: ele está parado ou reiniciando. Espere ele voltar e faça de novo.',
-  unsure: 'O motor saiu logo depois de receber isso, e pode não ter feito. Confira e, se precisar, faça de novo.',
-  choice: 'O motor reiniciou antes de confirmar a sua escolha da sessão. Se a pergunta voltar, escolha de novo.',
+  get stopped() {
+    return t('electron.engineMailbox.engineDidnTReceiveBecauseStopped');
+  },
+  get unsure() {
+    return t('electron.engineMailbox.engineClosedJustAfterReceivingMay');
+  },
+  get choice() {
+    return t('electron.engineMailbox.engineRestartedBeforeConfirmingSessionChoice');
+  },
 };
 
 function createEngineMailbox({ engine, log = () => {} }) {

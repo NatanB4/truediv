@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Vista Mapas da dashboard: cards do período, estoque, histórico de mapas e, à direita, a conferência,
 // o custo e o loot do mapa escolhido (ou de todos).
 import KpiCards from './KpiCards.vue';
@@ -114,7 +116,7 @@ function focused() {
         class="flex-1 min-h-[320px]"
         :items="lootItems"
         :loading="history.loading.value || history.waiting.value"
-        :title="history.loading.value || history.waiting.value ? waitText('Carregando…') : lootTitle"
+        :title="history.loading.value || history.waiting.value ? waitText(t('dashboard.lootPanel.loading')) : lootTitle"
         :selected="!!history.selectedRun.value"
         :icon="live.divine_icon"
         @clear="emit('select', null)"

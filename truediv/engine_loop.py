@@ -22,6 +22,7 @@ import threading
 import time
 from typing import Callable
 
+from truediv.messages import message_text, say
 from truediv import capture_status as status
 from truediv.db_trouble import disk_full, passes
 from truediv.engine_guard import DB_BUSY, DISK_FULL, stack
@@ -36,8 +37,7 @@ BACKUP_WAITS = 600.0  # quanto a cópia diária espera a volta pendente
 QUIT_COPY_SECONDS = 3.0  # prazo, desde o pedido de fechar, da cópia que esperava a volta (o app dá 8 s ao motor)
 SHIFT_SETTING = "clock_shift"  # [início, seed, segundos] do mapa que começou antes de um salto do relógio
 _LOG = logging.getLogger(__name__)
-SAVED_LATE = "Banco de volta: o que ficou guardado foi gravado."
-QUIT_UNSAVED = "O TrueDiv fechou sem conseguir gravar {} mapa(s) no banco. O detalhe ficou no truediv.log."
+SAVED_LATE = message_text("engine.error.saved_late")
 
 
 class LoopMixin:
@@ -235,7 +235,7 @@ class LoopMixin:
                 recovered()
             if waited:
                 self.log("O que esperava o banco foi gravado.", show=False)
-                self.emit({"type": "notice", "message": SAVED_LATE})
+                self.emit({"type": "notice", **SAVED_LATE.fields})
 
     def _save_map(self, run, session_id: int | None) -> None:
         self._save_reviewable_run(run, session_id)
@@ -309,7 +309,7 @@ class LoopMixin:
         if maps or reads:
             self.log(f"Saída com {maps} mapa(s) e {reads} leitura(s) sem gravar no banco.", show=False)
         if maps:
-            self.emit({"type": "error", "message": QUIT_UNSAVED.format(maps)})
+            self.emit({"type": "error", **say("engine.error.quit_unsaved", maps=maps)})
         if self._copy_waited:
             self._engine_guard.run("cópia diária do banco", self._copy_on_quit, asked + QUIT_COPY_SECONDS)
 

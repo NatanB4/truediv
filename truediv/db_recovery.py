@@ -41,6 +41,7 @@ import sys
 import time
 from tempfile import TemporaryDirectory
 
+from truediv.messages import MessageText, message_text, say
 from truediv import db_backup, db_busy, engine_lock, retention, wire
 from truediv.db_schema import SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
@@ -49,9 +50,8 @@ from truediv.engine_guard import note, stack
 DB_PROBLEM_EXIT = 76  # o processo principal reconhece: banco que não abre, não reinicia o motor
 SIDE_FILES = ("-wal", "-shm", "-journal")
 _ASIDE = re.compile(r"^truediv-(\d{8}-\d{6})-set_aside-([a-z]+)(?:-(\d+))?\.db$")
-_RETRY = "Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
-_LOCKED = f"O banco está ocupado, travado por outro programa. {_RETRY}"
-_INACCESSIBLE = f"Não foi possível acessar o banco com segurança. {_RETRY}"
+_LOCKED = message_text("engine.recovery.busy")
+_INACCESSIBLE = message_text("engine.recovery.inaccessible")
 
 
 class _RecoveryRefusal(db_backup.BackupError):
@@ -69,7 +69,7 @@ def _finish_write(path: Path) -> None:
     e nada foi movido."""
     if not _half_written(path):
         return
-    message = "Não foi possível concluir a última gravação do banco e nada foi trocado. Tente de novo."
+    message = message_text("engine.recovery.write_incomplete")
     try:
         db = sqlite3.connect(path, timeout=1.0)
         try:
@@ -117,7 +117,7 @@ def _read_payloads(db: sqlite3.Connection) -> None:
 def _unknown(error: BaseException) -> dict:
     locked = isinstance(error, BlockingIOError) or classify(error) is Trouble.BUSY
     return {"state": "unknown", "schema": None, "error": getattr(error, "sqlite_errorname", None) or type(error).__name__,
-            "message": _LOCKED if locked else _INACCESSIBLE}
+            **(_LOCKED if locked else _INACCESSIBLE).fields}
 
 
 def _probe(path: Path) -> dict | None:
@@ -239,17 +239,15 @@ def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = Fa
         return None
     backups = restorable(db_path)
     latest = backups[0] if backups else None
-    if state == "newer":
-        text = "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv."
-    else:
-        text = "O banco do TrueDiv está corrompido e não abre."
+    new_command = _command(frozen, "new")
     if latest:
-        text += (f" Para voltar à cópia de {latest.at:%d/%m %H:%M}, feche o TrueDiv e rode "
-                 f"\"{_command(frozen, 'restore')}\".")
+        code = "engine.recovery.newer_with_copy" if state == "newer" else "engine.recovery.corrupt_with_copy"
+        text = say(code, at=latest.at.astimezone().isoformat(), restore_command=_command(frozen, "restore"),
+                   new_command=new_command)
     else:
-        text += " Não há cópia que este app consiga abrir."
-    text += f" Para começar um banco novo: \"{_command(frozen, 'new')}\". O banco atual fica guardado, nunca é apagado."
-    return {"type": "db_problem", "kind": state, "message": text,
+        code = "engine.recovery.newer_without_copy" if state == "newer" else "engine.recovery.corrupt_without_copy"
+        text = say(code, new_command=new_command)
+    return {"type": "db_problem", "kind": state, **text,
             "latest_backup": {"name": latest.path.name, "at": latest.at.isoformat(), "kind": latest.kind} if latest else None}
 
 
@@ -322,7 +320,7 @@ def _copy_into(chosen: Path, db_path: Path) -> None:
     except BaseException as error:  # qualquer falha: o temporário não fica
         _discard(partial)
         if isinstance(error, (sqlite3.Error, OSError, db_backup.BackupError)):
-            raise _RecoveryRefusal(f"Operação de restauração não feita. {_RETRY}") from error
+            raise _RecoveryRefusal(message_text("engine.recovery.restore_failed")) from error
         raise
 
 
@@ -331,15 +329,15 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None)
     if name:
         chosen = next((item for item in copies(db_path) if item.path.name == name), None)
         if chosen is None:
-            raise _RecoveryRefusal("Cópia não encontrada em data/backups.")
+            raise _RecoveryRefusal(message_text("engine.recovery.copy_missing"))
         try:
             _verify(chosen.path)
         except db_backup.BackupError as error:
-            raise _RecoveryRefusal("Não foi possível abrir a cópia escolhida. Escolha outra cópia e tente de novo.") from error
+            raise _RecoveryRefusal(message_text("engine.recovery.copy_unreadable")) from error
     else:
         chosen = next(iter(restorable(db_path)), None)
         if chosen is None:
-            raise _RecoveryRefusal("Não há cópia que este app consiga abrir.")
+            raise _RecoveryRefusal(message_text("engine.recovery.no_copy"))
     state = _known_state(db_path)
     if state == "ok":
         with _settled(chosen.path) as readable:
@@ -361,7 +359,7 @@ def _known_state(db_path: Path) -> str:
     """Estado do banco para restaurar ou recomeçar; travado ou inacessível não mexe em nada."""
     found = diagnose(db_path, verify_read=True)
     if found["state"] == "unknown":
-        raise _RecoveryRefusal(found["message"])
+        raise _RecoveryRefusal(message_text(found["code"], **found["params"]))
     return found["state"]
 
 
@@ -374,16 +372,16 @@ def start_fresh(db_path: Path, now: datetime | None = None) -> dict:
     return {"saved": aside.name if aside else None, "previous_state": state}
 
 
-def _report_failure(db_path: Path, error: Exception) -> str:
+def _report_failure(db_path: Path, error: Exception) -> MessageText:
     if not isinstance(error, _RecoveryRefusal) or error.__cause__ is not None:
         note(db_path, f"Falha no comando de recuperação do banco.\n{stack(error)}")
     if disk_full(error):
-        return "Não há espaço para concluir a operação no banco. Libere espaço no disco e tente de novo."
+        return message_text("engine.recovery.disk_full")
     if isinstance(error, _RecoveryRefusal):
         return error.args[0]
     if isinstance(error, db_backup.BackupBusy) or classify(error) is Trouble.BUSY:
         return _LOCKED
-    return f"Não foi possível concluir a operação no banco. {_RETRY}"
+    return message_text("engine.recovery.failed")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -403,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command != "status":
         lock = engine_lock.hold()
         if lock is None:
-            out({"ok": False, "message": "Feche o TrueDiv antes (o motor está aberto)."})
+            out({"ok": False, **say("engine.recovery.engine_open")})
             return 2
     try:
         if args.command == "status":
@@ -414,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         result = restore(args.db, args.name) if args.command == "restore" else start_fresh(args.db)
     except (db_backup.BackupError, sqlite3.Error, OSError) as error:
-        out({"ok": False, "message": _report_failure(args.db, error)})
+        out({"ok": False, **_report_failure(args.db, error).fields})
         return 1
     finally:
         if lock is not None:

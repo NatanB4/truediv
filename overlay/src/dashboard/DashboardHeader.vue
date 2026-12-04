@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Cabeçalho da dashboard: estado do motor, abas, sessão, período, estratégias, avisos e janela.
 import { onMounted, ref } from 'vue';
 import { BanknotesIcon, Cog6ToothIcon, MinusIcon, Square2StackIcon, XMarkIcon } from '@heroicons/vue/24/outline';
@@ -8,7 +10,7 @@ import NoticesButton from './NoticesButton.vue';
 import OverlayToggle from './OverlayToggle.vue';
 import ViewTabs from './ViewTabs.vue';
 import { useOverlayVisibility } from '../useOverlayVisibility.js';
-import { RANGES, SHORT_RANGES } from './dashboardRanges.js';
+import { ranges, SHORT_RANGES } from './dashboardRanges.js';
 
 defineProps({
   live: { type: Object, required: true },
@@ -51,22 +53,22 @@ const winButton = 'w-8 h-8 rounded-md flex items-center justify-center text-slat
     </div>
     <div class="no-drag flex items-center gap-2 max-[1099px]:order-last max-[1099px]:w-full">
       <ViewTabs v-model:view="view" />
-      <label v-if="live.session_info" class="sr-only" for="session-picker">Sessão mostrada</label>
+      <label v-if="live.session_info" class="sr-only" for="session-picker">{{ t('dashboard.dashboardHeader.displayedSession') }}</label>
       <select
         v-if="live.session_info"
         id="session-picker"
         data-guide="session"
         v-model="session"
         class="h-9 max-w-[200px] max-[1099px]:max-w-[140px] truncate rounded-lg bg-black/30 ring-1 ring-white/[0.06] px-2 text-[13px] text-slate-200"
-        title="Sessão mostrada (período de jogo, não estratégia)"
+        :title="t('dashboard.dashboardHeader.displayedSessionPlayPeriodStrategy')"
       >
-        <option value="active">{{ live.session_info.name }} · ativa</option>
+        <option value="active">{{ t('dashboard.dashboardHeader.active', { name: live.session_info.name }) }}</option>
         <option v-for="s in otherSessions" :key="s.id" :value="s.id">{{ s.name }}</option>
-        <option value="all">Todas as sessões</option>
+        <option value="all">{{ t('dashboard.dashboardHeader.allSessions') }}</option>
       </select>
-      <nav class="flex items-center h-9 rounded-lg bg-black/30 p-1 ring-1 ring-white/[0.06]" aria-label="Período">
+      <nav class="flex items-center h-9 rounded-lg bg-black/30 p-1 ring-1 ring-white/[0.06]" :aria-label="t('dashboard.dashboardHeader.period')">
         <button
-          v-for="[key, label] in RANGES"
+          v-for="[key, label] in ranges()"
           :key="key"
           :aria-pressed="range === key"
           :class="[
@@ -84,11 +86,11 @@ const winButton = 'w-8 h-8 rounded-md flex items-center justify-center text-slat
     <div class="no-drag flex items-center gap-1">
       <button
         class="h-9 pl-2 pr-3 mr-1 rounded-md flex items-center gap-2 text-[13px] text-slate-300 hover:text-white hover:bg-white/10"
-        title="Estratégias e custo de entrada"
+        :title="t('dashboard.dashboardHeader.strategiesEntryCosts')"
         data-guide="strategies"
         @click="emit('costs')"
       >
-        <BanknotesIcon class="w-4 h-4" />Estratégias
+        <BanknotesIcon class="w-4 h-4" />{{ t('dashboard.dashboardHeader.strategies') }}
       </button>
       <LeagueChip :button-class="winButton" :league="live.league" @open="emit('league')" />
       <OverlayToggle :visible="overlayVisible" @toggle="api.setOverlayVisible($event)" />
@@ -104,19 +106,33 @@ const winButton = 'w-8 h-8 rounded-md flex items-center justify-center text-slat
       <button
         ref="gearButton"
         :class="[winButton, 'mr-1', showSettings && 'text-white bg-white/10']"
-        title="Configurações"
-        aria-label="Configurações"
+        :title="t('settings.title')"
+        :aria-label="t('settings.title')"
         data-guide="settings"
         @click="emit('settings')"
       >
         <Cog6ToothIcon class="w-[18px] h-[18px]" />
       </button>
-      <button :class="winButton" title="Minimizar" aria-label="Minimizar" @click="api.minimize()"><MinusIcon class="w-4 h-4" /></button>
-      <button :class="winButton" title="Maximizar" aria-label="Maximizar" @click="api.toggleMaximize()"><Square2StackIcon class="w-4 h-4" /></button>
+      <button
+        :class="winButton"
+        :title="t('dashboard.dashboardCloseDialog.minimize')"
+        :aria-label="t('dashboard.dashboardCloseDialog.minimize')"
+        @click="api.minimize()"
+      >
+        <MinusIcon class="w-4 h-4" />
+      </button>
+      <button
+        :class="winButton"
+        :title="t('dashboard.dashboardHeader.maximize')"
+        :aria-label="t('dashboard.dashboardHeader.maximize')"
+        @click="api.toggleMaximize()"
+      >
+        <Square2StackIcon class="w-4 h-4" />
+      </button>
       <button
         :class="[winButton, 'hover:!bg-rose-500/30 hover:!text-rose-200']"
-        title="Fechar ou minimizar"
-        aria-label="Fechar ou minimizar"
+        :title="t('dashboard.dashboardHeader.closeMinimize')"
+        :aria-label="t('dashboard.dashboardHeader.closeMinimize')"
         @click="api.close()"
       >
         <XMarkIcon class="w-4 h-4" />

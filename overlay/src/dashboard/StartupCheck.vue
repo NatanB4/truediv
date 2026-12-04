@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // W6: verificação ao abrir a dashboard. Aberta, mostra só o que precisa de ação, cada linha com o
 // botão que resolve; o resto vira um resumo ("4 em dia · 1 aguardando") com "Ver tudo".
 // Esperar o jogo ou o motor não é problema: fica no resumo.
@@ -46,7 +48,11 @@ const problems = computed(() => rows.value.filter((row) => row.ok === false));
 const okCount = computed(() => rows.value.filter((row) => row.ok === true).length);
 const waiting = computed(() => rows.value.filter((row) => row.ok === null).length);
 const visible = computed(() => (showAll.value ? rows.value : problems.value));
-const summary = computed(() => [`${okCount.value} em dia`, waiting.value && `${waiting.value} aguardando`].filter(Boolean).join(' · '));
+const summary = computed(() =>
+  [t('dashboard.startupCheck.date', { okCount: okCount.value }), waiting.value && t('dashboard.startupCheck.waitingCount', { count: waiting.value })]
+    .filter(Boolean)
+    .join(' · '),
+);
 watch(
   () => problems.value.length > 0 && !hidden.value,
   (on) => emit('blocking', on),
@@ -83,27 +89,27 @@ async function setupNote(message) {
 <template>
   <div class="flex flex-col gap-3">
     <ClientLogSetup @note="setupNote" />
-    <section class="rounded-lg bg-white/[0.03] ring-1 ring-white/[0.06] text-[12px]" aria-label="Verificação ao abrir">
+    <section class="rounded-lg bg-white/[0.03] ring-1 ring-white/[0.06] text-[12px]" :aria-label="t('dashboard.startupCheck.startupCheck')">
       <div class="flex items-center gap-2 px-3 h-9 text-slate-200">
         <ExclamationTriangleIcon v-if="problemCount" class="w-4 h-4 text-amber-300" aria-hidden="true" />
         <CheckCircleIcon v-else class="w-4 h-4 text-emerald-400" aria-hidden="true" />
         <span class="font-medium">
-          {{ problemCount ? `${problemCount} ${problemCount > 1 ? 'pontos' : 'ponto'} a resolver` : 'Verificação: tudo certo' }}
+          {{ problemCount ? t('dashboard.startupCheck.problemsToFix', { count: problemCount }) : t('dashboard.startupCheck.checkAllClear') }}
         </span>
         <span class="text-slate-400 truncate">{{ summary }}</span>
         <button class="ml-auto text-slate-300 hover:text-white" :aria-expanded="showAll" @click="showAll = !showAll">
-          {{ showAll ? 'Ver menos' : 'Ver tudo' }}
+          {{ showAll ? t('dashboard.startupCheck.showLess') : t('dashboard.startupCheck.showAll') }}
         </button>
         <button v-if="problems.length && !showAll" class="text-slate-300 hover:text-white" @click="hidden = !hidden">
-          {{ hidden ? 'Mostrar' : 'Ocultar' }}
+          {{ hidden ? t('common.show') : t('common.hide') }}
         </button>
       </div>
       <ul v-if="visible.length && (showAll || !hidden)" class="flex flex-col divide-y divide-white/[0.05] px-3 pb-2">
         <li v-for="row in visible" :key="row.id" class="flex flex-wrap items-center gap-2 py-1.5 min-w-0">
           <KeyRiskNotice v-if="row.warning" class="basis-full" />
-          <CheckCircleIcon v-if="row.ok === true" class="w-4 h-4 shrink-0 text-emerald-400" aria-label="ok" />
-          <ExclamationTriangleIcon v-else-if="row.ok === false" class="w-4 h-4 shrink-0 text-amber-300" aria-label="atenção" />
-          <MinusCircleIcon v-else class="w-4 h-4 shrink-0 text-slate-500" aria-label="aguardando" />
+          <CheckCircleIcon v-if="row.ok === true" class="w-4 h-4 shrink-0 text-emerald-400" :aria-label="t('dashboard.startupCheck.ok')" />
+          <ExclamationTriangleIcon v-else-if="row.ok === false" class="w-4 h-4 shrink-0 text-amber-300" :aria-label="t('dashboard.startupCheck.attention')" />
+          <MinusCircleIcon v-else class="w-4 h-4 shrink-0 text-slate-500" :aria-label="t('dashboard.startupCheck.pending')" />
           <span class="flex flex-col flex-1 min-w-0">
             <span class="text-slate-100 truncate">{{ row.label }}</span>
             <span class="text-slate-400 truncate" :title="row.detail">{{ row.detail }}</span>

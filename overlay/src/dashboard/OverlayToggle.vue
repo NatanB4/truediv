@@ -1,10 +1,12 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed } from 'vue';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline';
 
 const props = defineProps({ visible: Boolean });
 const emit = defineEmits(['toggle']);
-const label = computed(() => (props.visible ? 'Ocultar overlay' : 'Mostrar overlay'));
+const label = computed(() => (props.visible ? t('dashboard.overlayToggle.hideOverlay') : t('dashboard.overlayToggle.showOverlay')));
 </script>
 
 <template>

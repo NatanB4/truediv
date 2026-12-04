@@ -1,4 +1,7 @@
 <script setup>
+import { engineMessageText } from '../engineTexts.js';
+import { t } from '../i18n/index.js';
+
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { CheckIcon, NoSymbolIcon } from '@heroicons/vue/16/solid';
 import { div } from '../format.js';
@@ -22,13 +25,14 @@ const stackQuantity = ref(1);
 const editor = ref(null);
 const trigger = ref(null);
 const waiting = ref(false);
-const error = ref('');
+const feedback = ref(null);
+const error = computed(() => (feedback.value ? engineMessageText(feedback.value.event) || t(feedback.value.key) : ''));
 const guard = createClickGuard();
 const review = createCellReview({
   send: (...args) => emit('command', ...args),
   onTimeout: () => {
     waiting.value = false;
-    error.value = 'O TrueDiv não respondeu. Confira o estado da célula e tente de novo.';
+    feedback.value = { key: 'dashboard.maps.cells.truedivDidnTRespondCheckCell' };
     emit('refresh');
   },
 });
@@ -36,7 +40,7 @@ onBeforeUnmount(review.close);
 watch(reply, (message) => {
   if (!review.answer(message)) return;
   waiting.value = false;
-  if (message.type === 'error') error.value = message.message || 'Não foi possível salvar a conferência.';
+  if (message.type === 'error') feedback.value = { event: message, key: 'dashboard.maps.cells.couldSaveReview' };
   else {
     open.value = null;
     emit('refresh');
@@ -49,7 +53,7 @@ const levels = computed(() => waystoneLevels(props.catalog));
 const levelChosen = computed(() => levels.value.find((item) => item.id === itemId.value));
 const chosen = computed(() => props.catalog.find((item) => item.id === itemId.value) || null);
 const single = computed(() => current.value?.waystone || chosen.value?.stackable === false);
-const NOT_STACKABLE = 'Este item não empilha';
+const notStackable = () => t('dashboard.maps.cells.itemDoesStack');
 const suggestedQuantity = (cell) => (cell.quantity === null ? '' : cell.quantity || 1);
 const quantity = computed({
   get: () => (single.value ? 1 : stackQuantity.value),
@@ -68,9 +72,9 @@ const valid = computed(() => {
 const consumptionTotal = computed(() => current.value.consumption_read_quantity + current.value.consumption_labeled_quantity + quantity.value);
 const quantityError = computed(() => {
   if (!chosen.value || validQuantity.value) return '';
-  if (props.maxQuantity == null) return 'Aguardando o limite de quantidade do motor…';
+  if (props.maxQuantity == null) return t('dashboard.maps.cells.waitingEngineSQuantityLimit');
   if (needsQuantity.value && quantity.value === '') return '';
-  return `A quantidade precisa ser um número inteiro entre 1 e ${props.maxQuantity}.`;
+  return t('dashboard.maps.cells.quantityMustBeWholeNumber', { maxQuantity: props.maxQuantity });
 });
 
 async function edit(cell, event) {
@@ -81,7 +85,7 @@ async function edit(cell, event) {
   }
   open.value = cell.id;
   trigger.value = event.currentTarget;
-  error.value = '';
+  feedback.value = null;
   itemId.value = cell.item_id || '';
   stackQuantity.value = suggestedQuantity(cell);
   emit('need-catalog');
@@ -101,7 +105,7 @@ async function escape(event) {
 
 function submit(command, payload) {
   if (waiting.value || !current.value) return;
-  error.value = '';
+  feedback.value = null;
   waiting.value = review.submit(command, { id: current.value.id, ...payload });
 }
 
@@ -111,7 +115,7 @@ function confirm() {
 }
 function dismiss() {
   if (waiting.value || guard.blocked()) return;
-  const ok = window.confirm('Marcar que esta célula não conta para o lucro? Você pode desfazer na conferência.');
+  const ok = window.confirm(t('dashboard.maps.cells.markCellExcludedProfitUndoReview'));
   guard.hold();
   if (ok) submit('cell_dismiss', { confirm: true });
 }
@@ -127,15 +131,20 @@ watch(
 );
 
 const label = (cell) => {
-  const name = cell.name ?? (cell.waystone ? 'Waystone' : cell.quantity === null ? 'Quantidade a confirmar' : 'Item não lido');
-  const base = `${name}, ${cell.quantity > 1 ? `pilha de ${cell.quantity}, ` : ''}entrada ${cell.entry}`;
-  if (cell.status === 'labeled') return `${base}: rotulado como ${cell.label.name} ×${cell.label.quantity}`;
-  if (cell.status === 'dismissed') return `${base}: marcado como não conta`;
-  if (cell.waystone) return `${base}. Cotação ?. Clique para confirmar o nível.`;
-  if (cell.consumption_side) return `${base}. Consumo: confirme o total ${consumptionMoment(cell.consumption_side)}.`;
-  return cell.item_id ? `${base}. Clique para confirmar a quantidade.` : `${base}: clique para dizer qual item é`;
+  const name =
+    cell.name ?? (cell.waystone ? 'Waystone' : cell.quantity === null ? t('dashboard.maps.cells.quantityPending') : t('dashboard.maps.cells.unreadItem'));
+  const base = t('dashboard.maps.cells.entryLabel', {
+    name,
+    stack: cell.quantity > 1 ? t('dashboard.maps.cells.stack', { quantity: cell.quantity }) : '',
+    entry: cell.entry,
+  });
+  if (cell.status === 'labeled') return t('dashboard.maps.cells.labeled', { base, name: cell.label.name, quantity: cell.label.quantity });
+  if (cell.status === 'dismissed') return t('dashboard.maps.cells.markedExcluded', { base });
+  if (cell.waystone) return t('dashboard.maps.cells.priceClickConfirmTier', { base });
+  if (cell.consumption_side) return t('dashboard.maps.cells.confirmConsumptionTotal', { base, value2: consumptionMoment(cell.consumption_side) });
+  return cell.item_id ? t('dashboard.maps.cells.clickConfirmQuantity', { base }) : t('dashboard.maps.cells.clickIdentifyItem', { base });
 };
-const consumptionMoment = (side) => (side === 'previous' ? 'na leitura anterior' : 'ao entrar no mapa');
+const consumptionMoment = (side) => (side === 'previous' ? t('dashboard.maps.cells.previousCapture') : t('dashboard.maps.cells.enteringMap'));
 const price = (unit) => (unit == null ? '?' : `${div(unit)} Div`);
 const tile =
   'relative w-12 h-12 rounded-md ring-1 overflow-hidden transition-[box-shadow,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70';
@@ -145,10 +154,10 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
 <template>
   <div class="flex flex-col gap-2" @keydown.esc="escape">
     <div class="flex items-baseline justify-between gap-2">
-      <h3 class="text-[12px] font-semibold text-slate-200">Rotular itens</h3>
-      <span class="text-[11px] text-slate-300">{{ pending ? `${pending} para conferir` : 'Tudo conferido' }}</span>
+      <h3 class="text-[12px] font-semibold text-slate-200">{{ t('dashboard.maps.cells.labelItems') }}</h3>
+      <span class="text-[11px] text-slate-300">{{ pending ? t('dashboard.maps.cells.review', { pending }) : t('dashboard.maps.cells.allReviewed') }}</span>
     </div>
-    <ul class="flex flex-wrap gap-2" aria-label="Recortes das células não lidas">
+    <ul class="flex flex-wrap gap-2" :aria-label="t('dashboard.maps.cells.cropsUnreadCells')">
       <li v-for="cell in cells" :key="cell.id">
         <button
           :class="[
@@ -160,6 +169,7 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
                 : 'ring-white/10 hover:ring-white/30',
             cell.status === 'dismissed' && 'opacity-45',
           ]"
+          data-focus="unread-cell"
           :aria-label="label(cell)"
           :title="label(cell)"
           :aria-expanded="open === cell.id"
@@ -194,27 +204,40 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
         <div v-if="current.waystone" class="flex flex-col gap-1">
           <div class="flex items-baseline justify-between gap-2">
             <span class="text-[12px] font-semibold text-slate-200">{{ current.name }}</span>
-            <span class="font-mono text-[12px] text-amber-200" aria-label="Cotação pendente">{{ price(current.unit) }}</span>
+            <span class="font-mono text-[12px] text-amber-200" :aria-label="t('dashboard.maps.cells.pricePending')">{{ price(current.unit) }}</span>
           </div>
-          <label class="text-[11px] text-slate-300" :for="`level-${current.id}`">Nível da Waystone</label>
+          <label class="text-[11px] text-slate-300" :for="`level-${current.id}`">{{ t('dashboard.maps.cells.waystoneTier') }}</label>
           <select
             :id="`level-${current.id}`"
             v-model="itemId"
             :disabled="waiting || !levels.length"
             class="h-8 rounded-md bg-slate-900 ring-1 ring-white/10 px-2 text-[12px] text-slate-100 focus:outline-none focus:ring-gold/60 disabled:opacity-60"
           >
-            <option value="" disabled>{{ levels.length ? 'Escolher nível' : catalog.length ? 'Sem níveis no catálogo' : 'Aguardando catálogo…' }}</option>
-            <option v-for="item in levels" :key="item.id" :value="item.id">Nível {{ item.level }}</option>
+            <option value="" disabled>
+              {{
+                levels.length
+                  ? t('dashboard.maps.cells.chooseTier')
+                  : catalog.length
+                    ? t('dashboard.maps.cells.tiersCatalog')
+                    : t('dashboard.maps.cells.waitingCatalog')
+              }}
+            </option>
+            <option v-for="item in levels" :key="item.id" :value="item.id">{{ t('dashboard.maps.cells.tier', { level: item.level }) }}</option>
           </select>
         </div>
         <fieldset v-else :disabled="waiting" class="flex items-center gap-2">
-          <img v-if="current.image" :src="current.image" alt="Recorte da célula" class="w-10 h-10 rounded object-cover ring-1 ring-white/10 shrink-0" />
+          <img
+            v-if="current.image"
+            :src="current.image"
+            :alt="t('dashboard.maps.cells.cellCrop')"
+            class="w-10 h-10 rounded object-cover ring-1 ring-white/10 shrink-0"
+          />
           <div class="flex-1 min-w-0">
-            <label class="block mb-1 text-[11px] text-slate-300" :for="`item-${current.id}`">Isto é…</label>
+            <label class="block mb-1 text-[11px] text-slate-300" :for="`item-${current.id}`">{{ t('dashboard.maps.cells.thisIs') }}</label>
             <ItemPicker v-model="itemId" :catalog="catalog" :input-id="`item-${current.id}`" />
           </div>
           <div class="w-20 shrink-0">
-            <label class="block mb-1 text-[11px] text-slate-300" :for="`qty-${current.id}`">Quantidade</label>
+            <label class="block mb-1 text-[11px] text-slate-300" :for="`qty-${current.id}`">{{ t('dashboard.maps.cells.quantity') }}</label>
             <input
               :id="`qty-${current.id}`"
               v-model.number="quantity"
@@ -223,7 +246,7 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
               :max="maxQuantity"
               step="1"
               :disabled="single"
-              :title="single ? NOT_STACKABLE : undefined"
+              :title="single ? notStackable() : undefined"
               class="w-full h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 font-mono text-[12px] text-slate-100 focus:outline-none focus:ring-gold/60 disabled:opacity-60 disabled:cursor-not-allowed"
               @keydown.enter.prevent="confirm"
             />
@@ -231,26 +254,49 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
         </fieldset>
         <p :class="quantityError || needsQuantity || singleWithStack ? 'text-[12px] leading-snug text-amber-300' : 'sr-only'" role="status">
           <template v-if="quantityError">{{ quantityError }}</template>
-          <template v-else-if="current.consumption_legacy">A leitura antiga não tem o subtotal necessário para recalcular o consumo.</template>
+          <template v-else-if="current.consumption_legacy">{{ t('dashboard.maps.cells.oldCaptureDoesnTSubtotalNeeded') }}</template>
           <template v-else-if="consumptionSide">
-            {{ current.name }}. Informe a quantidade da pilha do recorte {{ consumptionMoment(consumptionSide) }}. Já lido nesta leitura:
-            {{ current.consumption_read_quantity }}.
-            <template v-if="current.consumption_labeled_quantity"> Já confirmado: {{ current.consumption_labeled_quantity }}. </template>
-            <template v-if="validQuantity"> Total com esta pilha: {{ consumptionTotal }}. </template>
-            <template v-if="current.consumption_peer_quantity != null"> Na outra leitura: {{ current.consumption_peer_quantity }}. </template>
+            {{
+              t('dashboard.maps.cells.enterStackQuantityCropAlreadyRead', {
+                name: current.name,
+                value2: consumptionMoment(consumptionSide),
+                consumption_read_quantity: current.consumption_read_quantity,
+              })
+            }}
+            <template v-if="current.consumption_labeled_quantity">
+              {{ t('dashboard.maps.cells.alreadyConfirmed', { consumption_labeled_quantity: current.consumption_labeled_quantity }) }}
+            </template>
+            <template v-if="validQuantity"> {{ t('dashboard.maps.cells.totalStack', { consumptionTotal }) }} </template>
+            <template v-if="current.consumption_peer_quantity != null">
+              {{ t('dashboard.maps.cells.otherCapture', { consumption_peer_quantity: current.consumption_peer_quantity }) }}
+            </template>
           </template>
           <template v-else-if="needsQuantity">
             {{
-              current.name ? `Item: ${chosen?.name ?? current.name}${beforeQuantity == null ? '' : ` (antes: ${beforeQuantity})`}.` : 'Quantidade a confirmar.'
+              current.name
+                ? beforeQuantity == null
+                  ? t('dashboard.maps.cells.confirmedItem', { name: chosen?.name ?? current.name })
+                  : t('dashboard.maps.cells.confirmedItemWithPrevious', { name: chosen?.name ?? current.name, previous: beforeQuantity })
+                : t('dashboard.maps.cells.quantityConfirm')
             }}
-            Informe quantas unidades devem entrar no loot.
+            {{ t('dashboard.maps.cells.enterHowManyUnitsIncludeLoot') }}
           </template>
-          <span v-if="singleWithStack" class="block">O recorte mostra pilha {{ current.quantity }}; confira se o item está certo.</span>
+          <span v-if="singleWithStack" class="block">{{ t('dashboard.maps.cells.cropShowsStackCheckItemCorrect', { quantity: current.quantity }) }}</span>
         </p>
         <div class="flex items-center justify-end gap-2">
-          <button :class="[button, 'text-slate-300 hover:bg-white/[0.06]']" :disabled="waiting || !!consumptionSide" @click="dismiss">Não conta</button>
+          <button :class="[button, 'text-slate-300 hover:bg-white/[0.06]']" :disabled="waiting || !!consumptionSide" @click="dismiss">
+            {{ t('dashboard.maps.cells.exclude') }}
+          </button>
           <button :class="[button, 'bg-gold/90 text-ink hover:bg-gold']" :disabled="waiting || !valid" @click="confirm">
-            {{ waiting ? 'Salvando…' : current.waystone ? 'Confirmar nível' : consumptionSide ? 'Confirmar quantidade' : 'Entrar no loot' }}
+            {{
+              waiting
+                ? t('dashboard.maps.cells.saving')
+                : current.waystone
+                  ? t('dashboard.maps.cells.confirmTier')
+                  : consumptionSide
+                    ? t('dashboard.maps.cells.confirmQuantity')
+                    : t('dashboard.maps.cells.addLoot')
+            }}
           </button>
         </div>
       </template>
@@ -262,15 +308,15 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
             <span class="font-mono text-slate-300">×{{ current.label.quantity }}</span>
             <span v-if="current.waystone" class="font-mono text-slate-300">{{ price(current.label.unit) }}</span>
           </template>
-          <span v-else class="text-slate-300">Marcado como "não conta".</span>
+          <span v-else class="text-slate-300">{{ t('dashboard.maps.cells.markedExcluded2') }}</span>
         </span>
         <button
           :class="[button, 'text-slate-300 hover:bg-white/[0.06]']"
           :disabled="waiting || current.consumption_legacy"
-          :title="current.consumption_legacy ? 'A leitura antiga não tem o subtotal necessário para recalcular o consumo.' : undefined"
+          :title="current.consumption_legacy ? t('dashboard.maps.cells.oldCaptureDoesnTSubtotalNeeded') : undefined"
           @click="restore"
         >
-          Desfazer
+          {{ t('dashboard.maps.uniques.undo') }}
         </button>
       </div>
       <p v-if="error" class="text-[11px] text-amber-200" role="alert">{{ error }}</p>

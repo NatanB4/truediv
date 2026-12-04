@@ -30,6 +30,7 @@ import re
 import sqlite3
 import time
 
+from truediv.messages import MessageText, message_text, say
 from truediv import engine_lock, retention
 from truediv.db_schema import SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
@@ -74,22 +75,50 @@ TEMPORARY = (".partial", ".restoring")  # nomes dos temporários da cópia e da 
 BUSY = "banco travado por outro programa"
 CHANGED = "outro programa gravou no banco durante a restauração; nada foi trocado, tente de novo"
 NO_TIME = "não coube no prazo de fechar o app"
-COPY_FAILED = "Não foi possível fazer a cópia agora"
+_COPY_FAILED = "cópia não feita"
+_TEMPORARY_COPY = "arquivo temporário de uma cópia ou restauração, não uma cópia"
+_MISSING_COPY = "cópia não encontrada"
+_EMPTY_COPY = "cópia vazia"
+_CORRUPT_COPY = "cópia corrompida (integrity_check)"
+_APPLY_FAILED = "não foi possível aplicar a cópia"
+_RESTORE_BUSY = f"{BUSY}; nada foi trocado, tente de novo"
 LOCK_SECONDS = 2.0  # espera pela trava de outro programa numa cópia
 _BUSY = (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
+_RESTORE_REFUSALS = {
+    CHANGED: "engine.backup.restore_changed",
+    _APPLY_FAILED: "engine.backup.restore_apply_failed",
+    _MISSING_COPY: "engine.backup.restore_missing",
+    _TEMPORARY_COPY: "engine.backup.restore_temporary",
+    _EMPTY_COPY: "engine.backup.restore_empty",
+    _CORRUPT_COPY: "engine.backup.restore_corrupt",
+    BUSY: "engine.backup.restore_busy",
+    _RESTORE_BUSY: "engine.backup.restore_busy_retry",
+    _COPY_FAILED: "engine.backup.restore_save_failed",
+    f"{_COPY_FAILED}: {BUSY}": "engine.backup.restore_save_busy",
+}
 
-def report_manual_failure(error: BaseException) -> str:
+
+def restore_failure(error: BackupError) -> dict:
+    """Mantém as recusas conhecidas. A causa de qualquer outra falha fica no log."""
+    if isinstance(error, BackupTooNew):
+        return say("engine.backup.restore_too_new", schema=error.schema, supported_schema=SCHEMA_VERSION)
+    reason = error.args[0] if len(error.args) == 1 else None
+    code = _RESTORE_REFUSALS.get(reason) if isinstance(reason, str) else None
+    return say(code or "engine.backup.restore_failed")
+
+
+def report_manual_failure(error: BaseException) -> MessageText:
     """Registra a exceção em tratamento e devolve a mensagem da cópia para o usuário."""
     _LOG.warning("Cópia manual do banco não feita.", exc_info=True)
     if disk_full(error):
-        return f"{COPY_FAILED}. Confira o espaço em disco."
+        return message_text("engine.backup.copy_disk_full")
     cause: BaseException | None = error
     while cause is not None:
         if isinstance(cause, BackupBusy) or classify(cause) is Trouble.BUSY:
-            return f"{COPY_FAILED}: {BUSY}."
+            return message_text("engine.backup.copy_busy")
         cause = cause.__cause__
-    return f"{COPY_FAILED}."
+    return message_text("engine.backup.copy_failed")
 
 
 def copy_database(source: sqlite3.Connection, target: sqlite3.Connection, seconds: float = LOCK_SECONDS,
@@ -159,7 +188,7 @@ def _check(path: Path, until: float | None = None) -> int:
             version = int(db.execute("PRAGMA user_version").fetchone()[0])
             # O SQLite trata um arquivo vazio como um banco novo, com zero páginas.
             if db.execute("PRAGMA page_count").fetchone()[0] == 0:
-                raise BackupDamaged("cópia vazia", None)
+                raise BackupDamaged(_EMPTY_COPY, None)
             result = db.execute("PRAGMA integrity_check").fetchone()[0]
         finally:
             db.close()
@@ -167,10 +196,10 @@ def _check(path: Path, until: float | None = None) -> int:
         if until is not None and time.monotonic() >= until:
             raise BackupError(NO_TIME) from error
         if classify(error) is Trouble.CORRUPT:
-            raise BackupDamaged("cópia corrompida (integrity_check)", version) from error
+            raise BackupDamaged(_CORRUPT_COPY, version) from error
         raise BackupError(f"cópia ilegível ({type(error).__name__})") from error
     if result != "ok":
-        raise BackupDamaged("cópia corrompida (integrity_check)", version)
+        raise BackupDamaged(_CORRUPT_COPY, version)
     if version > SCHEMA_VERSION:
         raise BackupTooNew(version)
     return version
@@ -229,7 +258,7 @@ def _write_backup(db: sqlite3.Connection, folder: Path, kind: str, now: datetime
             with suppress(OSError):
                 partial.unlink(missing_ok=True)
         detail = f": {error}" if isinstance(error, BackupError) else ""
-        raise BackupError(f"cópia não feita{detail}") from error
+        raise BackupError(f"{_COPY_FAILED}{detail}") from error
     return final
 
 
@@ -367,9 +396,9 @@ def restore(db_path: Path, chosen: Path, now: datetime | None = None) -> Path:
     O motor precisa estar parado (quem chama confere). Falha: BackupError, banco atual intacto."""
     chosen = Path(chosen)
     if any(mark in chosen.name.lower() for mark in TEMPORARY):  # o Windows não diferencia maiúsculas
-        raise BackupError("arquivo temporário de uma cópia ou restauração, não uma cópia")
+        raise BackupError(_TEMPORARY_COPY)
     if not chosen.exists():
-        raise BackupError("cópia não encontrada")
+        raise BackupError(_MISSING_COPY)
     _check(chosen)
     folder = folder_for(db_path)
     current = sqlite3.connect(db_path, timeout=LOCK_SECONDS)
@@ -396,7 +425,7 @@ def restore(db_path: Path, chosen: Path, now: datetime | None = None) -> Path:
             finally:
                 source.close()
         except (sqlite3.Error, OSError) as error:
-            raise BackupError("não foi possível aplicar a cópia") from error
+            raise BackupError(_APPLY_FAILED) from error
         finally:
             with suppress(OSError):  # arquivo preso: a rotação limpa a sobra
                 staged.unlink(missing_ok=True)
@@ -414,7 +443,7 @@ def _hold(db: sqlite3.Connection) -> None:
     try:
         db.execute("BEGIN EXCLUSIVE")
     except sqlite3.OperationalError as error:
-        raise BackupBusy(f"{BUSY}; nada foi trocado, tente de novo") from error
+        raise BackupBusy(_RESTORE_BUSY) from error
     db.commit()  # a trava fica: no modo EXCLUSIVE ela só sai quando a conexão fecha
 
 

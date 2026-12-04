@@ -1,11 +1,15 @@
 <script setup>
+import { date, number } from '../format.js';
+
+import { t } from '../i18n/index.js';
+
 // Configurações › Cópias de segurança (W2): as cópias do banco que o motor guarda em data/backups,
 // "Fazer cópia agora" e "Restaurar" com confirmação. A lógica é toda do motor (truediv/db_backup.py);
 // aqui só a lista, os pedidos e a confirmação. Restaurar guarda o banco atual antes e reinicia o motor.
 import { computed, inject, nextTick, ref, useId, watch } from 'vue';
 import { ArrowPathIcon } from '@heroicons/vue/16/solid';
 import { pill } from './ui.js';
-import { ENGINE_WAIT } from '../engineTexts.js';
+import { ENGINE_WAIT, engineMessageText } from '../engineTexts.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
@@ -18,7 +22,20 @@ const props = defineProps({
 });
 const emit = defineEmits(['backup']);
 
-const KIND = { daily: 'Diária', manual: 'Feita por você', pre_migration: 'Antes de atualizar o banco', pre_restore: 'Antes de restaurar' };
+const KIND = {
+  get daily() {
+    return t('dashboard.backupsSection.daily');
+  },
+  get manual() {
+    return t('dashboard.backupsSection.created');
+  },
+  get pre_migration() {
+    return t('dashboard.backupsSection.beforeDatabaseUpdate');
+  },
+  get pre_restore() {
+    return t('dashboard.backupsSection.beforeRestore');
+  },
+};
 const titleId = useId();
 const confirming = ref(null); // nome da cópia com a confirmação aberta
 const cancelButton = ref(null);
@@ -26,10 +43,10 @@ const items = computed(() => props.backups?.items ?? null);
 const copying = computed(() => props.busy === 'backup_now');
 watch(items, () => (confirming.value = null));
 
-const when = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const when = (iso) => date(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function size(bytes) {
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('pt-BR')} KB`;
+  if (bytes >= 1024 * 1024) return `${number(bytes / 1024 / 1024, { maximumFractionDigits: 1 })} MB`;
+  return `${number(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }
 const rowButtons = {};
 async function ask(item) {
@@ -49,29 +66,32 @@ function restore(item) {
 <template>
   <section class="flex flex-col gap-4" :aria-labelledby="titleId">
     <div class="flex items-center justify-between gap-3">
-      <h3 :id="titleId" class="text-[13px] font-semibold text-slate-100">Cópias de segurança</h3>
+      <h3 :id="titleId" class="text-[13px] font-semibold text-slate-100">{{ t('dashboard.backupsSection.backups') }}</h3>
       <button :class="[pill(false), 'inline-flex items-center gap-2']" :disabled="busy !== false" @click="emit('backup', 'backup_now')">
         <ArrowPathIcon :class="['w-3.5 h-3.5', copying && 'animate-spin motion-reduce:animate-none']" aria-hidden="true" />
-        {{ copying ? 'Fazendo a cópia…' : 'Fazer cópia agora' }}
+        {{ copying ? t('dashboard.backupsSection.creatingBackup') : t('dashboard.backupsSection.backNow') }}
       </button>
     </div>
     <p class="-mt-2 text-[12px] leading-snug text-slate-300">
-      O TrueDiv copia o banco (mapas, sessões, estratégias e conferências) uma vez por dia, fora do mapa, e guarda as 7 últimas e uma por semana. Das feitas por
-      você, guarda as 20 últimas. Antes de restaurar, o banco atual também vira uma cópia, então dá para voltar atrás.
+      {{ t('dashboard.backupsSection.truedivBacksDatabaseMapsSessionsStrategies') }}
     </p>
 
     <p v-if="!items" role="status" class="text-[12px] text-slate-300">
-      {{ backups?.error ? 'Não foi possível conferir as cópias agora.' : waitText('Conferindo as cópias…') }}
+      {{ backups?.error ? t('dashboard.backupsSection.couldCheckBackupsRightNow') : waitText(t('dashboard.backupsSection.checkingBackups')) }}
     </p>
-    <p v-else-if="!items.length" class="text-[12px] text-slate-300">Nenhuma cópia encontrada. Você pode fazer uma agora.</p>
-    <ul v-else class="flex flex-col divide-y divide-white/[0.06] rounded-lg ring-1 ring-white/[0.07]" aria-label="Cópias do banco">
+    <p v-else-if="!items.length" class="text-[12px] text-slate-300">{{ t('dashboard.backupsSection.backupsFoundCreateOneNow') }}</p>
+    <ul
+      v-else
+      class="flex flex-col divide-y divide-white/[0.06] rounded-lg ring-1 ring-white/[0.07]"
+      :aria-label="t('dashboard.backupsSection.databaseBackups')"
+    >
       <li v-for="item in items" :key="item.name" class="flex flex-col gap-2 px-3 py-2">
         <div class="flex items-center gap-3">
           <div class="flex-1 min-w-0">
             <span class="block font-mono text-[12px] tabular-nums text-slate-100">{{ when(item.at) }}</span>
             <span class="block text-[11px] text-slate-300 truncate"
               >{{ KIND[item.kind] || item.kind }}<template v-if="item.size != null"> · {{ size(item.size) }}</template
-              ><template v-if="item.schema != null"> · versão {{ item.schema }} do banco</template></span
+              ><template v-if="item.schema != null"> {{ t('dashboard.backupsSection.databaseVersion', { schema: item.schema }) }}</template></span
             >
           </div>
           <button
@@ -82,28 +102,31 @@ function restore(item) {
             :aria-expanded="confirming === item.name"
             @click="ask(item)"
           >
-            {{ busy === 'backup_restore' && restoring === item.name ? 'Restaurando…' : 'Restaurar…' }}
+            {{ busy === 'backup_restore' && restoring === item.name ? t('dashboard.backupsSection.restoring') : t('dashboard.backupsSection.restore') }}
           </button>
         </div>
-        <p v-if="item.reason" class="text-[12px] text-slate-300">{{ item.reason }}</p>
+        <p v-if="item.reason_message || item.reason" class="text-[12px] text-slate-300">{{ engineMessageText(item.reason_message ?? item.reason) }}</p>
         <div
           v-if="item.restorable && confirming === item.name"
           class="flex flex-col gap-2 rounded-md bg-rose-500/[0.07] ring-1 ring-rose-400/25 p-3"
           role="group"
-          :aria-label="`Confirmar a restauração da cópia de ${when(item.at)}`"
+          :aria-label="t('dashboard.backupsSection.confirmRestoreBackup', { value1: when(item.at) })"
         >
           <p class="text-[12px] leading-snug text-slate-200">
-            Restaurar a cópia de <span class="font-semibold text-slate-100">{{ when(item.at) }}</span>? Mapas, sessões, estratégias e conferências voltam a como
-            estavam nessa hora. O banco de agora é guardado antes como cópia "Antes de restaurar", e o motor reinicia em seguida.
+            {{ t('dashboard.backupsSection.restoreBackup') }} <span class="font-semibold text-slate-100">{{ when(item.at) }}</span>{{
+              t('dashboard.backupsSection.mapsSessionsStrategiesReviewsReturnHow')
+            }}
           </p>
           <div class="flex justify-end gap-2">
-            <button ref="cancelButton" class="h-8 px-3 rounded-md text-[12px] text-slate-200 hover:bg-white/10" @click="confirming = null">Cancelar</button>
+            <button ref="cancelButton" class="h-8 px-3 rounded-md text-[12px] text-slate-200 hover:bg-white/10" @click="confirming = null">
+              {{ t('dashboard.backupsSection.cancel') }}
+            </button>
             <button
               class="h-8 px-3 rounded-md text-[12px] font-medium bg-rose-500/80 text-white hover:bg-rose-500 disabled:opacity-50"
               :disabled="busy !== false"
               @click="restore(item)"
             >
-              Restaurar esta cópia
+              {{ t('dashboard.backupsSection.restoreBackup2') }}
             </button>
           </div>
         </div>

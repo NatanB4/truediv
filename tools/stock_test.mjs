@@ -66,43 +66,43 @@ test('linhas da dashboard marcam o item que limita', () => {
 
 // ---- Contrato dos números na tela: format.js, rates.js, confidence.js e dashboard/stats.js ----
 const MINUS = '−';
-const toNumber = (text) => Number(text.replace(MINUS, '-').replace('+', ''));
-const decimals = (text) => (text.split('.')[1] || '').length;
+const toNumber = (text) => Number(text.replace(MINUS, '-').replace('+', '').replace(',', '.'));
+const decimals = (text) => (text.split(',')[1] || '').length;
 
 test('div: casas por faixa, simétrico e sem esconder valor pequeno', () => {
   for (const [value, text] of [
-    [0, '0.00'],
-    [null, '0.00'],
-    [1, '1.00'],
-    [9.99, '9.99'],
-    [10, '10.0'],
-    [99.9, '99.9'],
+    [0, '0,00'],
+    [null, '0,00'],
+    [1, '1,00'],
+    [9.99, '9,99'],
+    [10, '10,0'],
+    [99.9, '99,9'],
     [100, '100'],
     [1234.4, '1234'],
   ]) {
     assert.equal(format.div(value), text, `${value}`);
   }
-  assert.deepEqual([format.div(0.0025), format.div(0.1), format.div(0.05), format.div(0.000001)], ['0.0025', '0.10', '0.050', '0.000001']);
+  assert.deepEqual([format.div(0.0025), format.div(0.1), format.div(0.05), format.div(0.000001)], ['0,0025', '0,10', '0,050', '0,000001']);
   for (let e = -6; e < 5; e += 0.01) {
     const value = 10 ** e;
     const text = format.div(value);
-    assert.ok(Number(text) > 0, `${value} apareceu como zero`);
-    assert.ok(Math.abs(Number(text) - value) <= 0.5000001 * 10 ** -decimals(text), `${value} virou ${text}`);
+    assert.ok(toNumber(text) > 0, `${value} apareceu como zero`);
+    assert.ok(Math.abs(toNumber(text) - value) <= 0.5000001 * 10 ** -decimals(text), `${value} virou ${text}`);
     assert.equal(format.div(-value), `-${text}`);
   }
 });
 
 test('signed e signedRate: sinal sempre à vista (U+2212), e zero sem sinal', () => {
-  assert.deepEqual([15.4, -0.35, 0, null].map(format.signed), ['+15.4', `${MINUS}0.35`, '0.00', '0.00']);
+  assert.deepEqual([15.4, -0.35, 0, null].map(format.signed), ['+15,4', `${MINUS}0,35`, '0,00', '0,00']);
   assert.deepEqual([250.6, 100, 99.94, 1, 0.5, 0.004, -0.004, -2.2, -300].map(format.signedRate), [
     '+251',
     '+100',
-    '+99.9',
-    '+1.0',
-    '+0.50',
-    '0.00',
-    '0.00',
-    `${MINUS}2.2`,
+    '+99,9',
+    '+1,0',
+    '+0,50',
+    '0,00',
+    '0,00',
+    `${MINUS}2,2`,
     `${MINUS}300`,
   ]);
   assert.equal(format.signedRate(null), '—');
@@ -160,7 +160,7 @@ test('taxa por tempo: sem o mínimo de mapa não há número', () => {
 
 test('base velha: o aviso diz quais entradas, e some quando não há', () => {
   for (const run of [null, undefined, {}, { entries: 2, stale_entries: [] }]) assert.equal(format.staleText(run), '');
-  assert.equal(format.staleText({ entries: 1, stale_entries: [1] }), format.STALE_BASELINE);
+  assert.equal(format.staleText({ entries: 1, stale_entries: [1] }), format.staleBaseline());
   assert.match(format.staleText({ entries: 3, stale_entries: [2] }), /^Entrada 2: base antiga/);
   assert.match(format.staleText({ entries: 3, stale_entries: [1, 3] }), /^Entradas 1, 3: base antiga/);
 });
@@ -337,10 +337,10 @@ test('vereditos: só com amostra, com o aviso de amostra pequena, vantagem e ru�
   });
   assert.deepEqual([full.best.name, full.best.value, full.best.small, full.best.uncertain], ['a', 15, true, true]);
   assert.equal(full.best.note, '50% acima de b');
-  assert.deepEqual([full.map.name, full.map.strategy, full.map.level, full.map.uncertain], ['Savana', stats.NO_STRATEGY, 79, false]);
+  assert.deepEqual([full.map.name, full.map.strategy, full.map.level, full.map.uncertain], ['Savana', stats.noStrategy(), 79, false]);
   assert.deepEqual(full.typical, { value: 0, low: -1, high: 2 }, 'mediana zero é resultado, não falta de dado');
   const firm = stats.verdicts({ strategies: [row('b', 10, 10), row('c', 10, -3)], noise: { status: 'decided' } }).best;
-  assert.deepEqual([firm.small, firm.uncertain, firm.note], [false, false, 'A outra com amostra e Div/h não passa de −3.0 div/h com Hideout'], 'vantagem sobre prejuízo não vira porcentagem');
+  assert.deepEqual([firm.small, firm.uncertain, firm.note], [false, false, 'A outra com amostra e Div/h não passa de −3,0 div/h com Hideout'], 'vantagem sobre prejuízo não vira porcentagem');
 });
 
 test('ruído: o texto diz quantos mapas faltam', () => {
@@ -379,7 +379,7 @@ test('eixo: marcas em ordem, igualmente espaçadas, dentro da faixa e com o zero
 
 test('rótulos: sem valor é "—" ou "?", e zero continua sendo zero', () => {
   assert.deepEqual([null, undefined, 0, 0.5, 1].map(stats.percent), ['—', '—', '0%', '50%', '100%']);
-  assert.deepEqual([stats.rateLabel(null), stats.rateLabel(0), stats.rateLabel(12)], ['—', '0.00 div/h', '+12.0 div/h']);
+  assert.deepEqual([stats.rateLabel(null), stats.rateLabel(0), stats.rateLabel(12)], ['—', '0,00 div/h', '+12,0 div/h']);
   assert.deepEqual([null, undefined, 79].map(stats.levelText), ['nível ?', 'nível ?', 'nível 79']);
-  assert.deepEqual([stats.strategyName({ profile_name: 'x' }), stats.strategyName({}), stats.strategyName(null)], ['x', stats.NO_STRATEGY, stats.NO_STRATEGY]);
+  assert.deepEqual([stats.strategyName({ profile_name: 'x' }), stats.strategyName({}), stats.strategyName(null)], ['x', stats.noStrategy(), stats.noStrategy()]);
 });

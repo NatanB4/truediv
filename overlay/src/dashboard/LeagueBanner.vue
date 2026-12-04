@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Avisos da liga em faixa inteira (W7): liga em uso sem confirmação (pede a confirmação, com o
 // botão que resolve), liga que saiu da lista do servidor (pede outra) e sessão com mapas de mais
 // de uma liga (os totais somam economias).
@@ -43,7 +45,7 @@ const button = 'shrink-0 h-7 px-3 rounded-md text-[12px] font-medium';
         :disabled="sessionBusy"
         @click="emit('new-session')"
       >
-        Começar sessão nova
+        {{ t('dashboard.leagueBanner.startNewSession') }}
       </button>
     </div>
   </div>

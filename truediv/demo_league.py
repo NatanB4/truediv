@@ -7,6 +7,7 @@ categoria de cotação velha, um item sem cotação e mapas antigos com a liga n
 
 from datetime import datetime, timedelta
 
+from truediv.messages import say
 from truediv.contracts import Catalog
 from truediv.demo_sessions import EMPTY_PERIOD
 from truediv.league import LIST_OK, UNKNOWN
@@ -54,7 +55,7 @@ class DemoLeague:
     def handle(self, message: dict, tracker) -> dict:
         league = message.get("league")
         if league not in (self.id, OTHER_LEAGUE):
-            return {"type": "error", "message": "Escolha uma liga da lista."}
+            return {"type": "error", **say("engine.league.choose")}
         changed = league != self.id
         now = datetime.now().astimezone()
         self.id, self.chosen_at = league, now.isoformat()
@@ -62,12 +63,12 @@ class DemoLeague:
             tracker.close_session(now)
             tracker.location, tracker.area, tracker.since = Location.UNKNOWN, None, None
             tracker.version += 1
-            return {"type": "notice", "message": f"Liga em uso: {league} (demo: as cotações não mudam)."}
+            return {"type": "notice", **say("engine.league.demo_active", league=league)}
         for run in tracker.runs:  # como no motor: vale para o mapa aberto e, se o jogador pedir, para os da sessão
             if run.league == league and (run.ended_at is None or message.get("include_session") is True):
                 run.league_confirmed = True
         tracker.version += 1
-        return {"type": "notice", "message": f"Liga confirmada: {league}."}
+        return {"type": "notice", **say("engine.league.confirmed", league=league)}
 
     def state(self, runs: list) -> dict:
         counts: dict[str | None, int] = {}

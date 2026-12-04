@@ -1,9 +1,12 @@
 <script setup>
+import { t } from './i18n/index.js';
+
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import { BASE_FONT_PX, OUTLINE_BELOW, useSettings } from './settings.js';
 import { MODES, MODE_NAME } from './components/modes.js';
 import LootList from './components/LootList.vue';
 import LootRevelation from './components/LootRevelation.vue';
+import CaptureStatus from './components/CaptureStatus.vue';
 import Mascot from './components/Mascot.vue';
 import MascotTip from './components/MascotTip.vue';
 import MinimalBar from './components/MinimalBar.vue';
@@ -13,9 +16,12 @@ import PriceUpdateNotice from './components/PriceUpdateNotice.vue';
 import SettingsPanel from './components/SettingsPanel.vue';
 import { useMascot } from './useMascot.js';
 import { useEngineHealth } from './useEngineHealth.js';
-import { trackingStatus } from './engineTexts.js';
+import { engineMessageText, trackingStatus } from './engineTexts.js';
 import { useOverlayVisibility } from './useOverlayVisibility.js';
 import { bindMascotSound, createSoundPlayer, soundForTip } from './mascot-sound.js';
+import { mascotVisible } from './mascot-visibility.js';
+import { trackGuideSession } from './mascot-guide.js';
+import { captureAlert, inventoryAlmostFull } from './capture.js';
 import { REDUCED_MOTION, useReducedMotion } from './effects.js';
 import { duration } from './format.js';
 import { useOverlayPointer } from './useOverlayPointer.js';
@@ -64,7 +70,8 @@ const rateSnapshot = ref(null);
 const celebratedMap = ref(null);
 // Aviso curto no cabeçalho ao trocar de modo e erro relevante do motor numa linha.
 const modeToast = ref('');
-const warning = ref('');
+const warningEvent = ref(null);
+const warning = computed(() => engineMessageText(warningEvent.value));
 let toastTimer = null;
 let warningTimer = null;
 let observer = null;
@@ -99,27 +106,42 @@ const background = computed(() => {
     : { background: `linear-gradient(180deg, rgba(17, 22, 32, ${a}), rgba(10, 13, 20, ${a}))` };
 });
 // Breu: a revelação do loot tem prioridade sobre a fala.
-const mascotTalking = computed(() => settings.value.showMascot && Boolean(mascot.tip.value?.text));
 const overlayVisible = useOverlayVisibility(api);
 // Fala espera a revelação do loot e a vez do guia da primeira sessão.
-const breuHere = computed(() => overlayVisible.value && settings.value.guide !== 'running');
+const sessionId = computed(() => state.session_info?.id ?? null);
+const breuHere = computed(() => overlayVisible.value && mascotVisible(settings.value, sessionId.value) && settings.value.guide !== 'running');
 const mascot = useMascot(
   () => state,
   settings,
   () => ({ mode: mode.value, busy: Boolean(revelation.value) || !breuHere.value }),
 );
+const breuVisible = computed(() => breuHere.value && Boolean(mascot.tip.value?.text) && !(minimalBar.value && revelation.value));
+const mascotShows = (kind) => breuVisible.value && mascot.tip.value.kind === kind;
 // Sons do Breu acompanham as falas.
 const sound = createSoundPlayer(
-  () => ({ enabled: settings.value.mascotSound, mascot: settings.value.showMascot, location: state.location }),
+  () => ({ enabled: settings.value.mascotSound, mascot: breuVisible.value, location: state.location }),
   () => settings.value.mascotVolume,
 );
-bindMascotSound(sound, settings);
+bindMascotSound(sound, settings, () => breuVisible.value);
 watch(
   () => mascot.tip.value?.key,
   () => sound.play(soundForTip(mascot.tip.value)),
 );
-const breuVisible = computed(() => breuHere.value && mascotTalking.value && !(minimalBar.value && revelation.value));
 const mascotProps = computed(() => ({ cue: mascot.cue.value, calm: state.location === 'map' }));
+const inventoryWarning = computed(
+  () => !mascotShows('inventory-full') && !settings.value.mascotMuted['inventory-full'] && inventoryAlmostFull(state, settings.value.freeCellsLimit),
+);
+const lootBaseReady = computed(
+  () =>
+    !mascotShows('loot-base') &&
+    !settings.value.lootTipDismissed &&
+    !state.runs.length &&
+    state.alive &&
+    state.location === 'hideout' &&
+    state.baseline_read_at &&
+    state.capture?.phase === 'base' &&
+    !captureAlert(state.capture),
+);
 
 function revealLoot(result) {
   revelation.value = result;
@@ -156,22 +178,22 @@ function showToast(text) {
 function togglePassthrough() {
   passthrough.value = !passthrough.value;
   if (mode.value !== 'minimal') {
-    showToast(passthrough.value ? 'Atravessa ligado' : 'Atravessa desligado');
+    showToast(passthrough.value ? t('overlay.clickThrough') : t('overlay.clickThroughOff'));
   }
 }
 async function setMode(next) {
   if (!MODES.includes(next) || next === mode.value) return;
   mode.value = next;
   api.setMode(next);
-  showToast(`Modo ${MODE_NAME[next].toLowerCase()}`);
+  showToast(t('overlay.modes.changed', { value1: MODE_NAME[next].toLowerCase() }));
   await nextTick();
   fit();
 }
 const nextMode = () => setMode(MODES[(MODES.indexOf(mode.value) + 1) % MODES.length]);
-function showWarning(text) {
-  warning.value = text || '';
+function showWarning(event) {
+  warningEvent.value = event;
   clearTimeout(warningTimer);
-  warningTimer = setTimeout(() => (warning.value = ''), 10000);
+  warningTimer = setTimeout(() => (warningEvent.value = null), 10000);
 }
 function fit() {
   if (!root.value) return;
@@ -191,12 +213,13 @@ onMounted(async () => {
     engine.onMessage(message);
     if (message.type !== 'state') {
       if (message.type === 'loot_revelation') revealLoot(message);
-      if (message.type === 'error') showWarning(message.message);
+      if (message.type === 'error') showWarning(message);
       return;
     }
     // Sessão nova (ou outra sessão ativada) também apaga a revelação do mapa anterior.
     if (message.location !== 'hideout' || message.session_info?.id !== state.session_info?.id) clearRevelation();
     if (message.current?.started_at !== state.current?.started_at) celebratedMap.value = null;
+    trackGuideSession(settings.value, message);
     Object.assign(state, message, { alive: true });
   });
   api.command('state');
@@ -225,7 +248,7 @@ watch(
   },
 );
 watch(
-  () => [mode.value, showSettings.value, settings.value.fontScale, settings.value.showMascot, breuVisible.value, mascot.tip.value?.key],
+  () => [mode.value, showSettings.value, settings.value.fontScale, breuVisible.value, mascot.tip.value?.key],
   () => nextTick(fit),
 );
 watch(
@@ -278,6 +301,10 @@ watch(
       :live="state"
       class="self-start w-0 min-w-full mt-1 px-[0.55em] py-[0.2em] text-center text-[0.75em] pointer-events-none"
     />
+    <template v-if="minimalBar">
+      <CaptureStatus v-if="inventoryWarning" inventory-full variant="compact" class="self-start w-0 min-w-full mt-1 text-[0.75em] pointer-events-none" />
+      <CaptureStatus v-if="lootBaseReady" :capture="state.capture" variant="compact" class="self-start w-0 min-w-full mt-1 text-[0.75em] pointer-events-none" />
+    </template>
 
     <template v-if="!minimalBar">
       <OverlayHeader
@@ -305,7 +332,7 @@ watch(
         :class="engine.problem.value.kind === 'db_wait' ? 'whitespace-normal' : 'truncate'"
         :title="engine.problem.value.detail"
       >
-        {{ engine.problem.value.title }} · {{ engine.problem.value.kind === 'log' ? 'números parados' : engine.problem.value.detail }}
+        {{ engine.problem.value.title }} · {{ engine.problem.value.kind === 'log' ? t('overlay.figuresPaused') : engine.problem.value.detail }}
       </p>
       <PriceUpdateNotice :live="state" class="mx-[0.75em] mt-[0.35em] px-[0.55em] py-[0.3em] text-[0.72em]" />
       <OverlayStats
@@ -318,12 +345,21 @@ watch(
         :profit-reveal="profitReveal"
         :rate-snapshot="rateSnapshot"
         :celebrated="celebrated"
-        :tip-dismissed="settings.lootTipDismissed || settings.showMascot"
+        :tip-dismissed="settings.lootTipDismissed || mascotShows('loot-base')"
         :extended="mode === 'extended'"
         :warning="warning"
         :first-session="!state.runs.length"
         @dismiss-tip="settings.lootTipDismissed = true"
       >
+        <template #notices>
+          <CaptureStatus v-if="inventoryWarning" inventory-full class="mx-3 mb-1.5 text-[0.72em] pointer-events-none" />
+          <CaptureStatus v-if="lootBaseReady" :capture="state.capture" class="mx-3 mb-1.5 text-[0.72em] pointer-events-none" />
+          <CaptureStatus
+            v-if="!mascotShows('multi-entry') && shownRun?.entries > 1"
+            :entries="shownRun.entries"
+            class="mx-3 mb-1.5 text-[0.72em] pointer-events-none"
+          />
+        </template>
         <template #reveal>
           <LootRevelation
             v-if="revelation"
@@ -381,6 +417,7 @@ watch(
     <SettingsPanel
       v-if="showSettings"
       v-model="settings"
+      :session-id="sessionId"
       :mode="mode"
       @mode="setMode"
       @close="showSettings = false"

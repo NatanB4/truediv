@@ -97,7 +97,7 @@ test('cada lote explica o valor com fonte, data e taxa gravadas', () => {
     ],
   );
   assert.match(lines[0].detail, /^poe\.ninja · cotação de \d{2}\/\d{2} \d{2}:\d{2} · 1 div = 400 ex$/);
-  assert.match(lines[1].detail, /^comunitário · cotação de .* · 1 div = 95\.5 ex · poe\.ninja na hora: 0\.08 div$/);
+  assert.match(lines[1].detail, /^comunitário · cotação de .* · 1 div = 95,5 ex · poe\.ninja na hora: 0\.08 div$/);
   const none = quoteLines(row('rune', 3, null), fmt)[0];
   assert.deepEqual([none.value, none.priced, none.detail], ['sem cotação', false, 'sem cotação · fora da soma']);
   const undated = quoteLines({ quotes: [lot(1, 2, { quoted_at: null, rate: null })] }, fmt)[0];
@@ -219,12 +219,12 @@ test('formatação nunca mostra Infinity nem NaN', async () => {
     assert.deepEqual([axisTicks(0, bad), axisTicks(bad, 0)], [[0], [0]]);
   }
   for (const odd of ['5', null, undefined, true, {}]) assert.equal(f.writable(odd), false, 'só número');
-  for (const missing of [null, undefined]) assert.deepEqual([f.div(missing), f.signed(missing), f.signedRate(missing)], ['0.00', '0.00', '—']);
+  for (const missing of [null, undefined]) assert.deepEqual([f.div(missing), f.signed(missing), f.signedRate(missing)], ['0,00', '0,00', '—']);
   assert.equal(f.perTime(1e308, 60), null, 'a conta que estoura também');
-  assert.equal(f.div(5.55e-17), '0.00', 'resto de soma não vira 0.000000');
-  assert.equal(f.signed(-5.55e-17), '0.00');
-  assert.deepEqual([f.div(0.0025), f.signed(-0.35), f.div(0.000001), f.div(1234)], ['0.0025', '−0.35', '0.000001', '1234']);
-  assert.deepEqual([f.duration(3725), f.durationWords(1797), f.signedRate(-0.5), percent(0.5)], ['1:02:05', '29 min 57 s', '−0.50', '50%']);
+  assert.equal(f.div(5.55e-17), '0,00', 'resto de soma não vira 0,000000');
+  assert.equal(f.signed(-5.55e-17), '0,00');
+  assert.deepEqual([f.div(0.0025), f.signed(-0.35), f.div(0.000001), f.div(1234)], ['0,0025', '−0,35', '0,000001', '1234']);
+  assert.deepEqual([f.duration(3725), f.durationWords(1797), f.signedRate(-0.5), percent(0.5)], ['1:02:05', '29 min 57 s', '−0,50', '50%']);
 });
 
 test('eixo: poucas marcas, sempre com o zero, também com resto de soma e valores extremos', async () => {
@@ -245,29 +245,29 @@ test('eixo: poucas marcas, sempre com o zero, também com resto de soma e valore
   }
 });
 
-test('comparação entre estratégias: taxa abaixo de 0.00 vale zero, nunca vira "9009009009009008000%" nem "Infinity%"', async () => {
+test('comparação entre estratégias: taxa abaixo de 0,00 vale zero, nunca vira "9009009009009008000%" nem "Infinity%"', async () => {
   const { decision, leadPercent, missingText, spanOf, verdicts } = await import('../overlay/src/dashboard/stats.js');
   const row = (name, rate, more = {}) => ({ profile_name: name, runs: 8, div_per_hour_real: rate, div_per_hour_map: rate, p50: 1, ...more });
   const best = (...rates) => verdicts({ strategies: rates.map((rate, i) => row('ABC'[i], rate)) }).best;
   const note = (...rows) => verdicts({ strategies: rows }).best.note;
   assert.equal(best(5, 4).note, '25% acima de B');
   // Abaixo do piso, o valor de verdade da segunda, com o nome da taxa: a tabela logo abaixo nunca desmente.
-  for (const [second, shown] of [[5.55e-17, '0.00'], [5e-324, '0.00'], [1e-6, '0.00'], [0.00499, '0.00'], [0, '0.00'], [-3, '−3.0']]) {
+  for (const [second, shown] of [[5.55e-17, '0,00'], [5e-324, '0,00'], [1e-6, '0,00'], [0.00499, '0,00'], [0, '0,00'], [-3, '−3,0']]) {
     assert.equal(best(5, second).note, `A outra com amostra e Div/h não passa de ${shown} div/h com Hideout`, String(second));
   }
-  assert.equal(best(5, 0.005).note, '99900% acima de B', 'o piso é 0.005: o que aparece como 0.01');
+  assert.equal(best(5, 0.005).note, '99900% acima de B', 'o piso é 0.005: o que aparece como 0,01');
   assert.equal(best(0.005, 0.005).note, '0% acima de B');
-  assert.equal(best(1e-6, 1e-7).note, 'A outra com amostra e Div/h não passa de 0.00 div/h com Hideout', 'as duas abaixo do piso');
-  assert.equal(best(-1, -3, -4).note, 'As outras com amostra e Div/h não passam de −3.0 div/h com Hideout');
-  assert.equal(best(1e14, 5, 4).note, 'As outras com amostra e Div/h não passam de +5.0 div/h com Hideout', 'percentual que não cabe: o valor real');
+  assert.equal(best(1e-6, 1e-7).note, 'A outra com amostra e Div/h não passa de 0,00 div/h com Hideout', 'as duas abaixo do piso');
+  assert.equal(best(-1, -3, -4).note, 'As outras com amostra e Div/h não passam de −3,0 div/h com Hideout');
+  assert.equal(best(1e14, 5, 4).note, 'As outras com amostra e Div/h não passam de +5,0 div/h com Hideout', 'percentual que não cabe: o valor real');
   // Terceira estratégia com menos de 5 mapas e taxa alta: fica fora da frase, que só fala das que têm amostra.
   const few = row('C', 20, { runs: 3 });
-  assert.equal(note(row('A', 5), row('B', 0), few), 'A outra com amostra e Div/h não passa de 0.00 div/h com Hideout');
+  assert.equal(note(row('A', 5), row('B', 0), few), 'A outra com amostra e Div/h não passa de 0,00 div/h com Hideout');
   assert.equal(note(row('A', 5), few), 'Única estratégia com amostra');
   assert.equal(note(row('A', 5), row('B', null)), 'A outra com amostra ainda não tem Div/h', 'amostra sem taxa não é "única"');
   assert.equal(note(row('A', 5), row('B', null), row('C', null), few), 'As outras com amostra ainda não têm Div/h');
-  assert.equal(note(row('A', 5), row('B', 0, { div_per_hour_map: 9 })), 'A outra com amostra e Div/h não passa de 0.00 div/h com Hideout');
-  assert.equal(note(row('A', 5), row('B', null, { div_per_hour_map: 0 })), 'A outra com amostra e Div/h não passa de 0.00 div/h em mapa');
+  assert.equal(note(row('A', 5), row('B', 0, { div_per_hour_map: 9 })), 'A outra com amostra e Div/h não passa de 0,00 div/h com Hideout');
+  assert.equal(note(row('A', 5), row('B', null, { div_per_hour_map: 0 })), 'A outra com amostra e Div/h não passa de 0,00 div/h em mapa');
   assert.equal(best(5).note, 'Única estratégia com amostra');
   assert.deepEqual([leadPercent(0.00499, 0.005), leadPercent(0.005, 0.00499), leadPercent(0.01, 0.005)], [null, null, 100]);
   assert.equal(best(Infinity, 4).name, 'B', 'taxa que não dá para escrever não é coroada');
@@ -290,16 +290,16 @@ test('a frase do veredito fala só das estratégias com amostra e Div/h na tela,
   const curta = row('Curta', 8, 40, 200); // tem amostra, e a tabela esconde a taxa
   const [e1, e2, e3] = [row('E1', 8, -0.5, 900), row('E2', 8, -5, 900), row('E3', 5, -7, 300)];
   for (const [rows, start, top] of [
-    [[e1, e2, nova], 'A outra com amostra e Div/h não passa de', '−5.0'],
-    [[nova, e2, e1], 'A outra com amostra e Div/h não passa de', '−5.0'],
-    [[curta, e1, e2, nova], 'A outra com amostra e Div/h não passa de', '−5.0'],
-    [[e3, e1, nova, e2], 'As outras com amostra e Div/h não passam de', '−5.0'],
+    [[e1, e2, nova], 'A outra com amostra e Div/h não passa de', '−5,0'],
+    [[nova, e2, e1], 'A outra com amostra e Div/h não passa de', '−5,0'],
+    [[curta, e1, e2, nova], 'A outra com amostra e Div/h não passa de', '−5,0'],
+    [[e3, e1, nova, e2], 'As outras com amostra e Div/h não passam de', '−5,0'],
   ]) {
     const { name, note } = verdicts({ strategies: rows }).best;
     const rates = named(rows, name);
     assert.deepEqual([name, note], ['E1', `${start} ${top} div/h com Hideout`]);
     assert.equal(note.startsWith('A outra '), rates.length === 1, 'o plural é o do conjunto');
-    const said = Number(/de ([−\d.]+) div/.exec(note)[1].replace('−', '-'));
+    const said = Number(/de ([−\d,]+) div/.exec(note)[1].replace('−', '-').replace(',', '.'));
     assert.equal(Math.max(...rates), said, 'nenhuma das nomeadas passa do valor, e uma delas tem esse valor');
   }
   assert.equal(verdicts({ strategies: [e1, nova] }).best.note, 'Única estratégia com amostra');
@@ -314,9 +314,9 @@ test('fatias do loot: total que é só resto ou negativo não divide', async () 
 });
 
 test('legenda dos selos: uma frase por nível, com a mesma marca que o número leva e os motivos que o motor usa', async () => {
-  const { LEGEND, prefixOf, suffixOf } = await import('../overlay/src/confidence.js');
-  const [firm, approx, unknown] = LEGEND;
-  assert.equal(LEGEND.length, 3);
+  const { legend, prefixOf, suffixOf } = await import('../overlay/src/confidence.js');
+  const [firm, approx, unknown] = legend();
+  assert.equal(legend().length, 3);
   assert.deepEqual([prefixOf({ level: 'firm' }), suffixOf({ level: 'firm' }), firm[0]], ['', '', 'Sem marca']);
   assert.ok(approx[0].startsWith(`${prefixOf({ level: 'approx' })} antes`));
   assert.ok(unknown[0].startsWith(`${suffixOf({ level: 'unknown' })} depois`));

@@ -5,12 +5,13 @@ import { cueGesture } from './mascot-gestures.js';
 import { FREE_CELLS_MAX } from './settings.js';
 import { DEFAULT_CONFIG, emptyMemory, markIgnored, markRead, mascotPose, nextTip, tipStillValid } from './mascot.js';
 import { emptyReactionMemory, nextReaction } from './mascot-reactions.js';
+import { mascotVisible } from './mascot-visibility.js';
 
 const TICK_MS = 1_000;
 
 /**
  * @param getState  () => estado do motor (o `state` reativo do App.vue).
- * @param settings  ref das configurações (showMascot, mascotMuted, lootTipDismissed).
+ * @param settings  ref das configurações do Breu.
  * @param context   () => ({ mode, busy }) do overlay agora.
  * @param options   { config (parcial de DEFAULT_CONFIG), clock: () => ms }.
  */
@@ -31,10 +32,7 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
   let unspokenLoss = null; // mapa no prejuízo que ficou sem a fala de consolo
   const celebrated = new Set(); // mapas com jackpot: já comemoraram
   let held = false; // mouse sobre o balão: o tempo da fala não vence
-  const silenced = computed(() => {
-    const id = getState().session_info?.id;
-    return id != null && settings.value.mascotSilencedSession === id;
-  });
+  const enabled = computed(() => mascotVisible(settings.value, getState().session_info?.id));
 
   // Limiar do inventário quase cheio (configurações da dashboard), dentro de 0 a FREE_CELLS_MAX.
   const freeCellsLimit = () => {
@@ -53,7 +51,7 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
     const result = nextTip(getState(), memory, {
       now: now.value,
       config: { ...config, freeCellsLimit: freeCellsLimit() },
-      enabled: settings.value.showMascot && !silenced.value,
+      enabled: enabled.value,
       muted: settings.value.mascotMuted,
       lootTipDismissed: settings.value.lootTipDismissed,
       mode,
@@ -77,7 +75,7 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
   function react() {
     const result = nextReaction(getState(), reactions, {
       now: now.value,
-      enabled: settings.value.showMascot && !silenced.value,
+      enabled: enabled.value,
       busy: Boolean(context().busy),
       talking: Boolean(tip.value),
       lossKey: unspokenLoss,
@@ -140,26 +138,31 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
     },
   );
   watch(
-    () => settings.value.showMascot,
+    enabled,
     (on) => {
-      if (!on) tip.value = null;
+      if (!on) {
+        tip.value = null;
+        cue.value = null;
+        happyUntil.value = 0;
+        pendingResult = null;
+      }
     },
+    { flush: 'sync' },
   );
   const timer = setInterval(tick, TICK_MS);
   onBeforeUnmount(() => clearInterval(timer));
   decide();
 
-  // Silenciado nesta sessão: parado no idle até a próxima sessão.
   const pose = computed(() =>
-    silenced.value
-      ? 'idle'
-      : mascotPose({
+    enabled.value
+      ? mascotPose({
           tip: tip.value,
           alive: getState().alive,
           idleSeconds: (now.value - lastActivity) / 1000,
           happy: now.value < happyUntil.value,
           sleepSeconds: config.sleepSeconds,
-        }),
+        })
+      : 'idle',
   );
 
   // Prejuízo: só quando o jogador troca de mapa, com o lucro final do mapa que acabou.
@@ -178,6 +181,7 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
 
   // Jackpot na revelação do loot (o prejuízo vem de detectLoss).
   function reportMapResult(key, outcome) {
+    if (!enabled.value) return;
     lastActivity = clock();
     if (outcome === 'jackpot') {
       happyUntil.value = clock() + config.happyMs;
@@ -207,5 +211,5 @@ export function useMascot(getState, settings, context = () => ({}), options = {}
     tip.value = null;
   }
 
-  return { tip, cue, pose, silenced, close, mute, silence, hold, reportMapResult, decide };
+  return { tip, cue, pose, close, mute, silence, hold, reportMapResult, decide };
 }

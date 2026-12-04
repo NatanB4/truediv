@@ -1,3 +1,4 @@
+const { LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t } = require('./i18n.cjs');
 // Processo principal do overlay: janela sempre no topo + motor Python por pipe.
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session } = require('electron');
 const { createLineParser, dataFolders, engineLaunch, engineLogger, ignoreRemoteDebugging, useDataFolder } = require('./engine-runtime.cjs');
@@ -103,13 +104,17 @@ const supervisor = createEngineSupervisor({
   },
 });
 
-const WEB_PREFERENCES = {
-  preload: path.join(__dirname, 'preload.cjs'),
-  contextIsolation: true,
-  nodeIntegration: false,
-  sandbox: true,
-  spellcheck: false, // o corretor do Chromium baixaria dicionários da internet
-};
+let systemLocale;
+function webPreferences() {
+  return {
+    additionalArguments: [`--truediv-system-locale=${systemLocale}`, `--truediv-language=${getLanguage()}`],
+    preload: path.join(__dirname, 'preload.cjs'),
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    spellcheck: false, // o corretor do Chromium baixaria dicionários da internet
+  };
+}
 
 function createWindow() {
   // Posição salva de uma tela que não existe mais (ou fora da área útil) volta para dentro.
@@ -127,7 +132,7 @@ function createWindow() {
     focusable: false,
     show: false,
     backgroundColor: '#00000000',
-    webPreferences: { ...WEB_PREFERENCES, backgroundThrottling: false },
+    webPreferences: { ...webPreferences(), backgroundThrottling: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
   // Fica fora de capturas de tela: nunca aparece no PNG do inventário.
@@ -182,7 +187,7 @@ function openDashboard() {
   dashboard = createDashboard({
     page: pageUrl(PAGE),
     icon: APP_ICON,
-    webPreferences: WEB_PREFERENCES,
+    webPreferences: webPreferences(),
     settings: { load: loadSettings, save: saveSettings },
   });
   watchClose(dashboard);
@@ -238,11 +243,16 @@ ipc.on('engine-command', (event, cmd, extra) => {
 ipc.on('open-dashboard', () => openDashboard());
 // "Tentar de novo" da dashboard: depois que o supervisor desistiu, uma rodada nova de tentativas; com o motor vivo e mudo,
 // troca por outro. Com o motor vivo e respondendo, não faz nada.
+ipc.on('set-language', (_event, language) => {
+  if (!LANGUAGES.includes(language)) return;
+  setLanguage(language);
+  if (loadSettings().language !== language) saveSettings({ language });
+});
 ipc.on('engine-restart', (event) => {
   if (quitting) return;
   if (!watchdog.silent()) return supervisor.retry();
   if (supervisor.restart()) return;
-  event.sender.send('engine', { type: 'error', message: 'O Windows não deixou encerrar o motor. Feche e abra o TrueDiv.' });
+  event.sender.send('engine', { type: 'error', message: t('electron.main.windowsDidnTAllowEngineStop') });
 });
 // Mostra o overlay sem roubar o foco do jogo: desfaz o minimizar (sem ícone na barra de tarefas,
 // ele não teria como voltar), traz para dentro da tela e põe na frente.
@@ -277,15 +287,15 @@ ipc.handle('get-mode', () => placement.mode());
 
 const saveDialogs = new Set();
 async function saveWithDialog(channel, fileName, options, save) {
-  if (saveDialogs.has(channel)) return { ok: false, message: 'Já há uma janela de salvamento aberta. Conclua ou cancele nela.' };
+  if (saveDialogs.has(channel)) return { ok: false, message: t('electron.main.saveDialogAlreadyOpenCompleteCancel') };
   saveDialogs.add(channel);
-  let errorMessage = 'Não foi possível acessar a pasta Documentos. Verifique se ela está disponível e tente de novo.';
+  let errorMessage = t('electron.main.couldAccessDocumentsFolderCheckAvailable');
   try {
     const defaultPath = path.join(app.getPath('documents'), fileName);
-    errorMessage = 'Não foi possível abrir a janela de salvamento. Tente de novo.';
+    errorMessage = t('electron.main.couldOpenSaveDialogTry');
     const result = await dialog.showSaveDialog(dashboard, { ...options, defaultPath });
     if (result.canceled || !result.filePath) return { ok: null };
-    errorMessage = 'Não foi possível salvar o arquivo. Escolha outra pasta.';
+    errorMessage = t('electron.main.couldSaveFileChooseAnotherFolder');
     return save(result.filePath);
   } catch (error) {
     logEngine(`${channel}: ${error?.stack ?? error}`);
@@ -302,7 +312,7 @@ ipc.handle('save-support-bundle', () => {
   return saveWithDialog(
     'save-support-bundle',
     `truediv-relatorio-${day}.zip`,
-    { title: 'Salvar relatório de problema', filters: [{ name: 'Zip', extensions: ['zip'] }] },
+    { title: t('electron.main.saveProblemReport'), filters: [{ name: 'Zip', extensions: ['zip'] }] },
     (filePath) => {
       const target = filePath.toLowerCase().endsWith('.zip') ? filePath : `${filePath}.zip`;
       if (mailbox.command({ cmd: 'support_bundle', path: target })) return { ok: true };
@@ -328,15 +338,15 @@ const clientLogSetup = createClientLogSetup({
 // CSV do recibo da sessão: só a dashboard pede, o usuário escolhe onde salvar e só texto é gravado.
 const CSV_MAX_CHARS = 5_000_000;
 ipc.handle('save-csv', async (_event, name, text) => {
-  if (typeof text !== 'string' || text.length > CSV_MAX_CHARS) return { ok: false, message: 'Arquivo grande demais para exportar.' };
+  if (typeof text !== 'string' || text.length > CSV_MAX_CHARS) return { ok: false, message: t('electron.main.fileTooLargeExport') };
   const safe = String(name || 'truediv.csv')
     .replace(/[^A-Za-z0-9_.-]+/g, '-')
     .replace(/^\.+/, '')
     .slice(0, 60);
   const fileName = safe.toLowerCase().endsWith('.csv') ? safe : `${safe}.csv`;
-  return saveWithDialog('save-csv', fileName, { title: 'Exportar mapas da sessão', filters: [{ name: 'CSV', extensions: ['csv'] }] }, (filePath) => {
+  return saveWithDialog('save-csv', fileName, { title: t('electron.main.exportSessionMaps'), filters: [{ name: 'CSV', extensions: ['csv'] }] }, (filePath) => {
     writeFileAtomic(filePath, text);
-    return { ok: true, message: `Salvo em ${path.basename(filePath)}.` };
+    return { ok: true, message: t('electron.main.saved', { value1: path.basename(filePath) }) };
   });
 });
 // Controle no cabeçalho da dashboard e olho no próprio overlay.
@@ -369,6 +379,11 @@ if (!primary) {
 
 app.whenReady().then(async () => {
   if (!primary) return; // segunda abertura: só encerra, sem janela nem motor
+  systemLocale = app.getPreferredSystemLanguages()[0] ?? 'en';
+  const saved = loadSettings();
+  const initialLanguage = LANGUAGES.includes(saved.language) ? saved.language : Object.keys(saved).length ? 'pt-BR' : resolveLanguage(systemLocale);
+  setLanguage(initialLanguage);
+  if (!app.isPackaged) setMissingTranslationLogger((locale, key) => logEngine('[i18n] Missing translation ' + locale + ' ' + key));
   lockDown({ app, session, page: PAGE, folders: dataFolders(app, ROOT), refused });
   createWindow();
   // Monitor desligado ou resolução trocada: o overlay volta para dentro da tela que sobrou.

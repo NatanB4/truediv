@@ -11,8 +11,9 @@ import sys
 import traceback
 from typing import Callable
 
+from truediv.messages import message_text
 ROOT = Path(__file__).resolve().parents[1]
-_FAILED = "Não foi possível preparar todos os modelos e catálogos: alguns itens podem não ser reconhecidos."
+_FAILED = message_text("engine.seed.dev_failed")
 
 Messages = list[tuple[str, bool]]  # (texto, mostrar ao jogador), para o log do motor
 packaged: Messages = []  # app instalado: o que o engine_entry tem a dizer da cópia da semente
@@ -50,7 +51,7 @@ def _complete(cache: Path, announce: Callable[[str], None]) -> Messages:
         return [("Semente: seed/manifest.json ausente ou ilegível.", False), (_FAILED, True)]
     report = seed_sync.fill_missing(
         ROOT / "seed" / "data", manifest, data,
-        lambda count: announce(f"Preparando {count} arquivos do catálogo e dos modelos (só na primeira abertura)."))
+        lambda count: announce(message_text("engine.seed.dev_preparing", files=count)))
     messages: Messages = []
     if report.copied:
         messages.append((f"Semente: {len(report.copied)} arquivos copiados para data/.", False))

@@ -43,7 +43,11 @@ def test_base_candidates_never_come_from_another_session(tmp_path):
     entry = engine.send("run_check", **_key(run))["entries"][0]
     assert entry["candidates"] == [], "a grade de outra sessão não é base desta"
     engine.send("run_base_set", **_key(run), entry=1, read_id=other)
-    assert engine.emitted[-1] == {"type": "error", "message": "Escolha uma das leituras de antes deste mapa."}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.quality.choose_previous_read", "params": {},
+        "message": "Escolha uma das leituras de antes deste mapa."
+    }
     assert run.loot == {} and run.missing_segments == 1 and run_row(engine, _key(run)) == ({}, 1)
 
 
@@ -79,7 +83,11 @@ def test_base_candidates_stop_at_the_previous_map_when_its_return_was_never_read
     entry = engine.send("run_check", **_key(second))["entries"][0]
     assert entry["candidates"] == [], "a leitura de antes do mapa 1 poria o loot dele no mapa 2"
     engine.send("run_base_set", **_key(second), entry=1, read_id=before_first)
-    assert engine.emitted[-1] == {"type": "error", "message": "Escolha uma das leituras de antes deste mapa."}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.quality.choose_previous_read", "params": {},
+        "message": "Escolha uma das leituras de antes deste mapa."
+    }
     assert second.loot == {} and run_row(engine, _key(second)) == ({}, 1)
 
 
@@ -203,7 +211,11 @@ def test_label_interrupted_by_a_write_error_changes_nothing_and_applies_once_lat
         engine.tracker = RunTracker()
     _fail_writes(engine, table)
     engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)
-    assert engine.emitted[-1] == {"type": "error", "message": "Não foi possível salvar a conferência. Tente de novo."}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.quality.save_failed", "params": {},
+        "message": "Não foi possível salvar a conferência. Tente de novo."
+    }
     assert run_row(engine, key) == ({}, 0) and engine.quality.cell(cell)["status"] == CellStatus.PENDING
     assert run.loot == {}, "a run na memória também não mudou"
     _allow_writes(engine, table)
@@ -281,6 +293,37 @@ def test_correction_already_applied_in_the_database_is_refused_without_touching_
     with pytest.raises(StaleCorrection):
         engine.quality.label_cell(cell, T0, FRAG, 2, 0.8, lambda: writes.append("run"))
     assert writes == ["run"] and not engine.store.db.in_transaction
+
+
+def test_cell_label_reports_a_stale_correction_from_the_database(tmp_path):
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown_cell(engine)
+    engine.store.db.execute(
+        "CREATE TEMP TRIGGER skip_label BEFORE UPDATE ON unknown_cells BEGIN SELECT RAISE(IGNORE); END")
+
+    reply = engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)
+
+    assert reply == {
+        "type": "error", "code": "engine.quality.correction_stale", "params": {},
+        "message": "Essa correção já foi aplicada. Abra o mapa de novo para ver o estado atual.",
+    }
+    assert run.loot == {}
+
+
+def test_cell_label_reports_when_its_map_is_gone_at_write_time(tmp_path, monkeypatch):
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown_cell(engine)
+    engine.tracker = RunTracker()
+    monkeypatch.setattr(engine.quality, "update_run", lambda *args, **kwargs: False)
+
+    reply = engine.send("cell_label", id=cell, item_id=FRAG, quantity=2)
+
+    assert reply == {
+        "type": "error", "code": "engine.unique.run_missing", "params": {},
+        "message": "Esse mapa não está mais no histórico.",
+    }
+    assert run_row(engine, _key(run)) == ({}, 0)
+    assert engine.quality.cell(cell)["status"] == CellStatus.PENDING
 
 
 # Queda de verdade: o processo morre no meio da gravação e o banco é reaberto por outro processo.

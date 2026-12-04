@@ -1,11 +1,15 @@
 <script setup>
+import { t } from '../../i18n/index.js';
+
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Mascot from '../../components/Mascot.vue';
+import MascotModeControl from '../../components/MascotModeControl.vue';
 import PixelIcon from '../../components/PixelIcon.vue';
 import { LABELS } from '../../components/overlayOptions.js';
 import { FREE_CELLS_MAX } from '../../settings.js';
 import SettingSwitch from './SettingSwitch.vue';
 import { playUiSound } from '../../uiSounds.js';
+import { mascotStatus } from '../../mascot-visibility.js';
 import sfxMeow from '../../assets/mascot/sfx/meow-1.wav';
 import sfxHappy from '../../assets/mascot/sfx/meow-happy-1.wav';
 import sfxAlert from '../../assets/mascot/sfx/meow-alert-1.wav';
@@ -16,18 +20,17 @@ const settings = defineModel({ type: Object, required: true });
 
 const props = defineProps({
   focusedSettingId: { type: String, default: null },
+  sessionId: { type: Number, default: null },
 });
 
 const SOUND_SAMPLES = [
-  { id: 'meow', label: 'Miado', src: sfxMeow },
-  { id: 'happy', label: 'Feliz / Jackpot', src: sfxHappy },
-  { id: 'alert', label: 'Alerta', src: sfxAlert },
-  { id: 'sad', label: 'Triste', src: sfxSad },
-  { id: 'tip', label: 'Dica', src: sfxTip },
+  { id: 'meow', labelKey: 'settings.mascot.meow', src: sfxMeow },
+  { id: 'happy', labelKey: 'settings.mascot.happy', src: sfxHappy },
+  { id: 'alert', labelKey: 'settings.mascot.alert', src: sfxAlert },
+  { id: 'sad', labelKey: 'settings.mascot.sad', src: sfxSad },
+  { id: 'tip', labelKey: 'settings.mascot.tip', src: sfxTip },
 ];
 
-const showId = useId();
-const showHelpId = useId();
 const soundId = useId();
 const soundHelpId = useId();
 
@@ -39,7 +42,9 @@ let activeAudio = null;
 
 const clampVolume = (v) => Math.min(1, Math.max(0, Number(v) || 0));
 
-const audible = computed(() => settings.value.mascotSound && settings.value.showMascot);
+const status = computed(() => mascotStatus(settings.value, props.sessionId));
+const visible = computed(() => status.value === 'visible');
+const audible = computed(() => settings.value.mascotSound && visible.value);
 const sampleVolume = () => (audible.value ? clampVolume(settings.value.mascotVolume) : 0);
 
 function stopSample() {
@@ -79,17 +84,13 @@ watch(
 
 onBeforeUnmount(stopSample);
 
-function toggleMascot(on) {
-  settings.value.showMascot = on;
-  playUiSound(on ? 'toggleOn' : 'toggleOff');
-}
-
 function toggleSound(on) {
   settings.value.mascotSound = on;
   playUiSound(on ? 'toggleOn' : 'toggleOff');
 }
 
 function replayGuide() {
+  if (settings.value.guide === 'done') settings.value.guideSessionId = null;
   settings.value.guideStep = 0;
   settings.value.guide = 'new';
 }
@@ -101,59 +102,36 @@ function replayGuide() {
     tabindex="-1"
     :class="['surface-l1 rounded-2xl p-5 flex items-center gap-5 focus:outline-none', focusRing('mascot-show')]"
   >
-    <div class="w-20 h-20 rounded-2xl bg-[#09090b] ring-1 ring-white/[0.08] shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)] flex items-center justify-center shrink-0">
-      <div class="relative inline-flex">
-        <Mascot
-          pose="happy"
-          :still="settings.showMascot ? null : 'sad'"
-          :scale="2"
-          :class="['transition-opacity duration-200', !settings.showMascot && 'opacity-40']"
-        />
-        <svg
-          v-if="!settings.showMascot"
-          viewBox="0 0 24 24"
-          shape-rendering="crispEdges"
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-0 w-full h-full"
-        >
-          <rect x="14" y="12" width="1" height="1" fill="#7dd3fc" />
-          <rect x="14" y="13" width="1" height="1" fill="#38bdf8" />
-        </svg>
-      </div>
+    <div
+      v-if="visible"
+      class="w-20 h-20 rounded-2xl bg-[#09090b] ring-1 ring-white/[0.08] shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)] flex items-center justify-center shrink-0"
+    >
+      <Mascot pose="happy" :scale="2" />
     </div>
     <div class="flex-1 space-y-2">
-      <div class="flex items-center justify-between">
-        <div>
-          <Transition name="t-text-swap" mode="out-in">
-            <div :id="showId" :key="settings.showMascot ? 'hide' : 'show'" class="text-sm font-medium text-[#f4f4f5]">
-              {{ settings.showMascot ? 'Esconder Breu' : 'Mostrar Breu' }}
-            </div>
-          </Transition>
-          <div :id="showHelpId" class="text-xs text-[#a1a1aa]">
-            {{
-              settings.showMascot ? 'Ocultar o gatinho no overlay e na dashboard. Os avisos continuam em texto.' : 'Exibir o gatinho no overlay e na dashboard.'
-            }}
-          </div>
-        </div>
-        <SettingSwitch :checked="settings.showMascot" :labelled-by="showId" :described-by="showHelpId" @toggle="toggleMascot" />
-      </div>
+      <MascotModeControl
+        :settings="settings"
+        :session-id="sessionId"
+        :label="t('settings.mascot.showBreu')"
+        @choose="playUiSound($event === 'off' ? 'toggleOff' : 'toggleOn')"
+      />
 
-      <div v-if="mutedCount || settings.mascotSilencedSession != null" class="flex flex-wrap gap-2 pt-1">
+      <div v-if="mutedCount || status === 'silenced'" class="flex flex-wrap gap-2 pt-1">
         <button
           v-if="mutedCount"
           type="button"
           class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs bg-[#18181c] text-[#d4d4d8] ring-1 ring-white/[0.07] hover:bg-[#222228] hover:text-white transition-colors"
           @click="settings.mascotMuted = {}"
         >
-          Reativar dicas escondidas ({{ mutedCount }})
+          {{ t('settings.mascot.restoreTips', { count: mutedCount }) }}
         </button>
         <button
-          v-if="settings.mascotSilencedSession != null"
+          v-if="status === 'silenced'"
           type="button"
           class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs bg-[#18181c] text-[#d4d4d8] ring-1 ring-white/[0.07] hover:bg-[#222228] hover:text-white transition-colors"
           @click="settings.mascotSilencedSession = null"
         >
-          Reativar o Breu nesta sessão
+          {{ t('settings.mascot.unmuteSession') }}
         </button>
       </div>
     </div>
@@ -192,7 +170,7 @@ function replayGuide() {
     </label>
 
     <div class="space-y-2">
-      <div class="text-xs text-[#d4d4d8]">Exemplos de sons do Breu</div>
+      <div class="text-xs text-[#d4d4d8]">{{ t('settings.mascot.soundExamples') }}</div>
       <div class="flex flex-wrap gap-1.5">
         <button
           v-for="sample in SOUND_SAMPLES"
@@ -210,7 +188,7 @@ function replayGuide() {
           @click="playSample(sample)"
         >
           <PixelIcon name="volume-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>{{ sample.label }}</span>
+          <span>{{ t(sample.labelKey) }}</span>
         </button>
       </div>
     </div>
@@ -219,8 +197,8 @@ function replayGuide() {
 
     <label data-setting-id="mascot-cells" tabindex="-1" class="flex items-center justify-between gap-3 text-xs focus:outline-none">
       <span>
-        <span class="block text-[#d4d4d8]">Avisar inventário quase cheio com até</span>
-        <span class="block text-[11px] text-[#a1a1aa]">Conta no Hideout. Com 0, avisa só com o inventário cheio. A grade tem 60 células.</span>
+        <span class="block text-[#d4d4d8]">{{ t('settings.mascot.inventoryThreshold') }}</span>
+        <span class="block text-[11px] text-[#a1a1aa]">{{ t('settings.mascot.inventoryThresholdHelp') }}</span>
       </span>
       <span class="flex items-center gap-2">
         <input
@@ -231,7 +209,7 @@ function replayGuide() {
           step="1"
           class="w-16 h-8 px-2 rounded-lg bg-[#18181c] ring-1 ring-white/10 font-mono text-right text-[#f4f4f5]"
         />
-        <span class="text-[#a1a1aa]">espaços livres</span>
+        <span class="text-[#a1a1aa]">{{ t('settings.mascot.freeSlots') }}</span>
       </span>
     </label>
 
@@ -239,21 +217,21 @@ function replayGuide() {
 
     <div data-setting-id="mascot-guide" tabindex="-1" class="flex items-center justify-between gap-3 text-xs focus:outline-none">
       <div>
-        <div class="text-[#d4d4d8]">Guia da primeira sessão</div>
-        <div v-if="!settings.showMascot" class="text-[11px] text-[#a1a1aa]">O Breu está escondido no overlay e na dashboard.</div>
+        <div class="text-[#d4d4d8]">{{ t('settings.mascot.firstSessionGuide') }}</div>
+        <div v-if="!visible" class="text-[11px] text-[#a1a1aa]">{{ t('settings.mascot.hiddenInfo') }}</div>
       </div>
       <button
         type="button"
-        :disabled="!settings.showMascot"
+        :disabled="!visible"
         :class="[
           'inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs transition-colors',
-          !settings.showMascot
+          !visible
             ? 'bg-[#18181c] text-[#52525b] ring-1 ring-white/[0.04] cursor-not-allowed'
             : 'bg-[#18181c] text-[#d4d4d8] ring-1 ring-white/[0.07] hover:bg-[#222228] hover:text-white',
         ]"
         @click="replayGuide"
       >
-        Rever o guia do Breu
+        {{ t('settings.mascot.replayGuide') }}
       </button>
     </div>
   </section>

@@ -2,11 +2,13 @@
 // Pré-visualização isolada do mascote (npm run preview:mascot). Não usa o motor nem o
 // Electron: poses, balões, posição em cada modo e um simulador com a lógica real.
 import { onMounted, reactive, ref } from 'vue';
+import { t } from '../i18n/index.js';
 import Mascot from '../components/Mascot.vue';
 import MascotSettings from '../components/MascotSettings.vue';
 import MascotTip from '../components/MascotTip.vue';
 import { ALERT_KINDS, DEFAULT_CONFIG, MASCOT_POSES, TIP_KINDS } from '../mascot.js';
-import { MASCOT_NAME, TIP_LABELS, TIP_LINES, TIP_POSES } from '../mascot-texts.js';
+import { MASCOT_NAME, TIP_LABEL_KEYS, TIP_LINE_KEYS, TIP_POSES } from '../mascot-texts.js';
+import { mascotVisible } from '../mascot-visibility.js';
 import { GESTURES } from '../mascot-gestures.js';
 import { useMascot } from '../useMascot.js';
 import MascotGuide from '../dashboard/MascotGuide.vue';
@@ -25,7 +27,7 @@ const sample = (kind) => ({
   key: `sample:${kind}`,
   level: ALERT_KINDS.has(kind) ? 'alert' : 'tip',
   pose: TIP_POSES[kind],
-  text: TIP_LINES[kind][0],
+  text: t(TIP_LINE_KEYS[kind][0]),
   silent: false,
 });
 const overlayBg = 'linear-gradient(180deg, rgba(17,22,32,0.92), rgba(10,13,20,0.92))';
@@ -53,7 +55,8 @@ function playGesture(name) {
 // ---- Guia: alvos falsos com os mesmos data-guide da dashboard ----
 const appSettings = useSettings();
 function replayGuide() {
-  appSettings.value.showMascot = true;
+  appSettings.value.mascotMode = 'on';
+  appSettings.value.guideSessionId = null;
   const at = Number(new URLSearchParams(window.location.search).get('guideStep') || 0);
   appSettings.value.guideStep = at;
   // Retomar de um passo é o caminho do "paused" (o "new" começa do primeiro).
@@ -68,7 +71,7 @@ onMounted(() => {
 });
 
 // ---- Simulador: estado falso do motor + useMascot real ----
-const settings = ref({ showMascot: true, mascotMuted: {}, lootTipDismissed: false });
+const settings = ref({ mascotMode: 'on', mascotMuted: {}, lootTipDismissed: false });
 const mode = ref('extended');
 const state = reactive({
   alive: true,
@@ -140,8 +143,8 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
     <header>
       <h1 class="text-[18px] font-semibold text-slate-100">Mascote das dicas · pré-visualização</h1>
       <p class="text-[12px] text-slate-400">
-        {{ MASCOT_NAME }}: arte em <code>src/assets/mascot/</code>, falas em <code>src/mascot-texts.js</code>. Balão {{ DEFAULT_CONFIG.tipTtlMs / 1000 }} s,
-        {{ DEFAULT_CONFIG.minGapMs / 1000 }} s entre falas, dorme em {{ DEFAULT_CONFIG.sleepSeconds / 60 }} min.
+        {{ MASCOT_NAME }}: arte em <code>src/assets/mascot/</code>, falas em <code>src/i18n/pt-BR/mascot.js</code>. Balão
+        {{ DEFAULT_CONFIG.tipTtlMs / 1000 }} s, {{ DEFAULT_CONFIG.minGapMs / 1000 }} s entre falas, dorme em {{ DEFAULT_CONFIG.sleepSeconds / 60 }} min.
       </p>
     </header>
 
@@ -162,7 +165,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
           <div data-guide="loot" class="h-28 rounded-lg ring-1 ring-white/10 p-2 text-[12px]">Loot do mapa</div>
         </div>
       </div>
-      <MascotGuide location="hideout" />
+      <MascotGuide location="hideout" :session-id="state.session_info.id" />
     </section>
 
     <section class="flex flex-col gap-3" data-shot="poses">
@@ -207,7 +210,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
         >
           <Mascot :pose="TIP_POSES[kind]" />
           <div class="flex-1 min-w-0">
-            <div class="text-[11px] text-slate-400 mb-1">{{ TIP_LABELS[kind] }} · pose {{ TIP_POSES[kind] }}</div>
+            <div class="text-[11px] text-slate-400 mb-1">{{ t(TIP_LABEL_KEYS[kind]) }} · pose {{ TIP_POSES[kind] }}</div>
             <MascotTip :tip="sample(kind)" />
           </div>
         </div>
@@ -289,7 +292,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
       </div>
       <div class="flex items-start gap-6">
         <div class="w-[340px] flex items-start gap-1.5 rounded-xl p-2 ring-1 ring-white/10 min-h-16" :style="{ background: overlayBg, fontSize: '16px' }">
-          <template v-if="settings.showMascot">
+          <template v-if="mascotVisible(settings, state.session_info?.id)">
             <Mascot :pose="mascot.pose.value" :cue="mascot.cue.value" :talking="Boolean(mascot.tip.value?.text)" :calm="state.location === 'map'" />
             <MascotTip
               class="flex-1 mt-0.5"
@@ -303,7 +306,7 @@ const button = 'h-7 px-2.5 rounded-md text-[12px] bg-white/[0.06] ring-1 ring-wh
           <span v-else class="text-[12px] text-slate-400 p-1">Mascote escondido.</span>
         </div>
         <div class="w-[300px] rounded-xl bg-ink p-3 ring-1 ring-white/10 text-[13px]">
-          <MascotSettings v-model="settings" />
+          <MascotSettings v-model="settings" :session-id="state.session_info?.id" />
         </div>
       </div>
     </section>

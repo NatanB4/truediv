@@ -1,3 +1,4 @@
+const { t } = require('./i18n.cjs');
 // Motor vivo e mudo: o processo existe e não fala mais (laço preso, disco que não responde). O motor manda um `state` por
 // segundo; ele nunca é derrubado daqui: a janela recebe `engine_silent` e o "Tentar de novo" passa a valer.
 // Sem Electron aqui: o relógio é injetado, para os testes.
@@ -6,7 +7,7 @@ const TICK_MS = 1000;
 const STARTING_MS = 120_000;
 const SILENT_MS = 20_000;
 
-const MESSAGE = 'O motor está aberto, mas parou de responder. Os números podem estar velhos. Se continuar, feche e abra o TrueDiv.';
+const stoppedResponding = () => t('electron.engineWatchdog.engineOpenButStoppedRespondingFigures');
 
 function createEngineWatchdog({ send, log = () => {}, timers = globalThis, now = Date.now }) {
   let timer = null;
@@ -31,7 +32,7 @@ function createEngineWatchdog({ send, log = () => {}, timers = globalThis, now =
     if (silent || waiting || quiet < (ready ? SILENT_MS : STARTING_MS)) return;
     log(`o motor está vivo e sem resposta há ${Math.round(quiet / 1000)} s`);
     tell(true);
-    send({ type: 'error', message: MESSAGE });
+    send({ type: 'error', message: stoppedResponding() });
   }
 
   function stop() {
@@ -72,4 +73,12 @@ function createEngineWatchdog({ send, log = () => {}, timers = globalThis, now =
   };
 }
 
-module.exports = { STARTING_MS, MESSAGE, SILENT_MS, TICK_MS, createEngineWatchdog };
+module.exports = {
+  get MESSAGE() {
+    return stoppedResponding();
+  },
+  STARTING_MS,
+  SILENT_MS,
+  TICK_MS,
+  createEngineWatchdog,
+};

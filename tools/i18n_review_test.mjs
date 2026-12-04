@@ -1,0 +1,291 @@
+﻿import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { test } from 'node:test';
+import { component, mount, settle, text, vue } from './click_dom.mjs';
+import { bootMain } from './electron_main_kit.mjs';
+import { displayNumber, setLanguage, t } from '../overlay/src/i18n/index.js';
+import ptBR from '../overlay/src/i18n/pt-BR.js';
+import en from '../overlay/src/i18n/en.js';
+import ja from '../overlay/src/i18n/ja.js';
+import { startupChecks } from '../overlay/src/engineHealth.js';
+import { outsideTexts } from '../overlay/src/dashboard/mapDropsOutside.js';
+import { useEngineReplies } from '../overlay/src/dashboard/useEngineReplies.js';
+import { useUnreadableRuns } from '../overlay/src/dashboard/unreadableRuns.js';
+
+const setWindow = () => {
+  globalThis.window = { truediv: { command() {} }, addEventListener() {}, removeEventListener() {}, innerWidth: 1280, innerHeight: 800 };
+};
+
+test('item search with no match uses the default text and retains a caller override', async () => {
+  const Picker = await component('dashboard/ItemPicker.vue');
+  const emptyText = vue.ref(undefined);
+  const screen = mount(() => vue.h(Picker, { catalog: [{ id: 'chaos', name: 'Chaos Orb' }], emptyText: emptyText.value }));
+  try {
+    const input = screen.find(({ tag }) => tag === 'input');
+    input.value = 'no such item';
+    input.props['onUpdate:modelValue'](input.value);
+    input.props.onInput();
+    await settle();
+    for (const [locale, expected] of [
+      ['pt-BR', 'Nenhum item com esse nome no catálogo.'],
+      ['en', 'No item with that name in the catalog.'],
+      ['ja', 'その名前のアイテムはカタログにありません。'],
+    ]) {
+      setLanguage(locale);
+      await settle();
+      assert.ok(
+        screen.find((el) => text(el) === expected),
+        expected,
+      );
+    }
+    emptyText.value = 'Override';
+    await settle();
+    assert.ok(screen.find((el) => text(el) === 'Override'));
+  } finally {
+    screen.unmount();
+    setLanguage('pt-BR');
+  }
+});
+
+test('known Portuguese unreadable-run errors are translated in English and Japanese, even after the error arrives', () => {
+  const key = 'engine.command.period_invalid';
+  for (const [locale, expected] of [
+    ['en', en[key]],
+    ['ja', ja[key]],
+  ]) {
+    setLanguage(locale);
+    const panel = useUnreadableRuns({ command() {} });
+    panel.open();
+    assert.equal(panel.onMessage({ type: 'error', cmd: 'unreadable_runs', message: 'Período inválido.' }), true);
+    assert.equal(panel.feedback.value, expected);
+    setLanguage('pt-BR');
+    assert.equal(panel.feedback.value, 'Período inválido.');
+  }
+});
+
+test('a saved choice applies before the first BrowserWindow and survives a live change', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'truediv-language-'));
+  const file = join(folder, 'window.json');
+  writeFileSync(file, JSON.stringify({ language: 'ja', dashboardZoom: 1.2 }));
+  const app = await bootMain({ folder, systemLanguages: ['en-US'] });
+  assert.equal(app.windows[1].options.title, ja['electron.dashboardWindow.title']);
+  app.openDashboard().ask('set-language', 'en');
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).language, 'en');
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).dashboardZoom, 1.2);
+  app.openDashboard().ask('set-language', { language: 'ja' });
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).language, 'en');
+});
+
+test('a new Electron launch uses the preferred system language rather than the app locale', async () => {
+  const app = await bootMain({ systemLanguages: ['ja-JP', 'en-US'], appLocale: 'en-US' });
+  assert.equal(app.windows[1].options.title, ja['electron.dashboardWindow.title']);
+});
+
+test('display numbers are formatted explicitly, while a PID stays an identifier', () => {
+  setLanguage('pt-BR');
+  const game = startupChecks({ health: { game: { running: true, pid: 12345 } } }).find(({ id }) => id === 'game');
+  assert.match(game.detail, /PID 12345\b/);
+  assert.doesNotMatch(game.detail, /12[.,]345/);
+  assert.equal(t('prices.votes', { count: 12345 }), '12.345 votos');
+  assert.equal(t('dashboard.stock.moreItems', { first: 'Chaos Orb', remaining: displayNumber(12345) }), 'Chaos Orb e mais 12.345');
+});
+
+test('missing localized copy falls back to PT-BR, and unknown keys are never printed', () => {
+  const key = 'settings.language.label';
+  const original = en[key];
+  const mapKey = 'common.count.maps';
+  const originalMap = ja[mapKey];
+  setLanguage('en');
+  try {
+    delete en[key];
+    assert.equal(t(key), ptBR[key]);
+    assert.equal(t('engine.missing'), '—');
+    delete ja[mapKey];
+    setLanguage('ja');
+    assert.equal(t(mapKey, { count: 1 }), '1 mapa');
+  } finally {
+    en[key] = original;
+    ja[mapKey] = originalMap;
+    setLanguage('pt-BR');
+  }
+});
+
+test('the Japanese map exclusion ends with Japanese punctuation in both states', () => {
+  setLanguage('ja');
+  const outside = { counted: 0, partial: 0, open: 0, unfinished: 0, unreadable: 3, other_league: 0, no_league: 0 };
+  try {
+    assert.match(outsideTexts({ maps: [], outside, range: 'all', session: 'all' }).empty.title, /。$/u);
+    assert.match(outsideTexts({ maps: [{}], outside, range: 'all', session: 'all' }).note, /。$/u);
+  } finally {
+    setLanguage('pt-BR');
+  }
+});
+
+test('save timeouts retranslate in a mounted dashboard without changing Python replies', async (context) => {
+  setWindow();
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  let replies;
+  const screen = mount(() =>
+    vue.h({
+      setup() {
+        replies = useEngineReplies({ command() {}, saveSupportBundle: async () => ({ ok: true }) });
+        return () => vue.h('div', [replies.dataInfo.bundle?.message, replies.exported.value?.message].filter(Boolean).join(' / '));
+      },
+    }),
+  );
+  try {
+    await replies.dataInfo.saveBundle();
+    replies.exportCsv(4);
+    setLanguage('ja');
+    context.mock.timers.tick(120_000);
+    await settle();
+    const keys = ['dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime', 'dashboard.useEngineReplies.engineTookTooLongPrepareCsv'];
+    for (const [locale, expected] of [
+      ['ja', ja],
+      ['en', en],
+    ]) {
+      setLanguage(locale);
+      await settle();
+      assert.ok(screen.find((el) => text(el) === keys.map((key) => expected[key]).join(' / ')));
+    }
+    replies.onMessage({ type: 'support_bundle', ok: false, message: 'Mensagem original do motor.' });
+    await settle();
+    assert.ok(screen.find((el) => text(el).startsWith('Mensagem original do motor.')));
+  } finally {
+    screen.unmount();
+    setLanguage('pt-BR');
+  }
+});
+
+test('PT-BR terminology and examples follow the review decisions', () => {
+  assert.equal(ptBR['dashboard.maps.cells.waystoneTier'], 'Tier da Waystone');
+  assert.equal(ptBR['dashboard.maps.cells.chooseTier'], 'Escolher tier');
+  assert.match(ptBR['electron.dashboardWindow.zoomCtrlResets'], /Ctrl\+0/);
+  assert.equal(ptBR['settings.overlayPreview.sessionDivH'], 'Sessão: 19,2 div/h');
+  assert.equal(ptBR['dashboard.itemDetail.eG'], 'ex.: 0,15');
+  assert.equal(ptBR['common.dismissedNotice'], 'aviso dispensado');
+  setLanguage('pt-BR');
+  assert.equal(t('dashboard.costProfiles.componentS', { length: 1, count: 1 }), '1 componente');
+  assert.equal(t('dashboard.costProfiles.componentS', { length: 2, count: 2 }), '2 componentes');
+  assert.doesNotMatch(
+    Object.entries(ptBR)
+      .filter(([key, message]) => !key.startsWith('engine.') && typeof message === 'string')
+      .map(([, message]) => message)
+      .join('\n'),
+    /\ba Div\/h|\bwaystones?\b|\btablets?\b|\bcomponente\(s\)/u,
+  );
+});
+
+test('open help popovers and retention choices retranslate without remounting', async () => {
+  setWindow();
+  const [LevelStats, NoiseVerdict, Data] = await Promise.all([
+    component('dashboard/LevelStats.vue'),
+    component('dashboard/NoiseVerdict.vue'),
+    component('dashboard/DataSection.vue'),
+  ]);
+  const screen = mount(() =>
+    vue.h('div', [
+      vue.h(LevelStats),
+      vue.h(NoiseVerdict, { strategies: [{ runs: 8, profile_id: 'a', p50: 2, p50_low: 1, p50_high: 3, div_per_hour_real: 8, real_seconds: 600 }] }),
+      vue.h(Data, { info: { usage: { choices: [0, 7, 14, 30], retention_days: 14 } } }),
+    ]),
+  );
+  try {
+    for (const key of ['dashboard.levelStats.whatLevelMeans', 'dashboard.noiseVerdict.whatIntervalMeans']) {
+      const trigger = screen.find((el) => el.props['aria-label'] === t(key));
+      assert.ok(trigger, key);
+      await trigger.props.onClick({ stopPropagation() {} });
+    }
+    const keys = [
+      'dashboard.levelStats.mapAreaLevelReadGameLog',
+      'dashboard.noiseVerdict.rangeWhereTrueMedianProfitExpected',
+      'dashboard.dataSection.keepEverything',
+      'dashboard.dataSection.days2',
+    ];
+    for (const [locale, expected] of [
+      ['en', en],
+      ['ja', ja],
+    ]) {
+      setLanguage(locale);
+      await settle();
+      for (const key of keys)
+        assert.ok(
+          screen.find((el) => el.tag === '#t' && text(el).includes(expected[key])),
+          key,
+        );
+    }
+  } finally {
+    screen.unmount();
+    setLanguage('pt-BR');
+  }
+});
+
+test('Japanese confirmation prompts use complete sentences with the selected session and league', async () => {
+  const { renderer } = await import('./render_kit.mjs');
+  const draw = await renderer({ SessionPrompt: 'dashboard/SessionPrompt.vue', LeagueDialog: 'dashboard/LeagueDialog.vue' });
+  const prompt = await draw('SessionPrompt', { prompt: { name: '<Farm>', maps: 3, profit_divine: 1.25, unreadable: 1 }, engine: { ready: true } }, 'ja');
+  assert.match(prompt.text, /Farm.*を続け.*新しいセッション/u);
+  assert.doesNotMatch(prompt.html, /<Farm>/);
+  assert.match(prompt.html, /<strong[^>]*>&lt;Farm&gt;<\/strong>/);
+  assert.match(prompt.html, /<span[^>]*class="[^"]*text-amber-300[^"]*"[^>]*aria-hidden="true">\?<\/span>/);
+  setLanguage('ja');
+  try {
+    assert.ok(prompt.text.includes(t('common.confidence.excludedTotal', { value1: t('common.unreadableMap') })));
+  } finally {
+    setLanguage('pt-BR');
+  }
+  const league = await draw(
+    'LeagueDialog',
+    { league: { id: 'A', name: 'A', confirmed: false, unconfirmed_maps: 3, available: [{ id: 'A', name: 'A' }] } },
+    'ja',
+  );
+  assert.match(league.text, /確認前.*3.*マップ.*適用/u);
+  assert.doesNotMatch(league.text, /feitos/u);
+});
+
+test('the league switch sentence bolds the chosen name as text', async (context) => {
+  setWindow();
+  const originalDocument = globalThis.document;
+  globalThis.document = { activeElement: null };
+  context.after(() => (globalThis.document = originalDocument));
+  const LeagueDialog = await component('dashboard/LeagueDialog.vue');
+  const league = { id: 'A', name: 'A', confirmed: true, available: [{ id: 'A', name: 'A' }, { id: 'B', name: '<Breu>' }] };
+  const screen = mount(() => vue.h(LeagueDialog, { league }));
+  try {
+    const radio = screen.find((el) => el.tag === 'input' && el.props.value === 'B');
+    radio.props['onUpdate:modelValue']('B');
+    for (const locale of ['pt-BR', 'en', 'ja']) {
+      setLanguage(locale);
+      await settle();
+      const warning = screen.find((el) => el.props.role === 'status' && text(el).includes('<Breu>'));
+      assert.ok(warning);
+      assert.ok(screen.find((el) => el.tag === 'strong' && text(el) === '<Breu>'));
+      assert.ok(text(warning).startsWith(t('dashboard.leagueDialog.switchConsequences', { league: '<Breu>' })));
+    }
+  } finally {
+    screen.unmount();
+    setLanguage('pt-BR');
+  }
+});
+
+test('price status uses timestamp validity even when translated price labels differ', async () => {
+  const PriceNotice = await component('components/PriceUpdateNotice.vue');
+  const screen = mount(() => vue.h(PriceNotice, { live: { prices: { ninja_at: 'invalid-date', updates: { ninja: 'failed' } } } }));
+  const original = en['common.price'];
+  try {
+    en['common.price'] = 'Unavailable price data';
+    setLanguage('en');
+    await settle();
+    assert.ok(screen.find((el) => text(el).includes(en['overlay.prices.savedPricesDate'])));
+    assert.equal(
+      screen.find((el) => text(el).includes('Unavailable price data')),
+      undefined,
+    );
+  } finally {
+    en['common.price'] = original;
+    screen.unmount();
+    setLanguage('pt-BR');
+  }
+});

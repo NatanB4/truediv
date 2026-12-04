@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { injectReducedMotion, tierOf } from '../effects.js';
 import { div } from '../format.js';
@@ -81,12 +83,12 @@ onBeforeUnmount(() => clearTimeout(timer));
   <aside
     class="flex min-w-0 shrink-0 flex-col border-y border-white/[0.08] bg-ink/95 px-[0.75em] text-[0.75em]"
     :class="{ 'big-drop': bigDrop }"
-    aria-label="Revelação do loot"
+    :aria-label="t('overlay.lootRevelation.lootReveal')"
     aria-live="polite"
   >
     <div class="flex h-9 min-w-0 items-center gap-2">
       <template v-if="item">
-        <span v-if="finished" class="label shrink-0 !tracking-normal">Maior drop:</span>
+        <span v-if="finished" class="label shrink-0 !tracking-normal">{{ t('overlay.lootRevelation.biggestDrop') }}</span>
         <img
           v-if="item.icon"
           :src="item.icon"
@@ -99,14 +101,14 @@ onBeforeUnmount(() => clearTimeout(timer));
         }}</span>
         <span v-if="!finished" class="shrink-0 font-mono text-slate-300">×{{ item.quantity }}</span>
         <!-- Sem cotação não é "+0": o item entrou no loot, mas ficou fora da soma. -->
-        <span v-if="isUnpriced(item)" class="ml-auto shrink-0 font-mono tabular-nums text-amber-200">s/ cotação</span>
+        <span v-if="isUnpriced(item)" class="ml-auto shrink-0 font-mono tabular-nums text-amber-200">{{ t('overlay.lootRevelation.unpriced') }}</span>
         <span
           v-else
           :class="['ml-auto shrink-0 font-mono font-semibold tabular-nums', hasBigDrop && item === biggest ? 'text-profit-celebration' : 'text-emerald-300']"
           >{{ finished ? div(item.total) : `+${div(item.total)}` }}</span
         >
       </template>
-      <span v-else-if="finished" class="text-slate-300">Sem drops nesta volta</span>
+      <span v-else-if="finished" class="text-slate-300">{{ t('overlay.lootRevelation.dropsReturn') }}</span>
     </div>
     <div v-if="median" :class="['flex min-h-7 py-1 min-w-0 items-center border-t border-white/[0.08]', finished ? 'median-in' : 'invisible']">
       <MedianLine v-if="finished" class="w-full" :median="median" />

@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import BrandLogo from './BrandLogo.vue';
 import { computed } from 'vue';
 import {
@@ -11,7 +13,7 @@ import {
   EyeSlashIcon,
 } from '@heroicons/vue/24/outline';
 import { injectReducedMotion } from '../effects.js';
-import { ENGINE_STARTING_TEXT } from '../engineTexts.js';
+import { engineStartingText } from '../engineTexts.js';
 import { MODE_LABEL, NEXT_MODE } from './modes.js';
 
 const props = defineProps({
@@ -21,7 +23,7 @@ const props = defineProps({
   barHover: Boolean,
   mode: { type: String, default: 'extended' },
   location: { type: String, default: 'unknown' },
-  statusText: { type: String, default: ENGINE_STARTING_TEXT },
+  statusText: { type: String, default: engineStartingText },
   icon: { type: String, default: null },
   // Tempo do mapa ativo (exibido à direita quando não está em hover nos botões).
   time: { type: String, default: '' },
@@ -37,7 +39,7 @@ defineEmits(['settings', 'next-mode', 'dashboard', 'toggle-passthrough', 'hide']
 // Ícone do modo de destino: o botão mostra para onde vai.
 const ICONS = { extended: ArrowsPointingOutIcon, compact: ArrowsPointingInIcon, minimal: Bars2Icon };
 const next = computed(() => NEXT_MODE[props.mode]);
-const modeTitle = computed(() => `Modo atual: ${MODE_LABEL[props.mode]} · clique para ${MODE_LABEL[next.value]}`);
+const modeTitle = computed(() => t('overlay.header.currentModeClick', { value1: MODE_LABEL[props.mode], value2: MODE_LABEL[next.value] }));
 const dotClass = computed(() => {
   const pulse = !reducedMotion.value ? 'animate-pulse motion-reduce:animate-none' : '';
   return { map: `bg-emerald-400 ${pulse}`, hideout: 'bg-sky-400', loading: `bg-amber-300 ${pulse}` }[props.location] || 'bg-slate-400';
@@ -68,7 +70,9 @@ const button = 'w-6 h-6 rounded-md flex items-center justify-center text-slate-3
       ]"
     >
       <!-- Os botões somem fora do hover: sem este sinal, ninguém vê que o clique está atravessando. -->
-      <span v-if="passthrough" class="text-rose-300" role="img" aria-label="Clique atravessa ligado"><CursorArrowRaysIcon class="w-[1.3em] h-[1.3em]" /></span>
+      <span v-if="passthrough" class="text-rose-300" role="img" :aria-label="t('overlay.header.clickThrough')"
+        ><CursorArrowRaysIcon class="w-[1.3em] h-[1.3em]"
+      /></span>
       {{ time || '–' }}
     </span>
     <!-- Opacidade, não display:none: a área no-drag precisa existir para o Windows
@@ -79,19 +83,23 @@ const button = 'w-6 h-6 rounded-md flex items-center justify-center text-slate-3
         hovered ? 'opacity-100' : 'opacity-0',
       ]"
     >
-      <button :class="button" title="Abrir dashboard" aria-label="Abrir dashboard" @click="$emit('dashboard')"><ChartBarSquareIcon class="w-4 h-4" /></button>
+      <button :class="button" :title="t('overlay.header.openDashboard')" :aria-label="t('overlay.header.openDashboard')" @click="$emit('dashboard')">
+        <ChartBarSquareIcon class="w-4 h-4" />
+      </button>
       <button :class="button" :title="modeTitle" :aria-label="modeTitle" @click="$emit('next-mode')"><component :is="ICONS[next]" class="w-4 h-4" /></button>
       <button
         :class="[button, passthrough ? '!text-rose-300 bg-rose-500/20 hover:!bg-rose-500/30' : '']"
-        title="Clique atravessa (a barra continua clicável)"
-        aria-label="Clique atravessa"
+        :title="t('overlay.header.clickThroughBarRemainsClickable')"
+        :aria-label="t('overlay.header.clickThrough2')"
         :aria-pressed="passthrough"
         @click="$emit('toggle-passthrough')"
       >
         <CursorArrowRaysIcon class="w-4 h-4" />
       </button>
-      <button :class="button" title="Configurações" aria-label="Configurações" @click="$emit('settings')"><Cog6ToothIcon class="w-4 h-4" /></button>
-      <button :class="button" title="Ocultar overlay" aria-label="Ocultar overlay" @click="$emit('hide')">
+      <button :class="button" :title="t('settings.title')" :aria-label="t('settings.title')" @click="$emit('settings')">
+        <Cog6ToothIcon class="w-4 h-4" />
+      </button>
+      <button :class="button" :title="t('overlay.header.hideOverlay')" :aria-label="t('overlay.header.hideOverlay')" @click="$emit('hide')">
         <EyeSlashIcon class="w-4 h-4" />
       </button>
     </div>

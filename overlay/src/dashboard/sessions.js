@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+import { date } from '../format.js';
 // Sessões do jogador na dashboard (não confundir com estratégias/perfis de custo).
 // A vista mostra a sessão escolhida: por padrão a ativa, ou outra, ou todas ('all').
 import { computed, ref, watch } from 'vue';
@@ -122,5 +124,5 @@ export function useSessions(api, live) {
   };
 }
 
-const dateTime = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
-export const sessionDates = (session) => `${dateTime(session.started_at)} – ${session.ended_at ? dateTime(session.ended_at) : 'agora'}`;
+const dateTime = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+export const sessionDates = (session) => `${dateTime(session.started_at)} – ${session.ended_at ? dateTime(session.ended_at) : t('common.now')}`;

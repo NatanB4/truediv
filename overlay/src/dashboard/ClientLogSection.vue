@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Configurações › Captura: o Client.txt em uso e o "Trocar" (seletor do sistema; o processo principal
 // valida o nome e reinicia o motor lendo o arquivo novo).
 import { computed, ref } from 'vue';
@@ -18,17 +20,17 @@ async function change() {
 
 <template>
   <section class="flex flex-col gap-2">
-    <span class="label">Client.txt do jogo</span>
-    <p class="text-[12px] text-slate-300">O TrueDiv lê este arquivo para saber quando você entra e sai de um mapa.</p>
+    <span class="label">{{ t('dashboard.clientLogSection.gameClientTxt') }}</span>
+    <p class="text-[12px] text-slate-300">{{ t('dashboard.clientLogSection.truedivReadsFileTellEnterLeave') }}</p>
     <div class="flex items-center gap-2 min-w-0">
       <span class="flex-1 min-w-0 text-[12px] text-slate-100 break-all">{{ status?.path || '—' }}</span>
       <button
         class="shrink-0 px-3 h-8 rounded-md bg-white/[0.06] hover:bg-white/10 text-slate-100 text-[12px] aria-disabled:opacity-50"
         :aria-disabled="Boolean(busy)"
-        aria-label="Trocar o Client.txt"
+        :aria-label="t('dashboard.clientLogSection.changeClientTxt')"
         @click="change"
       >
-        Trocar
+        {{ t('dashboard.clientLogSection.change') }}
       </button>
     </div>
     <p :class="['text-[12px]', state.ok === false ? 'text-amber-200' : 'text-slate-400']">{{ state.text }}</p>

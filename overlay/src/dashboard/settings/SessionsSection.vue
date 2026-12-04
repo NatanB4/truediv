@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../../i18n/index.js';
+
 import { onBeforeUnmount, useId, watch } from 'vue';
 import SessionsPanel from '../SessionsPanel.vue';
 import { createPending } from '../clickGuard.js';
@@ -41,9 +43,9 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
     :class="['surface-l1 rounded-2xl p-4 flex items-center justify-between gap-4 focus:outline-none', focusRing('sessions-pause')]"
   >
     <div>
-      <div :id="pauseId" class="text-xs font-medium text-[#f4f4f5]">Pausar tempo no Hideout</div>
+      <div :id="pauseId" class="text-xs font-medium text-[#f4f4f5]">{{ t('settings.sessionsSection.pauseTimeHideout') }}</div>
       <div :id="pauseHelpId" class="text-[11px] text-[#a1a1aa]">
-        O tempo parado no Hideout deixa de contar no tempo da sessão e no Div/h com Hideout. O Div/h em mapa não muda.
+        {{ t('settings.sessionsSection.idleTimeHideoutStopsCountingTowards') }}
       </div>
     </div>
     <SettingSwitch :checked="pauseHideout" :labelled-by="pauseId" :described-by="pauseHelpId" @toggle="togglePause" />

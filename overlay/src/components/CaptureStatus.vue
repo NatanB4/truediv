@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { captureView } from '../capture.js';
+import { t } from '../i18n/index.js';
 
 // Estado da captura: base lida, lendo a volta, resultado, base antiga, falha (motivo + o que
 // fazer) ou volta pendente. Fundo próprio, para ler sobre qualquer jogo; não pega foco.
@@ -13,9 +14,22 @@ const props = defineProps({
   capture: { type: Object, default: null },
   // O mapa atual usou base velha (o aviso de base antiga entra no indicador).
   stale: Boolean,
+  inventoryFull: Boolean,
+  entries: { type: Number, default: 0 },
   variant: { type: String, default: 'line' },
 });
-const view = computed(() => captureView(props.capture, { stale: props.stale }));
+const view = computed(() => {
+  if (props.inventoryFull) {
+    const text = t('overlay.mascot.tip.fullInventory');
+    return { tone: 'warn', text, short: text, action: t('overlay.capture.inventoryFullAction'), detail: t('overlay.capture.inventoryFullDetail') };
+  }
+  if (props.entries > 1) {
+    const params = { count: props.entries };
+    const text = t('overlay.capture.multipleEntries', params);
+    return { tone: 'quiet', text, short: text, detail: t('overlay.capture.multipleEntriesDetail', params) };
+  }
+  return captureView(props.capture, { stale: props.stale });
+});
 const loud = computed(() => ['bad', 'warn'].includes(view.value?.tone));
 const shown = computed(() => {
   if (!view.value) return false;

@@ -1,3 +1,4 @@
+const { t } = require('./i18n.cjs');
 // Comandos que as páginas podem mandar ao motor: a janela que pode mandar, os campos aceitos e o tamanho. O que não está
 // aqui é recusado (negar por padrão); o Python valida o conteúdo. Sem Electron, para os testes.
 
@@ -77,7 +78,7 @@ const COMMANDS = {
 // principal; `reset` é o nome antigo do session_new, que o motor ainda entende e nenhuma tela manda (F17).
 const NEVER_FROM_PAGE = ['quit', 'support_bundle', 'reset'];
 
-const TOO_BIG = 'Isso é grande demais para o TrueDiv guardar. Nada foi alterado.';
+const tooBig = () => t('electron.engineCommands.tooLargeTruedivStoreNothingChanged');
 
 const ruleFor = (cmd) => (typeof cmd === 'string' && Object.hasOwn(COMMANDS, cmd) ? COMMANDS[cmd] : null);
 
@@ -119,8 +120,8 @@ function checkCommand(from, cmd, extra) {
   const message = { cmd, ...fieldsOf(cmd, rule, extra) };
   const line = toLine(message);
   if (line === null) return { ok: false, reason: `${cmd} com valor que não vira JSON` };
-  if (Buffer.byteLength(line) > MAX_COMMAND_BYTES) return { ok: false, reason: `${cmd} grande demais`, error: TOO_BIG };
+  if (Buffer.byteLength(line) > MAX_COMMAND_BYTES) return { ok: false, reason: `${cmd} grande demais`, error: tooBig() };
   return { ok: true, message, line, changes: rule.changes };
 }
 
-module.exports = { COMMANDS, MAX_COMMAND_BYTES, NEVER_FROM_PAGE, TOO_BIG, checkCommand, toLine };
+module.exports = { COMMANDS, MAX_COMMAND_BYTES, NEVER_FROM_PAGE, tooBig, checkCommand, toLine };

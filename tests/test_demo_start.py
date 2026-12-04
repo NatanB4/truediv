@@ -95,7 +95,11 @@ def test_demo_contract_for_unreadable_maps_and_inventory_quotes(tmp_path):
     assert replies["session_receipt"]["unreadable"] == 0
     assert replies["unreadable_runs"] == {"type": "unreadable_runs", **scope, "runs": []}
     for cmd in actions:
-        assert replies[cmd] == {"type": "error", "cmd": cmd, "message": "Mapa inválido."}
+        assert replies[cmd] == {
+            "type": "error", "cmd": cmd,
+            "code": "engine.run.invalid", "params": {},
+            "message": "Mapa inválido."
+        }
 
 
 @pytest.mark.parametrize("bad", ["[1, 2]", "7", "null", '"quit"', "nao e json", '{"sem": "cmd"}', '{"cmd": 5}', '{"cmd": ["x"]}',
@@ -127,7 +131,11 @@ def test_error_of_the_demo_says_which_command_it_answers(tmp_path):
     finally:
         guard.cancel()
         process.kill()
-    assert found["error"] == {"type": "error", "message": "perfil inválido", "cmd": "profile_delete"}
+    assert found["error"] == {
+        "type": "error",
+        "code": "engine.cost.profile_invalid", "params": {},
+        "message": "Estratégia inválida.", "cmd": "profile_delete"
+    }
     assert "cmd" not in found["history"]
 
 

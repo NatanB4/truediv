@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { div } from '../format.js';
 import { ENGINE_WAIT } from '../engineTexts.js';
@@ -12,7 +14,7 @@ const props = defineProps({
   catalog: { type: Array, default: () => [] },
   // id do campo, para um <label for> de fora.
   inputId: { type: String, default: undefined },
-  placeholder: { type: String, default: 'Buscar (Exalted, Crisis Fragment…)' },
+  placeholder: { type: String, default: '' },
   // Lista no fluxo da página (dentro de diálogo com rolagem), em vez de flutuar sobre o que vem abaixo.
   inline: Boolean,
   // Há outra forma de escolher (ex.: sugestões ao lado): campo vazio não acende o anel âmbar.
@@ -22,7 +24,7 @@ const props = defineProps({
   // Enter com a lista fechada envia o formulário em volta (em vez de não fazer nada).
   submitOnEnter: Boolean,
   // Texto da busca sem resultado (o padrão fala de "item").
-  emptyText: { type: String, default: 'Nenhum item com esse nome no catálogo.' },
+  emptyText: String,
 });
 const emit = defineEmits(['update:modelValue', 'typing']);
 
@@ -75,9 +77,9 @@ watch(open, async (value) => {
 });
 // Um estado por vez: carregando, campo vazio ou busca sem resultado.
 const emptyMessage = computed(() => {
-  if (!props.catalog.length) return waitText('Carregando o catálogo…');
-  if (!query.value.trim()) return 'Digite o nome do item';
-  return props.emptyText;
+  if (!props.catalog.length) return waitText(t('dashboard.itemPicker.loadingCatalog'));
+  if (!query.value.trim()) return t('dashboard.itemPicker.enterItemName');
+  return props.emptyText ?? t('dashboard.itemPicker.noMatches');
 });
 
 function choose(item) {
@@ -127,7 +129,7 @@ function onBlur() {
           'w-full h-8 rounded-md bg-black/30 ring-1 px-2 text-[12px] text-slate-100 focus:outline-none',
           selected ? 'pl-8 ring-white/10 focus:ring-gold/60' : optional ? 'ring-white/10 focus:ring-gold/60' : 'ring-amber-400/50 focus:ring-amber-300/70',
         ]"
-        :placeholder="placeholder"
+        :placeholder="placeholder || t('dashboard.itemPicker.searchExaltedCrisisFragment')"
         :data-autofocus="autofocus || null"
         autocomplete="off"
         spellcheck="false"
@@ -167,7 +169,7 @@ function onBlur() {
         }}</span>
         <span class="flex-1 min-w-0 text-[12px] text-slate-100 truncate">{{ item.name }}</span>
         <span class="text-[11px] text-slate-300 shrink-0">{{ item.category }}</span>
-        <span v-if="item.value_divine == null" class="w-20 text-right text-[11px] italic text-slate-300 shrink-0">sem cotação</span>
+        <span v-if="item.value_divine == null" class="w-20 text-right text-[11px] italic text-slate-300 shrink-0">{{ t('dashboard.itemPicker.price') }}</span>
         <span v-else class="w-20 text-right font-mono text-[11px] text-slate-300 shrink-0">{{ div(item.value_divine) }}</span>
       </li>
       <li v-if="!results.length" class="px-3 py-2 text-[12px] text-slate-300" role="status">{{ emptyMessage }}</li>

@@ -39,7 +39,8 @@ test("licenças: o build leva a GPL, o THIRD_PARTY.md, a licença da fonte e a d
   assert.equal(build.afterPack, "installer/check-package.cjs", "o build confere o pacote pronto");
 });
 
-const ASAR_FILES = ["electron/main.cjs", "electron/preload.cjs", "electron/icon.png", "dist/index.html", "package.json"];
+const I18N_FILES = ["src/i18n/core.js", "src/i18n/pt-BR.js", "src/i18n/en.js", "src/i18n/ja.js"];
+const ASAR_FILES = ["electron/main.cjs", "electron/preload.cjs", "electron/icon.png", "dist/index.html", "package.json", ...I18N_FILES];
 
 // Um pacote de mentira: as mesmas pastas do win-unpacked, com um app.asar que só tem o cabeçalho.
 function unpacked(t, { asar = [...ASAR_FILES, "dist/assets/a.js"], flags = {} } = {}) {
@@ -104,6 +105,20 @@ test("pacote pronto: dependência, código fora do ASAR, fonte do repositório o
   assert.deepEqual(problems(base, { "electron/main.cjs": { unpacked: true } }), ["fora da integridade do app.asar: electron/main.cjs"]);
   assert.deepEqual(problems(base.slice(1)), ["falta no app.asar: electron/main.cjs"]);
   assert.deepEqual(problems(base.filter((name) => !name.startsWith("dist"))), ["falta no app.asar: dist/index.html"]);
+});
+
+test("pacote pronto: aceita módulos de idiomas e recusa outros arquivos de src", (t) => {
+  const asar = [...ASAR_FILES, "src/i18n/en/common.js"];
+  assert.deepEqual(unpacked(t, { asar }).problems(), []);
+  const extras = ["src/App.vue", "src/other.js", "src/i18n/engine-codes.json"];
+  assert.deepEqual(unpacked(t, { asar: [...asar, ...extras] }).problems().sort(), extras.sort().map((name) => `sobra no app.asar: ${name}`));
+});
+
+test("pacote pronto: o núcleo e os três idiomas precisam estar dentro do ASAR", (t) => {
+  for (const missing of I18N_FILES) {
+    const asar = ASAR_FILES.filter((name) => name !== missing);
+    assert.deepEqual(unpacked(t, { asar }).problems(), [`falta no app.asar: ${missing}`]);
+  }
 });
 
 test("pacote pronto: o ícone das janelas precisa estar dentro do ASAR", (t) => {

@@ -15,7 +15,7 @@ from test_late_read import CACHE, GH, GW
 from truediv import db_backup, db_recovery, engine as engine_module, engine_start
 from truediv.contracts import SnapshotResult
 from truediv.db_trouble import Trouble
-from truediv.engine_catalog import CATALOG_OFF, MESSAGES, CatalogProblem
+from truediv.engine_catalog import CATALOG_OFF, PROBLEMS, CatalogProblem
 from truediv.log_watcher import AreaGenerated, AreaLoaded
 from truediv.read_quality import Quality
 from truediv.runs import Stack
@@ -51,8 +51,12 @@ def test_engine_without_a_catalog_starts_degraded_and_says_so(tmp_path, monkeypa
     engine = open_engine(tmp_path, tmp_path / "cache")  # a pasta nem existe
     run_once(engine, monkeypatch)
     state = [m for m in engine.sent if m["type"] == "state"][-1]
-    assert state["health"]["catalog"] == {"ok": False, "problem": "missing", "message": MESSAGES[CatalogProblem.MISSING]}
-    assert state["message"] == MESSAGES[CatalogProblem.MISSING]  # o aviso não é coberto pelas mensagens da partida
+    assert state["health"]["catalog"] == {
+        "ok": False, "problem": "missing",
+        "code": "engine.catalog.missing", "params": {},
+        "message": PROBLEMS[CatalogProblem.MISSING]
+    }
+    assert state["message"] == PROBLEMS[CatalogProblem.MISSING]  # o aviso não é coberto pelas mensagens da partida
     assert "Catálogo de itens fora do ar (missing): FileNotFoundError" in log_text(tmp_path)
     assert "Traceback" in log_text(tmp_path)
     assert not any(m["type"] == "error" for m in engine.sent)

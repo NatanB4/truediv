@@ -30,13 +30,13 @@ for (const [view, props] of [
     const session = { id: 1, name: 'Farm de teste', maps: 12, profit_divine: 3.2, unreadable: 1 };
     const result = await draw(view, props(session));
     assert.match(result.text, /12 mapas/);
-    assert.match(result.text, /\+3\.20 div \?/);
+    assert.match(result.text, /\+3,20 div \?/);
     assert.match(result.text, /1 mapa ilegível fora da soma/);
   });
 
   for (const [state, profit, amount] of [
-    ['volta lida e firme', 3.2, /\+3\.20 div/],
-    ['volta pendente', -0.125, /−0\.13 div/],
+    ['volta lida e firme', 3.2, /\+3,20 div/],
+    ['volta pendente', -0.125, /−0,13 div/],
   ]) {
     test(`${view} mantém o lucro sem marca com ${state} e todos os mapas legíveis`, async () => {
       const session = { id: 1, name: 'Farm de teste', maps: 1, profit_divine: profit, unreadable: 0, profit_level: 'unknown' };
@@ -97,9 +97,9 @@ test('Mapas mantém as últimas cifras e a marca de confiança durante a falha d
     updates: { ninja: 'failed' },
   });
   assert.match(failed, /Cotações de 30\/11 14:32 · atualização indisponível/);
-  assert.match(failed, /\+5\.00 div/);
-  assert.match(failed, /~\+20\.0 div\/h/);
-  assert.match(failed, /Inventário 2\.00 div/);
+  assert.match(failed, /\+5,00 div/);
+  assert.match(failed, /~\+20,0 div\/h/);
+  assert.match(failed, /Inventário 2,00 div/);
   assert.match(
     await show({
       ninja_at: priceAt,
@@ -308,16 +308,16 @@ async function screen(entry) {
 
 test('a linha toda sem cotação mostra ? e fica sem fatia', async () => {
   const text = await screen(map([item('Chaos Orb', 1, 1), item('Junk Rune', 0, 0, 3)], 1, 3));
-  assert.match(text, /Junk Rune 100% 3\/3 ×1\.0 \? Loot por mapa/);
+  assert.match(text, /Junk Rune 100% 3\/3 ×1,0 \? Loot por mapa/);
 });
 
 test('a média e as fatias dos três mapas parciais dizem qual parte entrou', async () => {
   const text = await screen(map([item('Chaos Orb', 1, 1), item('Junk Rune', 0, 0, 3)], 1, 3));
-  assert.match(text, /Pit 3 mapas ~1\.00 div\/mapa/);
-  assert.match(text, /loot médio ~1\.00 div por mapa/);
+  assert.match(text, /Pit 3 mapas ~1,00 div\/mapa/);
+  assert.match(text, /loot médio ~1,00 div por mapa/);
   assert.match(text, /Fatias sobre o valor cotado \(3 de 6 unidades\)\./);
-  assert.match(text, /Chaos Orb 100% 3\/3 ×1\.0 1\.00 100%/);
-  assert.match(text, /Loot por mapa ~1\.00 100%/);
+  assert.match(text, /Chaos Orb 100% 3\/3 ×1,0 1,00 100%/);
+  assert.match(text, /Loot por mapa ~1,00 100%/);
 });
 
 test('sem nenhuma cotação, a média é ? e as fatias ficam ocultas com o motivo', async () => {
@@ -326,7 +326,7 @@ test('sem nenhuma cotação, a média é ? e as fatias ficam ocultas com o motiv
   assert.match(text, /loot médio \? div por mapa/);
   assert.match(text, /Sem fatias porque nenhuma unidade tem cotação\./);
   assert.match(text, /Loot por mapa \?$/);
-  assert.doesNotMatch(text, /Fatia do loot|0\.00|100%.*100%/);
+  assert.doesNotMatch(text, /Fatia do loot|0,00|100%.*100%/);
 });
 
 test('Outros itens faz parte da cobertura e uma cotação explícita de zero continua valendo zero', async () => {
@@ -337,28 +337,28 @@ test('Outros itens faz parte da cobertura e uma cotação explícita de zero con
     }),
   );
   assert.match(text, /Fatias sobre o valor cotado \(6 de 8 unidades\)\./);
-  assert.match(text, /Scrap 100% 3\/3 ×1\.0 0\.00 0%/);
-  assert.match(text, /Outros itens \(menos de 3 aparições\) \? Loot por mapa ~1\.00 100%/);
+  assert.match(text, /Scrap 100% 3\/3 ×1,0 0,00 0%/);
+  assert.match(text, /Outros itens \(menos de 3 aparições\) \? Loot por mapa ~1,00 100%/);
 });
 
 test('uma linha com cotação em parte das unidades mostra o valor cotado com ~', async () => {
   const text = await screen(map([item('Chaos Orb', 1, 1, 3, 6)], 1, 3));
-  assert.match(text, /Chaos Orb 100% 3\/3 ×2\.0 ~1\.00 100%/);
+  assert.match(text, /Chaos Orb 100% 3\/3 ×2,0 ~1,00 100%/);
 });
 
 test('quando parte das unidades tem cotação zero, a média e o aviso mostram a cobertura', async () => {
   const text = await screen(map([item('Scrap', 0, 0), item('Junk Rune', 0, 0, 3)], 0, 3));
-  assert.match(text, /loot médio ~0\.00 div por mapa/);
+  assert.match(text, /loot médio ~0,00 div por mapa/);
   assert.match(text, /Sem fatias porque o valor cotado é zero \(3 de 6 unidades\)\./);
   assert.doesNotMatch(text, /Fatia do loot/);
 });
 
 test('todos os drops cotados mantêm os valores e as fatias sem aviso', async () => {
   const text = await screen(map([item('Chaos Orb', 1, 0.25), item('Quoted Rune', 3, 0.75)], 4));
-  assert.match(text, /loot médio 4\.00 div por mapa/);
-  assert.match(text, /Quoted Rune 100% 3\/3 ×1\.0 3\.00 75%/);
-  assert.match(text, /Chaos Orb 100% 3\/3 ×1\.0 1\.00 25%/);
-  assert.match(text, /Loot por mapa 4\.00 100%/);
+  assert.match(text, /loot médio 4,00 div por mapa/);
+  assert.match(text, /Quoted Rune 100% 3\/3 ×1,0 3,00 75%/);
+  assert.match(text, /Chaos Orb 100% 3\/3 ×1,0 1,00 25%/);
+  assert.match(text, /Loot por mapa 4,00 100%/);
   assert.doesNotMatch(text, /Fatias sobre|Sem fatias|[~?]/);
 });
 
@@ -373,8 +373,8 @@ test('carregando e sem mapas não exibem aviso de cotação', async () => {
 
 test('mapa fechado sem drops mostra média zero e explica por que não há fatias', async () => {
   const text = await screen(map([], 0));
-  assert.match(text, /Pit 3 mapas 0\.00 div\/mapa/);
-  assert.match(text, /loot médio 0\.00 div por mapa/);
+  assert.match(text, /Pit 3 mapas 0,00 div\/mapa/);
+  assert.match(text, /loot médio 0,00 div por mapa/);
   assert.match(text, /Sem fatias porque nenhum drop foi registrado\./);
   assert.doesNotMatch(text, /Fatia do loot|100%/);
 });

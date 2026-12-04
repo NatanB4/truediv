@@ -104,11 +104,19 @@ def test_exclude_rejects_unknown_map_or_item(tmp_path):
     engine = LootEngine(tmp_path)
     run = _map_with_trade(engine.tracker)
     engine.send(cmd="loot_exclude", started_at=run.started_at.isoformat(), seed=run.seed, item_id="mirror")
-    assert engine.emitted[-1] == {"type": "error", "message": "Esse item não está no loot deste mapa.", "cmd": "loot_exclude"}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.loot.item_missing", "params": {},
+        "message": "Esse item não está no loot deste mapa.", "cmd": "loot_exclude"
+    }
     engine.send(cmd="loot_exclude", started_at="2020-01-01T00:00:00+00:00", seed=1, item_id="divine")
     assert engine.emitted[-1]["type"] == "error"
     engine.send(cmd="loot_exclude", started_at=run.started_at.isoformat(), seed="11", item_id="divine")
-    assert engine.emitted[-1] == {"type": "error", "message": "Mapa ou item inválido.", "cmd": "loot_exclude"}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.loot.target_invalid", "params": {},
+        "message": "Mapa ou item inválido.", "cmd": "loot_exclude"
+    }
     assert run.excluded == []
 
 

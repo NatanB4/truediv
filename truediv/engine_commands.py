@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime
 import sqlite3
 
+from truediv.messages import message_text, say
 from truediv import community as community_prices
 from truediv import command_input, coverage, map_drops, price_cycle, unreadable_runs
 from truediv.costs import InvalidProfile
@@ -13,7 +14,7 @@ from truediv.engine_receipts import RECEIPT_COMMANDS
 from truediv.engine_backups import BACKUP_COMMANDS, backup_reply_fields
 from truediv.engine_notices import NOTICE_COMMANDS
 from truediv.engine_data import DATA_COMMANDS
-from truediv.engine_guard import COMMAND_BUSY, COMMAND_FAILED, Guard
+from truediv.engine_guard import COMMAND_BUSY, COMMAND_FAILED, Guard, validation_message
 from truediv.engine_sessions import SESSION_COMMANDS
 from truediv.engine_uniques import UNIQUE_COMMANDS
 from truediv.league import scope_name
@@ -39,7 +40,7 @@ class CommandsMixin(PeriodTotalsMixin):
         guard = self.__dict__.get("guard")
         if guard is None:
             guard = self.__dict__["guard"] = Guard(lambda text: self.log(text, show=False),
-                                                   lambda message: self.emit({"type": "error", "message": message}))
+                                                   lambda message: self.emit({"type": "error", **message.fields}))
         return guard
 
     def _handle_commands(self) -> bool:
@@ -91,12 +92,12 @@ class CommandsMixin(PeriodTotalsMixin):
         fields = {key: value for key, value in message.items() if key != "quantity"} if command == "cell_label" else message
         if command_input.out_of_range(fields):  # B1 do QA do motor: inteiro acima do SQLite ou 1e999 é recusado limpo
             self.log(f"Comando {command[:40]} recusado: número fora da faixa.", show=False)
-            self.emit({"type": "error", "message": command_input.OUT_OF_RANGE})
+            self.emit({"type": "error", **command_input.OUT_OF_RANGE.fields})
             return False
         probe = getattr(self, "_probe_write", None)
         if probe is not None and command not in READ_COMMANDS and not probe():
             self.log(f"Comando {command[:40]} recusado: banco travado por outro programa.", show=False)
-            self.emit({"type": "error", "message": COMMAND_BUSY})
+            self.emit({"type": "error", **COMMAND_BUSY.fields})
             return False
         try:
             return self._dispatch(command, message)
@@ -121,7 +122,7 @@ class CommandsMixin(PeriodTotalsMixin):
         if command == "state":
             self.publish(force=True)
         if command in ("history", map_drops.COMMAND) and not isinstance(message.get("range", ""), str):
-            self.emit({"type": "error", "message": "Período inválido."})  # B1: lista ou objeto no lugar do nome
+            self.emit({"type": "error", **say("engine.command.period_invalid")})  # B1: lista ou objeto no lugar do nome
             return False
         if command == "history":
             self._history(message.get("range", "today"), message.get("session"))
@@ -155,7 +156,7 @@ class CommandsMixin(PeriodTotalsMixin):
         if command == "inventory_key_set":  # L1: tecla do inventário confirmada pelo jogador
             key, confirmed = message.get("key"), message.get("confirmed")
             if not (key is None or isinstance(key, str)) or not (confirmed is None or isinstance(confirmed, bool)):
-                self.emit({"type": "error", "message": "Tecla inválida; nada foi alterado."})  # M3: {"k": 1}, "yes"
+                self.emit({"type": "error", **say("engine.capture.key_invalid")})  # M3: {"k": 1}, "yes"
                 return False
             self.set_inventory_key(key, confirmed)
         if command == "set_pause_hideout":
@@ -173,12 +174,12 @@ class CommandsMixin(PeriodTotalsMixin):
         direto no banco."""
         started_at, seed, item_id = message.get("started_at"), message.get("seed"), message.get("item_id")
         if not (isinstance(started_at, str) and command_input.is_int(seed) and isinstance(item_id, str)):
-            self.emit({"type": "error", "message": "Mapa ou item inválido."})
+            self.emit({"type": "error", **say("engine.loot.target_invalid")})
             return
         run = next((r for r in self.tracker.runs if r.started_at.isoformat() == started_at and r.seed == seed), None)
         found = (run.loot, run.excluded) if run else self.store.run_loot(started_at, seed)
         if found is None or item_id not in found[0]:
-            self.emit({"type": "error", "message": "Esse item não está no loot deste mapa."})
+            self.emit({"type": "error", **say("engine.loot.item_missing")})
             return
         excluded = [key for key in found[1] if key != item_id]
         if command == "loot_exclude":
@@ -196,10 +197,10 @@ class CommandsMixin(PeriodTotalsMixin):
         self.stats.invalidate()  # o lucro do mapa mudou; o histórico refaz a run sozinho (linha mudou)
         name = self.payloads.items({item_id: Stack(1, 0.0)})[0]["name"]
         if command == "loot_exclude":
-            self.emit({"type": "notice", "message": f"{name} saiu do loot deste mapa.",
+            self.emit({"type": "notice", **say("engine.loot.excluded", name=name),
                        "undo": {"cmd": "loot_restore", "started_at": started_at, "seed": seed, "item_id": item_id}})
         else:
-            self.emit({"type": "notice", "message": f"{name} voltou ao loot deste mapa."})
+            self.emit({"type": "notice", **say("engine.loot.restored", name=name)})
         self.publish(force=True)
 
     def _cost_command(self, command: str, message: dict) -> None:
@@ -207,10 +208,10 @@ class CommandsMixin(PeriodTotalsMixin):
             notice = self.costs.handle(command, message, self.tracker)
         except InvalidProfile as error:
             # Erro de validação é esperado e vai para o usuário; o resto não chega aqui cru.
-            self.emit({"type": "error", "message": str(error)})
+            self.emit({"type": "error", **error.args[0].fields})
             return
         undo, self.costs.undo = self.costs.undo, None
-        self.emit({"type": "notice", "message": notice, **({"undo": undo} if undo else {})})
+        self.emit({"type": "notice", **notice.fields, **({"undo": undo} if undo else {})})
         self.stats.invalidate()  # o custo de uma run fechada pode ter mudado
         self.tracker.version += 1
         self.publish(force=True)
@@ -219,9 +220,10 @@ class CommandsMixin(PeriodTotalsMixin):
         try:
             notice = self.stats.set_pause_hideout(on)
         except ValueError as error:
-            self.emit({"type": "error", "message": str(error)})
+            text = validation_message(error, message_text("engine.stats.pause_failed"), self.log)
+            self.emit({"type": "error", **text.fields})
             return
-        self.emit({"type": "notice", "message": notice})
+        self.emit({"type": "notice", **notice.fields})
         self.publish(force=True)
 
     def _scope(self, session: object) -> int | None:

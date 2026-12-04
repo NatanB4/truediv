@@ -66,7 +66,11 @@ def test_repair_with_the_app_open_refuses_and_touches_nothing(entry, mode):
     entry.patch(engine_entry.engine_lock, "hold", lambda: None)
     code, lines = entry.run(mode)
     assert code == 2 and broken.read_bytes() == b"corrompido"
-    assert lines == [{"type": "seed_repair", "ok": False, "message": "Feche o TrueDiv antes (o motor está aberto)."}]
+    assert lines == [{
+        "type": "seed_repair", "ok": False,
+        "code": "engine.recovery.engine_open", "params": {},
+        "message": "Feche o TrueDiv antes (o motor está aberto)."
+    }]
 
 
 def test_repair_releases_the_lock_even_when_it_breaks(entry):
@@ -84,10 +88,17 @@ def test_first_opening_says_it_is_preparing_before_it_copies(entry):
     seen, real = [], seed_sync.atomic_copy
     entry.patch(seed_sync, "atomic_copy", lambda *args, **kw: seen.append(list(entry.said)) or real(*args, **kw))
     code, lines = entry.run(*ENGINE)
-    text = engine_entry.FIRST_TIME.format(3)
+    text = "Preparando os dados pela primeira vez (3 arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
     assert code == 0 and types(lines) == ["preparing", "log", "preparing", "motor subiu"]
-    assert lines[0] == {"type": "preparing", "done": False, "first": True, "files": 3, "message": text}
-    assert lines[1] == {"type": "log", "message": text}  # a tela de hoje já mostra o `log`
+    assert lines[0] == {
+        "type": "preparing", "done": False, "first": True, "files": 3,
+        "code": "engine.seed.first_time", "params": {"files": 3},
+        "message": text
+    }
+    assert lines[1] == {
+        "type": "log", "code": "engine.seed.first_time", "params": {"files": 3},
+        "message": text
+    }  # a tela de hoje já mostra o `log`
     assert lines[2] == {"type": "preparing", "done": True, "files": 3, "failed": 0}
     assert seen == [["preparing", "log"]] * 3  # antes da cópia, não depois
 
@@ -105,8 +116,12 @@ def test_new_version_says_it_is_updating(entry):
         path.write_bytes(path.read_bytes() + b" ")
     seed_sync.write_manifest(entry.seed, engine_entry.MANIFEST)
     code, lines = entry.run(*ENGINE)
-    assert code == 0 and lines[0] == {"type": "preparing", "done": False, "first": False, "files": 2,
-                                      "message": engine_entry.UPDATING.format(2)}
+    assert code == 0 and lines[0] == {
+        "type": "preparing", "done": False, "first": False, "files": 2,
+        "code": "engine.seed.updating", "params": {"files": 2},
+        "message": ("Atualizando os dados do TrueDiv (2 arquivos). Pode levar um minuto; "
+        "ele abre sozinho em seguida.")
+    }
 
 
 def test_few_files_are_copied_without_a_warning(entry):
@@ -139,7 +154,8 @@ def test_seed_that_did_not_copy_is_told_by_the_engine_with_the_right_reason(entr
     entry.patch(sys, "frozen", True, raising=False)
     code, lines = entry.run(*ENGINE)
     assert code == 0 and lines[2] == {"type": "preparing", "done": True, "files": 3, "failed": 3}
-    text = engine_entry.SEED_FULL if full else engine_entry.SEED_FAILED.format(3)
+    text = ("Disco cheio: os dados do TrueDiv não foram preparados por inteiro. Libere espaço no disco e abra de novo."
+            if full else "3 arquivos do TrueDiv não foram preparados: alguns itens podem não ser reconhecidos. Abra de novo.")
     assert dev_seed.complete(entry.data / "cache", print) == [(text, True)]  # o motor diz depois do "Lendo ..."
 
 

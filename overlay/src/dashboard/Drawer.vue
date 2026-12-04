@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Painel lateral da dashboard, abaixo do cabeçalho (h-12), que continua clicável.
 // Entra pela direita (envolva com <Transition name="drawer">); teclado e foco em dialog.js.
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
@@ -72,8 +74,8 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onPointerDown, t
         <h2 :id="titleId" class="flex-1 min-w-0 pl-1 text-[14px] font-semibold text-slate-100 truncate">{{ title }}</h2>
         <button
           class="w-8 h-8 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
-          title="Fechar (Esc)"
-          aria-label="Fechar"
+          :title="t('dashboard.drawer.closeEsc')"
+          :aria-label="t('dashboard.dashboardCloseDialog.close')"
           @click="emit('close')"
         >
           <XMarkIcon class="w-4 h-4" />

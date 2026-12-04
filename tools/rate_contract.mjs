@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { REASONS } from '../overlay/src/confidence.js';
-import { coverageNote, mapRate, rateBlocked, rateTotals, RATE_PARTIAL, RATE_UNKNOWN, RATE_WAITING } from '../overlay/src/coverage.js';
+import { coverageNote, mapRate, rateBlocked, rateTotals, ratePartial, rateUnknown, rateWaiting } from '../overlay/src/coverage.js';
 import { perTime } from '../overlay/src/format.js';
 import { markedRate, provisionalRate, RATE_FIRM_SECONDS, RATE_MIN_SECONDS } from '../overlay/src/rates.js';
 import { Motor, near, screen } from './history_kit.mjs';
@@ -41,25 +41,25 @@ test('Div/h de um mapa só: o mesmo na tabela, no overlay e na barra mínima', (
   assert.deepEqual(mapRate(marked('approx', 'confirmed', -2, 600)), { value: -12, level: 'approx', blocked: '' });
   assert.deepEqual(mapRate(run('confirmed', 2, 600)), { value: 12, level: 'firm', blocked: '' });
   assert.deepEqual(mapRate(marked('firm', 'confirmed', 2, 59.9)), { value: null, level: 'firm', blocked: '' });
-  assert.deepEqual(mapRate(marked('unknown', 'confirmed', 2, 600)), { value: null, level: null, blocked: RATE_UNKNOWN });
-  assert.deepEqual(mapRate(marked('unknown', 'partial', 2, 600)), { value: null, level: null, blocked: RATE_PARTIAL });
-  assert.deepEqual(mapRate(marked('approx', 'waiting', 2, 600)), { value: null, level: null, blocked: RATE_WAITING });
+  assert.deepEqual(mapRate(marked('unknown', 'confirmed', 2, 600)), { value: null, level: null, blocked: rateUnknown() });
+  assert.deepEqual(mapRate(marked('unknown', 'partial', 2, 600)), { value: null, level: null, blocked: ratePartial() });
+  assert.deepEqual(mapRate(marked('approx', 'waiting', 2, 600)), { value: null, level: null, blocked: rateWaiting() });
 });
 
 test('taxa com algum mapa "~" sai marcada; pouco tempo continua valendo primeiro', () => {
   assert.deepEqual(markedRate(12, 900), provisionalRate(12, 900));
-  assert.deepEqual([markedRate(12, 900).text, markedRate(12, 900).state], ['+12.0', 'firm']);
-  assert.deepEqual([markedRate(12, 900, 'firm').text, markedRate(12, 900, null).text], ['+12.0', '+12.0']);
+  assert.deepEqual([markedRate(12, 900).text, markedRate(12, 900).state], ['+12,0', 'firm']);
+  assert.deepEqual([markedRate(12, 900, 'firm').text, markedRate(12, 900, null).text], ['+12,0', '+12,0']);
   const approx = markedRate(-12, 900, 'approx');
-  assert.deepEqual([approx.text, approx.state], ['~\u221212.0', 'approx']);
+  assert.deepEqual([approx.text, approx.state], ['~\u221212,0', 'approx']);
   assert.match(approx.title, /estimado/);
-  assert.deepEqual([markedRate(12, 599, 'approx').text, markedRate(12, 599, 'approx').state], ['~+12.0', 'provisional']);
+  assert.deepEqual([markedRate(12, 599, 'approx').text, markedRate(12, 599, 'approx').state], ['~+12,0', 'provisional']);
   assert.equal(markedRate(12, 299, 'approx').text, '—');
   assert.equal(markedRate(null, 900, 'approx').text, '—');
 });
 
 test('mapa "?" lido fica fora do Div/h e diz o motivo; o "~" não', () => {
-  assert.equal(rateBlocked(marked('unknown', 'confirmed', 1, 600)), RATE_UNKNOWN);
+  assert.equal(rateBlocked(marked('unknown', 'confirmed', 1, 600)), rateUnknown());
   assert.equal(rateBlocked(marked('approx', 'confirmed', 1, 600)), '');
 });
 
@@ -69,7 +69,7 @@ function sameRate(found, expected, text) {
   if (expected === null) assert.equal(found, null, `${text}: ${found} no lugar de nada`);
   else assert.ok(found !== null && Math.abs(found - expected) <= 1e-9 * Math.max(1, Math.abs(expected)), `${text}: ${found} em vez de ${expected}`);
 }
-const BLOCKED = { waiting: RATE_WAITING, partial: RATE_PARTIAL, unknown: RATE_UNKNOWN };
+const BLOCKED = { waiting: rateWaiting(), partial: ratePartial(), unknown: rateUnknown() };
 
 test('contrato com o motor: o Div/h do período sai dos mesmos mapas, com a mesma marca e a mesma contagem', (t) => {
   for (const { name, choice, range, messages, rate } of sample.scenes) {

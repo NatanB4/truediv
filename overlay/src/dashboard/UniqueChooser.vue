@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Nome de um único que o leitor viu sem nome confiável ("Único a confirmar"): os parecidos com o que o
 // leitor viu primeiro (podem estar todos errados) e depois a busca no catálogo de únicos. O motor só
 // aceita nome do catálogo; o valor do único escolhido entra no lucro do mapa e da sessão. O diálogo
@@ -95,7 +97,7 @@ function submit() {
   saving.value = { count: pieces.value.length, item_id: chosenItem.value.id, name: chosenItem.value.name };
   emit('choose', { id: piece.value.id, item_id: chosenItem.value.id });
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => settle('O TrueDiv não respondeu. Confira se o motor está rodando e tente de novo.'), SAVE_LIMIT_MS);
+  saveTimer = setTimeout(() => settle(t('dashboard.maps.uniques.truedivDidnTRespondCheckEngine')), SAVE_LIMIT_MS);
 }
 watch(
   () => pieces.value.length,
@@ -105,7 +107,12 @@ watch(
       settle();
       reset();
       index.value = Math.min(index.value, Math.max(count - 1, 0));
-      savedText.value = count ? `${name} entrou no loot. ${count === 1 ? 'Falta 1 peça.' : `Faltam ${count} peças.`}` : '';
+      savedText.value = count
+        ? t('dashboard.maps.uniques.addedLoot', {
+            name,
+            value2: count === 1 ? t('dashboard.maps.uniques.oneRemaining') : t('dashboard.maps.uniques.remaining', { count }),
+          })
+        : '';
       emit('named', { item_id, left: count });
       if (count) focusPick(); // a próxima peça
     } else if (!saving.value && savedText.value && count > before) {
@@ -123,7 +130,7 @@ watch(
   },
 );
 
-const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna ${item.col + 1}`);
+const where = (item) => (item?.row == null ? '' : t('dashboard.maps.uniques.position', { row: item.row + 1, column: item.col + 1 }));
 </script>
 
 <template>
@@ -143,13 +150,13 @@ const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna
       @submit.prevent="submit"
     >
       <header class="flex items-center justify-between gap-3 pl-5 pr-2 h-12 border-b border-white/[0.06] shrink-0">
-        <h2 :id="titleId" class="text-[14px] font-semibold text-slate-100">Qual é este único?</h2>
+        <h2 :id="titleId" class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.maps.uniques.whichUnique') }}</h2>
         <button
           ref="closeButton"
           type="button"
           class="w-8 h-8 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
-          title="Fechar (Esc)"
-          aria-label="Fechar"
+          :title="t('dashboard.drawer.closeEsc')"
+          :aria-label="t('dashboard.dashboardCloseDialog.close')"
           @click="emit('close')"
         >
           <XMarkIcon class="w-4 h-4" />
@@ -158,8 +165,7 @@ const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna
 
       <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4">
         <p :id="textId" class="text-slate-300">
-          O leitor viu um único em {{ run.name }}, mas não teve certeza do nome. Veja o nome no jogo e escolha abaixo: o valor entra no lucro deste mapa e da
-          sessão.
+          {{ t('dashboard.maps.uniques.readerSawUniqueButWasnT', { name: run.name }) }}
         </p>
         <div v-if="savedText" class="flex items-center justify-between gap-2">
           <p class="text-[12px] text-emerald-300" role="status">{{ savedText }}</p>
@@ -169,19 +175,19 @@ const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna
             class="h-7 px-3 rounded-md font-medium text-gold hover:bg-gold/15 focus-visible:ring-2 focus-visible:ring-gold/60 shrink-0"
             @click="emit('undo', undo)"
           >
-            Desfazer
+            {{ t('dashboard.maps.uniques.undo') }}
           </button>
         </div>
         <p :class="!pieces.length && !saving ? 'text-[12px] text-slate-300' : 'sr-only'" role="status">
-          <template v-if="!pieces.length && !saving">Este mapa não tem mais único a confirmar.</template>
+          <template v-if="!pieces.length && !saving">{{ t('dashboard.maps.uniques.mapMoreUniquesConfirm') }}</template>
         </p>
 
         <fieldset v-if="pieces.length > 1" class="flex flex-col gap-1">
-          <legend class="label mb-1">Peça</legend>
+          <legend class="label mb-1">{{ t('dashboard.maps.uniques.item') }}</legend>
           <div class="flex flex-wrap gap-1">
             <button
               v-for="(item, position) in pieces"
-              :key="item.id ?? `sem-linha-${position}`"
+              :key="item.id ?? `no-row-${position}`"
               type="button"
               :aria-pressed="position === index"
               :class="[
@@ -190,15 +196,19 @@ const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna
               ]"
               @click="index = position"
             >
-              {{ position + 1 }} de {{ pieces.length }}<span v-if="where(item)" class="text-slate-400"> · {{ where(item) }}</span>
+              {{ t('dashboard.maps.uniques.of', { value1: position + 1, length: pieces.length })
+              }}<span v-if="where(item)" class="text-slate-400"> · {{ where(item) }}</span>
             </button>
           </div>
         </fieldset>
-        <p v-else-if="where(piece)" class="text-[12px] text-slate-300">No inventário: {{ where(piece) }}.</p>
+        <p v-else-if="where(piece)" class="text-[12px] text-slate-300">{{ t('dashboard.maps.uniques.inventory', { value1: where(piece) }) }}</p>
 
         <template v-if="uniques.length && pieces.length">
           <fieldset v-if="suggestions.length" class="flex flex-col gap-1">
-            <legend class="label mb-1">Parecidos com o que o leitor viu <span class="normal-case font-normal text-slate-400">(confira no jogo)</span></legend>
+            <legend class="label mb-1">
+              {{ t('dashboard.maps.uniques.similarWhatReaderSaw') }}
+              <span class="normal-case font-normal text-slate-400">{{ t('dashboard.maps.uniques.checkGame') }}</span>
+            </legend>
             <label
               v-for="(item, position) in suggestions"
               :key="item.id"
@@ -218,13 +228,15 @@ const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna
               />
               <img v-if="item.icon" :src="item.icon" alt="" class="w-7 h-7 object-contain shrink-0" />
               <span class="min-w-0 flex-1 text-slate-100 truncate">{{ item.name }}</span>
-              <span v-if="item.value_divine == null" class="text-[11px] italic text-slate-300 shrink-0">sem cotação</span>
-              <span v-else class="font-mono text-[12px] text-slate-300 shrink-0">{{ div(item.value_divine) }} div</span>
+              <span v-if="item.value_divine == null" class="text-[11px] italic text-slate-300 shrink-0">{{ t('dashboard.maps.uniques.price') }}</span>
+              <span v-else class="font-mono text-[12px] text-slate-300 shrink-0">{{
+                t('dashboard.maps.uniques.div', { value1: div(item.value_divine) })
+              }}</span>
             </label>
           </fieldset>
 
           <div class="flex flex-col gap-1">
-            <label class="label" :for="searchId">Buscar no catálogo</label>
+            <label class="label" :for="searchId">{{ t('dashboard.maps.uniques.searchCatalog') }}</label>
             <ItemPicker
               v-model="searched"
               @typing="picked = ''"
@@ -234,14 +246,14 @@ const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna
               :autofocus="!suggestions.length"
               :catalog="uniques"
               :input-id="searchId"
-              placeholder="Nome do único (Headhunter, Astramentis…)"
-              empty-text="Nenhum único com esse nome no catálogo."
+              :placeholder="t('dashboard.maps.uniques.uniqueNameHeadhunterAstramentis')"
+              :empty-text="t('dashboard.maps.uniques.noMatches')"
             />
-            <p class="text-[11px] text-slate-300">Não achou? Se ele não está no catálogo, deixe sem nome: ele fica fora do lucro.</p>
+            <p class="text-[11px] text-slate-300">{{ t('dashboard.maps.uniques.tFindIsnTCatalogLeave') }}</p>
           </div>
         </template>
         <p v-else-if="pieces.length" :class="['text-[12px]', timedOut ? 'text-amber-200' : 'text-slate-300']" role="status">
-          {{ waitText(timedOut ? 'O catálogo de únicos não carregou. Feche e tente de novo em instantes.' : 'Carregando o catálogo de únicos…') }}
+          {{ waitText(timedOut ? t('dashboard.maps.uniques.uniqueItemCatalogDidnTLoad') : t('dashboard.maps.uniques.loadingUniqueItemCatalog')) }}
         </p>
 
         <p v-if="error" class="text-[12px] text-rose-300" role="alert">{{ error }}</p>
@@ -253,14 +265,22 @@ const where = (item) => (item?.row == null ? '' : `linha ${item.row + 1}, coluna
           class="h-8 px-3 rounded-md text-[13px] text-slate-200 bg-white/[0.06] ring-1 ring-white/10 hover:bg-white/10"
           @click="emit('close')"
         >
-          Cancelar
+          {{ t('dashboard.backupsSection.cancel') }}
         </button>
         <button
           type="submit"
           :disabled="!chosenItem || !!saving || !pieces.length"
           class="h-8 px-3 rounded-md text-[13px] font-medium bg-gold/90 text-ink hover:bg-gold disabled:opacity-50"
         >
-          {{ saving ? 'Salvando…' : !pieces.length ? 'Nada a escolher' : chosenItem ? `Usar ${chosenItem.name}` : 'Escolha um único' }}
+          {{
+            saving
+              ? t('dashboard.maps.uniques.saving')
+              : !pieces.length
+                ? t('dashboard.maps.uniques.noChoices')
+                : chosenItem
+                  ? t('dashboard.maps.uniques.useItem', { name: chosenItem.name })
+                  : t('dashboard.maps.uniques.chooseUnique')
+          }}
         </button>
       </footer>
     </form>

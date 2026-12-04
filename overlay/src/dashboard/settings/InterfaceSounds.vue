@@ -1,6 +1,7 @@
 <script setup>
+import { t } from '../../i18n/index.js';
+
 import { useId } from 'vue';
-import { LABELS } from '../../components/overlayOptions.js';
 import { playUiSound } from '../../uiSounds.js';
 import SettingSwitch from './SettingSwitch.vue';
 
@@ -25,15 +26,15 @@ function toggle(on) {
   >
     <div class="flex items-center justify-between gap-3">
       <div>
-        <div :id="titleId" class="text-xs font-medium text-[#f4f4f5]">Sons da interface</div>
-        <div :id="helpId" class="text-[11px] text-[#a1a1aa]">Toques curtos nos cliques, abas e controles da dashboard e das Configurações.</div>
+        <div :id="titleId" class="text-xs font-medium text-[#f4f4f5]">{{ t('settings.interfaceSounds.interfaceSounds') }}</div>
+        <div :id="helpId" class="text-[11px] text-[#a1a1aa]">{{ t('settings.interfaceSounds.shortSoundsClicksTabsControlsDashboard') }}</div>
       </div>
       <SettingSwitch :checked="settings.uiSound" :labelled-by="titleId" :described-by="helpId" @toggle="toggle" />
     </div>
 
     <label class="flex flex-col gap-1.5">
       <div class="flex justify-between text-xs">
-        <span class="text-[#d4d4d8]">{{ LABELS.volume }}</span>
+        <span class="text-[#d4d4d8]">{{ t('common.volume') }}</span>
         <span class="font-mono text-[#f4f4f5]">{{ Math.round(settings.uiVolume * 100) }}%</span>
       </div>
       <input

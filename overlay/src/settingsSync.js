@@ -63,6 +63,7 @@ export function createReplica(storage, now = Date.now) {
     change(values, stamp = null) {
       const taken = take(parseSaved(storage.read()));
       const at = { ...object(doc[STAMPS]) };
+      if (stamp != null) values = Object.fromEntries(Object.entries(values).filter(([key]) => stamp >= stampOf(doc, key)));
       for (const key of Object.keys(values)) at[key] = stamp ?? Math.max(now(), stampOf(doc, key) + 1);
       doc = { ...doc, ...values, [STAMPS]: at };
       write();

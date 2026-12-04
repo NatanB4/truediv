@@ -1,4 +1,6 @@
 <script setup>
+import { isSingular, t } from '../i18n/index.js';
+
 // "Ainda é ruído?" (F9): o lucro mediano de cada estratégia com o intervalo de 95% (bootstrap
 // do motor), numa escala comum com o zero, e o veredito entre as duas primeiras. Intervalos que
 // se cruzam = a diferença ainda pode ser sorte; o "faltam ~N mapas" é estimativa e diz isso.
@@ -32,27 +34,33 @@ const tickText = (tick) => (tick === 0 ? '0' : tick > 0 ? `+${tick}` : `−${Mat
 const headline = computed(() => {
   const noise = props.noise;
   if (!noise) return null;
-  const pair = `${noise.first_name || 'Sem estratégia'} × ${noise.second_name || 'Sem estratégia'}`;
-  if (noise.status === 'real') return { real: true, title: 'Diferença real', pair, detail: 'os intervalos não se cruzam.' };
-  let detail = 'as medianas estão empatadas; mais mapas não devem separar as duas.';
+  const pair = `${noise.first_name || t('dashboard.noiseVerdict.strategy')} × ${noise.second_name || t('dashboard.noiseVerdict.strategy')}`;
+  if (noise.status === 'real')
+    return { real: true, title: t('dashboard.noiseVerdict.realDifference'), pair, detail: t('dashboard.noiseVerdict.intervalsDoOverlap') };
+  let detail = t('dashboard.noiseVerdict.mediansTiedMoreMapsUnlikelySeparate');
   if (noise.maps_needed != null) {
     detail = noise.over_limit
-      ? 'faltam mais de 500 mapas para saber (estimativa).'
-      : `faltam ~${noise.maps_needed} ${noise.maps_needed === 1 ? 'mapa' : 'mapas'} para saber (estimativa, somando as duas).`;
+      ? t('dashboard.noiseVerdict.moreThanMapsNeededTellEstimate')
+      : t('dashboard.noiseVerdict.neededTellEstimatedTotalAcrossBoth', {
+          maps_needed: noise.maps_needed,
+          value2: isSingular(noise.maps_needed) ? t('common.map') : t('common.maps'),
+        });
   }
-  return { real: false, title: 'Ainda é ruído', pair, detail };
+  return { real: false, title: t('dashboard.noiseVerdict.stillInconclusive'), pair, detail };
 });
-const HELP =
-  'Faixa onde o lucro mediano verdadeiro deve estar, com 95% de confiança, calculada ' +
-  'reamostrando os seus mapas. Se as faixas de duas estratégias se cruzam, a diferença ainda pode ser ' +
-  'sorte. O número de mapas que faltam supõe que as medianas ficam onde estão: é uma estimativa.';
+const help = computed(
+  () =>
+    t('dashboard.noiseVerdict.rangeWhereTrueMedianProfitExpected') +
+    t('dashboard.noiseVerdict.resamplingMapsRangesTwoStrategiesOverlap') +
+    t('dashboard.noiseVerdict.chanceNumberMapsStillNeededAssumes'),
+);
 </script>
 
 <template>
   <div v-if="rows.length" class="px-4 pt-3 pb-4 border-b border-white/[0.06]">
     <div class="flex items-center gap-1 label">
-      Lucro mediano por mapa · intervalo de 95%
-      <InfoPopover label="O que é o intervalo" :text="HELP" />
+      {{ t('dashboard.noiseVerdict.medianProfitPerMapInterval') }}
+      <InfoPopover :label="t('dashboard.noiseVerdict.whatIntervalMeans')" :text="help" />
     </div>
 
     <p
@@ -89,7 +97,14 @@ const HELP =
         <div
           class="relative h-7 mx-1"
           role="img"
-          :aria-label="`${strategyName(row)}: lucro mediano ${profitText(row, 'p50')} div, intervalo de ${profitText(row, 'p50_low')} a ${profitText(row, 'p50_high')}`"
+          :aria-label="
+            t('dashboard.noiseVerdict.medianProfitDivInterval', {
+              value1: strategyName(row),
+              value2: profitText(row, 'p50'),
+              value3: profitText(row, 'p50_low'),
+              value4: profitText(row, 'p50_high'),
+            })
+          "
         >
           <span class="absolute inset-y-0 w-px bg-white/30" :style="{ left: at(0) }"></span>
           <span class="absolute top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-[#338ced]/45" :style="span(row)"></span>

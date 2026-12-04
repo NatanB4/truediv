@@ -8,7 +8,6 @@ export function initialLive() {
     inventory_value: null,
     inventory_unpriced: false,
     divine_icon: null,
-    message: '',
     profiles: [],
     active_profile: null,
     map_stock: null,

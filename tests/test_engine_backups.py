@@ -84,9 +84,27 @@ def test_restore_swaps_the_database_keeps_the_current_one_and_asks_for_restart(t
     assert engine.exit_code == RESTART_EXIT
     done = engine.emitted[-1]
     assert done["type"] == "backup_restored" and done["name"] == name and "pre_restore" in done["saved"]
+    chosen_at = datetime.strptime(name.removeprefix("truediv-").removesuffix("-manual.db"), "%Y%m%d-%H%M%S")
+    assert done["params"]["at"] == chosen_at.astimezone().isoformat()
+    assert f"cópia de {chosen_at:%d/%m %H:%M}." in done["message"]
     assert _seeds(path) == [1]
     saved = db_backup.folder_for(path) / done["saved"]
     assert _seeds(saved) == [1, 2]
+
+
+def test_demo_backup_restore_sends_an_iso_date_with_timezone(tmp_path, capsys):
+    import json
+
+    from truediv.demo import DemoBackups
+
+    path = tmp_path / "truediv.db"
+    with closing(RunStore(path)) as store:
+        demo = DemoBackups(store)
+        chosen = db_backup.list_backups(db_backup.folder_for(path))[0]
+        demo.handle("backup_restore", {"name": chosen.path.name, "confirm": True})
+    reply = json.loads(capsys.readouterr().out)
+    assert reply["params"]["at"] == chosen.at.astimezone().isoformat()
+    assert f"cópia de {chosen.at:%d/%m %H:%M}." in reply["message"]
 
 
 def test_restore_needs_confirmation_and_a_listed_name(tmp_path):
@@ -139,7 +157,7 @@ def test_restore_rechecks_even_if_the_list_cache_still_matches(tmp_path):
         assert engine.exit_code == 0
         assert engine.emitted[-1] == {
             "type": "error", "cmd": "backup_restore", "backup_name": made.name,
-            "message": "Cópia danificada: não dá para restaurar",
+            "code": "engine.backup.damaged", "params": {}, "message": "Cópia danificada: não dá para restaurar.",
         }
         engine.send(cmd="backups")
         assert engine.emitted[-1]["items"][0]["restorable"] is False
@@ -172,7 +190,10 @@ def test_listing_rechecks_only_changed_copies_and_keeps_them(tmp_path, monkeypat
         first = engine.emitted[-1]
         items = {item["name"]: item for item in first["items"]}
         assert items[good.name]["restorable"] is True
-        assert items[damaged.name]["reason"] == "Cópia danificada: não dá para restaurar"
+        assert items[damaged.name]["reason"] == "Cópia danificada: não dá para restaurar."
+        assert items[damaged.name]["reason_message"] == {
+            "code": "engine.backup.damaged", "params": {}, "message": items[damaged.name]["reason"],
+        }
         assert items[newer.name]["restorable"] is False
         assert "versão mais nova" in items[newer.name]["reason"]
         engine.send(cmd="backups")
@@ -209,16 +230,17 @@ def test_restore_refuses_a_concurrent_change_with_the_original_reason(tmp_path, 
     assert engine.send(cmd="backup_restore", name=name, confirm=True) is True
     assert engine.emitted[-1] == {
         "type": "error", "cmd": "backup_restore",
+        "code": "engine.backup.restore_changed", "params": {},
         "message": f"Restauração não feita: {db_backup.CHANGED}. O banco atual ficou como estava.",
     }
     assert _seeds(path) == [1, 2]
 
 
-@pytest.mark.parametrize(("error_type", "message"), [
-    (PermissionError, "Restauração não feita: não foi possível aplicar a cópia. O banco atual ficou como estava."),
-    (RuntimeError, "A restauração falhou. O motor está reiniciando; confira as cópias."),
+@pytest.mark.parametrize(("error_type", "code", "message"), [
+    (PermissionError, "engine.backup.restore_apply_failed", "Restauração não feita: não foi possível aplicar a cópia. O banco atual ficou como estava."),
+    (RuntimeError, "engine.backup.restore_restarting", "A restauração falhou. O motor está reiniciando; confira as cópias."),
 ])
-def test_restore_failure_keeps_internal_details_in_the_log(tmp_path, monkeypatch, error_type, message):
+def test_restore_failure_keeps_internal_details_in_the_log(tmp_path, monkeypatch, error_type, code, message):
     path = tmp_path / "truediv.db"
     engine = FakeEngine(path)
     engine.log_path = tmp_path / "truediv.log"
@@ -242,7 +264,7 @@ def test_restore_failure_keeps_internal_details_in_the_log(tmp_path, monkeypatch
     assert _seeds(path) == [1, 2]
     logged = engine.log_path.read_text(encoding="utf-8")
     assert private.name in logged and error_type.__name__ in logged and "Traceback" in logged
-    assert engine.emitted[emitted:] == [{"type": "error", "cmd": "backup_restore", "message": message}]
+    assert engine.emitted[emitted:] == [{"type": "error", "cmd": "backup_restore", "code": code, "params": {}, "message": message}]
 
 
 def test_corrupt_backup_with_readable_schema_is_not_offered_for_restore(tmp_path):
@@ -263,7 +285,7 @@ def test_corrupt_backup_with_readable_schema_is_not_offered_for_restore(tmp_path
         engine.send(cmd="backups")
         (item,) = engine.emitted[-1]["items"]
         assert item["schema"] == SCHEMA_VERSION
-        assert item["reason"] == "Cópia danificada: não dá para restaurar"
+        assert item["reason"] == "Cópia danificada: não dá para restaurar."
         restart = engine.send(cmd="backup_restore", name=copy.name, confirm=True)
         assert engine.emitted[-1]["type"] == "error"
         assert (item["restorable"], restart, engine.exit_code) == (False, False, 0)

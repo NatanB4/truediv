@@ -1,4 +1,7 @@
 <script setup>
+import { engineMessageText } from '../engineTexts.js';
+import { t } from '../i18n/index.js';
+
 import { computed } from 'vue';
 import { ArrowPathIcon } from '@heroicons/vue/16/solid';
 import { quoteTime } from '../format.js';
@@ -11,7 +14,7 @@ defineEmits(['refresh']);
 
 const rows = computed(() => [
   { label: 'poe.ninja', at: props.prices?.ninja_at, cached: props.prices?.ninja_cached },
-  { label: 'Comunitário', at: props.prices?.community_at, cached: props.prices?.community_cached },
+  { label: t('dashboard.priceStatus.community'), at: props.prices?.community_at, cached: props.prices?.community_cached },
 ]);
 // Data por categoria (W7): a data geral é a da categoria mais nova e esconderia uma que ficou velha.
 const OLD_MS = 24 * 3600 * 1000;
@@ -26,8 +29,8 @@ const busy = computed(() => Boolean(props.prices?.refreshing));
 const disabled = computed(() => busy.value || wait.value > 0 || (props.prices != null && !props.prices.enabled));
 const hasQuotes = computed(() => Boolean(props.prices?.ninja_at || props.prices?.community_at));
 const label = computed(() => {
-  if (busy.value) return 'Atualizando…';
-  return wait.value > 0 ? `Atualizar preços (${wait.value} s)` : 'Atualizar preços';
+  if (busy.value) return t('dashboard.priceStatus.updating');
+  return wait.value > 0 ? t('dashboard.priceStatus.updatePricesS', { wait: wait.value }) : t('dashboard.priceStatus.updatePrices');
 });
 const tone = computed(
   () =>
@@ -43,21 +46,24 @@ const tone = computed(
 
 <template>
   <section class="flex flex-col gap-2">
-    <span class="label">Cotações</span>
-    <span v-if="!hasQuotes" class="text-[12px] text-slate-300">Sem cotações para mostrar: elas vêm do servidor, da liga que você escolher.</span>
+    <span class="label">{{ t('dashboard.priceStatus.prices') }}</span>
+    <span v-if="!hasQuotes" class="text-[12px] text-slate-300">{{ t('dashboard.priceStatus.pricesShowTheyComeServerLeague') }}</span>
     <dl v-else class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[12px] tabular-nums">
-      <dt class="text-slate-300">Liga</dt>
+      <dt class="text-slate-300">{{ t('dashboard.leagueTabs.league') }}</dt>
       <dd class="truncate text-slate-200" :title="prices?.league || ''">
-        {{ prices?.league || '—' }}<span v-if="prices?.loaded === false" class="text-amber-200"> · sem cotações do poe.ninja</span>
+        {{ prices?.league || '—' }}<span v-if="prices?.loaded === false" class="text-amber-200"> {{ t('dashboard.priceStatus.poeNinjaPrices') }}</span>
       </dd>
       <template v-for="row in rows" :key="row.label">
         <dt class="text-slate-300">{{ row.label }}</dt>
-        <dd class="text-slate-200">{{ quoteTime(row.at) }}<span v-if="row.at && row.cached" class="text-slate-300"> · de cache</span></dd>
+        <dd class="text-slate-200">
+          {{ quoteTime(row.at) }}<span v-if="row.at && row.cached" class="text-slate-300"> {{ t('dashboard.priceStatus.cache') }}</span>
+        </dd>
       </template>
     </dl>
     <details v-if="categories.length" class="text-[12px] text-slate-300">
       <summary class="cursor-pointer select-none hover:text-slate-200">
-        Data por categoria<span v-if="oldCount" class="text-amber-200"> · {{ oldCount }} com cotação de mais de um dia</span>
+        {{ t('dashboard.priceStatus.dateCategory')
+        }}<span v-if="oldCount" class="text-amber-200"> {{ t('dashboard.priceStatus.pricesMoreThanDayOld', { oldCount }) }}</span>
       </summary>
       <dl class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 tabular-nums">
         <template v-for="row in categories" :key="row.category">
@@ -74,7 +80,7 @@ const tone = computed(
       <ArrowPathIcon :class="['w-3.5 h-3.5', busy && 'animate-spin']" />
       {{ label }}
     </button>
-    <span v-if="result && result.status !== 'running'" :class="['text-[11px]', tone]">{{ result.message }}</span>
-    <span v-else-if="hasQuotes" class="text-[12px] text-slate-300">Baixa as duas cotações agora. A troca dos preços só acontece fora do mapa.</span>
+    <span v-if="result && result.status !== 'running'" :class="['text-[11px]', tone]">{{ engineMessageText(result) }}</span>
+    <span v-else-if="hasQuotes" class="text-[12px] text-slate-300">{{ t('dashboard.priceStatus.downloadsBothSetsPricesNowPrices') }}</span>
   </section>
 </template>

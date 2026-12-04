@@ -47,13 +47,13 @@ def _catalog(rate):
 
 # 1. Entrada
 @pytest.mark.parametrize("component,message", [
-    ({"price": 1e308, "unit": "ex", "quantity": 1}, r"preço: valor alto demais \(máximo 100\.000\.000 ex\)"),
-    ({"price": MAX_PRICE + 1, "unit": "div", "quantity": 1}, r"preço: valor alto demais \(máximo 100\.000 div\)"),
-    ({"price": 1, "unit": "ex", "quantity": 1e10}, "quantidade: valor alto demais"),
-    ({"price": "inf", "unit": "div", "quantity": 1}, "preço: valor alto demais"),
-    ({"price": "nan", "unit": "div", "quantity": 1}, "preço precisa ser um número"),
-    ({"price": True, "unit": "div", "quantity": 1}, "preço precisa ser um número"),
-    ({"price": -5, "unit": "ex", "quantity": 1}, "preço precisa ser zero ou positivo"),
+    ({"price": 1e308, "unit": "ex", "quantity": 1}, r"Preço: valor alto demais \(máximo 100\.000\.000 ex\)"),
+    ({"price": MAX_PRICE + 1, "unit": "div", "quantity": 1}, r"Preço: valor alto demais \(máximo 100\.000 div\)"),
+    ({"price": 1, "unit": "ex", "quantity": 1e10}, r"Quantidade: valor alto demais \(máximo 10\.000\)\."),
+    ({"price": "inf", "unit": "div", "quantity": 1}, "Preço: valor alto demais"),
+    ({"price": "nan", "unit": "div", "quantity": 1}, "Preço: informe um número"),
+    ({"price": True, "unit": "div", "quantity": 1}, "Preço: informe um número"),
+    ({"price": -5, "unit": "ex", "quantity": 1}, "Preço: informe zero ou um valor positivo"),
 ])
 def test_strategy_prices_and_quantities_have_a_finite_ceiling(component, message):
     profile = {"name": "x", "components": [{"kind": "manual", "label": "Waystone", **component}]}
@@ -71,7 +71,7 @@ def test_price_in_exalted_is_checked_in_divine_with_the_league_rate():
 def test_tablet_uses_have_a_ceiling():
     profile = {"name": "x", "components": [
         {"kind": "tablet", "label": "Tablet", "price": 1, "unit": "div", "quantity": 1, "uses": 1e9}]}
-    with pytest.raises(InvalidProfile, match="usos: valor alto demais"):
+    with pytest.raises(InvalidProfile, match="Usos: valor alto demais"):
         validate_profile(profile, catalog=None)
 
 
@@ -86,7 +86,7 @@ def test_qa_strategy_is_refused_by_the_engine_and_not_saved(tmp_path):
     engine = _engine(tmp_path)
     engine.commands.put({"cmd": "profile_save", "profile": QA_PROFILE})
     assert engine._handle_commands() is False
-    assert _errors(engine) == ["preço: valor alto demais (máximo 100.000.000 ex)"]
+    assert _errors(engine) == ["Preço: valor alto demais (máximo 100.000.000 ex)."]
     assert engine.store.profiles() == []
     engine.store.close()
 
@@ -249,7 +249,7 @@ def test_active_strategy_with_an_invalid_tablet_still_registers_the_map(tmp_path
     engine.commands.put({"cmd": "profile_activate", "id": nan_id})
     engine.commands.put({"cmd": "tablet_new", "id": nan_id, "key": f"{nan_id}:T"})
     assert engine._handle_commands() is False
-    assert _errors(engine) == ["tablet não encontrado"]  # o tablet inválido não tem contagem para zerar
+    assert _errors(engine) == ["Tablet não encontrado."]  # o tablet inválido não tem contagem para zerar
     at = T0.replace(hour=13)
     engine.tail.events = [AreaGenerated(at, "MapSteppe", 11), AreaLoaded(at, "MapSteppe", 11)]
     engine._feed_log()

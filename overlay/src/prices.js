@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js';
 // Fonte do valor usado em cada item (preço comunitário). `item.source` é a gravada com a pilha
 // na hora da leitura (overlay/src/quotes.js), não o modo de preço de agora.
 export function isCommunity(item) {
@@ -5,14 +6,17 @@ export function isCommunity(item) {
 }
 
 export function votesText(votes) {
-  const n = Number(votes) || 0;
-  return n === 1 ? '1 voto' : `${n.toLocaleString('pt-BR')} votos`;
+  return t('prices.votes', { count: Number(votes) || 0 });
 }
 
 // De onde veio a faixa baixa/média/alta (a média é sempre o poe.ninja).
 export const RANGE_SOURCE_TEXT = {
-  ggg_exchange: 'faixa da Currency Exchange da GGG',
-  ninja_confidence: 'faixa pela confiança do poe.ninja',
+  get ggg_exchange() {
+    return t('prices.gggCurrencyExchangeRange');
+  },
+  get ninja_confidence() {
+    return t('prices.rangeBasedPoeNinjaConfidence');
+  },
 };
 
 export function hasRange(item) {

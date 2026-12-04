@@ -12,6 +12,7 @@ import time
 from mss.exception import ScreenShotError
 import numpy as np
 
+from truediv.messages import message_text
 from truediv import capture_log, capture_status as status, covered_read, return_view
 from truediv.capture import STABLE_DELTA, Outcome, capture_grid, cell_delta, save_capture, signature
 from truediv.capture_art import art_report, cell_art
@@ -41,10 +42,10 @@ PASSIVE_MIN_READ_GAP = 0.6  # só para reler a mesma grade parcial
 # Depois de o TrueDiv fechar o inventário que abriu, o fade do fechamento ainda parece aberto:
 # a passiva ignora os quadros até ver a grade fechada ou por este tempo.
 CLOSE_QUIET_SECONDS = 1.0
-CAPTURE_FAILED = "Não foi possível ler o inventário nesta volta. O detalhe ficou no truediv.log."
-IMAGE_UNSAVED = "A volta foi lida e o loot entrou, mas a imagem da captura não foi salva. O detalhe ficou no truediv.log."
-IMAGE_FULL = "Disco cheio: a volta foi lida e o loot entrou, mas a imagem da captura não foi salva. Libere espaço no disco."
-IMAGE_ONLY = "A imagem da captura não foi salva."  # volta parcial ou sem base: o loot não entrou
+CAPTURE_FAILED = message_text("engine.capture.failed")
+IMAGE_UNSAVED = message_text("engine.capture.image_unsaved")
+IMAGE_FULL = message_text("engine.capture.image_disk_full")
+IMAGE_ONLY = message_text("engine.capture.image_missing")  # volta parcial ou sem base: o loot não entrou
 
 
 def _now() -> datetime:
@@ -72,7 +73,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             capture_log.write(record, self.capture_log_path)
 
     def _on_arrival(self, arrival: HideoutArrival, desktop: WindowsInventory) -> None:
-        self.log(f"Retorno de {display_area(arrival.map_area)} ao Hideout detectado.")
+        self.log(message_text("engine.capture.hideout_return", area=display_area(arrival.map_area)))
         self._return_image = None  # imagem da volta parcial anterior não vale para esta
         self._focus_wait = None
         if not desktop.focused_window(arrival.pid):
@@ -90,7 +91,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             started = time.perf_counter()
             capture = capture_grid(desktop, arrival, lambda: self.tail.poll() is arrival, ours)
             elapsed = (time.perf_counter() - started) * 1000
-            self.log(f"{capture.outcome.value} ({elapsed:.0f} ms)")
+            self.log(message_text(capture.outcome.code, elapsed=round(elapsed)))
             # Depois de voltar do mapa (mesmo se a captura falhou), a passiva precisa reler
             # até uma grade igual à de antes do mapa (recupera volta perdida ou confirma base).
             self._passive = _Passive()

@@ -1,8 +1,10 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, inject } from 'vue';
 import { CheckCircleIcon, ExclamationTriangleIcon, QuestionMarkCircleIcon } from '@heroicons/vue/16/solid';
 import { confidenceTitle, shownFirmPercent } from '../confidence.js';
-import { SHOW_UNREADABLE, UNREADABLE_LABEL } from './unreadableRuns.js';
+import { SHOW_UNREADABLE, unreadableLabel } from './unreadableRuns.js';
 
 // Selo da confiança do lucro de vários mapas (período ou sessão): quanto do valor tem
 // leitura e preço firmes e quantos mapas pedem conferência.
@@ -21,16 +23,18 @@ const style = computed(() => STYLES[props.confidence?.level] || null);
 const toCheck = computed(() => (props.confidence?.maps ? props.confidence.maps.approx + props.confidence.maps.unknown : 0));
 const share = computed(() => shownFirmPercent(props.confidence));
 const text = computed(() => {
-  if (props.confidence.level === 'firm') return 'Lucro firme';
+  if (props.confidence.level === 'firm') return t('dashboard.confidenceBadge.confirmedProfit');
   const parts = [
-    share.value == null ? null : `${share.value}% firme`,
-    toCheck.value ? `${toCheck.value} ${toCheck.value === 1 ? 'mapa' : 'mapas'} a conferir` : null,
+    share.value == null ? null : t('dashboard.confidenceBadge.confirmedPercent', { share: share.value }),
+    toCheck.value
+      ? t('dashboard.confidenceBadge.reviewMaps', { toCheck: toCheck.value, value2: toCheck.value === 1 ? t('common.map') : t('common.maps') })
+      : null,
   ];
-  return parts.filter(Boolean).join(' · ') || (props.confidence.level === 'unknown' ? 'Lucro incompleto' : '');
+  return parts.filter(Boolean).join(' · ') || (props.confidence.level === 'unknown' ? t('dashboard.confidenceBadge.incompleteProfit') : '');
 });
 const title = computed(() => {
   const base = confidenceTitle(props.confidence);
-  return toCheck.value ? `${base}\nAbra um mapa marcado com ~ ou ? para conferir.` : base;
+  return toCheck.value ? t('dashboard.confidenceBadge.openMapMarkedReview', { base }) : base;
 });
 </script>
 
@@ -50,7 +54,7 @@ const title = computed(() => {
       class="text-left text-xs text-amber-200 underline underline-offset-2 hover:text-amber-100 focus-visible:outline-gold"
       @click="showUnreadable(scope)"
     >
-      {{ UNREADABLE_LABEL }}
+      {{ unreadableLabel() }}
     </button>
   </span>
 </template>

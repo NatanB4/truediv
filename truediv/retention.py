@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import sqlite3
 
+from truediv.messages import MessageText, message_text
 from truediv.db_schema import ACTIVE_SETTING
 from truediv.run_check import aware
 
@@ -272,8 +273,9 @@ def capture_preview(db: sqlite3.Connection | None, captures: Path, days: int | N
             "oldest": times[0].isoformat() if times else None, "newest": times[-1].isoformat() if times else None}
 
 
-def removed_text(files: int) -> str:
-    return "1 arquivo de captura da volta apagado." if files == 1 else f"{files} arquivos de captura da volta apagados."
+def removed_text(files: int) -> MessageText:
+    return (message_text("engine.data.capture_removed") if files == 1
+            else message_text("engine.data.captures_removed", files=files))
 
 
 def clear_captures(captures: Path) -> int:

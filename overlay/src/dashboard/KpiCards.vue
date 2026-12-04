@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Cards do topo na vista Mapas, na ordem de leitura: Lucro | Div/h em mapa | Tempo e mapas | Inventário.
 import { computed, ref } from 'vue';
 import { PauseIcon } from '@heroicons/vue/16/solid';
@@ -8,9 +10,9 @@ import { coverageNote } from '../coverage.js';
 import Sparkline from './Sparkline.vue';
 import ConfidenceBadge from './ConfidenceBadge.vue';
 import InfoPopover from './InfoPopover.vue';
-import { LEGEND, LEGEND_LABEL } from '../confidence.js';
+import { legend, legendLabel } from '../confidence.js';
 import Uncertain from '../components/Uncertain.vue';
-import { PAUSE_TITLE } from './stats.js';
+import { pauseTitle } from './stats.js';
 
 const props = defineProps({
   totals: { type: Object, required: true },
@@ -31,7 +33,7 @@ const props = defineProps({
   // Mapas de ligas diferentes somados (league.js mixedNote: { text, short, warn }) ou null.
   mixed: { type: Object, default: null },
 });
-const SESSION_ONLY = 'Aparece com a sessão ativa e o período "Tudo".';
+const sessionOnly = () => t('dashboard.kpiCards.shownActiveSessionAllPeriod');
 // Carregando: nenhum número aparece, para não passar por dado real.
 const shown = (waiting, text) => (waiting ? '—' : text);
 // Taxa com pouco tempo é extrapolação (régua v2, item 16): "—" < 5 min, "~" até 10 min. O tempo e a marca são os dos mapas que
@@ -42,7 +44,7 @@ const coverage = computed(() => coverageNote(props.totals.coverage));
 const realRate = computed(() => markedRate(props.totals.realPerHour, props.totals.realRateSeconds, props.totals.realRateLevel, props.totals.leftOut));
 const inventoryNote = computed(() => {
   if (props.waiting || !props.inventoryUnpriced) return '';
-  return props.inventory == null ? 'Nenhum item com cotação' : 'Subtotal dos itens com cotação';
+  return props.inventory == null ? t('dashboard.kpiCards.pricedItems') : t('dashboard.kpiCards.subtotalPricedItems');
 });
 
 // A legenda abre sem tapar este cartão, se couber na janela.
@@ -67,10 +69,12 @@ const row = 'flex items-baseline justify-between gap-2 whitespace-nowrap [&>:fir
     <article ref="profitCard" :class="[card(compact), '@container']">
       <div class="flex flex-wrap items-baseline justify-between gap-x-2 min-w-0">
         <span class="inline-flex items-center gap-1"
-          ><span class="label">Lucro</span
-          ><span class="inline-flex self-center -my-1"><InfoPopover :label="LEGEND_LABEL" :items="LEGEND" :keep="() => profitCard" /></span
+          ><span class="label">{{ t('dashboard.kpiCards.profit') }}</span
+          ><span class="inline-flex self-center -my-1"><InfoPopover :label="legendLabel()" :items="legend()" :keep="() => profitCard" /></span
         ></span>
-        <span v-if="!waiting" class="font-mono text-[11px] text-slate-300 truncate">loot {{ div(totals.gross) }} · custo {{ div(totals.cost) }}</span>
+        <span v-if="!waiting" class="font-mono text-[11px] text-slate-300 truncate">{{
+          t('dashboard.kpiCards.lootCost', { value1: div(totals.gross), value2: div(totals.cost) })
+        }}</span>
       </div>
       <div class="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 min-w-0">
         <span :class="[big(compact), waiting ? 'text-slate-400' : totals.loot < 0 ? 'text-rose-300' : 'text-emerald-300']"
@@ -107,15 +111,20 @@ const row = 'flex items-baseline justify-between gap-2 whitespace-nowrap [&>:fir
     </article>
 
     <article :class="card(compact)">
-      <div class="label">Div/h em mapa</div>
+      <div class="label">{{ t('dashboard.kpiCards.divHMaps') }}</div>
       <div class="mt-2 flex items-baseline gap-2">
         <span :class="[big(compact), 'text-slate-100']" :title="mapRate.title">{{ shown(waiting, mapRate.text) }}</span>
         <span class="text-[12px] text-slate-300">div/h</span>
       </div>
-      <div class="mt-auto flex items-center gap-1 text-[12px] text-slate-300" :title="pauseHideout ? PAUSE_TITLE : 'Conta também o tempo no Hideout'">
-        Div/h com Hideout
+      <div
+        class="mt-auto flex items-center gap-1 text-[12px] text-slate-300"
+        :title="pauseHideout ? pauseTitle() : t('dashboard.kpiCards.alsoIncludesTimeHideout')"
+      >
+        {{ t('dashboard.kpiCards.divHHideout') }}
         <span v-if="waiting" class="font-mono text-slate-300">—</span>
-        <span v-else-if="!inSession && totals.realPerHour == null" class="text-[11px] text-slate-300" :title="SESSION_ONLY">só na sessão ativa</span>
+        <span v-else-if="!inSession && totals.realPerHour == null" class="text-[11px] text-slate-300" :title="sessionOnly()">{{
+          t('dashboard.kpiCards.activeSession')
+        }}</span>
         <span v-else class="font-mono text-slate-200" :title="realRate.title">{{ realRate.text }}</span>
         <PauseIcon v-if="pauseHideout" class="w-3 h-3" aria-hidden="true" />
       </div>
@@ -123,45 +132,49 @@ const row = 'flex items-baseline justify-between gap-2 whitespace-nowrap [&>:fir
 
     <article :class="[card(compact), 'justify-between text-[12px] leading-4']">
       <div :class="row">
-        <span class="label" title="Tempo em mapa">{{ compact ? 'Em mapa' : 'Tempo em mapa' }}</span><span class="font-mono text-slate-200">{{
-          shown(waiting, durationWords(totals.seconds))
-        }}</span>
+        <span class="label" :title="t('dashboard.kpiCards.timeMaps')">{{
+          compact ? t('dashboard.kpiCards.maps') : t('dashboard.kpiCards.timeMaps')
+        }}</span><span class="font-mono text-slate-200">{{ shown(waiting, durationWords(totals.seconds)) }}</span>
       </div>
       <div :class="row">
-        <span class="label flex items-center gap-1" title="Tempo de sessão">
-          {{ compact ? 'Sessão' : 'Tempo de sessão' }}
-          <span v-if="pauseHideout" class="text-slate-400" :title="PAUSE_TITLE" role="img" :aria-label="PAUSE_TITLE"><PauseIcon class="w-3 h-3" /></span>
+        <span class="label flex items-center gap-1" :title="t('dashboard.kpiCards.sessionTime')">
+          {{ compact ? t('dashboard.kpiCards.session') : t('dashboard.kpiCards.sessionTime') }}
+          <span v-if="pauseHideout" class="text-slate-400" :title="pauseTitle()" role="img" :aria-label="pauseTitle()"><PauseIcon class="w-3 h-3" /></span>
         </span>
         <span v-if="waiting" class="font-mono text-slate-300">—</span>
-        <span v-else-if="!inSession && totals.sessionSeconds == null" class="text-[11px] text-slate-300" :title="SESSION_ONLY">só na sessão ativa</span>
+        <span v-else-if="!inSession && totals.sessionSeconds == null" class="text-[11px] text-slate-300" :title="sessionOnly()">{{
+          t('dashboard.kpiCards.activeSession')
+        }}</span>
         <span v-else class="font-mono text-slate-200">{{ totals.sessionSeconds == null ? '—' : durationWords(totals.sessionSeconds) }}</span>
       </div>
       <div :class="row">
-        <span class="label">Mapas</span
-        ><span class="font-mono text-slate-100"
+        <span class="label">{{ t('dashboard.maps.title') }}</span><span class="font-mono text-slate-100"
           >{{ shown(waiting, totals.count)
           }}<span v-if="!waiting && coverage" class="ml-1 text-[11px] text-amber-300" :title="coverage.title">· {{ coverage.short }}</span></span
         >
       </div>
       <div :class="row">
-        <span class="label" title="Média por mapa">Média/mapa</span
-        ><span class="font-mono text-slate-200">{{ shown(waiting, durationWords(totals.average)) }}</span>
+        <span class="label" :title="t('dashboard.kpiCards.averagePerMap')">{{ t('dashboard.kpiCards.averageMap') }}</span><span
+          class="font-mono text-slate-200"
+          >{{ shown(waiting, durationWords(totals.average)) }}</span
+        >
       </div>
       <div :class="row">
-        <span class="label">Mortes</span
-        ><span :class="['font-mono', totals.deaths ? 'text-rose-300' : 'text-slate-300']">{{ shown(waiting, totals.deaths) }}</span>
+        <span class="label">{{ t('dashboard.kpiCards.deaths') }}</span><span :class="['font-mono', totals.deaths ? 'text-rose-300' : 'text-slate-300']">{{
+          shown(waiting, totals.deaths)
+        }}</span>
       </div>
     </article>
 
     <article v-if="showInventory" :class="card(compact)">
-      <div class="label">Inventário</div>
+      <div class="label">{{ t('dashboard.kpiCards.inventory') }}</div>
       <div class="mt-2 flex items-baseline gap-2">
         <span :class="[big(compact), 'text-slate-100']" :title="inventoryNote || undefined">
           {{ inventory == null || waiting ? '—' : div(inventory) }}<template v-if="inventoryNote"> ?</template>
         </span>
         <span v-if="!inventoryNote || inventory != null" class="text-[12px] text-slate-300">div</span>
       </div>
-      <div class="mt-auto text-[11px] leading-snug text-slate-300">Última grade lida no Hideout</div>
+      <div class="mt-auto text-[11px] leading-snug text-slate-300">{{ t('dashboard.kpiCards.lastGridCapturedHideout') }}</div>
     </article>
   </div>
 </template>

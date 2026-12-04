@@ -1,7 +1,7 @@
 // Casos importados por tools/quotes_test.mjs: cada frase da legenda dos selos do lucro contra os motivos de confidence.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LEGEND, REASONS, combineConfidence } from '../overlay/src/confidence.js';
+import { legend, REASONS, combineConfidence } from '../overlay/src/confidence.js';
 
 // A regra de truediv/confidence.py: o nível de cada motivo, o texto dele e como a legenda o diz. Sem `legend`: a frase do ~
 // não lista este motivo ("por exemplo").
@@ -64,13 +64,13 @@ const RULE = {
     text: '1 item com preço incerto (faixa acima de ±15%)',
     legend: 'preço incerto',
   },
-  dismissed: { level: 'approx', text: '1 aviso descartado por você' },
+  dismissed: { level: 'approx', text: '1 aviso dispensado por você' },
 };
 const LEVELS = ['firm', 'approx', 'unknown'];
-const meaning = (level) => LEGEND[LEVELS.indexOf(level)][1];
+const meaning = (level) => legend()[LEVELS.indexOf(level)][1];
 
 test('legenda dos selos: o texto de cada frase', () => {
-  assert.deepEqual(LEGEND, [
+  assert.deepEqual(legend(), [
     ['Sem marca', 'lucro firme. O que entrou na conta foi lido e tem preço; um mapa em andamento ainda pode mudar o total.'],
     [
       '~ antes do número',

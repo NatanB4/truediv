@@ -1,16 +1,18 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, inject, ref, watch } from 'vue';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline';
 import { InformationCircleIcon, SparklesIcon } from '@heroicons/vue/16/solid';
-import { div, duration, entriesText, signed, staleText } from '../format.js';
+import { div, duration, entriesText, signed, staleText, number, clock, date } from '../format.js';
 import { runLeagueMark } from '../league.js';
 import { unpricedText } from '../quotes.js';
 import { mapRateText } from '../rates.js';
 import { costOnly } from '../coverage.js';
-import { JACKPOT_TITLE, isJackpot } from './stats.js';
+import { jackpotTitle, isJackpot } from './stats.js';
 import CostBadge from './CostBadge.vue';
 import InfoPopover from './InfoPopover.vue';
-import { LEGEND, LEGEND_LABEL } from '../confidence.js';
+import { legend, legendLabel } from '../confidence.js';
 import Uncertain from '../components/Uncertain.vue';
 import { ENGINE_WAIT } from '../engineTexts.js';
 
@@ -32,20 +34,58 @@ const props = defineProps({
   total: { type: Number, default: 0 },
 });
 defineEmits(['select', 'range']);
-const EMPTY = {
-  session: { text: 'Nenhum mapa nesta sessão ainda.', action: 'Ver mapas de hoje', next: 'today' },
-  today: { text: 'Nenhum mapa hoje.', action: 'Ver todos os mapas', next: 'all' },
-  week: { text: 'Nenhum mapa nos últimos 7 dias.', action: 'Ver todos os mapas', next: 'all' },
-  month: { text: 'Nenhum mapa nos últimos 30 dias.', action: 'Ver todos os mapas', next: 'all' },
-  all: { text: 'Nenhum mapa gravado ainda. Eles aparecem aqui ao voltar de um mapa ao Hideout.' },
-};
-const empty = computed(() => EMPTY[props.range] || EMPTY.all);
+const emptyText = () => ({
+  session: {
+    get text() {
+      return t('dashboard.maps.mapsSessionYet');
+    },
+    get action() {
+      return t('dashboard.maps.viewTodaySMaps');
+    },
+    next: 'today',
+  },
+  today: {
+    get text() {
+      return t('dashboard.maps.mapsToday');
+    },
+    get action() {
+      return t('dashboard.maps.viewAllMaps');
+    },
+    next: 'all',
+  },
+  week: {
+    get text() {
+      return t('dashboard.maps.mapsLastDays');
+    },
+    get action() {
+      return t('dashboard.maps.viewAllMaps');
+    },
+    next: 'all',
+  },
+  month: {
+    get text() {
+      return t('dashboard.maps.mapsLastDays2');
+    },
+    get action() {
+      return t('dashboard.maps.viewAllMaps');
+    },
+    next: 'all',
+  },
+  all: {
+    get text() {
+      return t('dashboard.maps.mapsRecordedYetTheyAppearHere');
+    },
+  },
+});
+const empty = computed(() => {
+  const choices = emptyText();
+  return choices[props.range] || choices.all;
+});
 
 const PAGE = 12;
 // Histórico com teto (os mais recentes): o chip e o aviso dizem quantos o período tem de verdade.
 const shownCount = computed(() => props.runs.length);
 const truncated = computed(() => props.total > props.runs.length);
-const count = (n) => n.toLocaleString('pt-BR');
 const page = ref(0);
 const pages = computed(() => Math.max(1, Math.ceil(props.runs.length / PAGE)));
 const visible = computed(() => props.runs.slice(page.value * PAGE, (page.value + 1) * PAGE));
@@ -55,8 +95,6 @@ watch(
 );
 
 const keyOf = (run) => `${run.started_at}|${run.seed}`;
-const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
-const day = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '');
 // Mapa ativo sem loot lido ainda: o saldo é só o custo de entrada, não um prejuízo.
 // O estado vem do motor (`run.state`): depois de uma volta lida sem drops o mapa já é zero confirmado.
 const pending = costOnly;
@@ -69,30 +107,39 @@ const cols = computed(() =>
     ? 'grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]'
     : 'grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]',
 );
+const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : '');
 </script>
 
 <template>
   <section class="flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
     <header class="flex items-center justify-between px-4 h-11 border-b border-white/[0.06]">
       <div class="flex items-center gap-2">
-        <h2 class="text-[14px] font-semibold text-slate-100">Mapas</h2>
+        <h2 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.maps.title') }}</h2>
         <span v-if="!loading" class="px-2 rounded bg-white/[0.06] text-[11px] font-mono text-slate-300">{{
-          truncated ? `${count(shownCount)} de ${count(total)}` : runs.length
+          truncated ? t('dashboard.maps.shownCount', { shown: number(shownCount), total: number(total) }) : runs.length
         }}</span>
-        <span class="inline-flex self-center -my-1"><InfoPopover :label="LEGEND_LABEL" :items="LEGEND" /></span>
+        <span class="inline-flex self-center -my-1"><InfoPopover :label="legendLabel()" :items="legend()" /></span>
       </div>
       <span v-if="live" class="flex items-center gap-1 text-[11px] text-slate-300">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Ao vivo
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>{{ t('dashboard.maps.live') }}
       </span>
     </header>
     <!-- Largura mínima com rolagem horizontal própria: em janela estreita os cabeçalhos não se sobrepõem. -->
     <div class="flex-1 min-h-0 overflow-x-auto flex flex-col">
       <div :class="[compact ? 'min-w-[520px]' : 'min-w-[680px]', 'flex-1 min-h-0 flex flex-col']">
         <div :class="['grid gap-2 items-end px-4 py-2 label border-b border-white/[0.06]', cols]">
-          <span>Mapa / hora</span>
-          <template v-if="!compact"><span class="text-right">Entradas</span><span class="text-right">Mortes</span></template>
-          <span class="text-right">Loot</span><span class="text-right" data-guide="cost-header">Custo</span><span class="text-right">Lucro</span>
-          <span class="text-right whitespace-normal leading-tight">Div/h em mapa</span><span class="text-right">Duração</span>
+          <span>{{ t('dashboard.maps.mapTime') }}</span>
+          <template v-if="!compact"
+            ><span class="text-right">{{ t('dashboard.maps.entries') }}</span
+            ><span class="text-right">{{ t('dashboard.kpiCards.deaths') }}</span></template
+          >
+          <span class="text-right">{{ t('dashboard.lootPanel.loot') }}</span><span class="text-right" data-guide="cost-header">{{
+            t('dashboard.maps.cost')
+          }}</span
+          ><span class="text-right">{{ t('dashboard.kpiCards.profit') }}</span>
+          <span class="text-right whitespace-normal leading-tight">{{ t('dashboard.kpiCards.divHMaps') }}</span><span class="text-right">{{
+            t('dashboard.maps.duration')
+          }}</span>
         </div>
         <div class="flex-1 overflow-y-auto min-h-0">
           <button
@@ -108,21 +155,26 @@ const cols = computed(() =>
             <span class="min-w-0">
               <span class="flex items-center gap-1 text-[13px] text-slate-100 min-w-0">
                 <span class="truncate">{{ run.name }}</span>
-                <span v-if="isJackpot(jackpots, run)" class="inline-flex shrink-0 text-gold" :title="JACKPOT_TITLE" role="img" :aria-label="JACKPOT_TITLE">
+                <span v-if="isJackpot(jackpots, run)" class="inline-flex shrink-0 text-gold" :title="jackpotTitle()" role="img" :aria-label="jackpotTitle()">
                   <SparklesIcon class="w-3.5 h-3.5" />
                 </span>
                 <template v-if="compact">
                   <span v-if="run.entries > 1" class="shrink-0 font-mono text-[11px] text-slate-300" :title="entriesText(run.entries)">×{{ run.entries }}</span>
                   <span v-if="run.stale_entries?.length" class="shrink-0 font-mono text-[11px] text-amber-300" :title="staleText(run)">!</span>
-                  <span v-if="run.deaths" class="shrink-0 font-mono text-[11px] text-rose-300" :title="`${run.deaths} morte(s)`">☠{{ run.deaths }}</span>
+                  <span
+                    v-if="run.deaths"
+                    class="shrink-0 font-mono text-[11px] text-rose-300"
+                    :title="t('dashboard.maps.deathCountTooltip', { count: run.deaths })"
+                    >☠{{ run.deaths }}</span
+                  >
                 </template>
-                <span v-if="run.active" class="shrink-0 ml-1 text-[11px] text-emerald-300">● agora</span>
+                <span v-if="run.active" class="shrink-0 ml-1 text-[11px] text-emerald-300">{{ t('dashboard.maps.now') }}</span>
               </span>
               <span class="block font-mono text-[11px] text-slate-300"
                 ><span class="whitespace-nowrap"
                   >{{ day(run.started_at) }} {{ clock(run.started_at) }}<span v-if="run.area_level != null" aria-hidden="true"> ·</span></span
                 ><template v-if="run.area_level != null"
-                  >{{ ' ' }}<span class="whitespace-nowrap">nível {{ run.area_level }}</span></template
+                  >{{ ' ' }}<span class="whitespace-nowrap">{{ t('dashboard.maps.level', { area_level: run.area_level }) }}</span></template
                 ><template v-if="runLeagueMark(run, league)"
                   >{{ ' · '
                   }}<span :class="['whitespace-nowrap', runLeagueMark(run, league).warn && 'text-amber-200']" :title="runLeagueMark(run, league).title">{{
@@ -152,9 +204,9 @@ const cols = computed(() =>
             <span :class="['flex items-center justify-end gap-1 font-mono text-[12px]', run.cost_divine ? 'text-rose-300' : 'text-slate-300']">
               <CostBadge :check="run.cost_check" data-guide="cost" />{{ run.cost_divine ? div(run.cost_divine) : '—' }}
             </span>
-            <span v-if="pending(run)" class="text-right text-[12px] text-slate-300 whitespace-nowrap" title="O loot é lido na volta ao Hideout"
-              >em andamento</span
-            >
+            <span v-if="pending(run)" class="text-right text-[12px] text-slate-300 whitespace-nowrap" :title="t('dashboard.maps.lootCapturedReturnHideout')">{{
+              t('dashboard.maps.progress')
+            }}</span>
             <span v-else :class="['text-right font-mono text-[13px] font-semibold', run.profit_divine < 0 ? 'text-rose-300' : 'text-emerald-300']"
               ><Uncertain :confidence="run.confidence">{{ signed(run.profit_divine) }}</Uncertain></span
             >
@@ -164,7 +216,7 @@ const cols = computed(() =>
             <span class="text-right font-mono text-[12px] text-slate-300">{{ duration(run.seconds) }}</span>
           </button>
           <div v-if="!runs.length" class="py-16 px-6 flex flex-col items-center gap-2 text-center text-[13px] text-slate-300">
-            <template v-if="loading">{{ waitText('Carregando…') }}</template>
+            <template v-if="loading">{{ waitText(t('dashboard.lootPanel.loading')) }}</template>
             <template v-else>
               <span>{{ empty.text }}</span>
               <button
@@ -181,16 +233,13 @@ const cols = computed(() =>
     </div>
     <p v-if="truncated && !loading" class="flex items-start gap-2 px-4 py-2 border-t border-white/[0.06] text-[12px] leading-snug text-slate-300" role="note">
       <InformationCircleIcon class="mt-px w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
-      <span
-        >Mostrando os {{ count(shownCount) }} mapas mais recentes de {{ count(total) }}. O lucro, o Div/h e as estatísticas contam todos; escolha um período
-        menor para abrir os mais antigos.</span
-      >
+      <span>{{ t('dashboard.maps.showingMostRecentMapsProfitDiv', { value1: number(shownCount), value2: number(total) }) }}</span>
     </p>
     <footer v-if="pages > 1" class="flex items-center justify-center gap-1 py-2 border-t border-white/[0.06]">
       <button
         class="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:bg-white/10 disabled:opacity-30"
         :disabled="page === 0"
-        aria-label="Página anterior"
+        :aria-label="t('dashboard.maps.previousPage')"
         @click="page--"
       >
         <ChevronLeftIcon class="w-4 h-4" />
@@ -199,7 +248,7 @@ const cols = computed(() =>
       <button
         class="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:bg-white/10 disabled:opacity-30"
         :disabled="page >= pages - 1"
-        aria-label="Próxima página"
+        :aria-label="t('dashboard.maps.nextPage')"
         @click="page++"
       >
         <ChevronRightIcon class="w-4 h-4" />

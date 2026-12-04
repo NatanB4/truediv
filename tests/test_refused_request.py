@@ -96,15 +96,15 @@ def test_retention_with_nothing_to_delete_is_saved_without_asking(tmp_path, prot
     assert engine.store.setting(retention.RETENTION_SETTING) == str(days)
 
 
-@pytest.mark.parametrize("days, error", [
-    *[(days, "Escolha uma retenção da lista.") for days in (7.0, 0.0, 7.5, True, False, -1, 1, 31, "7", None)],
-    *[(days, command_input.OUT_OF_RANGE) for days in (float("nan"), float("inf"), float("-inf"), 10**100)],
+@pytest.mark.parametrize("days, error, code", [
+    *[(days, "Escolha uma retenção da lista.", "engine.data.retention_invalid") for days in (7.0, 0.0, 7.5, True, False, -1, 1, 31, "7", None)],
+    *[(days, command_input.OUT_OF_RANGE, "engine.command.number_out_of_range") for days in (float("nan"), float("inf"), float("-inf"), 10**100)],
 ])
-def test_retention_refuses_days_outside_the_integer_choices(tmp_path, days, error):
+def test_retention_refuses_days_outside_the_integer_choices(tmp_path, days, error, code):
     engine, _, _ = _world(tmp_path)
     before = _state(engine)
     _ask(engine, {"cmd": "data_retention_set", "days": days})
-    assert engine.emitted == [{"type": "error", "cmd": "data_retention_set", "message": error}]
+    assert engine.emitted == [{"type": "error", "cmd": "data_retention_set", "code": code, "params": {}, "message": error}]
     assert _state(engine) == before
 
 

@@ -192,16 +192,16 @@ test("motor parado com mensagem do processo principal (não sobe ou desistiu): a
 });
 
 test("tecla automática: o aviso vem em toda linha que pede ou mostra a tecla, e não afirma punição", async () => {
-  const { KEY_RISK, KEY_RISK_ACK } = await import("../overlay/src/keyRisk.js");
+  const { keyRiskText, keyRiskAcknowledgement } = await import("../overlay/src/keyRisk.js");
   assert.equal(
-    KEY_RISK,
+    keyRiskText(),
     "Atenção: as regras da GGG não permitem tecla enviada automaticamente. Usar pode levar ao encerramento da sua conta. Vem desligada: ligue só se aceitar esse risco.",
   );
-  assert.doesNotMatch(KEY_RISK, /será|vai ser|banid/i);
-  assert.match(KEY_RISK_ACK, /Li o aviso/);
+  assert.doesNotMatch(keyRiskText(), /será|vai ser|banid/i);
+  assert.match(keyRiskAcknowledgement(), /Li o aviso/);
   for (const inventory_key of [null, { key: "I", confirmed: false }, { key: "I", confirmed: true }]) {
     const rows = startupChecks({ health: { ...okHealth, inventory_key } }, display, NOW);
-    assert.equal(rows.find((r) => r.id === "key").warning, KEY_RISK);
+    assert.equal(rows.find((r) => r.id === "key").warning, keyRiskText());
     assert.ok(rows.every((r) => r.id === "key" || !r.warning), "só a tecla leva o aviso");
   }
 });

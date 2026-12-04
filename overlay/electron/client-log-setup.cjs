@@ -1,3 +1,4 @@
+const { t } = require('./i18n.cjs');
 // Client.txt no processo principal: caminho em uso, detecção na abertura e pedidos da dashboard
 // ("Procurar de novo", "Escolher o arquivo"/"Trocar"). O caminho salvo vem sempre daqui (detecção ou
 // seletor do sistema), nunca da página. Detecção e validação ficam em client-log.cjs.
@@ -6,18 +7,26 @@ const path = require('node:path');
 const { DEFAULT_LOG, detectClientLog, samePath, validateClientLog } = require('./client-log.cjs');
 
 const STARTUP_MS = 3000;
-const ENV_MESSAGE = 'TRUEDIV_CLIENT_LOG está definido e tem prioridade sobre o caminho salvo.';
+const envMessage = () => t('electron.clientLogSetup.truedivClientLogSetTakesPrecedence');
 const MESSAGES = {
-  found: (file) => `Achamos o Client.txt em ${path.win32.dirname(file)}.`,
-  notFound: 'Não achamos o Client.txt nos lugares de costume. Siga o passo a passo para escolher o arquivo.',
-  wrongName: 'Esse arquivo não é o Client.txt nem o KakaoClient.txt. Escolha o arquivo da pasta logs do jogo.',
-  notLogs: 'Salvo. O Client.txt costuma ficar na pasta logs do jogo: confira se é o arquivo certo.',
-  otherGame: 'Esse Client.txt parece ser do Path of Exile 1. Confira se é o da pasta do Path of Exile 2.',
+  found: (file) => t('electron.clientLogSetup.foundClientTxt', { value1: path.win32.dirname(file) }),
+  get notFound() {
+    return t('electron.clientLogSetup.weCouldnTFindClientTxt');
+  },
+  get wrongName() {
+    return t('electron.clientLogSetup.fileNeitherClientTxtNorKakaoclient');
+  },
+  get notLogs() {
+    return t('electron.clientLogSetup.savedClientTxtUsuallyGameS');
+  },
+  get otherGame() {
+    return t('electron.clientLogSetup.clientTxtAppearsBePathExile');
+  },
   kept: (chosen, found) =>
-    `Você já escolheu o Client.txt de ${path.win32.dirname(chosen)}, e ele continua valendo. Para usar o de ${path.win32.dirname(found)}, escolha o arquivo.`,
-  chosen: (file) => `Lendo o Client.txt de ${path.win32.dirname(file)}.`,
+    t('electron.clientLogSetup.alreadySelectedClientTxtSStill', { value1: path.win32.dirname(chosen), value2: path.win32.dirname(found) }),
+  chosen: (file) => t('electron.clientLogSetup.readingClientTxt', { value1: path.win32.dirname(file) }),
   // O Windows negou encerrar o motor: o caminho está salvo, e quem lê ainda é o motor antigo.
-  notApplied: (file) => `Salvo, mas o motor continua lendo o Client.txt antigo. Feche e abra o TrueDiv para ler o de ${path.win32.dirname(file)}.`,
+  notApplied: (file) => t('electron.clientLogSetup.savedButEngineStillReadingOld', { value1: path.win32.dirname(file) }),
 };
 
 function createClientLogSetup({
@@ -104,7 +113,7 @@ function createClientLogSetup({
   }
 
   async function search() {
-    if (env.TRUEDIV_CLIENT_LOG) return { ok: false, message: ENV_MESSAGE };
+    if (env.TRUEDIV_CLIENT_LOG) return { ok: false, message: envMessage() };
     if (!searching) {
       searching = runSearch().finally(() => (searching = null));
       broadcast().catch(() => {}); // aviso de "procurando"; a resposta final sai abaixo
@@ -141,9 +150,9 @@ function createClientLogSetup({
   async function choose() {
     const dashboard = getDashboard();
     const result = await dialog.showOpenDialog(dashboard, {
-      title: 'Onde está o Client.txt do Path of Exile 2?',
+      title: t('electron.clientLogSetup.wherePathExileClientTxt'),
       defaultPath: path.dirname(current().path),
-      filters: [{ name: 'Client.txt ou KakaoClient.txt', extensions: ['txt'] }],
+      filters: [{ name: t('electron.clientLogSetup.clientTxtKakaoclientTxt'), extensions: ['txt'] }],
       properties: ['openFile'],
     });
     const file = result.filePaths?.[0];
@@ -154,7 +163,7 @@ function createClientLogSetup({
     const applied = adopt(file, 'player');
     await broadcast();
     if (!applied) return { ok: false, message: MESSAGES.notApplied(file) };
-    if (env.TRUEDIV_CLIENT_LOG) return { ok: false, message: `Salvo, mas ${ENV_MESSAGE}` };
+    if (env.TRUEDIV_CLIENT_LOG) return { ok: false, message: t('electron.clientLogSetup.savedBut', { ENV_MESSAGE: envMessage() }) };
     const warning = { folder: MESSAGES.notLogs, game: MESSAGES.otherGame }[check.warning];
     return { ok: true, message: warning || MESSAGES.chosen(file) };
   }

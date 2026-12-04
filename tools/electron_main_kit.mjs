@@ -47,6 +47,8 @@ process.resourcesPath ??= join(tmpdir(), 'truediv-pacote', 'resources'); // só 
 async function bootMain({
   folder = newFolder(),
   displays = [DISPLAY],
+  systemLanguages = ['pt-BR'],
+  appLocale = 'pt-BR',
   rounding = 0,
   shift = 0,
   floor = 0,
@@ -198,6 +200,8 @@ async function bootMain({
     };
   }
   const app = Object.assign(new EventEmitter(), {
+    getPreferredSystemLanguages: () => systemLanguages,
+    getLocale: () => appLocale,
     isPackaged: packaged,
     commandLine: {
       hasSwitch: (name) => name in switches,

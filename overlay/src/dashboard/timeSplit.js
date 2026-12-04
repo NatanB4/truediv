@@ -1,28 +1,79 @@
+import { fixed } from '../format.js';
+import { t } from '../i18n/index.js';
 // "Para onde vai o tempo" (F10): partes, cores e textos. O cálculo é do motor (stats.periods[].time).
 import { markedRate } from '../rates.js';
 
 // Ordem fixa das partes (e das cores categóricas, validadas no fundo do card #11151d pelo
 // validador do dataviz: CVD ΔE ≥ 11, contraste ≥ 3:1). "Outros" é o resto, em cinza neutro.
 export const PARTS = [
-  { key: 'map', label: 'Mapa', color: '#338ced', ink: '#0c1018', without: 'sem o mapa', hint: 'Tempo dentro dos mapas.' },
-  { key: 'hideout', label: 'Hideout', color: '#e76624', ink: '#0c1018', without: 'sem o Hideout', hint: 'Tempo parado no Hideout entre os mapas.' },
+  {
+    key: 'map',
+    get label() {
+      return t('dashboard.timeSplit.map');
+    },
+    color: '#338ced',
+    ink: '#0c1018',
+    get without() {
+      return t('dashboard.timeSplit.withoutMapTime');
+    },
+    get hint() {
+      return t('dashboard.timeSplit.timeSpentInsideMaps');
+    },
+  },
+  {
+    key: 'hideout',
+    label: 'Hideout',
+    color: '#e76624',
+    ink: '#0c1018',
+    get without() {
+      return t('dashboard.timeSplit.withoutHideout');
+    },
+    get hint() {
+      return t('dashboard.timeSplit.timeSpentIdleHideoutBetweenMaps');
+    },
+  },
   {
     key: 'loading',
-    label: 'Loading',
+    get label() {
+      return t('dashboard.timeSplit.loading');
+    },
     color: '#00a888',
     ink: '#0c1018',
-    without: 'sem o loading',
-    hint: 'Telas de loading, com a duração que o próprio jogo grava no log.',
+    get without() {
+      return t('dashboard.timeSplit.withoutLoading');
+    },
+    get hint() {
+      return t('dashboard.timeSplit.loadingScreensUsingDurationsRecordedGame');
+    },
   },
   {
     key: 'deaths',
-    label: 'Mortes',
+    get label() {
+      return t('dashboard.kpiCards.deaths');
+    },
     color: '#d28e05',
     ink: '#0c1018',
-    without: 'sem as mortes',
-    hint: 'Loading logo depois de morrer. O tempo na tela de morte não aparece no log: é um piso.',
+    get without() {
+      return t('dashboard.timeSplit.withoutDeaths');
+    },
+    get hint() {
+      return t('dashboard.timeSplit.loadingImmediatelyAfterDeathGameLog');
+    },
   },
-  { key: 'other', label: 'Outros', color: '#5b6474', ink: '#f8fafc', without: 'sem o resto', hint: 'Cidade, outras áreas e o arredondamento do log.' },
+  {
+    key: 'other',
+    get label() {
+      return t('dashboard.timeSplit.other');
+    },
+    color: '#5b6474',
+    ink: '#f8fafc',
+    get without() {
+      return t('dashboard.timeSplit.withoutRemainder');
+    },
+    get hint() {
+      return t('dashboard.timeSplit.townOtherAreasLogRounding');
+    },
+  },
 ];
 
 export const share = (part, total) => (total > 0 ? part / total : 0);
@@ -35,7 +86,7 @@ const gainSeconds = (time) => time.total - (time.gain.hideout == null ? (time.se
 export function gainText(time, key) {
   const value = time?.gain?.[key];
   const { state } = markedRate(value ?? null, value == null ? 0 : gainSeconds(time) - (time.seconds?.[key] ?? 0), time?.rate_level);
-  return state === 'none' ? null : `${state === 'firm' ? '' : '~'}${value.toFixed(1)} div/h`;
+  return state === 'none' ? null : `${state === 'firm' ? '' : '~'}${fixed(value, 1)} div/h`;
 }
 
 // A parte cujo corte mais subiria a Div/h com Hideout (com o mesmo lucro).

@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../../i18n/index.js';
+
 import { ref, useId } from 'vue';
 import PixelIcon from '../../components/PixelIcon.vue';
 import { LABELS, MOTIONS, THEMES } from '../../components/overlayOptions.js';
@@ -144,7 +146,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
       <label data-setting-id="visual-font" tabindex="-1" class="flex flex-col gap-1.5 focus:outline-none">
         <div class="flex justify-between text-xs">
           <span class="text-[#d4d4d8] font-medium">{{ LABELS.font }}</span>
-          <span class="font-mono text-[#f4f4f5]">{{ Math.round(settings.fontScale * BASE_FONT_PX) }} px</span>
+          <span class="font-mono text-[#f4f4f5]">{{ t('settings.overlayControlsV12.px', { value1: Math.round(settings.fontScale * BASE_FONT_PX) }) }}</span>
         </div>
         <input v-model.number="settings.fontScale" type="range" min="0.7" :max="FONT_MAX" step="0.05" class="accent-[#f4f4f5]" @input="playUiSound('tick')" />
       </label>
@@ -174,31 +176,31 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
     <!-- Dica do loot e Janela (controles reais preservados do app) -->
     <section class="surface-l1 rounded-2xl p-4 space-y-4">
       <div data-setting-id="visual-loot-tip" tabindex="-1" :class="['rounded-lg flex flex-col gap-2 focus:outline-none', focusRing('visual-loot-tip')]">
-        <div class="label">Dica do loot</div>
+        <div class="label">{{ t('settings.overlayControlsV12.lootTip') }}</div>
         <button
           v-if="settings.lootTipDismissed"
           type="button"
           class="self-start inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs bg-[#18181c] text-[#d4d4d8] ring-1 ring-white/[0.07] hover:bg-[#222228] hover:text-white transition-colors"
           @click="settings.lootTipDismissed = false"
         >
-          Mostrar de novo a dica sobre o loot
+          {{ t('settings.overlayControlsV12.showLootTip') }}
         </button>
-        <span v-else class="text-[11px] text-[#a1a1aa]">A dica sobre o que conta como loot está visível no overlay.</span>
+        <span v-else class="text-[11px] text-[#a1a1aa]">{{ t('settings.overlayControlsV12.tipExplainingWhatCountsLootVisible') }}</span>
       </div>
 
       <div class="divider-h"></div>
 
       <div data-setting-id="visual-window" tabindex="-1" :class="['rounded-lg flex flex-col gap-2 focus:outline-none', focusRing('visual-window')]">
-        <div class="label">Janela</div>
+        <div class="label">{{ t('settings.overlayControlsV12.window') }}</div>
         <button
           type="button"
           class="self-start inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs bg-[#18181c] text-[#d4d4d8] ring-1 ring-white/[0.07] hover:bg-[#222228] hover:text-white transition-colors"
           @click="emit('show-overlay')"
         >
           <PixelIcon name="eye" class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Mostrar o overlay</span>
+          <span>{{ t('settings.overlayControlsV12.showOverlay') }}</span>
         </button>
-        <span class="text-[11px] text-[#a1a1aa]">Traz o overlay de volta para a tela se ele sumiu, foi minimizado ou ficou fora da área visível.</span>
+        <span class="text-[11px] text-[#a1a1aa]">{{ t('settings.overlayControlsV12.bringsOverlayBackScreenDisappearedMinimized') }}</span>
       </div>
     </section>
 

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import sqlite3
 
+from truediv.messages import message_text, say
 from truediv import run_check
 from truediv.league import scope_name
 from truediv.payloads import display_area
@@ -73,7 +74,7 @@ def attend(engine, command: str, message: dict, now: datetime) -> None:
     if command == "unreadable_runs":
         period = message.get("range", "all")
         if not isinstance(period, str) or period not in RANGES:
-            engine.emit({"type": "error", "message": "Período inválido."})
+            engine.emit({"type": "error", **say("engine.command.period_invalid")})
             return
         scope = engine._scope(message.get("session"))
         start = period_starts(now).get(period)
@@ -84,12 +85,12 @@ def attend(engine, command: str, message: dict, now: datetime) -> None:
         return
     confirmed = message.get("confirm") is True and type(message.get("maps")) is int and message["maps"] == 1
     if command == "unreadable_delete" and not confirmed:
-        engine.emit({"type": "error", "message": "Confirme a exclusão de 1 mapa."})
+        engine.emit({"type": "error", **say("engine.run.delete_confirm")})
         return
     key = message.get("key")
     target = _target(db, key)
     if target is None:
-        engine.emit({"type": "error", "message": "Mapa inválido."})
+        engine.emit({"type": "error", **say("engine.run.invalid")})
         return
     where, values = target
     if command == "unreadable_preview":
@@ -99,7 +100,7 @@ def attend(engine, command: str, message: dict, now: datetime) -> None:
     try:
         _change(engine, command, where, values)
     except ActionError as error:
-        engine.emit({"type": "error", "message": str(error)})
+        engine.emit({"type": "error", **error.args[0].fields})
         return
     engine.stats.invalidate()
     engine.emit({"type": command, "key": key, "maps": 1})
@@ -116,13 +117,13 @@ def _change(engine, command: str, where: str, values: tuple) -> None:
         row = db.execute(f"""SELECT session_id, started_at, seed, {run_check.PROBLEM}, loot_json, excluded_json
                              FROM runs WHERE {where}""", values).fetchone()
         if row is None:
-            raise ActionError("Esse mapa já saiu da lista de ilegíveis.")
+            raise ActionError(message_text("engine.run.no_longer_unreadable"))
         owner, start, seed, reason, loot, excluded = row
         active = owner is not None and owner == engine.session_id
         restored = None
         if command == "unreadable_repair":
             if reason != run_check.Problem.MISMATCH:
-                raise ActionError("A soma dos itens não corrige o problema desse mapa.")
+                raise ActionError(message_text("engine.run.repair_mismatch"))
             total = run_check.stored_loot_total(json.loads(loot), json.loads(excluded))
             changed = db.execute(f"UPDATE runs SET loot_divine = ? WHERE {where} RETURNING 1",
                                  (total, *values)).fetchall()
@@ -131,7 +132,7 @@ def _change(engine, command: str, where: str, values: tuple) -> None:
         elif command == "unreadable_delete":
             changed = db.execute(f"DELETE FROM runs WHERE {where} RETURNING 1", values).fetchall()
         else:
-            raise ActionError("Ação inválida para esse mapa.")
+            raise ActionError(message_text("engine.run.action_invalid"))
         if len(changed) != 1:
             raise sqlite3.IntegrityError("A ação deveria alterar exatamente um mapa.")
         if active:

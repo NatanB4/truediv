@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextTick } from '../overlay/node_modules/vue/index.mjs';
 import { createReplica, mergeSaved, parseSaved } from '../overlay/src/settingsSync.js';
+import { mascotVisible } from '../overlay/src/mascot-visibility.js';
 
 const KEY = 'truediv.settings';
 let copy = 0;
-async function twoWindows(saved = JSON.stringify({ defaultsVersion: 1, opacity: 0.88 }), blocked = false) {
+async function twoWindows(saved = JSON.stringify({ defaultsVersion: 3, opacity: 0.88 }), blocked = false) {
   const wins = [];
   const queue = [];
   for (let i = 0; i < 2; i += 1) {
@@ -67,9 +68,27 @@ test('sons do Breu começam desligados quando a preferência está ausente', asy
   assert.deepEqual(w.disk('mascotSound'), [undefined, undefined]);
 });
 
+test('v1 migra Breu nas duas janelas, preservando o guia e as escolhas feitas após atualizar', async () => {
+  for (const [showMascot, guide, expected] of [[true, 'done', 'guide'], [true, 'paused', 'guide'], [false, 'paused', 'off'], [undefined, 'new', 'guide']]) {
+    const w = await twoWindows(JSON.stringify({ defaultsVersion: 1, showMascot, guide, opacity: 0.71, theme: 'original', fontScale: 1.3 }));
+    assert.deepEqual(w.disk('defaultsVersion'), [3, 3]);
+    assert.deepEqual(w.disk('language'), ['pt-BR', 'pt-BR']);
+    assert.deepEqual(w.seen('mascotMode'), [expected, expected]);
+    assert.deepEqual(w.seen('guide'), [guide, guide]);
+    if (guide === 'done') assert.ok(w.wins.every(({ settings }) => !mascotVisible(settings.value, 1)));
+    assert.deepEqual([w.seen('opacity'), w.seen('theme'), w.seen('fontScale')], [[0.71, 0.71], ['original', 'original'], [1.3, 1.3]]);
+    for (const mode of ['on', 'off']) {
+      await w.set(0, { mascotMode: mode });
+      await w.drain();
+      const reopened = await twoWindows(w.wins[0].cache);
+      assert.deepEqual(reopened.seen('mascotMode'), [mode, mode]);
+    }
+  }
+});
+
 test('sons do Breu preservam os valores salvos, inclusive em configurações antigas', async () => {
   for (const enabled of [true, false]) {
-    const w = await twoWindows(JSON.stringify({ defaultsVersion: 1, mascotSound: enabled }));
+    const w = await twoWindows(JSON.stringify({ defaultsVersion: 2, mascotSound: enabled }));
     assert.deepEqual(w.seen('mascotSound'), [enabled, enabled]);
     await w.set(0, { opacity: 0.75 });
     await w.drain();
@@ -131,7 +150,7 @@ test('duas janelas: a mesma chave nas duas, vale a escolha mais nova', async () 
 });
 
 test('gravação: só as chaves que mudaram, e campo de uma versão mais nova continua lá', async () => {
-  const w = await twoWindows(JSON.stringify({ defaultsVersion: 1, opacity: 0.8, doFuturo: { a: 1 }, fontScale: 9 }));
+  const w = await twoWindows(JSON.stringify({ defaultsVersion: 3, opacity: 0.8, doFuturo: { a: 1 }, fontScale: 9 }));
   assert.deepEqual(w.seen('fontScale'), [1.6, 1.6], 'fora da faixa: a tela usa o limite');
   await w.set(0, { opacity: 0.5 });
   const saved = JSON.parse(w.wins[0].cache);
@@ -167,7 +186,7 @@ test('o disco mudou antes de o aviso chegar: quem muda relê, mostra o que veio 
 });
 
 test('gravado corrompido, vazio, de outro tipo ou com horas estragadas continua abrindo e gravando', async () => {
-  for (const bad of ['{quebrado', '', 'null', '[1]', '"x"', '7', JSON.stringify({ defaultsVersion: 1, _at: 'x' }), JSON.stringify({ defaultsVersion: 1, _at: { opacity: 'ontem' } })]) {
+  for (const bad of ['{quebrado', '', 'null', '[1]', '"x"', '7', JSON.stringify({ defaultsVersion: 2, _at: 'x' }), JSON.stringify({ defaultsVersion: 2, _at: { opacity: 'ontem' } })]) {
     const w = await twoWindows(bad);
     assert.deepEqual(w.seen('opacity'), [0.88, 0.88], bad);
     await w.set(0, { opacity: 0.5 });
@@ -195,11 +214,13 @@ test('leitura bloqueada: o app abre com os padrões, a escolha vale na tela e as
 
 test('migração dos padrões: uma vez só, e perde de uma escolha que a outra janela já fez', async () => {
   const w = await twoWindows(JSON.stringify({ opacity: 0.92, theme: 'original', fontScale: 1.3, showMascot: false }));
-  assert.deepEqual([w.seen('opacity'), w.seen('theme'), w.seen('fontScale'), w.seen('showMascot')], [[0.88, 0.88], ['black', 'black'], [1, 1], [false, false]]);
-  assert.deepEqual(JSON.parse(w.wins[0].cache)._at, { theme: 1, opacity: 1, fontScale: 1, defaultsVersion: 1 }, 'a hora da migração perde de qualquer escolha');
-  await w.set(0, { opacity: 0.5 });
+  assert.deepEqual([w.seen('opacity'), w.seen('theme'), w.seen('fontScale'), w.seen('mascotMode')], [[0.88, 0.88], ['black', 'black'], [1, 1], ['off', 'off']]);
+  assert.deepEqual(JSON.parse(w.wins[0].cache)._at, { theme: 1, opacity: 1, fontScale: 1, mascotMode: 1, language: 1, defaultsVersion: 1 }, 'a hora da migração perde de qualquer escolha');
+  await w.set(0, { opacity: 0.5, language: 'ja', mascotMode: 'on' });
   w.queue.push([0, w.wins[1].cache]); // a migração da outra janela chega atrasada
   await w.drain();
+  assert.deepEqual(w.seen('language'), ['ja', 'ja']);
+  assert.deepEqual(w.seen('mascotMode'), ['on', 'on']);
   assert.deepEqual(w.seen('opacity'), [0.5, 0.5]);
   const reopened = await twoWindows(w.wins[0].cache);
   assert.deepEqual(reopened.seen('opacity'), [0.5, 0.5], 'não migra de novo');
@@ -223,6 +244,15 @@ test('mudança dentro de um objeto (dicas escondidas), outra chave e remoção: 
   await nextTick();
   assert.equal(w.wins[1].writes.length, 0);
   assert.deepEqual(w.seen('mascotMuted'), [{ tip: true }, { tip: true }]);
+});
+
+test('réplica preserva idioma e modo escolhidos entre a leitura e a gravação da migração', () => {
+  const old = { defaultsVersion: 2 };
+  let text = JSON.stringify(old);
+  const replica = createReplica({ read: () => text, write: (value) => (text = value) });
+  text = JSON.stringify({ ...old, language: 'ja', mascotMode: 'on', _at: { language: 100, mascotMode: 101 } });
+  replica.change({ language: 'pt-BR', mascotMode: 'guide', defaultsVersion: 3 }, 1);
+  assert.deepEqual(JSON.parse(text), { defaultsVersion: 3, language: 'ja', mascotMode: 'on', _at: { language: 100, mascotMode: 101, defaultsVersion: 1 } });
 });
 
 test('réplica: o que relê, o que devolve e quando grava', () => {

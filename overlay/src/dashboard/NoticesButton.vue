@@ -1,4 +1,8 @@
 <script setup>
+import { clock } from '../format.js';
+
+import { isSingular, t } from '../i18n/index.js';
+
 // Caixa de avisos da sessão e saúde da captura (W1). O balão do Breu some em segundos;
 // aqui o aviso fica até ser resolvido ou dispensado, com o botão que resolve.
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
@@ -56,21 +60,30 @@ window.addEventListener('pointerdown', onOutside, true);
 onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside, true));
 
 const what = (code) => REASONS[code]?.[0] || code;
-const todo = (code) => REASONS[code]?.[1] || 'abra o inventário no Hideout';
-const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+const todo = (code) => REASONS[code]?.[1] || t('dashboard.noticesButton.openInventoryHideout');
 function title(item) {
-  if (item.phase === 'cells') return `${item.count} ${item.count === 1 ? 'item não lido' : 'itens não lidos'}`;
-  const tries = item.attempts > 1 ? ` (${item.attempts} tentativas)` : '';
-  if (item.phase === 'failed') return `Volta não lida: ${what(item.reason)}${tries}`;
-  if (item.phase === 'base') return `Loot do mapa de fora: ${what(item.reason)}`;
-  return item.run ? `Volta pendente: ${what(item.reason)}` : `Base incompleta: ${what(item.reason)}`;
+  if (item.phase === 'cells')
+    return `${item.count} ${isSingular(item.count) ? t('dashboard.noticesButton.unreadItem') : t('dashboard.noticesButton.unreadItems')}`;
+  const tries = item.attempts > 1 ? ' ' + t('dashboard.noticesButton.attempts', { count: item.attempts }) : '';
+  if (item.phase === 'failed') return t('dashboard.noticesButton.returnCaptured', { value1: what(item.reason), tries });
+  if (item.phase === 'base') return t('dashboard.noticesButton.mapLootExcluded', { value1: what(item.reason) });
+  return item.run
+    ? t('dashboard.noticesButton.returnCapturePending', { value1: what(item.reason) })
+    : t('dashboard.noticesButton.incompleteBaseline', { value1: what(item.reason) });
 }
-const ACTIONS = { base: 'Escolher a base', label: 'Rotular itens' };
+const ACTIONS = {
+  get base() {
+    return t('dashboard.noticesButton.chooseBaseline');
+  },
+  get label() {
+    return t('dashboard.noticesButton.labelItems');
+  },
+};
 function hint(item) {
-  if (item.action === 'wait') return `Some na próxima leitura completa · ${todo(item.reason)}`;
-  if (item.action === 'after_map') return 'Quando o mapa acabar, a base dele se escolhe por aqui';
-  if (item.phase === 'cells') return 'Diga qual item é cada recorte para o lucro do mapa ficar certo';
-  return `O loot desse mapa ficou fora da conta · na próxima, ${todo(item.reason)}`;
+  if (item.action === 'wait') return t('dashboard.noticesButton.clearsNextCompleteCapture', { value1: todo(item.reason) });
+  if (item.action === 'after_map') return t('dashboard.noticesButton.chooseMapSBaselineHereOnce');
+  if (item.phase === 'cells') return t('dashboard.noticesButton.identifyItemEachCropCorrectMap');
+  return t('dashboard.noticesButton.mapSLootExcludedNextTime', { value1: todo(item.reason) });
 }
 function act(item) {
   open.value = false;
@@ -79,7 +92,9 @@ function act(item) {
 
 const pct = (summary) => (summary?.rate == null ? null : Math.round(summary.rate * 100));
 const healthLine = (summary, label) =>
-  summary?.returns ? `${label}: ${summary.clean} de ${summary.returns} voltas lidas por completo (${pct(summary)}%)` : `${label}: nenhuma volta ainda`;
+  summary?.returns
+    ? t('dashboard.noticesButton.returnsFullyCaptured', { label, clean: summary.clean, returns: summary.returns, value4: pct(summary) })
+    : t('dashboard.noticesButton.returnsYet', { label });
 // Card some quando a semana está em dia (≥ 98% com voltas suficientes); só a frase curta fica.
 const healthy = computed(() => props.health?.week?.healthy);
 const reasons = computed(() => (props.health?.session?.returns ? props.health.session.reasons : props.health?.week?.reasons) || []);
@@ -90,8 +105,12 @@ const reasons = computed(() => (props.health?.session?.returns ? props.health.se
     <button
       ref="button"
       :class="[buttonClass, 'relative', open && 'text-white bg-white/10']"
-      :title="unseen ? `${unseen} ${unseen === 1 ? 'aviso novo' : 'avisos novos'}` : 'Avisos e leitura do inventário'"
-      :aria-label="unseen ? `Avisos: ${unseen} novos` : 'Avisos e leitura do inventário'"
+      :title="
+        unseen
+          ? `${unseen} ${isSingular(unseen) ? t('dashboard.noticesButton.newNotice') : t('dashboard.noticesButton.newNotices')}`
+          : t('dashboard.noticesButton.noticesInventoryCaptures')
+      "
+      :aria-label="unseen ? t('dashboard.noticesButton.newCount', { unseen }) : t('dashboard.noticesButton.noticesInventoryCaptures')"
       :aria-expanded="open"
       @click="toggle"
     >
@@ -107,31 +126,35 @@ const reasons = computed(() => (props.health?.session?.returns ? props.health.se
       v-if="open"
       ref="panel"
       role="dialog"
-      aria-label="Avisos desta sessão"
+      :aria-label="t('dashboard.noticesButton.sessionNotices')"
       class="absolute right-0 top-10 z-[58] w-[400px] max-w-[calc(100vw-24px)] max-h-[70vh] flex flex-col rounded-xl bg-ink ring-1 ring-white/10 shadow-2xl overflow-hidden"
     >
       <header class="flex items-center justify-between h-11 pl-4 pr-2 border-b border-white/[0.06] shrink-0">
-        <h2 ref="heading" tabindex="-1" class="text-[14px] font-semibold text-slate-100 focus:outline-none">Avisos desta sessão</h2>
+        <h2 ref="heading" tabindex="-1" class="text-[14px] font-semibold text-slate-100 focus:outline-none">
+          {{ t('dashboard.noticesButton.sessionNotices') }}
+        </h2>
         <button
           class="w-8 h-8 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
-          title="Fechar (Esc)"
-          aria-label="Fechar"
+          :title="t('dashboard.drawer.closeEsc')"
+          :aria-label="t('dashboard.dashboardCloseDialog.close')"
           @click="close"
         >
           <XMarkIcon class="w-4 h-4" />
         </button>
       </header>
       <div class="flex-1 min-h-0 overflow-y-auto">
-        <section class="px-4 py-3 flex flex-col gap-2 border-b border-white/[0.06]" aria-label="Leitura do inventário">
-          <h3 class="text-[12px] font-semibold text-slate-200">Leitura do inventário</h3>
-          <p v-if="!health" class="text-[12px] text-slate-300">{{ waitText('Carregando…') }}</p>
+        <section class="px-4 py-3 flex flex-col gap-2 border-b border-white/[0.06]" :aria-label="t('dashboard.noticesButton.inventoryCaptures')">
+          <h3 class="text-[12px] font-semibold text-slate-200">{{ t('dashboard.noticesButton.inventoryCaptures') }}</h3>
+          <p v-if="!health" class="text-[12px] text-slate-300">{{ waitText(t('dashboard.lootPanel.loading')) }}</p>
           <template v-else-if="healthy && !health.session.reasons.length">
-            <p class="text-[13px] text-emerald-200">Leitura em dia: {{ health.week.clean }} de {{ health.week.returns }} voltas lidas nos últimos 7 dias.</p>
+            <p class="text-[13px] text-emerald-200">
+              {{ t('dashboard.noticesButton.capturesDateReturnsCapturedLastDays', { clean: health.week.clean, returns: health.week.returns }) }}
+            </p>
           </template>
           <template v-else>
-            <p class="text-[13px] text-slate-200">{{ healthLine(health.session, 'Nesta sessão') }}</p>
-            <p class="text-[12px] text-slate-300">{{ healthLine(health.week, 'Últimos 7 dias') }}</p>
-            <ul v-if="reasons.length" class="flex flex-col gap-1.5 mt-1" aria-label="Motivos mais comuns">
+            <p class="text-[13px] text-slate-200">{{ healthLine(health.session, t('dashboard.noticesButton.session')) }}</p>
+            <p class="text-[12px] text-slate-300">{{ healthLine(health.week, t('dashboard.noticesButton.lastDays')) }}</p>
+            <ul v-if="reasons.length" class="flex flex-col gap-1.5 mt-1" :aria-label="t('dashboard.noticesButton.mostCommonReasons')">
               <li v-for="r in reasons" :key="r.code" class="text-[12px] leading-snug text-slate-300">
                 <span class="text-slate-100">{{ what(r.code) }}</span> <span class="font-mono text-slate-300">({{ r.count }}×)</span> ·
                 {{ todo(r.code) }}
@@ -139,7 +162,7 @@ const reasons = computed(() => (props.health?.session?.returns ? props.health.se
             </ul>
           </template>
         </section>
-        <ul v-if="items.length" class="flex flex-col divide-y divide-white/[0.05]" aria-label="Avisos">
+        <ul v-if="items.length" class="flex flex-col divide-y divide-white/[0.05]" :aria-label="t('dashboard.noticesButton.notices')">
           <li v-for="item in items" :key="item.id" class="flex items-start gap-3 px-4 py-3">
             <span class="w-11 shrink-0 font-mono text-[12px] text-slate-300 pt-px">{{ clock(item.at) }}</span>
             <div class="flex-1 min-w-0 flex flex-col gap-1">
@@ -157,15 +180,15 @@ const reasons = computed(() => (props.health?.session?.returns ? props.health.se
             </div>
             <button
               class="w-7 h-7 shrink-0 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
-              title="Dispensar"
-              :aria-label="`Dispensar: ${title(item)}`"
+              :title="t('dashboard.noticesButton.dismiss')"
+              :aria-label="t('dashboard.noticesButton.dismissOne', { value1: title(item) })"
               @click="emit('dismiss', item.id)"
             >
               <XMarkIcon class="w-4 h-4" />
             </button>
           </li>
         </ul>
-        <p v-else class="px-4 py-6 text-center text-[13px] text-slate-300">Nenhum aviso nesta sessão.</p>
+        <p v-else class="px-4 py-6 text-center text-[13px] text-slate-300">{{ t('dashboard.noticesButton.noticesSession') }}</p>
       </div>
     </div>
   </span>

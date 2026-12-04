@@ -9,7 +9,6 @@ import { popUndo, pushUndo, UNDO_KEEP } from '../overlay/src/dashboard/undoQueue
 import './dashboard_action_locks.mjs'; // travas até a resposta e Desfazer (roda junto: a lista de testes do package.json não muda)
 import { DB_PROBLEM_EXIT, engineStatusStep, restartLeft } from '../overlay/src/engineHealth.js';
 import {
-  GROUPS,
   SECTIONS,
   SETTING_INDEX,
   groupedSections,
@@ -127,7 +126,7 @@ test('M2: motor que desistiu oferece Tentar de novo; banco que não abre (76) n�
 });
 
 test('settingsIndex: grupos, resolução de seção e busca sem acento ou maiúscula', () => {
-  assert.deepEqual(GROUPS, ['Aparência', 'Operação', 'Sistema']);
+  assert.deepEqual(groupedSections().map(({ group }) => group), ['Aparência', 'Operação', 'Sistema']);
   const groups = groupedSections();
   assert.equal(groups.length, 3);
   assert.equal(

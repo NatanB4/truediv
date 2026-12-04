@@ -26,8 +26,8 @@ async function bundle(entry, ssr) {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
-export function clientRenderer(components) {
-  return bundle(["export { createRenderer, h, nextTick, ref } from 'vue';", ...exportsFor(components)], false);
+export function clientRenderer(components, exports = []) {
+  return bundle(["export { createRenderer, h, nextTick, ref } from 'vue';", ...exportsFor(components), ...exports], false);
 }
 
 // `components`: { Nome: 'pasta/Nome.vue' } a partir de overlay/src. Devolve `draw(nome, props)` => { html, text }.
@@ -45,10 +45,12 @@ export async function renderer(components) {
     innerHeight: 900,
   };
   const page = await bundle(
-    ["export { createSSRApp, h } from 'vue';", "export { renderToString } from 'vue/server-renderer';", ...exportsFor(components)],
+    ["export { createSSRApp, h } from 'vue';", "export { renderToString } from 'vue/server-renderer';", "export { setLanguage } from '@src/i18n/index.js';", ...exportsFor(components)],
     true,
   );
-  return async (name, props) => {
+  return async (name, props, language = 'pt-BR') => {
+    window.truediv = { ...window.truediv, systemLocale: language };
+    page.setLanguage(language);
     const app = page.createSSRApp({ render: () => page.h(page[name], props) });
     app.config.warnHandler = () => {};
     const html = await page.renderToString(app);

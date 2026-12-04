@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // Liga em uso (W7), sempre à vista e a um clique de confirmar ou trocar. Duas formas:
 // - `icon`: botão do cabeçalho (o cabeçalho não tem espaço para o nome; ele vai no title), com um
 //   ponto âmbar enquanto a liga pede atenção (sem confirmação, ou fora da lista do servidor). Só em
@@ -27,7 +29,7 @@ const chip = computed(() => leagueChip(props.league));
     data-guide="league"
     :class="[buttonClass, 'relative max-[1279px]:hidden', chip.tone === 'warn' && '!text-amber-300']"
     :title="chip.title"
-    :aria-label="`Liga: ${chip.text}. ${chip.title}`"
+    :aria-label="t('dashboard.leagueChip.description', { text: chip.text, title: chip.title })"
     @click="$emit('open')"
   >
     <GlobeAmericasIcon class="w-[18px] h-[18px]" aria-hidden="true" />
@@ -40,6 +42,6 @@ const chip = computed(() => leagueChip(props.league));
     :title="chip.title"
     @click="$emit('open')"
   >
-    Liga: <span :class="chip.tone === 'warn' ? 'text-amber-200' : 'text-slate-100'">{{ chip.text }}</span>
+    {{ t('dashboard.leagueChip.league') }} <span :class="chip.tone === 'warn' ? 'text-amber-200' : 'text-slate-100'">{{ chip.text }}</span>
   </button>
 </template>

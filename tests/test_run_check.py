@@ -356,7 +356,7 @@ def test_command_about_a_broken_map_is_a_plain_not_found(world):
     world.engine.commands.put({"cmd": "run_cost", "source": "none", "started_at": run.started_at.isoformat(), "seed": run.seed})
     world.engine.emitted.clear()
     world.engine._handle_commands()
-    assert [m["message"] for m in world.engine.emitted if m["type"] == "error"] == ["mapa não encontrado"]
+    assert [m["message"] for m in world.engine.emitted if m["type"] == "error"] == ["Mapa não encontrado."]
 
 
 # A entrada: um preço não finito nem chega a ser gravado

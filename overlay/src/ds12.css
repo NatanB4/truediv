@@ -208,3 +208,9 @@
 .ds12 .mascot.is-blinking::after {
   background-image: url('./assets/mascot/mascot-blink-v12.png') !important;
 }
+
+:root:lang(ja) {
+  --font-sans: 'Geist', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', sans-serif;
+  --font-display: 'Geist Pixel', 'Geist Mono', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', sans-serif;
+  --font-mono: 'Geist Mono', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', monospace;
+}

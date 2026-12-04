@@ -10,7 +10,12 @@ from truediv.engine_guard import COMMAND_BUSY, COMMAND_FAILED
 from truediv.engine_screen import DB_RETRY_SECONDS
 from truediv.sessions import ACTIVE_SETTING, OPEN_RECENT_SETTING, OPEN_SETTING
 
-REPLACEMENT_WARNING = {"type": "notice", "message": "Sessão excluída; a nova não pôde ser criada."}
+REPLACEMENT_WARNING = {
+    "type": "notice",
+    "code": "engine.session.deleted_start_failed",
+    "params": {},
+    "message": "Sessão excluída; a nova não pôde ser criada.",
+}
 
 
 @pytest.fixture

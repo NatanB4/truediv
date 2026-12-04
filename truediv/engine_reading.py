@@ -9,6 +9,7 @@ import traceback
 
 import numpy as np
 
+from truediv.messages import message_text
 from truediv.base_catalog import BaseCatalog
 from truediv.contracts import GridRect, SnapshotResult
 from truediv.engine_catalog import CATALOG_OFF
@@ -20,9 +21,7 @@ from truediv.unique_catalog import UniqueCatalog
 from truediv.unique_reader import UniqueReader
 from truediv.vision import _grid_edges
 
-UNIQUE_READER_OFF = ("Leitor de únicos desligado: o modelo não abriu. Únicos, tábuas, waystones, gemas e "
-                     "chaves não estão sendo lidos; as moedas do catálogo continuam. "
-                     "Reabra o TrueDiv e, se o problema persistir, reinstale.")
+UNIQUE_READER_OFF = message_text("engine.capture.unique_reader_off")
 UNIQUE_READ_FAILED = "leitor de únicos falhou"
 GRID_READ_FAILED = "leitura da grade falhou"
 CELL_READ_FAILED = "células com erro de leitura"

@@ -24,10 +24,10 @@ const viewProps = {
 };
 
 for (const [scenario, live, expected] of [
-  ['grade parcialmente cotada', { inventory_value: 2, inventory_unpriced: true }, '2.00 ? div'],
+  ['grade parcialmente cotada', { inventory_value: 2, inventory_unpriced: true }, '2,00 ? div'],
   ['grade sem item cotado', { inventory_value: null, inventory_unpriced: true }, '— ?'],
-  ['grade vazia', { inventory_value: 0, inventory_unpriced: false }, '0.00 div'],
-  ['grade toda cotada', { inventory_value: 2, inventory_unpriced: false }, '2.00 div'],
+  ['grade vazia', { inventory_value: 0, inventory_unpriced: false }, '0,00 div'],
+  ['grade toda cotada', { inventory_value: 2, inventory_unpriced: false }, '2,00 div'],
   ['grade ainda não lida', { inventory_value: null }, '— div'],
 ]) {
   test(`o cartão Inventário mostra o valor da ${scenario}`, async () => {

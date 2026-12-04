@@ -115,7 +115,7 @@ def test_manual_refresh_respects_the_minimum_gap():
 def test_running_request_is_not_repeated_and_disabled_without_feeds():
     manual = ManualRefresh({"ninja": Feed("updated")}, Clock(), lambda target: None)  # thread ainda rodando
     manual.request()
-    assert manual.request()["message"] == "Já estou baixando as cotações."
+    assert manual.request()["message"] == "As cotações já estão sendo baixadas."
     assert ManualRefresh({"ninja": None}, Clock(), inline).request()["status"] == "error"
 
 

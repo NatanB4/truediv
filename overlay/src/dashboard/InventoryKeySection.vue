@@ -1,9 +1,11 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 // L1: tecla do inventário configurável à mão. O TrueDiv só envia a tecla depois que o jogador
 // confirma que ela abre o inventário no jogo dele; nunca envia Esc ou Enter. Não lê os arquivos do jogo.
 import { computed, ref, useId } from 'vue';
 import { inventoryKeyName } from '../engineHealth.js';
-import { KEY_RISK_ACK } from '../keyRisk.js';
+import { keyRiskAcknowledgement } from '../keyRisk.js';
 import KeyRiskNotice from './KeyRiskNotice.vue';
 
 const props = defineProps({
@@ -45,15 +47,17 @@ function save() {
 
 <template>
   <section class="flex flex-col gap-2">
-    <span class="label">Tecla do inventário</span>
+    <span class="label">{{ t('dashboard.inventoryKeySection.inventoryKey') }}</span>
     <p class="text-[12px] text-slate-300">
       <template v-if="current?.confirmed">
-        Confirmada: <strong class="text-slate-100">{{ current.key }}</strong>. O TrueDiv abre e fecha o inventário com ela na volta do mapa.
+        {{ t('dashboard.inventoryKeySection.confirmed') }} <strong class="text-slate-100">{{ current.key }}</strong>{{
+          t('dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn')
+        }}
       </template>
-      <template v-else>Não confirmada: o TrueDiv não envia tecla e só lê o inventário quando você o abre.</template>
+      <template v-else>{{ t('dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads') }}</template>
     </p>
     <div class="flex items-center gap-2">
-      <label :for="keyId" class="text-[12px] text-slate-300">Tecla</label>
+      <label :for="keyId" class="text-[12px] text-slate-300">{{ t('dashboard.inventoryKeySection.key') }}</label>
       <input
         :id="keyId"
         v-model="typed"
@@ -64,17 +68,14 @@ function save() {
         @keydown="onKey"
       />
       <span :class="!name ? 'text-[12px] text-amber-300/90' : 'sr-only'" role="status"
-        ><template v-if="!name">Use uma letra, um número ou F1–F12.</template></span
+        ><template v-if="!name">{{ t('dashboard.inventoryKeySection.useLetterNumberF1F12') }}</template></span
       >
     </div>
     <!-- Vale para quem vai ligar e para quem já tem a tecla salva: fica junto dos dois botões. -->
     <KeyRiskNotice :id="riskId" />
     <label :for="confirmId" class="flex items-start gap-2 text-[12px] text-slate-300">
       <input :id="confirmId" v-model="confirmed" type="checkbox" class="mt-0.5" :aria-describedby="riskId" />
-      <span
-        >{{ KEY_RISK_ACK }} Conferi nas opções de teclas do jogo que esta é a tecla que abre o inventário no meu jogo. Outra tecla abriria outro painel, que o
-        TrueDiv não fecha.</span
-      >
+      <span>{{ t('dashboard.inventoryKeySection.iCheckedKeyBindingsConfirmedKey', { KEY_RISK_ACK: keyRiskAcknowledgement() }) }}</span>
     </label>
     <div class="flex gap-2">
       <button
@@ -83,7 +84,7 @@ function save() {
         :aria-describedby="riskId"
         @click="save"
       >
-        Salvar tecla
+        {{ t('dashboard.inventoryKeySection.saveKey') }}
       </button>
       <button
         v-if="current?.confirmed"
@@ -91,7 +92,7 @@ function save() {
         :aria-describedby="riskId"
         @click="emit('save', { key: null, confirmed: true })"
       >
-        Não enviar tecla
+        {{ t('dashboard.inventoryKeySection.doSendKey') }}
       </button>
     </div>
   </section>

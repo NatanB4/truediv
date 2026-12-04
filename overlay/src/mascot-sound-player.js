@@ -57,10 +57,6 @@ export function createPlayer(urls, getContext, getVolume, { makeAudio = (url) =>
 }
 
 // Liga o tocador às preferências do Breu (as mesmas que o `getContext` e o `getVolume` leem).
-export function bindMascotSound(sound, settings) {
-  return watch(
-    () => [settings.value.mascotSound, settings.value.mascotVolume, settings.value.showMascot],
-    () => sound.sync(),
-    { flush: 'sync' },
-  );
+export function bindMascotSound(sound, settings, visible) {
+  return watch([() => settings.value.mascotSound, () => settings.value.mascotVolume, visible], () => sound.sync(), { flush: 'sync' });
 }

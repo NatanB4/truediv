@@ -1,0 +1,2025 @@
+{
+  "engine.backup.copied": {
+    "sources": [
+      "engine_backups.py:114"
+    ],
+    "params": {
+      "filename": "exemplo.zip"
+    },
+    "message": "Cópia feita: exemplo.zip."
+  },
+  "engine.backup.copy_busy": {
+    "sources": [
+      "db_backup.py:90"
+    ],
+    "params": {},
+    "message": "Não foi possível fazer a cópia agora: banco travado por outro programa."
+  },
+  "engine.backup.copy_disk_full": {
+    "sources": [
+      "db_backup.py:86"
+    ],
+    "params": {},
+    "message": "Não foi possível fazer a cópia agora. Confira o espaço em disco."
+  },
+  "engine.backup.copy_failed": {
+    "sources": [
+      "db_backup.py:92"
+    ],
+    "params": {},
+    "message": "Não foi possível fazer a cópia agora."
+  },
+  "engine.backup.copy_reused": {
+    "sources": [
+      "engine_backups.py:114"
+    ],
+    "params": {
+      "filename": "exemplo.zip"
+    },
+    "message": "Cópia já feita agora: exemplo.zip.",
+    "revision": {
+      "message": "Cópia feita há instantes: exemplo.zip.",
+      "reason": "Deixa claro que o aviso se refere à cópia recém-feita."
+    }
+  },
+  "engine.backup.damaged": {
+    "sources": [
+      "engine_backups.py:29"
+    ],
+    "params": {},
+    "message": "Cópia danificada: não dá para restaurar",
+    "revision": {
+      "message": "Cópia danificada: não dá para restaurar.",
+      "reason": "Pontua o aviso exibido sozinho."
+    }
+  },
+  "engine.backup.demo_restored": {
+    "sources": [
+      "demo.py:136"
+    ],
+    "params": {
+      "at": "03/12 23:10"
+    },
+    "message": "Banco restaurado da cópia de 03/12 23:10. O anterior ficou guardado (demo: nada foi trocado). O motor está reiniciando.",
+    "protocol_params": {
+      "at": "2026-12-03T23:10:00-03:00"
+    }
+  },
+  "engine.backup.list_failed": {
+    "sources": [
+      "engine_backups.py:213"
+    ],
+    "params": {},
+    "message": "Não foi possível conferir as cópias agora."
+  },
+  "engine.backup.pending_writes": {
+    "sources": [
+      "engine_backups.py:27"
+    ],
+    "params": {},
+    "message": "Restauração não feita: há mapas lidos que ainda não foram gravados (disco cheio ou banco travado), e eles se perderiam. Libere espaço ou feche o programa que abriu o banco e tente de novo. Nada foi alterado."
+  },
+  "engine.backup.restore_confirm": {
+    "sources": [
+      "demo.py:133",
+      "engine_backups.py:149"
+    ],
+    "params": {},
+    "message": "Escolha uma cópia da lista e confirme a restauração."
+  },
+  "engine.backup.restore_failed": {
+    "sources": [
+      "engine_backups.py:166"
+    ],
+    "params": {},
+    "message": "Restauração não feita: detalhe técnico de teste. O banco atual ficou como estava.",
+    "sanitized": "Restauração não feita. O banco atual ficou como estava.",
+    "sanitized_reason": "Detalhe técnico fica no log local e a tela recebe um aviso seguro."
+  },
+  "engine.backup.restore_restarting": {
+    "sources": [
+      "engine_backups.py:169"
+    ],
+    "params": {},
+    "message": "A restauração falhou. O motor está reiniciando; confira as cópias."
+  },
+  "engine.backup.restored": {
+    "sources": [
+      "engine_backups.py:173"
+    ],
+    "params": {
+      "at": "03/12 23:10",
+      "filename": "exemplo.zip"
+    },
+    "message": "Banco restaurado da cópia de 03/12 23:10. O anterior ficou guardado (exemplo.zip). O motor está reiniciando.",
+    "protocol_params": {
+      "at": "2026-12-03T23:10:00-03:00",
+      "filename": "exemplo.zip"
+    }
+  },
+  "engine.backup.too_new": {
+    "sources": [
+      "engine_backups.py:30"
+    ],
+    "params": {},
+    "message": "Cópia de uma versão mais nova do app: atualize o TrueDiv para restaurar."
+  },
+  "engine.backup.unchecked": {
+    "sources": [
+      "engine_backups.py:31"
+    ],
+    "params": {},
+    "message": "Não foi possível conferir esta cópia agora."
+  },
+  "engine.capture.captured": {
+    "sources": [
+      "capture.py:63"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Capturado (inventário aberto e fechado pelo TrueDiv). (44 ms)"
+  },
+  "engine.capture.captured_left_open": {
+    "sources": [
+      "capture.py:65"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Capturado, mas não foi possível fechar o inventário. (44 ms)"
+  },
+  "engine.capture.captured_open": {
+    "sources": [
+      "capture.py:64"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Capturado (inventário já estava aberto). (44 ms)"
+  },
+  "engine.capture.dark_screen": {
+    "sources": [
+      "capture.py:68"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Captura ignorada: a tela continuou escura. (44 ms)"
+  },
+  "engine.capture.failed": {
+    "sources": [
+      "engine_capture.py:44"
+    ],
+    "params": {},
+    "message": "Não foi possível ler o inventário nesta volta. O detalhe ficou no truediv.log."
+  },
+  "engine.capture.focus_closed": {
+    "sources": [
+      "engine_focus.py:68"
+    ],
+    "params": {},
+    "message": "Espera pelo foco cancelada: o jogo foi fechado."
+  },
+  "engine.capture.focus_left": {
+    "sources": [
+      "engine_focus.py:60"
+    ],
+    "params": {},
+    "message": "Espera pelo foco cancelada: você saiu do Hideout."
+  },
+  "engine.capture.focus_wait": {
+    "sources": [
+      "engine_focus.py:44"
+    ],
+    "params": {},
+    "message": "Jogo sem foco: a volta será lida quando o jogo voltar ao foco."
+  },
+  "engine.capture.grid_timeout": {
+    "sources": [
+      "capture.py:71"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Captura ignorada: a grade do inventário não apareceu. (44 ms)"
+  },
+  "engine.capture.hideout_return": {
+    "sources": [
+      "engine_capture.py:75"
+    ],
+    "params": {
+      "area": "Mapa {A}"
+    },
+    "message": "Retorno de Mapa {A} ao Hideout detectado."
+  },
+  "engine.capture.image_disk_full": {
+    "sources": [
+      "engine_capture.py:46"
+    ],
+    "params": {},
+    "message": "Disco cheio: a volta foi lida e o loot entrou, mas a imagem da captura não foi salva. Libere espaço no disco."
+  },
+  "engine.capture.image_missing": {
+    "sources": [
+      "engine_capture.py:47"
+    ],
+    "params": {},
+    "message": "A imagem da captura não foi salva."
+  },
+  "engine.capture.image_unsaved": {
+    "sources": [
+      "engine_capture.py:45"
+    ],
+    "params": {},
+    "message": "A volta foi lida e o loot entrou, mas a imagem da captura não foi salva. O detalhe ficou no truediv.log."
+  },
+  "engine.capture.key_blocked": {
+    "sources": [
+      "capture.py:69"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Captura ignorada: tecla não enviada (modificador ou tecla do inventário pressionada). (44 ms)"
+  },
+  "engine.capture.key_confirmed": {
+    "sources": [
+      "engine_health.py:95"
+    ],
+    "params": {
+      "key": "F6"
+    },
+    "message": "Tecla do inventário: F6 (confirmada)."
+  },
+  "engine.capture.key_disabled": {
+    "sources": [
+      "engine_health.py:95"
+    ],
+    "params": {},
+    "message": "Envio da tecla do inventário desligado."
+  },
+  "engine.capture.key_invalid": {
+    "sources": [
+      "engine_commands.py:158"
+    ],
+    "params": {},
+    "message": "Tecla inválida; nada foi alterado."
+  },
+  "engine.capture.key_not_allowed": {
+    "sources": [
+      "engine_health.py:88"
+    ],
+    "params": {},
+    "message": "Tecla não permitida. Use uma letra, um número ou F1–F12."
+  },
+  "engine.capture.left_hideout": {
+    "sources": [
+      "capture.py:67"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Captura ignorada: a área mudou antes da captura. (44 ms)"
+  },
+  "engine.capture.no_focus": {
+    "sources": [
+      "capture.py:66"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Captura ignorada: o jogo perdeu o foco. (44 ms)"
+  },
+  "engine.capture.no_icons": {
+    "sources": [
+      "capture.py:72"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Captura ignorada: os ícones do inventário ficaram incompletos. (44 ms)"
+  },
+  "engine.capture.no_key": {
+    "sources": [
+      "capture.py:70"
+    ],
+    "params": {
+      "elapsed": 44
+    },
+    "message": "Captura ignorada: a tecla do inventário não foi confirmada (nada foi enviado). (44 ms)"
+  },
+  "engine.capture.unique_reader_off": {
+    "sources": [
+      "engine_reading.py:23"
+    ],
+    "params": {},
+    "message": "Leitor de únicos desligado: o modelo não abriu. Únicos, tábuas, waystones, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale.",
+    "revision": {
+      "message": "Leitor de únicos desligado: o modelo não abriu. Únicos, Tablets, Waystones, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale.",
+      "reason": "Padroniza os nomes Tablets e Waystones."
+    }
+  },
+  "engine.capture.waiting_return": {
+    "sources": [
+      "engine.py:63"
+    ],
+    "params": {},
+    "message": "Aguardando o retorno de um mapa."
+  },
+  "engine.catalog.broken": {
+    "sources": [
+      "engine_catalog.py:34"
+    ],
+    "params": {},
+    "message": "O catálogo de itens está corrompido e foi posto de lado. O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados)."
+  },
+  "engine.catalog.missing": {
+    "sources": [
+      "engine_catalog.py:33"
+    ],
+    "params": {},
+    "message": "O catálogo de itens não foi encontrado. O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados)."
+  },
+  "engine.catalog.unavailable": {
+    "sources": [
+      "engine_catalog.py:35"
+    ],
+    "params": {},
+    "message": "O catálogo de itens não abriu agora (permissão, disco ou antivírus). O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados)."
+  },
+  "engine.command.db_busy": {
+    "sources": [
+      "engine_guard.py:35"
+    ],
+    "params": {},
+    "message": "Banco travado por outro programa; nada foi alterado, tente de novo."
+  },
+  "engine.command.failed": {
+    "sources": [
+      "engine_guard.py:31"
+    ],
+    "params": {},
+    "message": "Não foi possível concluir isso agora. O detalhe ficou no truediv.log."
+  },
+  "engine.command.number_out_of_range": {
+    "sources": [
+      "command_input.py:11"
+    ],
+    "params": {},
+    "message": "Pedido com número fora da faixa; nada foi alterado."
+  },
+  "engine.command.period_invalid": {
+    "sources": [
+      "demo.py:325",
+      "engine_commands.py:124",
+      "unreadable_runs.py:76"
+    ],
+    "params": {},
+    "message": "Período inválido."
+  },
+  "engine.community.disabled": {
+    "sources": [
+      "community.py:372"
+    ],
+    "params": {},
+    "message": "Preço comunitário desligado nesta instalação."
+  },
+  "engine.community.divine_not_votable": {
+    "sources": [
+      "community.py:287"
+    ],
+    "params": {},
+    "message": "A Divine é a unidade de preço e não recebe sugestão."
+  },
+  "engine.community.item_not_votable": {
+    "sources": [
+      "community.py:285"
+    ],
+    "params": {},
+    "message": "Este item ainda não pode receber sugestão de preço."
+  },
+  "engine.community.league_unknown": {
+    "sources": [
+      "community.py:294"
+    ],
+    "params": {},
+    "message": "Liga ainda desconhecida. Tente depois de atualizar as cotações."
+  },
+  "engine.community.price_invalid": {
+    "sources": [
+      "community.py:290"
+    ],
+    "params": {
+      "limit": "1.234"
+    },
+    "message": "Informe um preço em divine maior que zero e até 1.234.",
+    "protocol_params": {
+      "limit": 1234
+    }
+  },
+  "engine.community.rate_limited": {
+    "sources": [
+      "community.py:306"
+    ],
+    "params": {},
+    "message": "Muitas sugestões agora. Tente mais tarde."
+  },
+  "engine.community.rate_limited_wait": {
+    "sources": [
+      "community.py:306"
+    ],
+    "params": {
+      "minutes": 2
+    },
+    "message": "Muitas sugestões agora. Tente em 2 min."
+  },
+  "engine.community.source_community": {
+    "sources": [
+      "community.py:368"
+    ],
+    "params": {},
+    "message": "Fonte de preço: comunitário. Vale a partir da próxima leitura."
+  },
+  "engine.community.source_invalid": {
+    "sources": [
+      "community.py:365"
+    ],
+    "params": {},
+    "message": "Fonte de preço inválida."
+  },
+  "engine.community.source_ninja": {
+    "sources": [
+      "community.py:368"
+    ],
+    "params": {},
+    "message": "Fonte de preço: só poe.ninja. Vale a partir da próxima leitura."
+  },
+  "engine.community.unavailable": {
+    "sources": [
+      "community.py:310"
+    ],
+    "params": {},
+    "message": "Preço comunitário indisponível no momento. Tente mais tarde."
+  },
+  "engine.community.vote_failed": {
+    "sources": [
+      "community.py:311"
+    ],
+    "params": {},
+    "message": "Não foi possível enviar agora. Tente de novo mais tarde."
+  },
+  "engine.community.vote_kind_invalid": {
+    "sources": [
+      "community.py:292"
+    ],
+    "params": {},
+    "message": "Escolha \"vendi por\" ou \"acho que vale\"."
+  },
+  "engine.community.vote_offline": {
+    "sources": [
+      "community.py:388"
+    ],
+    "params": {},
+    "message": "Sem conexão com o servidor. Tente mais tarde."
+  },
+  "engine.community.vote_rejected": {
+    "sources": [
+      "community.py:308"
+    ],
+    "params": {},
+    "message": "O servidor recusou a sugestão. Confira o valor."
+  },
+  "engine.community.vote_sending": {
+    "sources": [
+      "community.py:380"
+    ],
+    "params": {},
+    "message": "Enviando a sugestão..."
+  },
+  "engine.community.vote_sent": {
+    "sources": [
+      "community.py:301"
+    ],
+    "params": {},
+    "message": "Sugestão enviada. Obrigado!"
+  },
+  "engine.community.vote_unexpected": {
+    "sources": [
+      "community.py:383"
+    ],
+    "params": {},
+    "message": "Não foi possível enviar a sugestão. Tente mais tarde."
+  },
+  "engine.cost.cache_unsupported": {
+    "sources": [
+      "costs.py:288"
+    ],
+    "params": {},
+    "message": "cotação do cache só para tablets e waystones",
+    "revision": {
+      "message": "Cotação do cache só para Tablets e Waystones.",
+      "reason": "Usa maiúsculas nos nomes dos tipos de item."
+    }
+  },
+  "engine.cost.choose_item": {
+    "sources": [
+      "costs.py:271"
+    ],
+    "params": {},
+    "message": "escolha o item na lista do catálogo",
+    "revision": {
+      "message": "Escolha o item na lista do catálogo.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.component_invalid": {
+    "sources": [
+      "costs.py:264"
+    ],
+    "params": {},
+    "message": "componente inválido",
+    "revision": {
+      "message": "Componente inválido.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.component_name_missing": {
+    "sources": [
+      "costs.py:279"
+    ],
+    "params": {},
+    "message": "componente sem nome",
+    "revision": {
+      "message": "Componente sem nome.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.component_unknown": {
+    "sources": [
+      "costs.py:267"
+    ],
+    "params": {},
+    "message": "tipo de componente desconhecido",
+    "revision": {
+      "message": "Tipo de componente desconhecido.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.count_invalid": {
+    "sources": [
+      "cost_desk.py:148"
+    ],
+    "params": {},
+    "message": "contagem inválida",
+    "revision": {
+      "message": "Contagem inválida.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.currency_invalid": {
+    "sources": [
+      "costs.py:282"
+    ],
+    "params": {},
+    "message": "moeda do preço deve ser div ou ex",
+    "revision": {
+      "message": "Moeda do preço deve ser div ou ex.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.delete_confirm": {
+    "sources": [
+      "cost_desk.py:100"
+    ],
+    "params": {},
+    "message": "A estratégia não foi removida: falta confirmar a exclusão."
+  },
+  "engine.cost.item_unknown": {
+    "sources": [
+      "costs.py:273"
+    ],
+    "params": {
+      "item_id": "item:abc"
+    },
+    "message": "item fora do catálogo: item:abc",
+    "revision": {
+      "message": "Item fora do catálogo: item:abc.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.number_limit": {
+    "sources": [
+      "costs.py:145"
+    ],
+    "params": {
+      "field": "preço",
+      "limit": "1.234",
+      "unit": " div"
+    },
+    "message": "preço: valor alto demais (máximo 1.234 div)",
+    "revision": {
+      "message": "Preço: valor alto demais (máximo 1.234 div).",
+      "reason": "Apresenta o erro como frase independente."
+    },
+    "protocol_params": {
+      "field": "price",
+      "limit": 1234,
+      "unit": "div"
+    }
+  },
+  "engine.cost.number_negative": {
+    "sources": [
+      "costs.py:143"
+    ],
+    "params": {
+      "field": "preço"
+    },
+    "message": "preço precisa ser zero ou positivo",
+    "revision": {
+      "message": "Preço: informe zero ou um valor positivo.",
+      "reason": "Separa o campo da instrução com dois-pontos, como no aviso de limite."
+    },
+    "protocol_params": {
+      "field": "price"
+    }
+  },
+  "engine.cost.number_required": {
+    "sources": [
+      "costs.py:139",
+      "costs.py:141"
+    ],
+    "params": {
+      "field": "preço"
+    },
+    "message": "preço precisa ser um número",
+    "revision": {
+      "message": "Preço: informe um número.",
+      "reason": "Separa o campo da instrução com dois-pontos, como no aviso de limite."
+    },
+    "protocol_params": {
+      "field": "price"
+    }
+  },
+  "engine.cost.price_limit": {
+    "sources": [
+      "costs.py:171"
+    ],
+    "params": {
+      "limit": "1.234"
+    },
+    "message": "preço: valor alto demais (máximo 1.234 div)",
+    "revision": {
+      "message": "Preço: valor alto demais (máximo 1.234 div).",
+      "reason": "Apresenta o erro como frase independente."
+    },
+    "protocol_params": {
+      "limit": 1234
+    }
+  },
+  "engine.cost.profile_active": {
+    "sources": [
+      "cost_desk.py:116"
+    ],
+    "params": {},
+    "message": "Perfil ativo trocado. Vale para os próximos mapas.",
+    "revision": {
+      "message": "Estratégia ativa trocada. Vale para os próximos mapas.",
+      "reason": "Usa o termo estratégia adotado na interface."
+    }
+  },
+  "engine.cost.profile_deleted": {
+    "sources": [
+      "cost_desk.py:108"
+    ],
+    "params": {},
+    "message": "Perfil removido.",
+    "revision": {
+      "message": "Estratégia removida.",
+      "reason": "Usa o termo estratégia adotado na interface."
+    }
+  },
+  "engine.cost.profile_disabled": {
+    "sources": [
+      "cost_desk.py:113"
+    ],
+    "params": {},
+    "message": "Nenhum perfil ativo: mapas novos ficam sem custo.",
+    "revision": {
+      "message": "Nenhuma estratégia ativa: mapas novos ficam sem custo.",
+      "reason": "Usa o termo estratégia adotado na interface."
+    }
+  },
+  "engine.cost.profile_invalid": {
+    "sources": [
+      "cost_desk.py:31",
+      "costs.py:257"
+    ],
+    "params": {},
+    "message": "perfil inválido",
+    "revision": {
+      "message": "Estratégia inválida.",
+      "reason": "Usa o termo estratégia e pontua o erro independente."
+    }
+  },
+  "engine.cost.profile_missing": {
+    "sources": [
+      "cost_desk.py:127",
+      "cost_desk.py:170"
+    ],
+    "params": {},
+    "message": "perfil não encontrado",
+    "revision": {
+      "message": "Estratégia não encontrada.",
+      "reason": "Usa o termo estratégia e pontua o erro independente."
+    }
+  },
+  "engine.cost.profile_name_missing": {
+    "sources": [
+      "costs.py:260"
+    ],
+    "params": {},
+    "message": "o perfil precisa de um nome",
+    "revision": {
+      "message": "A estratégia precisa de um nome.",
+      "reason": "Usa o termo estratégia e pontua o erro independente."
+    }
+  },
+  "engine.cost.profile_saved": {
+    "sources": [
+      "cost_desk.py:105"
+    ],
+    "params": {
+      "name": "Ação {A}"
+    },
+    "message": "Perfil “Ação {A}” salvo.",
+    "revision": {
+      "message": "Estratégia “Ação {A}” salva.",
+      "reason": "Usa o termo estratégia adotado na interface."
+    }
+  },
+  "engine.cost.run_missing": {
+    "sources": [
+      "cost_desk.py:159",
+      "cost_desk.py:165"
+    ],
+    "params": {},
+    "message": "mapa não encontrado",
+    "revision": {
+      "message": "Mapa não encontrado.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.run_updated": {
+    "sources": [
+      "cost_desk.py:189"
+    ],
+    "params": {},
+    "message": "Custo do mapa atualizado."
+  },
+  "engine.cost.source_unknown": {
+    "sources": [
+      "cost_desk.py:178"
+    ],
+    "params": {},
+    "message": "origem de custo desconhecida",
+    "revision": {
+      "message": "Origem de custo desconhecida.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.suggestion_limit": {
+    "sources": [
+      "cost_desk.py:20"
+    ],
+    "params": {},
+    "message": "O consumo excede o limite do custo sugerido. Escolha outro custo para este mapa."
+  },
+  "engine.cost.tablet_missing": {
+    "sources": [
+      "cost_desk.py:138"
+    ],
+    "params": {},
+    "message": "tablet não encontrado",
+    "revision": {
+      "message": "Tablet não encontrado.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.cost.tablet_needs_use": {
+    "sources": [
+      "costs.py:153"
+    ],
+    "params": {},
+    "message": "o tablet precisa de pelo menos 1 uso",
+    "revision": {
+      "message": "O Tablet precisa de pelo menos 1 uso.",
+      "reason": "Usa maiúscula no nome do tipo de item."
+    }
+  },
+  "engine.cost.tablet_reset": {
+    "sources": [
+      "cost_desk.py:144"
+    ],
+    "params": {
+      "label": "Barra"
+    },
+    "message": "Contagem do Barra zerada."
+  },
+  "engine.cost.tablet_restored": {
+    "sources": [
+      "cost_desk.py:150"
+    ],
+    "params": {
+      "label": "Barra"
+    },
+    "message": "Contagem do Barra restaurada."
+  },
+  "engine.cost.uses_integer": {
+    "sources": [
+      "costs.py:155"
+    ],
+    "params": {},
+    "message": "usos: só número inteiro, sem casas decimais",
+    "revision": {
+      "message": "Usos: só número inteiro, sem casas decimais.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.data.capture_removed": {
+    "sources": [
+      "retention.py:276"
+    ],
+    "params": {},
+    "message": "1 arquivo de captura da volta apagado."
+  },
+  "engine.data.captures_removed": {
+    "sources": [
+      "retention.py:276"
+    ],
+    "params": {
+      "files": 4
+    },
+    "message": "4 arquivos de captura da volta apagados."
+  },
+  "engine.data.retention_invalid": {
+    "sources": [
+      "engine_data.py:98"
+    ],
+    "params": {},
+    "message": "Escolha uma retenção da lista."
+  },
+  "engine.demo.simulated": {
+    "sources": [
+      "demo.py:384"
+    ],
+    "params": {},
+    "message": "Modo demo: dados simulados."
+  },
+  "engine.error.db_busy": {
+    "sources": [
+      "engine_guard.py:33"
+    ],
+    "params": {},
+    "message": "O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele liberar; feche o programa que abriu o banco."
+  },
+  "engine.error.db_corrupt": {
+    "sources": [
+      "engine_guard.py:38"
+    ],
+    "params": {},
+    "message": "O banco do TrueDiv tem uma parte ilegível. Feche e abra o TrueDiv: se ele não abrir, a tela oferece a última cópia. Nada foi apagado."
+  },
+  "engine.error.db_unavailable": {
+    "sources": [
+      "engine_guard.py:36"
+    ],
+    "params": {},
+    "message": "O TrueDiv não conseguiu usar o banco agora (permissão, disco ou sincronização da pasta). Pause o OneDrive, o Dropbox ou o antivírus nessa pasta; o detalhe ficou no truediv.log."
+  },
+  "engine.error.disk_full": {
+    "sources": [
+      "engine_guard.py:32"
+    ],
+    "params": {},
+    "message": "Disco cheio: o TrueDiv não consegue gravar o que leu. Libere espaço no disco para continuar."
+  },
+  "engine.error.quit_unsaved": {
+    "sources": [
+      "engine_loop.py:40"
+    ],
+    "params": {
+      "maps": 5
+    },
+    "message": "O TrueDiv fechou sem conseguir gravar 5 mapa(s) no banco. O detalhe ficou no truediv.log."
+  },
+  "engine.error.saved_late": {
+    "sources": [
+      "engine_loop.py:39"
+    ],
+    "params": {},
+    "message": "Banco de volta: o que ficou guardado foi gravado."
+  },
+  "engine.error.unexpected": {
+    "sources": [
+      "engine_guard.py:30"
+    ],
+    "params": {},
+    "message": "Algo deu errado no motor do TrueDiv. Ele continua rodando; o detalhe ficou no truediv.log."
+  },
+  "engine.league.active": {
+    "sources": [
+      "engine_league.py:130"
+    ],
+    "params": {
+      "league": "Liga {Teste}"
+    },
+    "message": "Liga em uso: Liga {Teste}. A próxima leitura do inventário vira a base."
+  },
+  "engine.league.active_mixed": {
+    "sources": [
+      "engine_league.py:130"
+    ],
+    "params": {
+      "league": "Liga {Teste}"
+    },
+    "message": "Liga em uso: Liga {Teste}. A próxima leitura do inventário vira a base. Esta sessão já tem mapas de antes da troca: comece uma sessão nova para não somar economias diferentes."
+  },
+  "engine.league.choose": {
+    "sources": [
+      "demo_league.py:57",
+      "league.py:130"
+    ],
+    "params": {},
+    "message": "Escolha uma liga da lista."
+  },
+  "engine.league.confirmed": {
+    "sources": [
+      "demo_league.py:70",
+      "engine_league.py:104"
+    ],
+    "params": {
+      "league": "Liga {Teste}"
+    },
+    "message": "Liga confirmada: Liga {Teste}."
+  },
+  "engine.league.demo_active": {
+    "sources": [
+      "demo_league.py:65"
+    ],
+    "params": {
+      "league": "Liga {Teste}"
+    },
+    "message": "Liga em uso: Liga {Teste} (demo: as cotações não mudam)."
+  },
+  "engine.league.list_unavailable": {
+    "sources": [
+      "league.py:43"
+    ],
+    "params": {},
+    "message": "A lista de ligas do servidor de cotações não chegou: sem ela não dá para escolher nem confirmar a liga. Confira a conexão e tente de novo."
+  },
+  "engine.league.not_listed": {
+    "sources": [
+      "league.py:45"
+    ],
+    "params": {},
+    "message": "Essa liga não está na lista do servidor de cotações (a liga acabou?). Escolha a liga em que você joga agora."
+  },
+  "engine.loot.excluded": {
+    "sources": [
+      "demo.py:81",
+      "engine_commands.py:199"
+    ],
+    "params": {
+      "name": "Ação {A}"
+    },
+    "message": "Ação {A} saiu do loot deste mapa."
+  },
+  "engine.loot.item_missing": {
+    "sources": [
+      "demo.py:70",
+      "engine_commands.py:181"
+    ],
+    "params": {},
+    "message": "Esse item não está no loot deste mapa."
+  },
+  "engine.loot.restored": {
+    "sources": [
+      "demo.py:80",
+      "engine_commands.py:202"
+    ],
+    "params": {
+      "name": "Ação {A}"
+    },
+    "message": "Ação {A} voltou ao loot deste mapa."
+  },
+  "engine.loot.target_invalid": {
+    "sources": [
+      "engine_commands.py:176"
+    ],
+    "params": {},
+    "message": "Mapa ou item inválido."
+  },
+  "engine.price.already_downloading": {
+    "sources": [
+      "price_cycle.py:53"
+    ],
+    "params": {},
+    "message": "Já estou baixando as cotações.",
+    "revision": {
+      "message": "As cotações já estão sendo baixadas.",
+      "reason": "Identifica as cotações como assunto do aviso."
+    }
+  },
+  "engine.price.clock_ahead": {
+    "sources": [
+      "price_cycle.py:185"
+    ],
+    "params": {},
+    "message": "As cotações estão à frente do relógio do PC: os itens ficam sem cotação, fora da soma, até a próxima atualização."
+  },
+  "engine.price.cooldown": {
+    "sources": [
+      "price_cycle.py:56"
+    ],
+    "params": {
+      "wait": 21
+    },
+    "message": "Aguarde 21 s para atualizar de novo."
+  },
+  "engine.price.disabled": {
+    "sources": [
+      "price_cycle.py:51"
+    ],
+    "params": {},
+    "message": "Atualização de preços desligada nesta instalação."
+  },
+  "engine.price.downloading": {
+    "sources": [
+      "price_cycle.py:59"
+    ],
+    "params": {},
+    "message": "Baixando as cotações..."
+  },
+  "engine.price.expired": {
+    "sources": [
+      "price_cycle.py:185"
+    ],
+    "params": {},
+    "message": "As cotações venceram (mais de 7 dias): os itens ficam sem cotação, fora da soma, até a próxima atualização."
+  },
+  "engine.price.failed_cached": {
+    "sources": [
+      "price_cycle.py:93"
+    ],
+    "params": {},
+    "message": "Não foi possível atualizar. Seguindo com os preços do cache."
+  },
+  "engine.price.failed_no_cache": {
+    "sources": [
+      "price_cycle.py:93"
+    ],
+    "params": {},
+    "message": "Não foi possível atualizar. Sem cotações salvas."
+  },
+  "engine.price.league_required": {
+    "sources": [
+      "price_cycle.py:189"
+    ],
+    "params": {},
+    "message": "Escolha a liga em que você joga: sem ela não há cotações para atualizar."
+  },
+  "engine.price.railway_updated": {
+    "sources": [
+      "price_cycle.py:131"
+    ],
+    "params": {
+      "league": "Liga {Teste}"
+    },
+    "message": "Cotações do Railway atualizadas: Liga {Teste}.",
+    "revision": {
+      "message": "Cotações do servidor atualizadas: Liga {Teste}.",
+      "reason": "Usa a descrição do serviço sem citar o provedor."
+    }
+  },
+  "engine.price.unchanged": {
+    "sources": [
+      "price_cycle.py:96"
+    ],
+    "params": {},
+    "message": "Preços sem mudança desde o último download."
+  },
+  "engine.price.updated": {
+    "sources": [
+      "price_cycle.py:88"
+    ],
+    "params": {},
+    "message": "Preços atualizados."
+  },
+  "engine.price.updated_deferred": {
+    "sources": [
+      "price_cycle.py:88"
+    ],
+    "params": {},
+    "message": "Preços baixados. Entram quando você sair do mapa."
+  },
+  "engine.price.updated_deferred_partial": {
+    "sources": [
+      "price_cycle.py:88"
+    ],
+    "params": {
+      "feeds": "poe.ninja, comunitário"
+    },
+    "message": "Preços baixados. Entram quando você sair do mapa. Falhou: poe.ninja, comunitário.",
+    "protocol_params": {
+      "feeds": "ninja,community"
+    }
+  },
+  "engine.price.updated_partial": {
+    "sources": [
+      "price_cycle.py:88"
+    ],
+    "params": {
+      "feeds": "poe.ninja, comunitário"
+    },
+    "message": "Preços atualizados. Falhou: poe.ninja, comunitário.",
+    "protocol_params": {
+      "feeds": "ninja,community"
+    }
+  },
+  "engine.quality.base_already_automatic": {
+    "sources": [
+      "engine_quality.py:458"
+    ],
+    "params": {},
+    "message": "Esta entrada já usa a base automática."
+  },
+  "engine.quality.base_cleared": {
+    "sources": [
+      "engine_quality.py:461"
+    ],
+    "params": {},
+    "message": "O mapa voltou para a sem base.",
+    "revision": {
+      "message": "O mapa voltou a ficar sem base.",
+      "reason": "Descreve o estado do mapa depois da ação."
+    }
+  },
+  "engine.quality.base_reset": {
+    "sources": [
+      "engine_quality.py:461"
+    ],
+    "params": {},
+    "message": "O mapa voltou para a base automática."
+  },
+  "engine.quality.base_set": {
+    "sources": [
+      "engine_quality.py:452"
+    ],
+    "params": {},
+    "message": "Base escolhida: o loot deste mapa foi recalculado."
+  },
+  "engine.quality.cell_added": {
+    "sources": [
+      "engine_quality.py:355"
+    ],
+    "params": {
+      "name": "Ação {A}",
+      "quantity": 7
+    },
+    "message": "Ação {A} ×7 entrou no loot deste mapa."
+  },
+  "engine.quality.cell_already_checked": {
+    "sources": [
+      "engine_quality.py:339",
+      "engine_quality.py:376"
+    ],
+    "params": {},
+    "message": "Essa célula já foi conferida."
+  },
+  "engine.quality.cell_already_pending": {
+    "sources": [
+      "engine_quality.py:389"
+    ],
+    "params": {},
+    "message": "Essa célula já está à espera de conferência."
+  },
+  "engine.quality.cell_dismissed": {
+    "sources": [
+      "engine_quality.py:382"
+    ],
+    "params": {},
+    "message": "Célula marcada como \"não conta\"."
+  },
+  "engine.quality.cell_missing": {
+    "sources": [
+      "engine_quality.py:204"
+    ],
+    "params": {},
+    "message": "Essa célula não está mais à vista."
+  },
+  "engine.quality.cell_restored": {
+    "sources": [
+      "engine_quality.py:402"
+    ],
+    "params": {},
+    "message": "A célula voltou para conferir."
+  },
+  "engine.quality.cell_unpriced": {
+    "sources": [
+      "engine_quality.py:357"
+    ],
+    "params": {
+      "name": "Ação {A}"
+    },
+    "message": "Ação {A} confirmado. Sem cotação para somar ao lucro."
+  },
+  "engine.quality.choose_item": {
+    "sources": [
+      "engine_quality.py:332"
+    ],
+    "params": {},
+    "message": "Escolha o item na lista do catálogo."
+  },
+  "engine.quality.choose_previous_read": {
+    "sources": [
+      "engine_quality.py:450"
+    ],
+    "params": {},
+    "message": "Escolha uma das leituras de antes deste mapa."
+  },
+  "engine.quality.choose_waystone_level": {
+    "sources": [
+      "engine_quality.py:335"
+    ],
+    "params": {},
+    "message": "Escolha um nível de Waystone na lista do catálogo.",
+    "revision": {
+      "message": "Escolha um tier de Waystone na lista do catálogo.",
+      "reason": "Usa tier, o termo exibido para Waystones."
+    }
+  },
+  "engine.quality.confirm_consumed_item": {
+    "sources": [
+      "engine_quality.py:342"
+    ],
+    "params": {},
+    "message": "Confirme a quantidade do item indicado para o consumo."
+  },
+  "engine.quality.confirm_consumption": {
+    "sources": [
+      "engine_quality.py:378"
+    ],
+    "params": {},
+    "message": "Confirme a quantidade para recalcular o consumo."
+  },
+  "engine.quality.confirm_dismiss": {
+    "sources": [
+      "engine_quality.py:380"
+    ],
+    "params": {},
+    "message": "Confirme para marcar que essa célula não conta."
+  },
+  "engine.quality.consumption_confirmed": {
+    "sources": [
+      "engine_quality.py:359"
+    ],
+    "params": {
+      "name": "Ação {A}"
+    },
+    "message": "Quantidade de Ação {A} confirmada no consumo."
+  },
+  "engine.quality.entry_read_missing": {
+    "sources": [
+      "engine_quality.py:414"
+    ],
+    "params": {},
+    "message": "Esta entrada do mapa não tem leitura gravada para trocar a base."
+  },
+  "engine.quality.invalid_data": {
+    "sources": [
+      "engine_quality.py:173"
+    ],
+    "params": {},
+    "message": "detalhe técnico de teste",
+    "sanitized": "Não foi possível salvar a conferência. Tente de novo.",
+    "sanitized_reason": "Detalhe técnico fica no log local e a tela recebe um aviso seguro."
+  },
+  "engine.quality.item_not_stackable": {
+    "sources": [
+      "engine_quality.py:337"
+    ],
+    "params": {
+      "name": "Ação {A}"
+    },
+    "message": "Ação {A} não empilha: a quantidade é 1."
+  },
+  "engine.quality.quantity_invalid": {
+    "sources": [
+      "engine_quality.py:328"
+    ],
+    "params": {
+      "maximum": 99
+    },
+    "message": "A quantidade precisa ser um número inteiro entre 1 e 99."
+  },
+  "engine.quality.read_missing": {
+    "sources": [
+      "engine_quality.py:425"
+    ],
+    "params": {},
+    "message": "Essa leitura não está mais gravada."
+  },
+  "engine.quality.save_failed": {
+    "sources": [
+      "engine_quality.py:183"
+    ],
+    "params": {},
+    "message": "Não foi possível salvar a conferência. Tente de novo."
+  },
+  "engine.quality.subtotal_missing": {
+    "sources": [
+      "engine_quality.py:407"
+    ],
+    "params": {},
+    "message": "A leitura antiga não tem o subtotal necessário para recalcular o consumo."
+  },
+  "engine.quality.upload_disabled": {
+    "sources": [
+      "engine_quality.py:470"
+    ],
+    "params": {},
+    "message": "Envio de recortes rotulados desligado."
+  },
+  "engine.quality.upload_enabled": {
+    "sources": [
+      "engine_quality.py:470"
+    ],
+    "params": {},
+    "message": "Envio de recortes rotulados ligado."
+  },
+  "engine.quality.upload_invalid": {
+    "sources": [
+      "engine_quality.py:466"
+    ],
+    "params": {},
+    "message": "Valor inválido para o envio de recortes."
+  },
+  "engine.recovery.busy": {
+    "sources": [
+      "db_recovery.py:53"
+    ],
+    "params": {},
+    "message": "O banco está ocupado, travado por outro programa. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.copy_missing": {
+    "sources": [
+      "db_recovery.py:334"
+    ],
+    "params": {},
+    "message": "Cópia não encontrada em data/backups."
+  },
+  "engine.recovery.copy_unreadable": {
+    "sources": [
+      "db_recovery.py:338"
+    ],
+    "params": {},
+    "message": "Não foi possível abrir a cópia escolhida. Escolha outra cópia e tente de novo."
+  },
+  "engine.recovery.corrupt_with_copy": {
+    "sources": [
+      "db_recovery.py:245"
+    ],
+    "params": {
+      "at": "03/12 23:10",
+      "new_command": "python -m truediv.db_recovery new",
+      "restore_command": "python -m truediv.db_recovery restore"
+    },
+    "message": "O banco do TrueDiv está corrompido e não abre. Para voltar à cópia de 03/12 23:10, feche o TrueDiv e rode \"python -m truediv.db_recovery restore\". Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado.",
+    "protocol_params": {
+      "at": "2026-12-03T23:10:00-03:00",
+      "new_command": "python -m truediv.db_recovery new",
+      "restore_command": "python -m truediv.db_recovery restore"
+    }
+  },
+  "engine.recovery.corrupt_without_copy": {
+    "sources": [
+      "db_recovery.py:245"
+    ],
+    "params": {
+      "new_command": "python -m truediv.db_recovery new"
+    },
+    "message": "O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado."
+  },
+  "engine.recovery.disk_full": {
+    "sources": [
+      "db_recovery.py:381"
+    ],
+    "params": {},
+    "message": "Não há espaço para concluir a operação no banco. Libere espaço no disco e tente de novo."
+  },
+  "engine.recovery.engine_open": {
+    "sources": [
+      "db_recovery.py:406",
+      "engine_entry.py:114"
+    ],
+    "params": {},
+    "message": "Feche o TrueDiv antes (o motor está aberto)."
+  },
+  "engine.recovery.failed": {
+    "sources": [
+      "db_recovery.py:386"
+    ],
+    "params": {},
+    "message": "Não foi possível concluir a operação no banco. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.inaccessible": {
+    "sources": [
+      "db_recovery.py:54"
+    ],
+    "params": {},
+    "message": "Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.newer_with_copy": {
+    "sources": [
+      "db_recovery.py:243"
+    ],
+    "params": {
+      "at": "03/12 23:10",
+      "new_command": "python -m truediv.db_recovery new",
+      "restore_command": "python -m truediv.db_recovery restore"
+    },
+    "message": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Para voltar à cópia de 03/12 23:10, feche o TrueDiv e rode \"python -m truediv.db_recovery restore\". Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado.",
+    "protocol_params": {
+      "at": "2026-12-03T23:10:00-03:00",
+      "new_command": "python -m truediv.db_recovery new",
+      "restore_command": "python -m truediv.db_recovery restore"
+    }
+  },
+  "engine.recovery.newer_without_copy": {
+    "sources": [
+      "db_recovery.py:243"
+    ],
+    "params": {
+      "new_command": "python -m truediv.db_recovery new"
+    },
+    "message": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Não há cópia que este app consiga abrir. Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado."
+  },
+  "engine.recovery.no_copy": {
+    "sources": [
+      "db_recovery.py:342"
+    ],
+    "params": {},
+    "message": "Não há cópia que este app consiga abrir."
+  },
+  "engine.recovery.restore_failed": {
+    "sources": [
+      "db_recovery.py:325"
+    ],
+    "params": {},
+    "message": "Operação de restauração não feita. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
+  },
+  "engine.recovery.write_incomplete": {
+    "sources": [
+      "db_recovery.py:72"
+    ],
+    "params": {},
+    "message": "Não foi possível concluir a última gravação do banco e nada foi trocado. Tente de novo."
+  },
+  "engine.run.action_invalid": {
+    "sources": [
+      "unreadable_runs.py:134"
+    ],
+    "params": {},
+    "message": "Ação inválida para esse mapa."
+  },
+  "engine.run.delete_confirm": {
+    "sources": [
+      "unreadable_runs.py:87"
+    ],
+    "params": {},
+    "message": "Confirme a exclusão de 1 mapa."
+  },
+  "engine.run.invalid": {
+    "sources": [
+      "demo.py:330",
+      "engine_quality.py:197",
+      "unreadable_runs.py:92"
+    ],
+    "params": {},
+    "message": "Mapa inválido."
+  },
+  "engine.run.no_longer_unreadable": {
+    "sources": [
+      "unreadable_runs.py:119"
+    ],
+    "params": {},
+    "message": "Esse mapa já saiu da lista de ilegíveis."
+  },
+  "engine.run.repair_mismatch": {
+    "sources": [
+      "unreadable_runs.py:125"
+    ],
+    "params": {},
+    "message": "A soma dos itens não corrige o problema desse mapa."
+  },
+  "engine.screen.black": {
+    "sources": [
+      "screen_doctor.py:36"
+    ],
+    "params": {},
+    "message": "A captura da tela do jogo vem toda preta: o TrueDiv não vê o inventário. Se o jogo estiver em tela cheia, use \"Janela sem bordas\" nas opções de vídeo."
+  },
+  "engine.screen.exclusive": {
+    "sources": [
+      "screen_doctor.py:34"
+    ],
+    "params": {},
+    "message": "O jogo está em tela cheia exclusiva e a captura vem preta: o TrueDiv não vê o inventário. Nas opções de vídeo do jogo, use \"Janela sem bordas\"."
+  },
+  "engine.seed.dev_failed": {
+    "sources": [
+      "dev_seed.py:15"
+    ],
+    "params": {},
+    "message": "Não foi possível preparar todos os modelos e catálogos: alguns itens podem não ser reconhecidos."
+  },
+  "engine.seed.dev_preparing": {
+    "sources": [
+      "dev_seed.py:53"
+    ],
+    "params": {
+      "files": 4
+    },
+    "message": "Preparando 4 arquivos do catálogo e dos modelos (só na primeira abertura)."
+  },
+  "engine.seed.disk_full": {
+    "sources": [
+      "engine_entry.py:38"
+    ],
+    "params": {},
+    "message": "Disco cheio: os dados do TrueDiv não foram preparados por inteiro. Libere espaço no disco e abra de novo."
+  },
+  "engine.seed.files_failed": {
+    "sources": [
+      "engine_entry.py:39"
+    ],
+    "params": {
+      "files": 4
+    },
+    "message": "4 arquivos do TrueDiv não foram preparados: alguns itens podem não ser reconhecidos. Abra de novo."
+  },
+  "engine.seed.first_time": {
+    "sources": [
+      "engine_entry.py:36"
+    ],
+    "params": {
+      "files": 4
+    },
+    "message": "Preparando os dados pela primeira vez (4 arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
+  },
+  "engine.seed.updating": {
+    "sources": [
+      "engine_entry.py:37"
+    ],
+    "params": {
+      "files": 4
+    },
+    "message": "Atualizando os dados do TrueDiv (4 arquivos). Pode levar um minuto; ele abre sozinho em seguida."
+  },
+  "engine.session.activated": {
+    "sources": [
+      "demo_sessions.py:131",
+      "engine_sessions.py:281"
+    ],
+    "params": {},
+    "message": "Sessão ativada. A próxima leitura do inventário vira a base."
+  },
+  "engine.session.command_unknown": {
+    "sources": [
+      "demo_sessions.py:139"
+    ],
+    "params": {},
+    "message": "Comando de sessão desconhecido."
+  },
+  "engine.session.continued": {
+    "sources": [
+      "engine_sessions.py:310"
+    ],
+    "params": {},
+    "message": "Sessão anterior continuada."
+  },
+  "engine.session.delete_confirm": {
+    "sources": [
+      "demo_sessions.py:134"
+    ],
+    "params": {},
+    "message": "A sessão não foi excluída: falta confirmar a exclusão."
+  },
+  "engine.session.deleted": {
+    "sources": [
+      "demo_sessions.py:138",
+      "engine_sessions.py:261"
+    ],
+    "params": {},
+    "message": "Sessão excluída com os mapas dela."
+  },
+  "engine.session.deleted_start_failed": {
+    "sources": [
+      "engine_sessions.py:260"
+    ],
+    "params": {},
+    "message": "Sessão excluída; a nova não pôde ser criada."
+  },
+  "engine.session.missing": {
+    "sources": [
+      "demo_sessions.py:122",
+      "engine_sessions.py:179",
+      "engine_sessions.py:199"
+    ],
+    "params": {},
+    "message": "Sessão não encontrada."
+  },
+  "engine.session.name_invalid": {
+    "sources": [
+      "demo_sessions.py:125",
+      "engine_sessions.py:207"
+    ],
+    "params": {
+      "maximum": 60
+    },
+    "message": "O nome da sessão precisa ter de 1 a 60 caracteres."
+  },
+  "engine.session.no_longer_exists": {
+    "sources": [
+      "demo.py:303",
+      "engine_receipts.py:20"
+    ],
+    "params": {},
+    "message": "Essa sessão não existe mais."
+  },
+  "engine.session.open_choice_applied": {
+    "sources": [
+      "demo_sessions.py:117"
+    ],
+    "params": {},
+    "message": "Escolha da abertura aplicada."
+  },
+  "engine.session.open_choice_invalid": {
+    "sources": [
+      "engine_sessions.py:297"
+    ],
+    "params": {},
+    "message": "Escolha inválida."
+  },
+  "engine.session.open_mode_invalid": {
+    "sources": [
+      "demo_sessions.py:102",
+      "engine_sessions.py:285",
+      "engine_sessions.py:291"
+    ],
+    "params": {},
+    "message": "Escolha inválida para a abertura do app."
+  },
+  "engine.session.open_preference_saved": {
+    "sources": [
+      "demo_sessions.py:104",
+      "demo_sessions.py:120",
+      "engine_sessions.py:287",
+      "engine_sessions.py:293"
+    ],
+    "params": {},
+    "message": "Preferência de abertura salva."
+  },
+  "engine.session.renamed": {
+    "sources": [
+      "demo_sessions.py:127",
+      "engine_sessions.py:275"
+    ],
+    "params": {},
+    "message": "Sessão renomeada."
+  },
+  "engine.session.started": {
+    "sources": [
+      "demo_sessions.py:108",
+      "engine_sessions.py:271",
+      "engine_sessions.py:306"
+    ],
+    "params": {},
+    "message": "Sessão nova começada. A próxima leitura do inventário vira a base."
+  },
+  "engine.startup.already_running": {
+    "sources": [
+      "engine.py:280"
+    ],
+    "params": {},
+    "message": "Outro motor do TrueDiv já está rodando. Este fecha sem enviar teclas."
+  },
+  "engine.startup.failed": {
+    "sources": [
+      "engine_start.py:43"
+    ],
+    "params": {},
+    "message": "Não foi possível iniciar a captura. Confira o Client.txt, o cache e a sessão do Windows. O detalhe ficou no truediv.log."
+  },
+  "engine.startup.reading": {
+    "sources": [
+      "engine.py:337"
+    ],
+    "params": {
+      "captures_path": "data/captures",
+      "log_path": "logs/Client.txt"
+    },
+    "message": "Lendo logs/Client.txt. Capturas em data/captures."
+  },
+  "engine.startup.restarting": {
+    "sources": [
+      "engine.py:358"
+    ],
+    "params": {},
+    "message": "O motor parou por um erro inesperado e vai reiniciar."
+  },
+  "engine.startup.wait_busy": {
+    "sources": [
+      "engine_start.py:37"
+    ],
+    "params": {},
+    "message": "O banco do TrueDiv está em uso por outro programa. Feche esse programa. O TrueDiv continua sozinho quando o banco for liberado."
+  },
+  "engine.startup.wait_full": {
+    "sources": [
+      "engine_start.py:39"
+    ],
+    "params": {},
+    "message": "Disco cheio: o TrueDiv não consegue abrir. Libere espaço no disco: ele abre sozinho em seguida."
+  },
+  "engine.startup.wait_unavailable": {
+    "sources": [
+      "engine_start.py:40"
+    ],
+    "params": {},
+    "message": "O TrueDiv não conseguiu abrir o banco agora (permissão, disco ou sincronização da pasta). Pause o OneDrive, o Dropbox ou o antivírus nessa pasta: ele abre sozinho em seguida."
+  },
+  "engine.stats.hideout_counted": {
+    "sources": [
+      "stats.py:303"
+    ],
+    "params": {},
+    "message": "Tempo no Hideout volta a contar."
+  },
+  "engine.stats.hideout_paused": {
+    "sources": [
+      "stats.py:303"
+    ],
+    "params": {},
+    "message": "Tempo no Hideout pausado."
+  },
+  "engine.stats.pause_failed": {
+    "sources": [
+      "engine_commands.py:221"
+    ],
+    "params": {},
+    "message": "detalhe técnico de teste",
+    "sanitized": "Não foi possível concluir isso agora. O detalhe ficou no truediv.log.",
+    "sanitized_reason": "Detalhe técnico fica no log local e a tela recebe um aviso seguro."
+  },
+  "engine.stats.pause_invalid": {
+    "sources": [
+      "stats.py:300"
+    ],
+    "params": {},
+    "message": "pausa do Hideout precisa ser verdadeiro ou falso",
+    "revision": {
+      "message": "Pausa do Hideout precisa ser verdadeiro ou falso.",
+      "reason": "Apresenta o erro como frase independente."
+    }
+  },
+  "engine.support.disk_full": {
+    "sources": [
+      "engine_data.py:17"
+    ],
+    "params": {},
+    "message": "Disco cheio: o relatório não foi salvo. Libere espaço ou escolha outro disco."
+  },
+  "engine.support.save_failed": {
+    "sources": [
+      "engine_data.py:141"
+    ],
+    "params": {},
+    "message": "Não foi possível salvar o relatório. Escolha outra pasta."
+  },
+  "engine.support.saved": {
+    "sources": [
+      "demo_data.py:86",
+      "engine_data.py:145"
+    ],
+    "params": {
+      "filename": "exemplo.zip",
+      "kb": 17
+    },
+    "message": "Relatório salvo em exemplo.zip (17 KB)."
+  },
+  "engine.support.zip_required": {
+    "sources": [
+      "demo_data.py:83",
+      "engine_data.py:136"
+    ],
+    "params": {},
+    "message": "Escolha um arquivo .zip."
+  },
+  "engine.unique.already_named": {
+    "sources": [
+      "engine_uniques.py:130"
+    ],
+    "params": {},
+    "message": "Esse único já tem nome. Abra o mapa de novo para ver o estado atual."
+  },
+  "engine.unique.already_unnamed": {
+    "sources": [
+      "engine_uniques.py:152"
+    ],
+    "params": {},
+    "message": "Esse único já voltou a ficar sem nome."
+  },
+  "engine.unique.base_changed": {
+    "sources": [
+      "engine_uniques.py:156"
+    ],
+    "params": {},
+    "message": "A base deste mapa mudou e esse único saiu do loot. Volte à base automática para desfazer."
+  },
+  "engine.unique.catalog_loading": {
+    "sources": [
+      "engine_uniques.py:90"
+    ],
+    "params": {},
+    "message": "O catálogo de únicos ainda não carregou. Tente de novo em instantes."
+  },
+  "engine.unique.choose_item": {
+    "sources": [
+      "engine_uniques.py:93"
+    ],
+    "params": {},
+    "message": "Escolha o único na lista do catálogo."
+  },
+  "engine.unique.invalid_data": {
+    "sources": [
+      "engine_uniques.py:73"
+    ],
+    "params": {},
+    "message": "detalhe técnico de teste",
+    "sanitized": "Não foi possível salvar o nome do único. Tente de novo.",
+    "sanitized_reason": "Detalhe técnico fica no log local e a tela recebe um aviso seguro."
+  },
+  "engine.unique.name_removed": {
+    "sources": [
+      "engine_uniques.py:161"
+    ],
+    "params": {},
+    "message": "O único voltou a ficar sem nome neste mapa."
+  },
+  "engine.unique.named": {
+    "sources": [
+      "engine_uniques.py:146"
+    ],
+    "params": {
+      "name": "Ação {A}"
+    },
+    "message": "Ação {A} entrou no loot deste mapa no lugar do único a confirmar."
+  },
+  "engine.unique.none_to_name": {
+    "sources": [
+      "engine_uniques.py:121"
+    ],
+    "params": {},
+    "message": "Este mapa não tem mais único a confirmar."
+  },
+  "engine.unique.piece_missing": {
+    "sources": [
+      "engine_uniques.py:128"
+    ],
+    "params": {},
+    "message": "Essa peça não está mais à vista neste mapa."
+  },
+  "engine.unique.run_missing": {
+    "sources": [
+      "engine_uniques.py:102",
+      "engine_uniques.py:112",
+      "quality_store.py:423",
+      "quality_store.py:443"
+    ],
+    "params": {},
+    "message": "Esse mapa não está mais no histórico."
+  },
+  "engine.unique.save_failed": {
+    "sources": [
+      "engine_uniques.py:78"
+    ],
+    "params": {},
+    "message": "Não foi possível salvar o nome do único. Tente de novo."
+  },
+  "engine.backup.restore_changed": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:75"
+    ],
+    "params": {},
+    "message": "Restauração não feita: outro programa gravou no banco durante a restauração; nada foi trocado, tente de novo. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_apply_failed": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:399"
+    ],
+    "params": {},
+    "message": "Restauração não feita: não foi possível aplicar a cópia. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_missing": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:372"
+    ],
+    "params": {},
+    "message": "Restauração não feita: cópia não encontrada. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_temporary": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:370"
+    ],
+    "params": {},
+    "message": "Restauração não feita: arquivo temporário de uma cópia ou restauração, não uma cópia. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_empty": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:162"
+    ],
+    "params": {},
+    "message": "Restauração não feita: cópia vazia. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_corrupt": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:170"
+    ],
+    "params": {},
+    "message": "Restauração não feita: cópia corrompida (integrity_check). O banco atual ficou como estava."
+  },
+  "engine.backup.restore_too_new": {
+    "sources": [
+      "engine_backups.py:166"
+    ],
+    "params": {
+      "schema": 22,
+      "supported_schema": 21
+    },
+    "message": "Restauração não feita: cópia de uma versão mais nova do app (esquema 22 > 21). O banco atual ficou como estava."
+  },
+  "engine.backup.restore_busy": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:74"
+    ],
+    "params": {},
+    "message": "Restauração não feita: banco travado por outro programa. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_busy_retry": {
+    "sources": [
+      "engine_backups.py:166"
+    ],
+    "params": {},
+    "message": "Restauração não feita: banco travado por outro programa; nada foi trocado, tente de novo. O banco atual ficou como estava."
+  },
+  "engine.backup.restore_save_failed": {
+    "sources": [
+      "engine_backups.py:166",
+      "db_backup.py:232"
+    ],
+    "params": {},
+    "message": "Restauração não feita: cópia não feita. O banco atual ficou como estava.",
+    "revision": {
+      "message": "Restauração não feita: não foi possível fazer a cópia antes. O banco atual ficou como estava.",
+      "reason": "Esclarece que a cópia de segurança anterior à restauração falhou."
+    }
+  },
+  "engine.backup.restore_save_busy": {
+    "sources": [
+      "engine_backups.py:166"
+    ],
+    "params": {},
+    "message": "Restauração não feita: cópia não feita: banco travado por outro programa. O banco atual ficou como estava.",
+    "revision": {
+      "message": "Restauração não feita: não foi possível fazer a cópia antes, porque o banco está travado por outro programa. O banco atual ficou como estava.",
+      "reason": "Esclarece que a cópia de segurança anterior à restauração falhou por causa da trava."
+    }
+  },
+  "engine.quality.correction_stale": {
+    "sources": [
+      "quality_store.py:441"
+    ],
+    "params": {},
+    "message": "Essa correção já foi aplicada. Abra o mapa de novo para ver o estado atual."
+  }
+}

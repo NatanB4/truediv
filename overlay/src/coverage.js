@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js';
 // Regra única dos números (motor: truediv/coverage.py). Cada mapa traz `state` e `confidence.level`:
 // - waiting: a entrada em andamento ainda não tem a volta lida (no mapa, ou leitura pendente);
 // - partial: alguma entrada ficou sem leitura (o loot é um piso, "lucro parcial");
@@ -5,7 +6,7 @@
 // Os totais somam todos os mapas. As taxas (Div/h) deixam de fora só o mapa de lucro "?" (leitura incompleta ou mais
 // da metade do loot sem preço: o motor decide o nível) e o que espera a volta, com o lucro e o tempo dos mesmos mapas.
 // O mapa "~" entra, e a taxa sai marcada "~". Sem mapa nenhum, a taxa não existe.
-import { perTime } from './format.js';
+import { perTime, list } from './format.js';
 
 export const isConfirmed = (run) => run?.state === 'confirmed';
 
@@ -46,7 +47,7 @@ export function rateTotals(runs, start = {}) {
 }
 
 // Quantos mapas sustentam o Div/h. Nunca "confirmados": o "?" lido também é, e fica fora da conta.
-const using = (n) => (n > 1 ? `usa só os ${n} mapas da conta` : n ? 'usa só o mapa da conta' : 'não tem mapa na conta');
+const using = (n) => (n > 1 ? t('common.coverage.usesCountedMaps', { n }) : n ? t('common.coverage.usesCountedMap') : t('common.coverage.mapsCounted'));
 
 // { short, title } quando nem todo mapa entra nas taxas; null se todos entram (nada a avisar).
 // `coverage`: { counted, left_out, waiting } do motor (state.session.coverage, recibo) ou de rateTotals.
@@ -55,22 +56,22 @@ export function coverageNote(coverage) {
   const { counted = coverage.confirmed ?? 0, left_out: left = coverage.partial ?? 0, waiting = 0 } = coverage;
   if (!left && !waiting) return null;
   const parts = [];
-  if (left) parts.push(`${left} com lucro incompleto (?)`);
-  if (waiting) parts.push(`${waiting} aguardando a leitura da volta`);
+  if (left) parts.push(t('common.coverage.incompleteProfit', { left }));
+  if (waiting) parts.push(t('common.coverage.awaitingReturnCapture', { waiting }));
   return {
-    short: `${counted} na conta`,
-    title: `O Div/h ${using(counted)}. Fora dele: ${parts.join(' e ')}.`,
+    short: t('common.coverage.counted', { counted }),
+    title: t('common.coverage.divHExcluded', { value1: using(counted), value2: list(parts) }),
   };
 }
 
 // Div/h de um mapa na tabela: o de lucro "?" e o que espera a volta não têm taxa e dizem por quê.
-export const RATE_WAITING = 'Aguardando a leitura da volta';
-export const RATE_PARTIAL = 'Lucro parcial: uma entrada ficou sem leitura, então o mapa fica fora do Div/h';
-export const RATE_UNKNOWN = 'Lucro incompleto (?): o mapa fica fora do Div/h';
+export const rateWaiting = () => t('common.coverage.waitingReturnCapture');
+export const ratePartial = () => t('common.coverage.partialProfitOneEntryCapturedSo');
+export const rateUnknown = () => t('common.coverage.incompleteProfitMapExcludedDivH');
 export function rateBlocked(run) {
   if (inRate(run)) return '';
-  if (run?.state === 'waiting') return RATE_WAITING;
-  return isConfirmed(run) ? RATE_UNKNOWN : RATE_PARTIAL;
+  if (run?.state === 'waiting') return rateWaiting();
+  return isConfirmed(run) ? rateUnknown() : ratePartial();
 }
 
 // O Div/h de um mapa só, igual na tabela, no overlay e na barra mínima: { value, level, blocked }. `value` null = não

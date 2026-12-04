@@ -1,4 +1,6 @@
 <script setup>
+import { displayNumber, t } from '../i18n/index.js';
+
 import { computed, nextTick, ref, watch } from 'vue';
 import { CheckCircleIcon, PencilSquareIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { div } from '../format.js';
@@ -21,11 +23,11 @@ const props = defineProps({
 const emit = defineEmits(['close', 'save', 'delete', 'activate', 'tablet-new']);
 const backdrop = useBackdrop(() => emit('close'));
 
-const KINDS = [
-  ['catalog', 'Item do catálogo'],
-  ['manual', 'Preço manual'],
-  ['tablet', 'Tablet (÷ usos)'],
-];
+const KINDS = computed(() => [
+  ['catalog', t('dashboard.costProfiles.catalogItem')],
+  ['manual', t('dashboard.costProfiles.manualPrice')],
+  ['tablet', t('dashboard.costProfiles.tabletUses')],
+]);
 const draft = ref(null);
 // Esc fecha, Tab preso e foco de volta à origem, como nos outros diálogos.
 const panel = ref(null);
@@ -91,11 +93,11 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
       ref="panel"
       role="dialog"
       aria-modal="true"
-      aria-label="Estratégias e custo de entrada"
+      :aria-label="t('dashboard.costProfiles.strategiesEntryCosts')"
       class="w-[560px] h-full flex flex-col bg-ink ring-1 ring-white/10 shadow-2xl"
     >
       <header class="flex items-center justify-between h-12 pl-4 pr-2 border-b border-white/[0.06]">
-        <h2 class="text-[14px] font-semibold text-slate-100">Estratégias e custo de entrada</h2>
+        <h2 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.costProfiles.strategiesEntryCosts') }}</h2>
         <button class="w-8 h-8 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10" @click="emit('close')">
           <XMarkIcon class="w-4 h-4" />
         </button>
@@ -103,7 +105,7 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
 
       <div v-if="!draft" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2">
         <p class="text-[12px] text-slate-300 mb-1">
-          A estratégia ativa vira o custo de cada mapa novo, com o preço do momento. Para um mapa já feito, troque o custo na tabela.
+          {{ t('dashboard.costProfiles.activeStrategySetsCostEachNew') }}
         </p>
         <div
           v-for="profile in profiles"
@@ -115,34 +117,40 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
         >
           <button
             :class="['w-6 h-6 rounded-full flex items-center justify-center', profile.id === active ? 'text-gold' : 'text-slate-400 hover:text-slate-300']"
-            :title="profile.id === active ? 'Estratégia ativa (clique para desativar)' : 'Ativar'"
+            :title="profile.id === active ? t('dashboard.costProfiles.activeStrategyClickDeactivate') : t('dashboard.costProfiles.activate')"
             @click="emit('activate', profile.id === active ? null : profile.id)"
           >
             <CheckCircleIcon class="w-5 h-5" />
           </button>
           <div class="flex-1 min-w-0">
             <div class="text-[13px] text-slate-100 truncate">{{ profile.name }}</div>
-            <div class="text-[11px] text-slate-300 truncate">{{ profile.components.length }} componente(s)</div>
+            <div class="text-[11px] text-slate-300 truncate">
+              {{ t('dashboard.costProfiles.componentS', { count: profile.components.length, length: displayNumber(profile.components.length) }) }}
+            </div>
             <div v-if="profile.invalid || profile.components.some((c) => c.invalid)" class="text-[11px] text-amber-200">
-              {{ profile.components.length ? 'Valor gravado fora do limite: edite para corrigir.' : 'Gravada ilegível: exclua ou recrie.' }}
+              {{
+                profile.components.length
+                  ? t('dashboard.costProfiles.savedValueOutRangeEditFix')
+                  : t('dashboard.costProfiles.unreadableSavedStrategyDeleteRecreate')
+              }}
             </div>
             <div v-for="tablet in tablets(profile)" :key="tabletKey(profile.id, tablet)" class="flex items-center gap-2 text-[11px] text-slate-300">
-              <span class="truncate">{{ tablet.label }}: restam {{ usesLeft(tablet) }} de {{ tablet.uses }} usos</span>
+              <span class="truncate">{{ t('dashboard.costProfiles.usesLeft', { label: tablet.label, value2: usesLeft(tablet), uses: tablet.uses }) }}</span>
               <button
                 class="shrink-0 h-6 px-2 rounded ring-1 ring-white/10 hover:bg-white/[0.06]"
-                title="Comecei um tablet novo: a contagem de usos recomeça"
+                :title="t('dashboard.costProfiles.startedNewTabletUseCountResets')"
                 @click="emit('tablet-new', { id: profile.id, key: tabletKey(profile.id, tablet) })"
               >
-                Tablet novo
+                {{ t('dashboard.costProfiles.newTablet') }}
               </button>
             </div>
           </div>
           <span class="font-mono text-[13px] text-rose-300" :title="costUnpricedText(profile.cost_unpriced)">
-            {{ div(profile.cost) }} div<span v-if="profile.cost_unpriced" class="text-amber-200"> +?</span>
+            {{ t('dashboard.costProfiles.div', { value1: div(profile.cost) }) }}<span v-if="profile.cost_unpriced" class="text-amber-200"> +?</span>
           </span>
           <button
             class="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10"
-            title="Editar"
+            :title="t('dashboard.costProfiles.edit')"
             @click="edit(profile)"
           >
             <PencilSquareIcon class="w-4 h-4" />
@@ -150,38 +158,44 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
           <button
             class="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 aria-disabled:opacity-50"
             :ref="(el) => (trashButtons[profile.id] = el)"
-            :title="deleting === profile.id ? 'Removendo…' : 'Remover'"
+            :title="deleting === profile.id ? t('dashboard.costProfiles.removing') : t('dashboard.costProfiles.remove')"
             :aria-disabled="deleting !== false || undefined"
             @click="emit('delete', profile.id)"
           >
             <TrashIcon class="w-4 h-4" />
           </button>
         </div>
-        <div v-if="!profiles.length" class="py-8 text-center text-[12px] text-slate-300">Nenhuma estratégia ainda.</div>
+        <div v-if="!profiles.length" class="py-8 text-center text-[12px] text-slate-300">{{ t('dashboard.costProfiles.strategiesYet') }}</div>
         <button
           ref="newButton"
           class="mt-2 h-9 rounded-lg ring-1 ring-dashed ring-white/15 text-[13px] text-slate-300 hover:bg-white/[0.04] flex items-center justify-center gap-2"
           @click="edit(null)"
         >
-          <PlusIcon class="w-4 h-4" />Nova estratégia
+          <PlusIcon class="w-4 h-4" />{{ t('dashboard.costProfiles.newStrategy') }}
         </button>
       </div>
 
       <form v-else class="flex-1 min-h-0 flex flex-col" @submit.prevent="save">
         <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
           <label class="flex flex-col gap-1">
-            <span class="label">Nome</span>
-            <input v-model="draft.name" :class="input" maxlength="60" placeholder="Ex.: T15 juicado, Boss Xesht" required />
+            <span class="label">{{ t('dashboard.costProfiles.name') }}</span>
+            <input v-model="draft.name" :class="input" maxlength="60" :placeholder="t('dashboard.costProfiles.eGJuicedT15XeshtBoss')" required />
           </label>
           <div v-for="(component, index) in draft.components" :key="index" class="flex flex-col gap-2 p-3 rounded-lg bg-white/[0.03] ring-1 ring-white/[0.06]">
             <div class="flex items-center gap-2">
               <select :value="component.kind" :class="[input, 'w-40']" @change="changeKind(index, $event.target.value)">
                 <option v-for="[kind, label] in KINDS" :key="kind" :value="kind">{{ label }}</option>
               </select>
-              <span v-if="componentNeedsFix(component)" class="ml-auto font-mono text-[12px] text-amber-200">sem cotação, corrija</span>
-              <span v-else-if="lineUnpriced(component)" class="ml-auto font-mono text-[12px] text-amber-200">sem cotação</span>
-              <span v-else-if="lineCost(component) === null" class="ml-auto font-mono text-[12px] text-amber-200">valor alto demais</span>
-              <span v-else class="ml-auto font-mono text-[12px] text-rose-300">{{ div(lineCost(component)) }} div</span>
+              <span v-if="componentNeedsFix(component)" class="ml-auto font-mono text-[12px] text-amber-200">{{
+                t('dashboard.costProfiles.priceCorrect')
+              }}</span>
+              <span v-else-if="lineUnpriced(component)" class="ml-auto font-mono text-[12px] text-amber-200">{{ t('dashboard.costProfiles.price') }}</span>
+              <span v-else-if="lineCost(component) === null" class="ml-auto font-mono text-[12px] text-amber-200">{{
+                t('dashboard.costProfiles.valueTooHigh')
+              }}</span>
+              <span v-else class="ml-auto font-mono text-[12px] text-rose-300">{{
+                t('dashboard.costProfiles.div', { value1: div(lineCost(component)) })
+              }}</span>
               <button
                 type="button"
                 class="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-300 hover:bg-rose-500/15"
@@ -192,49 +206,49 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
             </div>
             <div v-if="component.kind === 'catalog'" class="flex gap-2">
               <div class="flex-1 flex flex-col gap-1">
-                <span class="label">Item</span>
+                <span class="label">{{ t('dashboard.costProfiles.item') }}</span>
                 <ItemPicker v-model="component.item_id" :catalog="catalog" />
               </div>
               <label class="w-20 flex flex-col gap-1">
-                <span class="label">Qtd/mapa</span>
+                <span class="label">{{ t('dashboard.costProfiles.qtyMap') }}</span>
                 <input v-model.number="component.quantity" type="number" min="0" :max="COST_LIMITS.quantity" step="1" :class="input" />
               </label>
             </div>
             <div v-else class="flex gap-2">
               <label class="flex-1 flex flex-col gap-1">
-                <span class="label">Nome</span>
-                <input v-model="component.label" :class="input" maxlength="60" placeholder="Waystone T15…" required />
+                <span class="label">{{ t('dashboard.costProfiles.name') }}</span>
+                <input v-model="component.label" :class="input" maxlength="60" :placeholder="t('dashboard.costProfiles.waystoneT15')" required />
               </label>
               <label class="w-24 flex flex-col gap-1">
-                <span class="label">Preço</span>
+                <span class="label">{{ t('dashboard.costProfiles.price2') }}</span>
                 <input v-model.number="component.price" type="number" min="0" :max="COST_LIMITS.price[component.unit]" step="any" :class="input" />
               </label>
               <label class="w-16 flex flex-col gap-1">
-                <span class="label">Moeda</span>
+                <span class="label">{{ t('dashboard.costProfiles.currency') }}</span>
                 <select v-model="component.unit" :class="input">
                   <option value="ex">ex</option>
                   <option value="div">div</option>
                 </select>
               </label>
               <label v-if="component.kind === 'tablet'" class="w-16 flex flex-col gap-1">
-                <span class="label">Usos</span>
+                <span class="label">{{ t('dashboard.costProfiles.uses') }}</span>
                 <input v-model.number="component.uses" type="number" min="1" :max="COST_LIMITS.uses" step="1" :class="input" />
               </label>
               <label class="w-16 flex flex-col gap-1">
-                <span class="label">Qtd</span>
+                <span class="label">{{ t('dashboard.costProfiles.qty') }}</span>
                 <input v-model.number="component.quantity" type="number" min="0" :max="COST_LIMITS.quantity" step="1" :class="input" />
               </label>
             </div>
             <div v-if="component.kind !== 'catalog' && quotes.length" class="flex flex-col gap-1">
-              <span class="label">Cotação do cache (opcional)</span>
+              <span class="label">{{ t('dashboard.costProfiles.cachedPriceOptional') }}</span>
               <ItemPicker v-model="component.item_id" :catalog="quotes" />
               <span class="text-[11px] text-slate-400">
                 {{
                   component.item_id && quoteById.get(component.item_id)?.value_divine > 0
-                    ? 'Usa a cotação do cache no lugar do preço digitado.'
+                    ? t('dashboard.costProfiles.usesCachedPricePlaceEnteredPrice')
                     : component.item_id
-                      ? 'Sem cotação no cache: vale o preço digitado.'
-                      : 'Sem cotação escolhida: vale o preço digitado.'
+                      ? t('dashboard.costProfiles.cachedPriceEnteredPriceApplies')
+                      : t('dashboard.costProfiles.priceSelectedEnteredPriceApplies')
                 }}
               </span>
             </div>
@@ -252,21 +266,24 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
           </div>
         </div>
         <footer class="flex items-center justify-between gap-2 pl-4 pr-3 h-14 border-t border-white/[0.06]">
-          <span v-if="missingItem" class="text-[12px] text-amber-300">Escolha os itens na lista do catálogo</span>
+          <span v-if="missingItem" class="text-[12px] text-amber-300">{{ t('dashboard.costProfiles.chooseItemsCatalogList') }}</span>
           <span v-else class="text-[12px] text-slate-300"
-            >Custo por mapa <span class="font-mono text-[14px] text-rose-300">{{ div(draftTotal) }} div</span>
+            >{{ t('dashboard.costProfiles.costPerMap') }}
+            <span class="font-mono text-[14px] text-rose-300">{{ t('dashboard.costProfiles.div', { value1: div(draftTotal) }) }}</span>
             <span :class="draftUnpriced ? 'ml-2 text-amber-200' : 'sr-only'" role="status">{{
               draftUnpriced ? costUnpricedText(draftUnpriced) : ''
             }}</span></span
           >
           <div class="flex gap-2">
-            <button type="button" class="h-8 px-3 rounded-md text-[12px] text-slate-300 hover:bg-white/10" @click="draft = null">Cancelar</button>
+            <button type="button" class="h-8 px-3 rounded-md text-[12px] text-slate-300 hover:bg-white/10" @click="draft = null">
+              {{ t('dashboard.backupsSection.cancel') }}
+            </button>
             <button
               type="submit"
               :disabled="!canSave"
               class="h-8 px-4 rounded-md bg-gold/90 text-ink text-[12px] font-semibold hover:bg-gold disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Salvar
+              {{ t('dashboard.costProfiles.save') }}
             </button>
           </div>
         </footer>

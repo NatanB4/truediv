@@ -173,7 +173,11 @@ def test_continue_rename_and_delete_sessions(tmp_path):
     engine.send(cmd="session_rename", id=second, name="   ")
     assert engine.emitted[-1]["type"] == "error"
     engine.send(cmd="session_delete", id=999)
-    assert engine.emitted[-1] == {"type": "error", "message": "Sessão não encontrada.", "cmd": "session_delete"}
+    assert engine.emitted[-1] == {
+        "type": "error",
+        "code": "engine.session.missing", "params": {},
+        "message": "Sessão não encontrada.", "cmd": "session_delete"
+    }
 
     engine.send(cmd="session_delete", id=second, confirm=True, protected=True, mark=engine._forget_preview(second)["mark"])
     assert engine.store.history(session_id=second) == [] and SessionStore(engine.store).get(second) is None

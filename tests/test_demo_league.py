@@ -53,6 +53,9 @@ def test_statistics_keep_the_simulated_maps_in_their_league(tmp_path):
 def test_confirming_the_league_in_use_does_not_close_the_map(tmp_path):
     league, tracker = open_map(tmp_path)
     reply = league.handle({"league": ALDUR}, tracker)
-    assert reply == {"type": "notice", "message": f"Liga confirmada: {ALDUR}."}
+    assert reply == {
+        "type": "notice", "code": "engine.league.confirmed", "params": {"league": ALDUR},
+        "message": f"Liga confirmada: {ALDUR}."
+    }
     assert tracker.current is not None and tracker.location is Location.MAP and tracker.current.league_confirmed
     assert league.handle({"league": "Liga Inventada"}, tracker)["type"] == "error"

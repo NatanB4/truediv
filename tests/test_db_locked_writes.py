@@ -12,10 +12,14 @@ from test_late_read import _engine_at_the_return, _saved, open_engine
 from truediv import db_backup
 from truediv.engine_guard import COMMAND_BUSY, DB_BUSY, DISK_FULL, GENERIC
 from truediv.engine_late import COST_UNREAD
-from truediv.engine_loop import QUIT_UNSAVED, SAVED_LATE
+from truediv.engine_loop import SAVED_LATE
+from truediv.messages import MESSAGES
 from truediv.engine_screen import DB_RETRY_SECONDS
 from truediv.log_watcher import AreaGenerated, AreaLoaded
 from truediv.runs import Stack
+
+
+QUIT_UNSAVED = MESSAGES["engine.error.quit_unsaved"]
 
 
 # Gravação
@@ -51,7 +55,10 @@ def test_map_that_waited_out_the_window_is_announced_when_it_is_saved(tmp_path):
     lock.release()
     engine.now += DB_RETRY_SECONDS + 1
     engine._retry_writes()
-    assert {"type": "notice", "message": SAVED_LATE} in engine.sent  # o "fica guardado" tem o fim dele
+    assert {
+        "type": "notice", "code": "engine.error.saved_late", "params": {},
+        "message": SAVED_LATE
+    } in engine.sent  # o "fica guardado" tem o fim dele
     assert engine.store.history()[0]["deaths"] == 3
     engine.sent.clear()
     engine._persist()
@@ -76,7 +83,7 @@ def test_quit_with_the_database_locked_says_what_was_not_saved(tmp_path, monkeyp
     engine, lock = lock_then_return(tmp_path, monkeypatch)
     engine.commands.put({"cmd": "quit"})
     assert engine._handle_commands() is True
-    assert errors(engine)[-1] == QUIT_UNSAVED.format(1)
+    assert errors(engine)[-1] == QUIT_UNSAVED.format(maps=1)
     assert "sem gravar no banco" in (tmp_path / "truediv.log").read_text(encoding="utf-8")
     lock.release()
     engine.store.close()

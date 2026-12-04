@@ -1,12 +1,14 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, ref } from 'vue';
-import { writable } from '../format.js';
+import { writable, fixed } from '../format.js';
 
 // Linha fina com área suave e tooltip no ponto mais próximo do mouse.
 const props = defineProps({
   points: { type: Array, default: () => [] }, // [{ value, label }]
   color: { type: String, default: '#e8b75a' },
-  format: { type: Function, default: (v) => v.toFixed(2) },
+  format: { type: Function, default: (v) => fixed(v, 2) },
   // Altura em px (a escala interna do SVG não muda).
   height: { type: Number, default: 48 },
   // Linha de 1 px no zero.
@@ -21,7 +23,7 @@ const hover = ref(null);
 
 // Ponto que não dá para desenhar (não finito) fica de fora da curva.
 const points = computed(() => props.points.filter((p) => writable(p.value)));
-const series = computed(() => (props.endLabel && points.value.length ? [{ value: 0, label: 'Início' }, ...points.value] : points.value));
+const series = computed(() => (props.endLabel && points.value.length ? [{ value: 0, label: t('dashboard.sparkline.home') }, ...points.value] : points.value));
 const bounds = computed(() => {
   const values = series.value.map((p) => p.value);
   const min = Math.min(0, ...values);
@@ -63,7 +65,7 @@ function onMove(event) {
           <circle :cx="hover.x" :cy="hover.y" r="4" :fill="color" stroke="#11161f" stroke-width="2" vector-effect="non-scaling-stroke" />
         </template>
       </svg>
-      <div v-else class="h-full flex items-end text-[11px] text-slate-300">Sem dados suficientes</div>
+      <div v-else class="h-full flex items-end text-[11px] text-slate-300">{{ t('dashboard.sparkline.enoughData') }}</div>
       <div
         v-if="hover"
         class="pointer-events-none absolute -top-8 z-10 px-2 py-1 rounded bg-black/90 ring-1 ring-white/10 text-[11px] whitespace-nowrap"

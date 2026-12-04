@@ -162,7 +162,7 @@ def test_cost_of_an_old_map_is_found_by_its_key_whatever_came_after_it(tmp_path,
 ])
 def test_cost_of_a_map_that_does_not_exist_is_a_clear_error_and_changes_nothing(tmp_path, key):
     store, desk = _desk_with_old_map(tmp_path, 1)
-    with pytest.raises(InvalidProfile, match="mapa não encontrado"):
+    with pytest.raises(InvalidProfile, match="Mapa não encontrado"):
         desk.handle("run_cost", {**key, "source": "none"}, RunTracker())
     assert store.run_record(key.get("started_at"), key.get("seed")) is None
     assert store.db.execute("SELECT COUNT(*) FROM runs WHERE cost_json IS NOT NULL").fetchone() == (0,)
@@ -179,6 +179,6 @@ def test_strategy_is_deleted_only_with_the_confirmation_in_the_request(tmp_path,
     with pytest.raises(InvalidProfile, match="falta confirmar a exclusão"):
         desk.handle("profile_delete", {"id": profile_id, **extra}, tracker)
     assert [p["id"] for p in store.profiles()] == [profile_id] and desk.active_id() == profile_id
-    assert desk.handle("profile_delete", {"id": profile_id, "confirm": True}, tracker) == "Perfil removido."
+    assert desk.handle("profile_delete", {"id": profile_id, "confirm": True}, tracker) == "Estratégia removida."
     assert store.profiles() == [] and desk.active_id() is None
     store.close()

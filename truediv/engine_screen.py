@@ -237,7 +237,7 @@ class ScreenMixin:
             "inventory_unpriced": bool(unpriced),
             "exalted_per_divine": self.catalog.snapshot().exalted_per_divine,
             "divine_icon": self.payloads.icon("divine"),
-            "message": self._message,
+            **self._message.fields,
             "health": self._health_state(),
             "db_pending": len(self.__dict__.get("_unsaved") or ()) + len(self._late_reads),  # mapas e leituras por gravar
         }

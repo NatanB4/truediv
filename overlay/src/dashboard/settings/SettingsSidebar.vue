@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../../i18n/index.js';
+
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import PixelIcon from '../../components/PixelIcon.vue';
 import { groupedSections, searchSettings } from './settingsIndex.js';
@@ -17,7 +19,7 @@ const highlightedIndex = ref(0);
 const searchInput = ref(null);
 const searchRoot = ref(null);
 const listboxId = useId();
-const groups = groupedSections();
+const groups = computed(groupedSections);
 
 const results = computed(() => searchSettings(query.value));
 const optionId = (index) => `${listboxId}-opt-${index}`;
@@ -116,7 +118,7 @@ defineExpose({
   <aside class="w-60 shrink-0 flex flex-col bg-[#111114] border-r">
     <div class="p-3 border-b space-y-2.5">
       <div class="flex items-center justify-between px-1">
-        <span :id="titleId" class="font-serif text-[21px] leading-none text-[#f4f4f5]">Configurações</span>
+        <span :id="titleId" class="font-serif text-[21px] leading-none text-[#f4f4f5]">{{ t('settings.title') }}</span>
         <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#18181c] ring-1 ring-white/[0.08] text-[#a1a1aa]">v1.2</span>
       </div>
       <div ref="searchRoot" class="relative" @keydown="onSearchKey" @focusout="onFocusOut">
@@ -126,8 +128,8 @@ defineExpose({
           v-model="query"
           type="text"
           role="combobox"
-          placeholder="Buscar ajuste… (Ctrl+K)"
-          aria-label="Buscar nas configurações"
+          :placeholder="t('settings.sidebar.searchSettingsCtrlK')"
+          :aria-label="t('settings.sidebar.searchSettings')"
           aria-autocomplete="list"
           :aria-expanded="searchOpen"
           :aria-controls="listboxId"
@@ -138,7 +140,7 @@ defineExpose({
         <button
           v-if="query"
           type="button"
-          aria-label="Limpar busca"
+          :aria-label="t('settings.sidebar.clearSearch')"
           class="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717a] hover:text-[#f4f4f5]"
           @click="
             playUiSound('close');
@@ -154,7 +156,7 @@ defineExpose({
             :id="listboxId"
             role="listbox"
             tabindex="-1"
-            aria-label="Resultados da busca"
+            :aria-label="t('settings.sidebar.searchResults')"
             class="absolute left-0 top-[calc(100%+6px)] z-50 w-[380px] max-h-80 overflow-y-auto rounded-xl bg-[#18181c] ring-1 ring-white/[0.12] shadow-[0_18px_40px_rgba(0,0,0,0.75)] p-1.5 space-y-0.5"
           >
             <template v-if="results.length">
@@ -182,13 +184,13 @@ defineExpose({
                 </div>
               </button>
             </template>
-            <div v-else class="px-3 py-4 text-center text-xs text-[#71717a]">Nenhuma configuração encontrada para “{{ query }}”.</div>
+            <div v-else class="px-3 py-4 text-center text-xs text-[#71717a]">{{ t('settings.sidebar.settingsFound', { query }) }}</div>
           </div>
         </Transition>
       </div>
     </div>
 
-    <nav class="flex-1 overflow-y-auto p-2 space-y-3" aria-label="Seções de configuração">
+    <nav class="flex-1 overflow-y-auto p-2 space-y-3" :aria-label="t('settings.sidebar.settingsSections')">
       <template v-for="(grp, gIdx) in groups" :key="grp.group">
         <div v-if="gIdx > 0" class="divider-h my-1"></div>
         <div class="space-y-1">

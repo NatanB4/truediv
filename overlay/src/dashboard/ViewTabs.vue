@@ -1,30 +1,39 @@
 <script setup>
+import { computed } from 'vue';
+import { t } from '../i18n/index.js';
+
 // Abas da janela (Mapas | Estatísticas | Drops), no cabeçalho ao lado do seletor de período:
 // trocam a área inteira abaixo do cabeçalho. Mesmo desenho do seletor de período.
 const props = defineProps({
   view: { type: String, required: true },
 });
 const emit = defineEmits(['update:view']);
-const TABS = [
-  ['maps', 'Mapas'],
-  ['stats', 'Estatísticas'],
-  ['drops', 'Drops'],
-];
+const TABS = computed(() => [
+  ['maps', t('dashboard.maps.title')],
+  ['stats', t('dashboard.viewTabs.statistics')],
+  ['drops', t('dashboard.tabs.drops')],
+]);
 
 // Setas trocam de aba; Home e End vão para a primeira e a última (padrão de abas da WAI-ARIA).
 function onKey(event) {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
-  const current = TABS.findIndex(([key]) => key === props.view);
-  const index = { Home: 0, End: TABS.length - 1, ArrowRight: (current + 1) % TABS.length }[event.key] ?? (current + TABS.length - 1) % TABS.length;
-  const next = TABS[index][0];
+  const current = TABS.value.findIndex(([key]) => key === props.view);
+  const index =
+    { Home: 0, End: TABS.value.length - 1, ArrowRight: (current + 1) % TABS.value.length }[event.key] ?? (current + TABS.value.length - 1) % TABS.value.length;
+  const next = TABS.value[index][0];
   emit('update:view', next);
   event.currentTarget.querySelector(`[data-tab="${next}"]`)?.focus();
 }
 </script>
 
 <template>
-  <div class="flex items-center h-9 rounded-lg bg-black/30 p-1 ring-1 ring-white/[0.06]" role="tablist" aria-label="Vista" @keydown="onKey">
+  <div
+    class="flex items-center h-9 rounded-lg bg-black/30 p-1 ring-1 ring-white/[0.06]"
+    role="tablist"
+    :aria-label="t('dashboard.viewTabs.view')"
+    @keydown="onKey"
+  >
     <button
       v-for="[key, label] in TABS"
       :key="key"

@@ -8,6 +8,7 @@ verdade aqui: criar, renomear, continuar, excluir e a escolha da abertura.
 from datetime import datetime, timedelta
 import os
 
+from truediv.messages import say
 from truediv.stats import group_stats
 
 DEMO_MARK = "demo"  # marca da confirmação de excluir sessão: aqui nada chega entre a prévia e o pedido
@@ -99,13 +100,13 @@ class DemoSessions:
         name = message.get("name").strip() if isinstance(message.get("name"), str) else ""
         if command == "session_open_recent":
             if message.get("value") not in (0, 15, 30, 60):
-                return {"type": "error", "message": "Escolha inválida para a abertura do app."}
+                return {"type": "error", **say("engine.session.open_mode_invalid")}
             self.open_recent = message["value"]
-            return {"type": "notice", "message": "Preferência de abertura salva."}
+            return {"type": "notice", **say("engine.session.open_preference_saved")}
         if command == "session_new":
             self._new(name or None)
             self.prompt = None
-            return {"type": "notice", "message": "Sessão nova começada. A próxima leitura do inventário vira a base."}
+            return {"type": "notice", **say("engine.session.started")}
         if command == "session_open_choice" and message.get("choice") in ("continue", "new"):
             if self.prompt is None:  # já respondida: como o motor, não cria outra sessão
                 return None
@@ -114,26 +115,26 @@ class DemoSessions:
             self.prompt = None
             if message["choice"] == "new":
                 self._new()
-            return {"type": "notice", "message": "Escolha da abertura aplicada."}
+            return {"type": "notice", **say("engine.session.open_choice_applied")}
         if command == "session_open_mode" and message.get("value") in OPEN_MODES:
             self.open_mode = message["value"]
-            return {"type": "notice", "message": "Preferência de abertura salva."}
+            return {"type": "notice", **say("engine.session.open_preference_saved")}
         if session is None:
-            return {"type": "error", "message": "Sessão não encontrada."}
+            return {"type": "error", **say("engine.session.missing")}
         if command == "session_rename":
             if not name or len(name) > 60:
-                return {"type": "error", "message": "O nome da sessão precisa ter de 1 a 60 caracteres."}
+                return {"type": "error", **say("engine.session.name_invalid", maximum=60)}
             session["name"] = name
-            return {"type": "notice", "message": "Sessão renomeada."}
+            return {"type": "notice", **say("engine.session.renamed")}
         if command == "session_activate":
             self._get(self.active)["ended_at"] = datetime.now().astimezone().isoformat()
             session["ended_at"], self.active, self.prompt = None, session["id"], None
-            return {"type": "notice", "message": "Sessão ativada. A próxima leitura do inventário vira a base."}
+            return {"type": "notice", **say("engine.session.activated")}
         if command == "session_delete":
             if message.get("confirm") is not True or message.get("mark") != DEMO_MARK:
-                return {"type": "error", "message": "A sessão não foi excluída: falta confirmar a exclusão."}
+                return {"type": "error", **say("engine.session.delete_confirm")}
             self.sessions.remove(session)
             if session["id"] == self.active:  # a ativa sumiu: começa outra, zerada
                 self._new()
-            return {"type": "notice", "message": "Sessão excluída com os mapas dela."}
-        return {"type": "error", "message": "Comando de sessão desconhecido."}
+            return {"type": "notice", **say("engine.session.deleted")}
+        return {"type": "error", **say("engine.session.command_unknown")}

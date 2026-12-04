@@ -2,17 +2,17 @@
 // produz o mapa firme esperando a volta, com a base à mão ou com a célula rotulada: tests/test_waiting_check.py.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RATE_WAITING, inSeal } from '../overlay/src/coverage.js';
+import { rateWaiting, inSeal } from '../overlay/src/coverage.js';
 import { checkLevel, checkNote, checkTitle } from '../overlay/src/dashboard/runCheck.js';
 
 const run = (state, level, manual_base = false) => ({ state, confidence: { level, manual_base, reasons: [] } });
 const said = (x) => [checkTitle(x), checkNote(x)];
 
 test('conferir o lucro: o mapa que espera a volta nunca é firme, nem com a base à mão', () => {
-  assert.deepEqual(said(run('waiting', 'firm', true)), [RATE_WAITING, 'Base escolhida à mão.']);
-  assert.deepEqual(said(run('waiting', 'firm')), [RATE_WAITING, '']);
+  assert.deepEqual(said(run('waiting', 'firm', true)), [rateWaiting(), 'Base escolhida à mão.']);
+  assert.deepEqual(said(run('waiting', 'firm')), [rateWaiting(), '']);
   for (const x of [{ state: 'waiting' }, { state: 'waiting', confidence: null }, { state: 'waiting', confidence: {} }]) {
-    assert.deepEqual(said(x), [RATE_WAITING, ''], 'sem o nível, vale o mesmo');
+    assert.deepEqual(said(x), [rateWaiting(), ''], 'sem o nível, vale o mesmo');
   }
 });
 

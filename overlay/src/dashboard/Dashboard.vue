@@ -1,9 +1,13 @@
 <script setup>
+import { t } from '../i18n/index.js';
+
 import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import CaptureStatus from '../components/CaptureStatus.vue';
 import CostProfiles from './CostProfiles.vue';
 import DashboardMascot from './DashboardMascot.vue';
 import MascotGuide from './MascotGuide.vue';
+import { trackGuideSession } from '../mascot-guide.js';
+import { guideSessionReady } from '../mascot-visibility.js';
 import ItemDetail from './ItemDetail.vue';
 import LeagueBanner from './LeagueBanner.vue';
 import LeagueChip from './LeagueChip.vue';
@@ -13,7 +17,7 @@ import MapDrops from './MapDrops.vue';
 import SettingsModal from './SettingsModal.vue';
 import StartupCheck from './StartupCheck.vue';
 import { useEngineHealth } from '../useEngineHealth.js';
-import { ENGINE_WAIT, LABELS, footerText, guideAllowed, problemText, trackingStatus, waitText } from '../engineTexts.js';
+import { ENGINE_WAIT, LABELS, engineMessageText, footerText, guideAllowed, problemText, trackingStatus, waitText } from '../engineTexts.js';
 import { askAgain } from './engineRecovered.js';
 import StatsView from './StatsView.vue';
 import SessionPrompt from './SessionPrompt.vue';
@@ -32,7 +36,7 @@ import DashboardCloseDialog from './DashboardCloseDialog.vue';
 import MapsView from './MapsView.vue';
 import { initialLive } from './liveState.js';
 import { watchResumedSession } from './resumedNotice.js';
-import { RANGES, useDashboardRanges } from './dashboardRanges.js';
+import { ranges, useDashboardRanges } from './dashboardRanges.js';
 import { openNoticeRun as openNoticeRunIn } from './noticeRun.js';
 import { clock, useRunHistory } from './useRunHistory.js';
 import { useEngineReplies } from './useEngineReplies.js';
@@ -82,6 +86,7 @@ const { catalog, labelCatalog, runCheck, captureHealth, dataInfo, receipt, expor
 const openNoticeRun = (run, action) => openNoticeRunIn(run, action, { view, sessions, mapsRange, selected });
 const showCosts = ref(false);
 const notice = ref(null);
+const footerEvent = ref(null);
 let noticeTimer = null;
 let restoredPending = false; // banco restaurado: recarrega tudo no primeiro estado do motor novo
 const detail = ref(null);
@@ -172,9 +177,9 @@ function suggestPrice(vote) {
 }
 const lootTitle = computed(() => {
   const run = selectedRun.value;
-  if (run) return `${run.name} · ${clock(run.started_at)}${run.entries > 1 ? ` · ${run.entries} entradas (mesmo mapa)` : ''}`;
-  const label = RANGES.find(([key]) => key === mapsRange.value)[1];
-  return sessions.scope.value === ALL_SESSIONS ? `${label} · todas as sessões` : label;
+  if (run) return `${run.name} · ${clock(run.started_at)}${run.entries > 1 ? t('dashboard.entriesSameMap', { entries: run.entries }) : ''}`;
+  const label = ranges().find(([key]) => key === mapsRange.value)[1];
+  return sessions.scope.value === ALL_SESSIONS ? t('dashboard.allSessions', { label }) : label;
 });
 
 // L16: motor parado, mudo ou sem log aparece no lugar dos números velhos.
@@ -230,8 +235,13 @@ watch(liveSignature, () => {
   requestDrops();
 });
 
-function flash(text, kind) {
-  notice.value = { text, kind };
+function flash(value, kind) {
+  notice.value = {
+    get text() {
+      return engineMessageText(value);
+    },
+    kind,
+  };
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => (notice.value = null), 4000);
 }
@@ -254,7 +264,9 @@ onMounted(() => {
     if (unreadable.onMessage(message)) return;
     if (sessions.onMessage(message) || drops.onMessage(message) || replies.onMessage(message)) return;
     if (message.type === 'state') {
+      trackGuideSession(uiSettings.value, message);
       Object.assign(live, message, { alive: true });
+      if (Object.hasOwn(message, 'message') || typeof message.code === 'string') footerEvent.value = message;
       if (restoredPending) {
         // Primeiro estado do motor novo, com o banco restaurado: histórico, sessões e estatísticas de novo.
         restoredPending = false;
@@ -264,8 +276,8 @@ onMounted(() => {
       }
     } else if (message.type === 'history') onHistory(message);
     else if (message.type === 'notice' || message.type === 'error') {
-      if (message.undo) pushNotice({ text: message.message, undo: message.undo });
-      else if (message.message) flash(message.message, message.type);
+      if (message.undo) pushNotice({ event: message, undo: message.undo });
+      else if (engineMessageText(message)) flash(message, message.type);
       if (message.type === 'notice') {
         load({ keepSelection: true });
         sessions.requestStats();
@@ -275,10 +287,10 @@ onMounted(() => {
       // O motor reinicia com o banco restaurado: o aviso fica no rodapé e as Configurações fecham.
       showSettings.value = false;
       backups.value = null;
-      flash(message.message, 'notice');
+      flash(message, 'notice');
       restoredPending = true;
-    } else if (message.type === 'zoom') flash(message.message, 'notice');
-    else if (message.type === 'log' && message.message !== engine.status.value.dbWait?.detail) live.message = message.message;
+    } else if (message.type === 'zoom') flash(message, 'notice');
+    else if (message.type === 'log' && !engine.status.value.dbWait?.matches(message)) footerEvent.value = message;
   });
   stopCloseRequests = api.onDashboardCloseRequested?.((show) => (closeRequested.value = show));
   api.command('state');
@@ -339,7 +351,9 @@ onBeforeUnmount(() => {
       <p v-if="engine.problem.value" role="alert" class="px-3 py-2 rounded-lg bg-amber-500/15 text-amber-100 text-[12px]">
         <strong class="font-semibold">{{ engine.problem.value.title }}.</strong>
         {{ problemText(engine.problem.value, engine.status.value) }}
-        <template v-if="engine.problem.value.kind === 'stopped' && engine.restartIn.value"> Nova tentativa em {{ engine.restartIn.value }} s.</template>
+        <template v-if="engine.problem.value.kind === 'stopped' && engine.restartIn.value">
+          {{ t('dashboard.retryingS', { restartIn: engine.restartIn.value }) }}</template
+        >
         <button
           v-if="engine.problem.value.kind === 'stopped' && engine.gaveUp.value"
           type="button"
@@ -405,16 +419,16 @@ onBeforeUnmount(() => {
     <footer class="flex items-center gap-3 px-4 py-2 border-t border-white/[0.06] text-[11px]">
       <span class="min-w-0 flex-1 truncate">
         <span v-if="notice" :class="notice.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'">{{ notice.text }}</span>
-        <span v-else class="text-slate-300">{{ footerText(engine.status.value, live.message) }}</span>
+        <span v-else class="text-slate-300">{{ footerText(engine.status.value, footerEvent) }}</span>
       </span>
       <!-- A liga em uso por extenso, sempre à vista (o cabeçalho só tem espaço para o botão). -->
       <LeagueChip variant="line" :league="live.league" @open="showLeague = true" />
     </footer>
 
-    <DashboardMascot :location="live.location" />
+    <DashboardMascot :location="live.location" :session-id="live.session_info?.id" />
     <!-- Uma pergunta por vez na abertura (caso 4 de abertura da sessão): o guia do Breu espera a pergunta da sessão, o recibo, o aviso de sessão
          continuada, os problemas da verificação ao abrir (W6) e o motor parado de vez (o balão cobriria a mensagem). -->
-    <MascotGuide v-if="guideOn" :location="live.location" />
+    <MascotGuide v-if="guideOn && guideSessionReady(uiSettings, live.session_info?.id)" :location="live.location" :session-id="live.session_info?.id" />
     <DashboardCloseDialog v-if="closeRequested" @shown="api.dashboardCloseShown()" @choose="chooseDashboardClose" />
     <Transition name="t-toast">
       <UndoToast v-if="undoNotice" :notice="undoNotice" :more="undoBacklog.length" @undo="undo" @close="clearUndo" />

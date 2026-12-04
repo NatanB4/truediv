@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js';
 // Client.txt na dashboard: estado vindo do processo principal (electron/client-log-setup.cjs) e o que
 // mostrar. Funções puras (testadas em tools/client_log_test.mjs) e o estado compartilhado entre o passo
 // de primeiro uso (StartupCheck) e a seção Captura das Configurações.
@@ -19,12 +20,12 @@ export function installHint(status) {
 
 // Uma linha sobre o caminho em uso, para as Configurações.
 export function clientLogState(status) {
-  if (!status) return { ok: null, text: 'Conferindo…' };
+  if (!status) return { ok: null, text: t('settings.clientLog.checking') };
   const need = clientLogNeed(status);
-  if (status.source === 'env') return { ok: !need, text: 'Definido por TRUEDIV_CLIENT_LOG (tem prioridade sobre o salvo).' };
-  if (need === 'missing') return { ok: false, text: 'Arquivo não encontrado neste caminho.' };
-  if (need === 'empty') return { ok: false, text: 'Arquivo vazio: abra o jogo uma vez e volte aqui.' };
-  return { ok: true, text: status.source === 'default' ? 'Caminho padrão da Steam.' : 'Encontrado.' };
+  if (status.source === 'env') return { ok: !need, text: t('settings.clientLog.setTruedivClientLogTakesPrecedence') };
+  if (need === 'missing') return { ok: false, text: t('settings.clientLog.fileFoundPath') };
+  if (need === 'empty') return { ok: false, text: t('settings.clientLog.fileEmptyOpenGameOnceCome') };
+  return { ok: true, text: status.source === 'default' ? t('settings.clientLog.defaultSteamPath') : t('settings.clientLog.found') };
 }
 
 const api = typeof window !== 'undefined' ? window.truediv : null;

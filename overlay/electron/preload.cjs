@@ -1,7 +1,12 @@
 // Ponte mínima: a página só recebe estado e manda comandos fechados. Sem shell.
 const { contextBridge, ipcRenderer } = require('electron');
 
+const flag = (prefix) => process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
+
 contextBridge.exposeInMainWorld('truediv', {
+  systemLocale: flag('--truediv-system-locale='),
+  initialLanguage: flag('--truediv-language='),
+  setLanguage: (language) => ipcRenderer.send('set-language', language),
   onEngine: (callback) => {
     ipcRenderer.removeAllListeners('engine');
     ipcRenderer.on('engine', (_event, message) => callback(message));

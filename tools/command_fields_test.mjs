@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const require = createRequire(import.meta.url);
-const { COMMANDS, MAX_COMMAND_BYTES, NEVER_FROM_PAGE, TOO_BIG, checkCommand } = require('../overlay/electron/engine-commands.cjs');
+const { COMMANDS, MAX_COMMAND_BYTES, NEVER_FROM_PAGE, tooBig, checkCommand } = require('../overlay/electron/engine-commands.cjs');
 const { CHANNELS, createIpcGuard, createRefusalLog, isPage, pageUrl } = require('../overlay/electron/ipc-guard.cjs');
 
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -152,7 +152,7 @@ test('tamanho: o comando acima do limite não chega ao motor e quem mandou receb
   assert.ok(MAX_COMMAND_BYTES < 2 ** Number(shift), 'o motor descartaria calado uma linha que passou daqui');
   const room = MAX_COMMAND_BYTES - Buffer.byteLength('{"cmd":"session_new","name":""}\n');
   assert.equal(checkCommand('dashboard', 'session_new', { name: 'a'.repeat(room) }).ok, true, 'no limite');
-  assert.deepEqual(checkCommand('dashboard', 'session_new', { name: 'a'.repeat(room + 1) }), { ok: false, reason: 'session_new grande demais', error: TOO_BIG });
+  assert.deepEqual(checkCommand('dashboard', 'session_new', { name: 'a'.repeat(room + 1) }), { ok: false, reason: 'session_new grande demais', error: tooBig() });
   assert.equal(checkCommand('dashboard', 'session_new', { name: 'é'.repeat(room / 2 + 1) }).ok, false, 'conta bytes, não letras');
   // Aninhado demais ou sem JSON: recusado, sem lançar.
   const loop = {};

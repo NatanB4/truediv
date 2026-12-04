@@ -1,4 +1,7 @@
 <script setup>
+import { computed } from 'vue';
+import { t } from '../../i18n/index.js';
+
 import { ref, useId } from 'vue';
 import PriceStatus from '../PriceStatus.vue';
 import { handleRadioKey } from './radioNav.js';
@@ -12,10 +15,10 @@ const props = defineProps({
 
 const emit = defineEmits(['price-source', 'refresh-prices']);
 
-const SOURCES = [
+const SOURCES = computed(() => [
   ['ninja', 'poe.ninja'],
-  ['community', 'Comunitário'],
-];
+  ['community', t('settings.pricesSection.community')],
+]);
 
 const sourceId = useId();
 const radios = ref(null);
@@ -28,7 +31,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
     tabindex="-1"
     :class="['surface-l1 rounded-2xl p-5 flex flex-col gap-3.5 focus:outline-none', focusRing('prices-source')]"
   >
-    <div :id="sourceId" class="label">Fonte de cotações</div>
+    <div :id="sourceId" class="label">{{ t('settings.pricesSection.priceSource') }}</div>
     <div class="flex items-center gap-4">
       <div
         ref="radios"
@@ -62,7 +65,7 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
         </button>
       </div>
       <p class="flex-1 min-w-0 text-[11px] leading-snug text-[#a1a1aa]">
-        O comunitário ajusta o poe.ninja com os preços sugeridos pelos usuários, dentro de uma faixa. Vale a partir da próxima leitura do inventário.
+        {{ t('settings.pricesSection.communityPricingAdjustsPoeNinjaUser') }}
       </p>
     </div>
   </section>
