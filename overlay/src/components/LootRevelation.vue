@@ -1,4 +1,5 @@
 <script setup>
+import { itemLabel } from '../itemLabels.js';
 import { t } from '../i18n/index.js';
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -96,8 +97,8 @@ onBeforeUnmount(() => clearTimeout(timer));
           class="drop-icon size-[1.25em] shrink-0 object-contain"
           :class="{ 'drop-highlight': hasBigDrop && item === biggest }"
         />
-        <span :class="['min-w-0 truncate text-slate-100', { 'text-profit-celebration': hasBigDrop && item === biggest }]" :title="item.name">{{
-          item.name
+        <span :class="['min-w-0 truncate text-slate-100', { 'text-profit-celebration': hasBigDrop && item === biggest }]" :title="itemLabel(item)">{{
+          itemLabel(item)
         }}</span>
         <span v-if="!finished" class="shrink-0 font-mono text-slate-300">×{{ item.quantity }}</span>
         <!-- Sem cotação não é "+0": o item entrou no loot, mas ficou fora da soma. -->

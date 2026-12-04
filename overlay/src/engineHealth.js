@@ -1,6 +1,7 @@
 import { date } from './format.js';
 import { t } from './i18n/index.js';
 import { engineMessageText } from './engineTexts.js';
+import { categoryLabel } from './itemLabels.js';
 // Estado do motor para o overlay e a dashboard (L16) e itens da verificação ao abrir (W6).
 // Só funções puras: os componentes passam o estado do motor, a hora e o que o processo principal mediu.
 import { keyRiskText } from './keyRisk.js';
@@ -237,7 +238,7 @@ function priceRows(live, health, now) {
   // Datas por categoria (W7, quando o motor manda); senão, a data geral do poe.ninja.
   const categories = Array.isArray(prices?.categories) && prices.categories.length ? prices.categories : null;
   const entries = categories
-    ? categories.map((c) => ({ id: `price:${c.category}`, name: c.label || c.category, at: c.fetched_at }))
+    ? categories.map((c) => ({ id: `price:${c.category}`, name: categoryLabel(c.category, c.label || c.category), at: c.fetched_at }))
     : [{ id: 'price', name: t('engineUi.health.prices'), at: prices?.ninja_at }];
   for (const entry of entries) {
     const age = quoteAge(entry.at, now);

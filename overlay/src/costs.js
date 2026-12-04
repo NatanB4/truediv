@@ -1,9 +1,10 @@
+import { categoryId } from './itemLabels.js';
 import { t } from './i18n/index.js';
 // Custo de entrada (N2): de onde veio o preço de cada linha, usos dos tablets e as cotações
 // do cache que um tablet ou waystone da estratégia pode usar no lugar do preço digitado.
 
 // Categorias do catálogo ampliado (truediv/unique_money.py) aceitas como cotação do cache.
-export const CACHE_CATEGORIES = ['Tábuas', 'Waystones'];
+export const CACHE_CATEGORIES = ['Tablets', 'Waystones'];
 const CACHE_PREFIXES = ['tablet:', 'waystone:'];
 
 // Tetos do motor (truediv/costs.py, C2 do QA): os campos do editor usam como `max`, e o rascunho não mostra
@@ -68,7 +69,7 @@ export function usesLeft(component) {
 
 // Itens do catálogo ampliado que servem de cotação para tablets e waystones.
 export function cacheCatalog(items) {
-  return (items || []).filter((item) => CACHE_CATEGORIES.includes(item.category) && CACHE_PREFIXES.some((p) => item.id?.startsWith(p)));
+  return (items || []).filter((item) => CACHE_CATEGORIES.includes(categoryId(item.category)) && CACHE_PREFIXES.some((p) => item.id?.startsWith(p)));
 }
 
 // Preço em div de um componente manual/tablet: a cotação do cache quando existe, senão o digitado.

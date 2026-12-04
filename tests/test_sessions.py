@@ -3,13 +3,16 @@
 from datetime import datetime, timedelta, timezone
 import sqlite3
 
+import pytest
+
 from history_world import World, freeze, screen
 from test_engine_resilience import _engine
+from truediv import db_schema
 from truediv.engine_data import DataMixin
 from truediv.log_watcher import AreaGenerated, AreaLoaded
 from truediv.quality_store import QualityStore
 from truediv.runs import Run, RunTracker, Stack
-from truediv.sessions import OPEN_RECENT_SETTING, UNKNOWN_NAME, SessionStore, log_boundaries, migrate
+from truediv.sessions import OPEN_RECENT_SETTING, SessionStore, log_boundaries, migrate
 from truediv.store import RunStore
 
 from test_engine_reset import T0, FakeEngine, play_one_map
@@ -56,7 +59,7 @@ def test_migration_splits_old_runs_by_the_log_backs_up_and_is_idempotent(tmp_pat
     assert migrate(store, log_boundaries([log])) == 3
     sessions = SessionStore(store).list()
     assert [s["maps"] for s in sessions] == [2, 1, 1]  # mais recente primeiro
-    assert sessions[-1]["name"] == UNKNOWN_NAME  # antes do primeiro registro do log
+    assert [(s["name"], s["name_kind"]) for s in sessions] == [("", "date"), ("", "date"), ("", "previous")]
     assert store.db.execute("SELECT COUNT(*) FROM runs WHERE session_id IS NULL").fetchone()[0] == 0
 
     assert migrate(store, log_boundaries([log])) == 0
@@ -72,7 +75,7 @@ def test_migration_without_log_puts_everything_in_previous(tmp_path):
     _old_run(store, T0, 1)
     _old_run(store, T0 + timedelta(hours=1), 2)
     assert migrate(store, log_boundaries([tmp_path / "missing.log"])) == 1
-    assert [(s["name"], s["maps"]) for s in SessionStore(store).list()] == [(UNKNOWN_NAME, 2)]
+    assert [(s["name"], s["name_kind"], s["maps"]) for s in SessionStore(store).list()] == [("", "previous", 2)]
 
 
 def test_first_open_creates_an_empty_active_session_without_prompt(tmp_path):
@@ -80,6 +83,91 @@ def test_first_open_creates_an_empty_active_session_without_prompt(tmp_path):
     assert engine.session_prompt is None
     assert engine.session_info()["id"] == engine.session_id
     assert SessionStore(engine.store).list()[0]["maps"] == 0
+
+
+@pytest.mark.parametrize("legacy_runs", [False, True], ids=["new-database", "pre-versioned-runs"])
+def test_schema_10_to_11_recognizes_legacy_defaults_and_preserves_typed_names(tmp_path, legacy_runs):
+    path = tmp_path / "truediv.db"
+    if legacy_runs:
+        _pre_session_db(path)
+    with sqlite3.connect(path) as db:
+        db_schema.migrate(db, migrations=db_schema.MIGRATIONS[:10])
+        history_start = "2026-11-25T09:00:00-03:00"
+        history_end = "2026-11-25T09:12:00-03:00"
+        db.executemany("INSERT INTO sessions (name, started_at, ended_at, league) VALUES (?, ?, ?, ?)", [
+            ("Anterior", history_start, history_end, None),
+            ("02/12 16:19", "2026-12-02T16:19:51-03:00", None, "Runes of Aldur"),
+            ("02/12 16:19", "2026-12-02T17:19:51-03:00", None, "Runes of Aldur"),
+            ("Anterior", "2026-12-03T18:00:00-03:00", None, None),
+        ])
+        db.execute("""INSERT INTO runs (session_id, started_at, ended_at, seed, area, entries, deaths, map_seconds,
+                                        loot_divine, loot_json, missing_segments)
+                      VALUES (1, ?, ?, 42, 'MapPit', 1, 0, 720, 0, '{}', 0)""", (history_start, history_end))
+        assert db_schema.version(db) == 10
+    db.close()
+
+    store = RunStore(path)
+    try:
+        assert db_schema.version(store.db) == 11
+        by_id = {row["id"]: row for row in SessionStore(store).list()}
+        assert [(by_id[i]["name"], by_id[i]["name_kind"]) for i in range(1, 5)] == [
+            ("Anterior", "previous"), ("02/12 16:19", "date"), ("02/12 16:19", None), ("Anterior", None),
+        ]
+        assert by_id[1]["maps"] == 1
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize("legacy_columns", [
+    pytest.param("", id="minimal-restored-runs"),
+    pytest.param("finished_at TEXT,", id="noncanonical-end-column"),
+])
+def test_schema_10_to_11_preserves_session_names_without_run_end_evidence(tmp_path, legacy_columns):
+    path = tmp_path / "truediv.db"
+    with sqlite3.connect(path) as db:
+        db.execute(f"""CREATE TABLE runs (started_at TEXT NOT NULL, seed INTEGER NOT NULL,
+                                          {legacy_columns} PRIMARY KEY (started_at, seed))""")
+        db_schema.migrate(db, migrations=db_schema.MIGRATIONS[:10])
+        db.executemany("INSERT INTO sessions (name, started_at, ended_at) VALUES (?, ?, ?)", [
+            ("Anterior", "2026-11-25T09:00:00-03:00", "2026-11-25T09:00:00-03:00"),
+            ("02/12 16:19", "2026-12-02T16:19:51-03:00", None),
+            ("02/12 16:19", "2026-12-02T17:19:51-03:00", None),
+        ])
+        db.execute("INSERT INTO runs (started_at, seed, session_id) VALUES (?, 42, 1)", ("2026-11-25T09:00:00-03:00",))
+        assert db_schema.version(db) == 10
+    db.close()
+
+    store = RunStore(path)
+    try:
+        assert db_schema.version(store.db) == 11
+        assert store.db.execute("SELECT name, name_kind FROM sessions ORDER BY id").fetchall() == [
+            ("Anterior", None), ("02/12 16:19", "date"), ("02/12 16:19", None),
+        ]
+        assert store.db.execute("SELECT seed, session_id FROM runs").fetchall() == [(42, 1)]
+    finally:
+        store.close()
+
+
+def test_generated_session_names_use_the_start_instant_and_typed_names_survive_reopen(tmp_path, monkeypatch):
+    freeze(monkeypatch)
+    engine = FakeEngine(tmp_path)
+    try:
+        for _ in range(2):
+            info = engine.session_info()
+            saved = SessionStore(engine.store).get(info["id"])
+            assert info["name"] == saved["name"] == ""
+            assert info["started_at"] == saved["started_at"]
+            assert datetime.fromisoformat(info["started_at"]).utcoffset() == BRT.utcoffset(None)
+            engine.send(cmd="session_new")
+        engine.send(cmd="session_rename", id=engine.session_id, name="02/12 16:19")
+    finally:
+        engine.store.close()
+    reopened = FakeEngine(tmp_path)
+    try:
+        assert reopened.session_info()["name"] == "02/12 16:19"
+        assert reopened.session_info()["name_kind"] is None
+    finally:
+        reopened.store.close()
 
 
 def _engine_with_previous_session(tmp_path, mode=None):

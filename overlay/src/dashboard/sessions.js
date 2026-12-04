@@ -126,3 +126,9 @@ export function useSessions(api, live) {
 
 const dateTime = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 export const sessionDates = (session) => `${dateTime(session.started_at)} – ${session.ended_at ? dateTime(session.ended_at) : t('common.now')}`;
+
+export function sessionName(session) {
+  if (session.name_kind === 'previous') return t('dashboard.sessionsPanel.earlierSession');
+  if (session.name_kind === 'date') return dateTime(session.started_at);
+  return session.name;
+}

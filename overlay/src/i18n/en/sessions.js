@@ -1,4 +1,5 @@
 export default {
+  'dashboard.sessionsPanel.earlierSession': 'Earlier',
   'dashboard.sessionPrompt.unreadableDetail': ' {mark} · {reason}',
   'dashboard.sessionPrompt.continueQuestion': 'Continue “{name}” ({maps}, {profit}{unreadable}) or start a new session from scratch?',
   'dashboard.captureDialog.allReturnCapturesKeptBecauseCapture': 'All {captures} return screenshots are kept because screenshot protection is on.',

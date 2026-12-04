@@ -18,12 +18,12 @@ from .segmenter import Footprint
 from .stacking import stacks
 
 PREFIX = "unique:"
-CATEGORY = "Únicos"
+CATEGORY = "Uniques"
 # Monetários fora do catálogo de moedas do app: tábuas (preço do feed, o menor entre
 # as raridades), waystones (sem preço público: aparecem valendo 0) e outros 1x1 do
 # RePoE (cotação do poe.ninja pelo nome, quando houver).
-MONEY_PREFIXES = {"Tablet": ("tablet:", "Tábuas"), "Waystone": ("waystone:", "Waystones")}
-OTHER_MONEY = ("money:", "Outros monetários")
+MONEY_PREFIXES = {"Tablet": ("tablet:", "Tablets"), "Waystone": ("waystone:", "Waystones")}
+OTHER_MONEY = ("money:", "OtherMoney")
 MONEY_CACHE_SIZE = 2048  # leituras monetárias e vetos de gema guardados entre capturas
 _MISSING = object()  # a leitura monetária pode ser None (catálogo sem monetário)
 

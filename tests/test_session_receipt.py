@@ -180,6 +180,7 @@ def test_new_session_sends_the_receipt_of_the_one_that_closed(tmp_path):
     receipts = [m for m in engine.emitted if m.get("type") == "session_receipt"]
     assert len(receipts) == 1 and receipts[0]["closed"] is True and receipts[0]["session"]["id"] == closed
     assert receipts[0]["maps"] == 1
+    assert receipts[0]["top_drop"]["id"] == "chaos"
 
 
 def test_empty_session_has_no_receipt(tmp_path):

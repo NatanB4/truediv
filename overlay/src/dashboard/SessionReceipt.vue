@@ -1,4 +1,6 @@
 <script setup>
+import { sessionName } from './sessions.js';
+import { itemLabel } from '../itemLabels.js';
 import { engineMessageText } from '../engineTexts.js';
 import { t } from '../i18n/index.js';
 
@@ -97,7 +99,7 @@ const leader = 'flex-1 border-b border-dotted border-white/15 translate-y-[-3px]
       <header class="flex items-start justify-between gap-3 pl-5 pr-2 pt-3 pb-3 border-b border-dashed border-white/15 shrink-0">
         <div class="min-w-0">
           <p class="label">{{ receipt.closed ? t('dashboard.sessionReceipt.sessionEnded') : t('dashboard.sessionReceipt.sessionReceipt') }}</p>
-          <h2 :id="titleId" class="mt-1 text-[16px] font-semibold text-slate-100 truncate">{{ receipt.session.name }}</h2>
+          <h2 :id="titleId" class="mt-1 text-[16px] font-semibold text-slate-100 truncate">{{ sessionName(receipt.session) }}</h2>
           <p class="font-mono text-[11px] text-slate-300">{{ period }}</p>
         </div>
         <button
@@ -184,7 +186,8 @@ const leader = 'flex-1 border-b border-dotted border-white/15 translate-y-[-3px]
             <span class="flex items-center gap-2 min-w-0">
               <img v-if="receipt.top_drop.icon" :src="receipt.top_drop.icon" alt="" class="w-5 h-5 object-contain shrink-0" />
               <span class="text-slate-200 truncate"
-                >{{ receipt.top_drop.name }}<span v-if="receipt.top_drop.quantity > 1" class="text-slate-300"> ×{{ receipt.top_drop.quantity }}</span></span
+                >{{ itemLabel(receipt.top_drop)
+                }}<span v-if="receipt.top_drop.quantity > 1" class="text-slate-300"> ×{{ receipt.top_drop.quantity }}</span></span
               >
               <span class="font-mono text-gold">{{ div(receipt.top_drop.total) }}</span>
             </span>

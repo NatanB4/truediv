@@ -7,7 +7,7 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from '
 import { REASONS } from '../confidence.js';
 import { signed } from '../format.js';
 import { receiptLeagues } from '../league.js';
-import { sessionDates } from './sessions.js';
+import { sessionDates, sessionName } from './sessions.js';
 import { sessionDeleteText } from './captureDialog.js';
 import { pill } from './ui.js';
 import { createClickGuard } from './clickGuard.js';
@@ -54,13 +54,13 @@ async function stopRename(session) {
 
 async function startRename(session) {
   editing.value = session.id;
-  draft.value = session.name;
+  draft.value = sessionName(session);
   await nextTick();
   nameInput.value?.[0]?.select();
 }
 function saveRename(session) {
   const name = draft.value.trim();
-  if (name && name !== session.name) emit('session', 'session_rename', { id: session.id, name });
+  if (name && name !== sessionName(session)) emit('session', 'session_rename', { id: session.id, name });
   stopRename(session);
 }
 // Excluir: quando a sessão sai da lista, o foco vai para o "Renomear" da linha seguinte
@@ -179,7 +179,7 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
             <button type="submit" :class="action">{{ t('dashboard.costProfiles.save') }}</button>
           </form>
           <span v-else class="truncate text-slate-100">
-            {{ session.name }}
+            {{ sessionName(session) }}
             <span v-if="session.id === props.active" class="ml-1 text-[11px] text-emerald-300">{{ t('dashboard.sessionsPanel.active') }}</span>
           </span>
           <span class="text-[11px] text-slate-300 font-mono">
@@ -231,10 +231,12 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
           v-else-if="forgetPreview?.id === session.id"
           class="basis-full flex flex-wrap items-center gap-2 rounded-md bg-rose-500/10 ring-1 ring-rose-400/30 px-3 py-2"
           role="alertdialog"
-          :aria-label="t('dashboard.sessionsPanel.deleteSession', { name: session.name })"
+          :aria-label="t('dashboard.sessionsPanel.deleteSession', { name: sessionName(session) })"
           @keydown.esc.stop.prevent="cancelDelete(session)"
         >
-          <span class="flex-1 min-w-[200px] text-[12px] leading-snug text-rose-100" aria-live="polite">{{ sessionDeleteText(forgetPreview) }}</span>
+          <span class="flex-1 min-w-[200px] text-[12px] leading-snug text-rose-100" aria-live="polite">{{
+            sessionDeleteText({ ...forgetPreview, name: sessionName(session) })
+          }}</span>
           <button
             ref="cancelButton"
             type="button"

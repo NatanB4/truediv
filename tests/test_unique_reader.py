@@ -135,7 +135,7 @@ def test_cells_that_are_not_unique_go_to_the_money_reader(monkeypatch, tmp_path)
     assert found == {"unique:Clear Skies": Stack(1, 0.4), "tablet:Overgrown Tablet": Stack(1, 0.0),
                      "divine": Stack(1, 1.0)}
     assert len(money.asked) == 4  # o 2x2 nunca é lido
-    assert reader.describe("tablet:Overgrown Tablet")[:2] == ("Overgrown Tablet", "Tábuas")
+    assert reader.describe("tablet:Overgrown Tablet")[:2] == ("Overgrown Tablet", "Tablets")
     assert reader.describe("divine") is None  # o nome vem do catálogo de moedas
     assert ring  # (arte não monetária só aparece como "outro" no leitor)
 
@@ -174,7 +174,7 @@ def test_money_outside_the_currency_catalog_gets_the_feed_price(monkeypatch, tmp
     }}, {"tablet:abyss-tablet-rare": "Abyss Tablet", "tablet:abyss-tablet-normal": "Abyss Tablet"})
     found = reader.read(np.zeros((262, 630, 3), np.uint8))
     assert found == {"money:Vaal Siphoner": Stack(1, 0.0011), "tablet:abyss-tablet-rare": Stack(1, 0.41)}
-    assert reader.describe("tablet:abyss-tablet-rare")[:2] == ("Abyss Tablet", "Tábuas")
+    assert reader.describe("tablet:abyss-tablet-rare")[:2] == ("Abyss Tablet", "Tablets")
 
 
 def test_scan_reads_coins_only_on_1x1_pieces_and_skips_them_afterwards(monkeypatch):
@@ -475,4 +475,4 @@ def test_unique_without_a_trustworthy_name_enters_unnamed_and_without_value(monk
     assert reader.last_unidentified == (UnidentifiedUnique(4, 8, 1, 1, ("Clear Skies", "Headhunter"), 0.76),)
     assert reader.last_unidentified[0].value_divine is None and reader.last_unidentified[0].kind == UNIDENTIFIED_UNIQUE_KEY
     assert (Footprint(8, 4, 1, 1), UNIDENTIFIED_UNIQUE_KEY, 1) in reader.last_value_items  # contorno na tela da volta
-    assert reader.describe(UNIDENTIFIED_UNIQUE_KEY) == (UNIDENTIFIED_UNIQUE_NAME, "Únicos", None)
+    assert reader.describe(UNIDENTIFIED_UNIQUE_KEY) == (UNIDENTIFIED_UNIQUE_NAME, "Uniques", None)

@@ -116,7 +116,7 @@ class Payloads:
                 "id": key,
                 "name": extra[0] if extra else item.name if item else key,
                 "icon": self.icon(key),
-                "category": extra[1] if extra else item.category if item else "Outros",
+                "category": extra[1] if extra else item.category if item else "Other",
                 "quantity": stack.quantity,
                 **describe(stack),
                 "ninja_divine": now.get("ninja_divine"),

@@ -16,7 +16,7 @@ from truediv.quotes import SOURCE_NINJA, SOURCE_NONE, Inventory, Stack, stamped,
 from truediv.runs import Location
 
 OTHER_LEAGUE = "Forbidden Rites"
-_CATEGORIES = (("Currency", "Moedas", 35), ("Fragments", "Fragmentos", 35), ("Runes", "Runas", 60 * 30))
+_CATEGORIES = (("Currency", 35), ("Fragments", 35), ("Runes", 60 * 30))
 
 
 class DemoLeague:
@@ -95,9 +95,9 @@ class DemoLeague:
 
     def prices(self) -> dict:
         """`state.prices` do demo: uma categoria (Runas) ficou velha e a data geral não mostraria isso."""
-        categories = [{"category": category, "label": label, "quotes": 40,
+        categories = [{"category": category, "quotes": 40,
                        "fetched_at": (self.now - timedelta(minutes=minutes)).isoformat()}
-                      for category, label, minutes in _CATEGORIES]
+                      for category, minutes in _CATEGORIES]
         total = sum(1 for item in self.catalog.items() if item.id not in UNIT_IDS)
         missing = int(self.unquoted is not None)  # a runa sem cotação do demo
         quotes = {"state": "partial" if missing else "ok", "total": total, "valid": total - missing, "expired": 0,

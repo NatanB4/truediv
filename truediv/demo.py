@@ -22,7 +22,7 @@ from truediv.demo_league import DemoLeague
 from truediv.demo_notices import DemoNotices
 from truediv.demo_quality import DemoQuality
 from truediv.demo_sessions import DemoSessions
-from truediv.demo_stats import demo_stats as _demo_stats
+from truediv.demo_stats import T15_BREACH, demo_stats as _demo_stats
 from truediv import db_backup, map_drops, unreadable_runs, wire
 from truediv.engine_backups import BACKUP_COMMANDS, BackupMixin
 from truediv.engine_loop import stdin_reader
@@ -43,7 +43,7 @@ from truediv.store import RunStore
 
 PRICES_NEVER_EXPIRE_DAYS = 36_500
 
-PROFILE = {"name": "T15 juicado", "components": [
+PROFILE = {"name": T15_BREACH, "components": [
     {"kind": "manual", "label": "Waystone T15", "price": 60, "unit": "ex", "quantity": 1},
     {"kind": "catalog", "item_id": "exalted", "quantity": 4},
     {"kind": "tablet", "label": "Breach Tablet", "price": 2, "unit": "div", "uses": 10, "quantity": 1},
@@ -62,7 +62,7 @@ def _demo_stock(elapsed: float, profile: dict | None, catalog, at: datetime) -> 
     return map_stock(profile, catalog, inventory, exalts is not None, at)
 
 
-def _demo_not_drop(command: str, message: dict, tracker: RunTracker, store: RunStore, payloads=None) -> dict:
+def _demo_not_drop(command: str, message: dict, tracker: RunTracker, store: RunStore, payloads: Payloads) -> dict:
     """ "Não foi drop" no demo: marca no tracker ou no banco temporário, como o motor real."""
     started_at, seed, item_id = message.get("started_at"), message.get("seed"), message.get("item_id")
     run = next((r for r in tracker.runs if r.started_at.isoformat() == started_at and r.seed == seed), None)
@@ -75,11 +75,10 @@ def _demo_not_drop(command: str, message: dict, tracker: RunTracker, store: RunS
         tracker.version += 1
     else:
         store.set_excluded(started_at, seed, excluded)
-    rows = payloads.excluded([item_id]) if payloads is not None else []
-    name = rows[0]["name"] if rows else "O item"  # como o motor real: o aviso diz qual item
+    name = payloads.excluded([item_id])[0]["name"]
     if command == "loot_restore":
-        return {"type": "notice", **say("engine.loot.restored", name=name)}
-    return {"type": "notice", **say("engine.loot.excluded", name=name),
+        return {"type": "notice", "item_id": item_id, **say("engine.loot.restored", name=name)}
+    return {"type": "notice", "item_id": item_id, **say("engine.loot.excluded", name=name),
             "undo": {"cmd": "loot_restore", "started_at": started_at, "seed": seed, "item_id": item_id}}
 
 
@@ -87,12 +86,12 @@ class DemoExtras:
     """Faz o papel do leitor integrado no demo: alguns únicos e monetários fora do catálogo de moedas, com o
     mesmo contrato do UniqueReader (label_items, label_item e describe), para ver o seletor da conferência."""
 
-    ITEMS = {"unique:Headhunter": ("Headhunter", "Únicos", 42.0),
-             "unique:Astramentis": ("Astramentis", "Únicos", 3.5),
-             "unique:Bramblejack": ("Bramblejack", "Únicos", 0.4),
-             "unique:Atziri's Step": ("Atziri's Step", "Únicos", 1.2),
-             "unique:Ingenuity": ("Ingenuity", "Únicos", 6.0),
-             "tablet:Breach Precursor Tablet": ("Breach Precursor Tablet", "Tábuas", 0.12),
+    ITEMS = {"unique:Headhunter": ("Headhunter", "Uniques", 42.0),
+             "unique:Astramentis": ("Astramentis", "Uniques", 3.5),
+             "unique:Bramblejack": ("Bramblejack", "Uniques", 0.4),
+             "unique:Atziri's Step": ("Atziri's Step", "Uniques", 1.2),
+             "unique:Ingenuity": ("Ingenuity", "Uniques", 6.0),
+             "tablet:Breach Precursor Tablet": ("Breach Precursor Tablet", "Tablets", 0.12),
              "waystone:Waystone (Tier 15)": ("Waystone (Tier 15)", "Waystones", 0.0)}
 
     def label_items(self) -> list[tuple]:
@@ -104,7 +103,7 @@ class DemoExtras:
 
     def describe(self, key: str) -> tuple[str, str, None] | None:
         if key == UNIDENTIFIED_UNIQUE_KEY:
-            return UNIDENTIFIED_UNIQUE_NAME, "Únicos", None
+            return UNIDENTIFIED_UNIQUE_NAME, "Uniques", None
         found = self.ITEMS.get(key)
         return (found[0], found[1], None) if found else None
 

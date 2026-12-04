@@ -56,6 +56,7 @@ def test_sockets_tier_and_stack_text_do_not_count_as_art():
     report = art_report(frame)
     assert report.busy == 8 and not report.ready
     assert set(report.missing) >= {(0, 2), (0, 3), (1, 5), (1, 6)}
+    assert report.stack_missing == 1  # conta a pilha, o tier e o soquete continuam fora
 
 
 def test_loaded_items_with_text_and_flat_cells_are_ready():

@@ -137,7 +137,7 @@
   },
   "engine.capture.grid_timeout": {
     "params": ["elapsed"],
-    "pt-BR": "Captura ignorada: a grade do inventário não apareceu. ({elapsed} ms)"
+    "pt-BR": "Captura ignorada: a grade do inventário não estava disponível para a captura. ({elapsed} ms)"
   },
   "engine.capture.hideout_return": {
     "params": ["area"],
@@ -185,7 +185,7 @@
   },
   "engine.capture.no_icons": {
     "params": ["elapsed"],
-    "pt-BR": "Captura ignorada: os ícones do inventário ficaram incompletos. ({elapsed} ms)"
+    "pt-BR": "Captura ignorada: não foi possível concluir a captura do inventário. ({elapsed} ms)"
   },
   "engine.capture.no_key": {
     "params": ["elapsed"],

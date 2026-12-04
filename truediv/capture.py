@@ -5,8 +5,8 @@ de uma tecla sem grade nenhuma não sai outra, para não escrever no chat aberto
 1. espera o Hideout ficar jogável: jogo em foco, tela clara e parada por PLAYABLE_SECONDS;
 2. se a grade já está aberta, não envia tecla; senão confere de novo que está fechada,
    envia a tecla e espera a grade (abertura atrasada da tecla anterior conta como nossa);
-3. espera a imagem parar por STABLE_SECONDS com todos os ícones carregados e confere
-   com um segundo quadro igual CONFIRM_SECONDS depois (300 ms de imagem igual no total);
+3. espera a imagem parar por STABLE_SECONDS e confere a arte no quadro de confirmação.
+   Se houver sinal de carregamento, recaptura com a grade aberta e entrega o último quadro ao leitor;
 4. fecha só o inventário que o TrueDiv abriu e que ainda está visível.
 """
 
@@ -23,7 +23,8 @@ import numpy as np
 
 from truediv.messages import MESSAGES
 from truediv.atomic_file import write_atomic
-from truediv.capture_art import MAX_BLANK, art_report, blank_ratio, icons_ready
+from truediv.capture_art import MAX_BLANK, ArtReport, art_report, blank_ratio, icons_ready
+from truediv.capture_tooltip import tooltip_cells
 from truediv.contracts import GridRect, SnapshotResult
 from truediv.layout import inventory_is_open
 from truediv.log_watcher import HideoutArrival
@@ -46,11 +47,16 @@ GRID_POLL_SECONDS = 0.025
 # abertura atrasada (que conta como do TrueDiv) e não envia outra tecla.
 GRID_TIMEOUT = 1.2
 STABLE_POLL_SECONDS = 0.04
-# Imagem igual por 300 ms no total: parada por 150 ms, ícones conferidos e um segundo
-# quadro igual 150 ms depois (a conferência dos ícones roda no meio, sem esperar mais).
+# Imagem igual por 300 ms no total, com a arte conferida no quadro final.
 STABLE_SECONDS = 0.15
 CONFIRM_SECONDS = 0.15
-ART_CHECK_GAP = 0.15  # a conferência dos ícones custa ~40 ms: no máximo uma a cada 150 ms
+ART_RECAPTURE_SECONDS = 0.10
+# Três intervalos entre recapturas cobrem a pausa de 300 ms entre etapas de carregamento.
+LOADING_QUIET_SECONDS = 3 * ART_RECAPTURE_SECONDS
+WEAK_ART_RETRIES = 2
+# Nos 2.249 quadros de desenvolvimento, a maior fração sem arte inexplicada foi 1/3.
+# O mínimo de três células impede que um ou dois cantos lisos acionem a espera longa.
+STRONG_ART_MIN_CELLS = 3
 ICONS_TIMEOUT = 2.5
 CLOSE_TIMEOUT = 0.5
 MAX_TRIES = 3
@@ -58,6 +64,11 @@ RETRY_GAP = 0.3
 # Maior diferença média por célula (12x5): ruído fica <= 0,3; um ícone novo passa de 30.
 STABLE_DELTA = 2.0
 _DARK_LEVEL = 8
+
+
+def _strong_art_signal(report: ArtReport) -> bool:
+    missing = len(report.missing)
+    return bool(report.stack_missing) or (missing >= STRONG_ART_MIN_CELLS and 2 * missing >= report.busy)
 
 
 class Outcome(Enum):
@@ -76,7 +87,7 @@ class Outcome(Enum):
     KEY_BLOCKED = 'engine.capture.key_blocked'
     NO_KEY = 'engine.capture.no_key'
     GRID_TIMEOUT = 'engine.capture.grid_timeout'
-    NO_ICONS = 'engine.capture.no_icons'
+    NO_ICONS = 'engine.capture.no_icons'  # compatibilidade com registros anteriores
 
 
 REASONS = {
@@ -84,7 +95,7 @@ REASONS = {
     Outcome.KEY_BLOCKED: "key_blocked", Outcome.GRID_TIMEOUT: "grid_timeout", Outcome.NO_ICONS: "no_icons",
     Outcome.NO_KEY: "no_key",
 }
-_FINAL = {Outcome.NO_FOCUS, Outcome.LEFT_HIDEOUT, Outcome.DARK_SCREEN, Outcome.NO_KEY}  # não vale tentar de novo
+_FINAL = {Outcome.NO_FOCUS, Outcome.LEFT_HIDEOUT, Outcome.DARK_SCREEN, Outcome.NO_KEY}
 
 
 @dataclass(frozen=True)
@@ -169,12 +180,12 @@ class _Run:
                 break
             except _Failure as failure:
                 outcome = failure.outcome
-            if outcome in _FINAL or tries == MAX_TRIES or (outcome is Outcome.GRID_TIMEOUT and self.watched):
+            if outcome in _FINAL or tries == MAX_TRIES or (outcome is Outcome.GRID_TIMEOUT and (self.watched or self.seen)):
                 break
             self.sleep(RETRY_GAP)
         self.timings["total"] = self._ms(self.started)
-        blank = 0 if frame is not None else self.blank
-        return Capture(outcome, frame, self.keys, tries, dict(self.timings), blank, seen_open=self.seen, left_open=self.ours)
+        return Capture(outcome, frame, self.keys, tries, dict(self.timings), self.blank,
+                       seen_open=self.seen, left_open=self.ours)
 
     def _try(self) -> tuple[Outcome, np.ndarray]:
         begin = self.clock()
@@ -246,12 +257,12 @@ class _Run:
         raise _Failure(Outcome.GRID_TIMEOUT)
 
     def _settle(self, window: int, frame: np.ndarray) -> np.ndarray:
-        """Quadro parado por STABLE_SECONDS, com todos os ícones e igual a um segundo quadro."""
+        """Confirma um quadro parado e dá tempo para o jogo desenhar a arte dos itens."""
         started = self.clock()
-        previous, still_since, checked = frame, started, None
-        visible = True
-        while self.clock() - started < ICONS_TIMEOUT:
-            self.sleep(STABLE_POLL_SECONDS)
+        deadline = started + ICONS_TIMEOUT
+        previous, still_since = frame, started
+        while (remaining := deadline - self.clock()) > 0:
+            self.sleep(min(STABLE_POLL_SECONDS, remaining))
             self._check(window)
             current = self.desktop.grab_grid(window)
             now = self.clock()
@@ -262,20 +273,50 @@ class _Run:
             if previous is None or not same_picture(current, previous):
                 still_since = now
             previous = current
-            if now - still_since < STABLE_SECONDS or (checked is not None and now - checked < ART_CHECK_GAP):
+            if now - still_since < STABLE_SECONDS:
                 continue
-            checked = now
-            report = art_report(current)
-            self.blank = len(report.missing)
-            if not report.ready:
-                continue
-            self.sleep(CONFIRM_SECONDS)
+            self.sleep(max(0.0, min(CONFIRM_SECONDS, deadline - self.clock())))
             self._check(window)
             again = self.desktop.grab_grid(window)
-            if self._open(again) and same_picture(again, current):
-                return again
-            previous, still_since = again, self.clock()
-        raise _Failure(Outcome.NO_ICONS if visible else Outcome.GRID_TIMEOUT)
+            visible = self._open(again)
+            if visible and same_picture(again, current):
+                settled = self._retry_art(window, again, deadline)
+                if settled is not None:
+                    return settled
+                visible = False
+            previous, still_since = again if visible else None, self.clock()
+        raise _Failure(Outcome.GRID_TIMEOUT)  # nenhuma grade aberta ficou estável para a captura
+
+    def _retry_art(self, window: int, frame: np.ndarray, deadline: float) -> np.ndarray | None:
+        grabbed = self.clock()
+        weak_deadline = min(deadline, grabbed + WEAK_ART_RETRIES * ART_RECAPTURE_SECONDS)
+        quiet_since = grabbed
+        previous_missing = None
+        loading = False
+        retries = 0
+        while True:
+            report = art_report(frame)
+            self.blank = len(report.missing)
+            strong = _strong_art_signal(report)
+            loading = loading or strong
+            if strong or (previous_missing is not None and self.blank < previous_missing):
+                quiet_since = grabbed  # espera enquanto há evidência forte ou chegam novos ícones
+            previous_missing = self.blank
+            cutoff = min(deadline, quiet_since + LOADING_QUIET_SECONDS) if loading else weak_deadline
+            if report.ready or grabbed >= cutoff:
+                return frame
+            if not loading and tooltip_cells(frame):
+                return frame  # o leitor decide o que fazer com as células cobertas
+            next_grab = min(grabbed + ART_RECAPTURE_SECONDS, cutoff)
+            self.sleep(max(0.0, next_grab - self.clock()))
+            self._check(window)
+            frame = self.desktop.grab_grid(window)
+            grabbed = self.clock()
+            if not self._open(frame):
+                return None
+            retries += 1
+            if not loading and (retries >= WEAK_ART_RETRIES or grabbed >= cutoff):
+                return frame  # no limite, o leitor já pode avaliar o último quadro
 
     def _close(self, window: int) -> bool | None:
         """Fecha o inventário que o TrueDiv abriu. None: a grade não era do TrueDiv."""

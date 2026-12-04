@@ -204,7 +204,7 @@ export default {
   'dashboard.maps.nextPage': 'Próxima página',
   'dashboard.maps.now': '● agora',
   'dashboard.maps.previousPage': 'Página anterior',
-  'dashboard.maps.progress': 'em andamento',
+  'dashboard.maps.progress': 'em curso',
   'dashboard.maps.review.confirmed': '· {share}% firme',
   'dashboard.maps.review.got': 'Entendi',
   'dashboard.maps.review.mapBeforeReviewFeatureBaselineCannot': 'Este mapa é de antes da conferência: a base dele não pode ser trocada.',

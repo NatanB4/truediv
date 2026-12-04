@@ -13,6 +13,7 @@ import { MIN_APPEARANCES } from './mapDrops.js';
 import { outsideTexts } from './mapDropsOutside.js';
 import { ENGINE_WAIT } from '../engineTexts.js';
 import { unreadableLabel } from './unreadableRuns.js';
+import { categoryLabel, itemLabel, UNIDENTIFIED_UNIQUE } from '../itemLabels.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
@@ -238,11 +239,11 @@ const levelsText = (levels) =>
               <img v-if="item.icon" :src="item.icon" alt="" class="w-7 h-7 shrink-0 object-contain" />
               <span v-else class="w-7 h-7 shrink-0 rounded bg-white/[0.05]" aria-hidden="true"></span>
               <span class="min-w-0">
-                <span class="block text-[13px] text-slate-100 truncate" :title="item.name">{{ item.name }}</span>
-                <span v-if="item.id === 'unique_unidentified'" class="block text-[11px] text-amber-200 truncate">{{
+                <span class="block text-[13px] text-slate-100 truncate" :title="itemLabel(item)">{{ itemLabel(item) }}</span>
+                <span v-if="item.id === UNIDENTIFIED_UNIQUE" class="block text-[11px] text-amber-200 truncate">{{
                   t('dashboard.maps.drops.unnamedChooseMapsTab')
                 }}</span>
-                <span v-else-if="item.category" class="block text-[11px] text-slate-300 truncate">{{ item.category }}</span>
+                <span v-else-if="item.category" class="block text-[11px] text-slate-300 truncate">{{ categoryLabel(item.category) }}</span>
               </span>
             </span>
             <span role="cell" class="flex items-center gap-3 min-w-0">

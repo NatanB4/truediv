@@ -1,4 +1,5 @@
 <script setup>
+import { itemLabel } from '../itemLabels.js';
 import { t } from '../i18n/index.js';
 
 // Itens que o jogador tirou do loot deste mapa ("não foi drop"), com "Devolver" (A1 do QA de abuso da interface):
@@ -30,11 +31,11 @@ function restore(item) {
     <ul v-show="open" :id="listId" class="mt-1 flex flex-col gap-1" :aria-label="t('dashboard.excludedLoot.itemsRemovedMapSLoot')">
       <li v-for="item in items" :key="item.id" class="flex items-center gap-2 min-w-0">
         <img v-if="item.icon" :src="item.icon" alt="" class="w-5 h-5 object-contain shrink-0" />
-        <span class="flex-1 min-w-0 truncate text-slate-200">{{ item.name }}</span>
+        <span class="flex-1 min-w-0 truncate text-slate-200">{{ itemLabel(item) }}</span>
         <button
           type="button"
           class="shrink-0 h-7 px-2 rounded-md text-gold hover:bg-gold/15"
-          :aria-label="t('dashboard.excludedLoot.returnLoot', { name: item.name })"
+          :aria-label="t('dashboard.excludedLoot.returnLoot', { name: itemLabel(item) })"
           @click="restore(item)"
         >
           {{ t('dashboard.excludedLoot.return') }}

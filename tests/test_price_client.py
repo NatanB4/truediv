@@ -210,18 +210,20 @@ def test_category_dates_come_from_the_snapshot_and_are_empty_for_an_old_one():
         "Fragments": {"fetched_at": "2026-11-26T10:00:00+00:00", "quotes": 40},
         "Currency": {"fetched_at": NOW.isoformat(), "quotes": 120},
         "Nova": {"fetched_at": NOW.isoformat(), "quotes": 1},
+        "UniqueCharms": {"fetched_at": NOW.isoformat(), "quotes": 5},
         "sem data": {"quotes": 3}, "sem fuso": {"fetched_at": "2026-11-26T10:00:00", "quotes": 1},
         "texto": "x", "contagem": {"fetched_at": NOW.isoformat(), "quotes": "muitas"},
     }
     assert category_dates(dated) == [
-        {"category": "Fragments", "label": "Fragmentos", "fetched_at": "2026-11-26T10:00:00+00:00", "quotes": 40},
-        {"category": "Currency", "label": "Moedas", "fetched_at": NOW.isoformat(), "quotes": 120},
-        {"category": "Nova", "label": "Nova", "fetched_at": NOW.isoformat(), "quotes": 1},
+        {"category": "Currency", "fetched_at": NOW.isoformat(), "quotes": 120},
+        {"category": "Fragments", "fetched_at": "2026-11-26T10:00:00+00:00", "quotes": 40},
+        {"category": "Nova", "fetched_at": NOW.isoformat(), "quotes": 1},
+        {"category": "UniqueCharms", "fetched_at": NOW.isoformat(), "quotes": 5},
     ]
     catalog = FeedCatalog(Local())
     assert catalog.categories == []
     catalog.apply(dated)
-    assert [row["category"] for row in catalog.categories] == ["Fragments", "Currency", "Nova"]
+    assert [row["category"] for row in catalog.categories] == ["Currency", "Fragments", "Nova", "UniqueCharms"]
     catalog.apply(payload())  # snapshot de servidor antigo: sem o campo
     assert catalog.categories == [] and category_dates({"categories": []}) == []
 

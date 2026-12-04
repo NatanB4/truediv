@@ -15,6 +15,19 @@ const codes = fixture('../overlay/src/i18n/engine-codes.json');
 const legacy = fixture('../tests/fixtures/engine_messages_legacy.json');
 const locales = ['pt-BR', 'en', 'ja'];
 
+test('loot exclusion and restoration notices localize both the stable item ID and the legacy name', () => {
+  setLanguage('en');
+  try {
+    for (const code of ['engine.loot.excluded', 'engine.loot.restored']) {
+      assert.match(engineMessageText({ code, item_id: 'unique_unidentified', params: { name: 'unique_unidentified' } }), /Unconfirmed unique/);
+      assert.match(engineMessageText({ code, params: { name: 'Único a confirmar' } }), /Unconfirmed unique/);
+      assert.match(engineMessageText({ code, item_id: 'unique:Headhunter', params: { name: 'Headhunter' } }), /Headhunter/);
+    }
+  } finally {
+    setLanguage('pt-BR');
+  }
+});
+
 test('the overlay registers each exported engine code with the same fields and the exact Portuguese template', () => {
   const expected = Object.keys(codes).sort();
   assert.equal(expected.length, 239);

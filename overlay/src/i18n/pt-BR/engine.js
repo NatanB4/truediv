@@ -39,7 +39,7 @@ export default {
   'engine.capture.focus_closed': 'Espera pelo foco cancelada: o jogo foi fechado.',
   'engine.capture.focus_left': 'Espera pelo foco cancelada: você saiu do Hideout.',
   'engine.capture.focus_wait': 'Jogo sem foco: a volta será lida quando o jogo voltar ao foco.',
-  'engine.capture.grid_timeout': 'Captura ignorada: a grade do inventário não apareceu. ({elapsed} ms)',
+  'engine.capture.grid_timeout': 'Captura ignorada: a grade do inventário não estava disponível para a captura. ({elapsed} ms)',
   'engine.capture.hideout_return': 'Retorno de {area} ao Hideout detectado.',
   'engine.capture.image_disk_full': 'Disco cheio: a volta foi lida e o loot entrou, mas a imagem da captura não foi salva. Libere espaço no disco.',
   'engine.capture.image_missing': 'A imagem da captura não foi salva.',
@@ -51,7 +51,7 @@ export default {
   'engine.capture.key_not_allowed': 'Tecla não permitida. Use uma letra, um número ou F1–F12.',
   'engine.capture.left_hideout': 'Captura ignorada: a área mudou antes da captura. ({elapsed} ms)',
   'engine.capture.no_focus': 'Captura ignorada: o jogo perdeu o foco. ({elapsed} ms)',
-  'engine.capture.no_icons': 'Captura ignorada: os ícones do inventário ficaram incompletos. ({elapsed} ms)',
+  'engine.capture.no_icons': 'Captura ignorada: não foi possível concluir a captura do inventário. ({elapsed} ms)',
   'engine.capture.no_key': 'Captura ignorada: a tecla do inventário não foi confirmada (nada foi enviado). ({elapsed} ms)',
   'engine.capture.unique_reader_off':
     'Leitor de únicos desligado: o modelo não abriu. Únicos, Tablets, Waystones, gemas e chaves não estão sendo lidos; as moedas do catálogo continuam. Reabra o TrueDiv e, se o problema persistir, reinstale.',

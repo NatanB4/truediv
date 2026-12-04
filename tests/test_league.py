@@ -251,7 +251,7 @@ def test_prices_of_the_league_in_use_come_with_the_date_of_each_category(tmp_pat
     engine.download()
     assert engine.prices.status()["loaded"] and engine.prices.status()["league"] == ALDUR
     assert engine.prices.status()["categories"] == [
-        {"category": "Currency", "label": "Moedas", "fetched_at": NOW.isoformat(), "quotes": 1}]
+        {"category": "Currency", "fetched_at": NOW.isoformat(), "quotes": 1}]
 
 
 def test_player_choice_is_saved_and_wins_over_the_environment(tmp_path, server):

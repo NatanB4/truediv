@@ -193,7 +193,7 @@ def _category_dates(quotes: dict, items: dict) -> dict:
     quando a atualização dela falhou (a data geral do snapshot esconderia isso)."""
     found: dict[str, dict] = {}
     for row in quotes.values():
-        category = (items.get(row["item_id"]) or {}).get("category") or "Outros"
+        category = (items.get(row["item_id"]) or {}).get("category") or "Other"
         entry = found.setdefault(category, {"fetched_at": row["fetched_at"], "quotes": 0})
         entry["fetched_at"] = max(entry["fetched_at"], row["fetched_at"])
         entry["quotes"] += 1

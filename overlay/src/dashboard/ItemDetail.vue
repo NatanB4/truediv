@@ -1,4 +1,5 @@
 <script setup>
+import { itemLabel } from '../itemLabels.js';
 import { engineMessageText } from '../engineTexts.js';
 import { t } from '../i18n/index.js';
 
@@ -105,7 +106,7 @@ function submit() {
 </script>
 
 <template>
-  <Drawer :title="item.name" :pushed="pushed" @close="emit('close')">
+  <Drawer :title="itemLabel(item)" :pushed="pushed" @close="emit('close')">
     <template #lead>
       <div class="w-7 h-7 rounded-md bg-black/30 ring-1 ring-white/10 flex items-center justify-center shrink-0">
         <img v-if="item.icon" :src="item.icon" alt="" class="w-5 h-5 object-contain" />

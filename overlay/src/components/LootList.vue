@@ -1,4 +1,5 @@
 <script setup>
+import { itemLabel } from '../itemLabels.js';
 import { t } from '../i18n/index.js';
 
 import { computed } from 'vue';
@@ -22,7 +23,7 @@ const items = computed(() => (props.run?.loot || []).slice(0, 3));
       class="flex items-center justify-between gap-2 text-[0.75em]"
     >
       <span class="text-[#e4e4e7] truncate">
-        {{ item.name }} <span class="text-[#71717a] font-mono">×{{ item.quantity }}</span>
+        {{ itemLabel(item) }} <span class="text-[#71717a] font-mono">×{{ item.quantity }}</span>
       </span>
       <!-- Sem cotação não é 0: fica fora da soma e mostra o aviso no lugar do valor. -->
       <span v-if="isUnpriced(item)" class="font-mono text-amber-200 tabular-nums shrink-0">{{ t('overlay.lootList.unpriced') }}</span>

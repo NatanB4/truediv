@@ -26,6 +26,7 @@ from truediv.confidence import Level, combine
 from truediv.coverage import RunState, in_seal, profit_level
 from truediv.run_check import aware, sound
 from truediv.payloads import display_area
+from truediv.sessions import session_identity
 from truediv.stats import percentile
 
 MIN_SESSIONS = 3  # abaixo disto a comparação com as anteriores é ruído
@@ -87,7 +88,7 @@ def receipt(meta: dict, runs: list[dict], others: list[dict], totals: dict, lost
     seals = [run["confidence"] for run in runs if run.get("confidence") and in_seal(run["state"], run["confidence"]["level"])]
     return {
         "type": "session_receipt",
-        "session": {k: meta[k] for k in ("id", "name", "started_at", "ended_at")},
+        "session": {**session_identity(meta), "ended_at": meta["ended_at"]},
         "maps": totals["runs"],
         "unreadable": totals["unreadable"],  # mapas gravados que não dá para somar: fora de todos os números
         "profit_divine": profit,
@@ -105,7 +106,8 @@ def receipt(meta: dict, runs: list[dict], others: list[dict], totals: dict, lost
         "rate_real_seconds": totals["rate_real_seconds"],
         "best_map": best and {"name": best["name"], "profit_divine": best["profit_divine"],
                               "started_at": best["started_at"], "confidence": best.get("confidence")},
-        "top_drop": top and {**{k: top[0][k] for k in ("name", "icon", "quantity", "total")}, "map": top[1]["name"]},
+        "top_drop": top and {**{k: top[0][k] for k in ("id", "name", "icon", "quantity", "total") if k in top[0]},
+                             "map": top[1]["name"]},
         "confidence": combine(seals, totals["unreadable"], lost_cells) if seals or totals["unreadable"] or lost_cells else None,
         # Ligas dos mapas da sessão (`league` None = não registrada) e quantos itens ficaram sem cotação,
         # fora do loot e do lucro acima.
@@ -196,5 +198,6 @@ def _league_text(run: dict) -> str:
 
 def csv_filename(meta: dict) -> str:
     """Nome sugerido do arquivo: só letras, números, hífen e sublinhado."""
-    name = re.sub(r"[^A-Za-z0-9_-]+", "-", meta["name"]).strip("-")[:40] or "sessao"
+    value = meta["name"] or (meta.get("started_at") or "")[:16]
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", value).strip("-")[:40] or "sessao"
     return f"truediv-{name}.csv"

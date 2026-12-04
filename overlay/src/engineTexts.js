@@ -1,6 +1,7 @@
 import { language, t } from './i18n/index.js';
 import ptBR from './i18n/pt-BR/engine.js';
 import { date, number } from './format.js';
+import { itemLabel } from './itemLabels.js';
 
 const costFields = {
   price: 'engineParam.field.price',
@@ -47,6 +48,9 @@ export function engineMessageText(event) {
   const { code, params, message } = event;
   if (!Object.hasOwn(ptBR, code)) return typeof message === 'string' ? message : '';
   const values = Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) => [name, engineParameter(code, name, value)]));
+  if (code === 'engine.loot.excluded' || code === 'engine.loot.restored') {
+    values.name = itemLabel({ id: event.item_id ?? event.undo?.item_id, name: values.name });
+  }
   return t(code, values);
 }
 

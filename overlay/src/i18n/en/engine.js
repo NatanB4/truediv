@@ -40,7 +40,7 @@ export default {
   'engine.capture.focus_closed': 'Stopped waiting for focus because the game was closed.',
   'engine.capture.focus_left': 'Stopped waiting for focus because you left the Hideout.',
   'engine.capture.focus_wait': 'The game is out of focus. The return capture will run when the game regains focus.',
-  'engine.capture.grid_timeout': 'Capture skipped because the inventory grid did not appear. ({elapsed} ms)',
+  'engine.capture.grid_timeout': 'Capture skipped because the inventory grid was unavailable. ({elapsed} ms)',
   'engine.capture.hideout_return': 'Detected a return to the Hideout from {area}.',
   'engine.capture.image_disk_full': 'The disk is full. The return was captured and the loot was counted, but the screenshot was not saved. Free up disk space.',
   'engine.capture.image_missing': 'The screenshot was not saved.',
@@ -52,7 +52,7 @@ export default {
   'engine.capture.key_not_allowed': 'That key is not allowed. Use a letter, a number or F1–F12.',
   'engine.capture.left_hideout': 'Capture skipped because the area changed before the capture. ({elapsed} ms)',
   'engine.capture.no_focus': 'Capture skipped because the game lost focus. ({elapsed} ms)',
-  'engine.capture.no_icons': 'Capture skipped because the inventory icons were incomplete. ({elapsed} ms)',
+  'engine.capture.no_icons': 'The inventory capture could not be completed. ({elapsed} ms)',
   'engine.capture.no_key': 'Capture skipped. The inventory key was not confirmed, so no key was sent. ({elapsed} ms)',
   'engine.capture.unique_reader_off':
     'The unique item reader is off because the model could not load. Uniques, Tablets, Waystones, gems and keys are not being read. Currency in the catalog is still read. Reopen TrueDiv and reinstall it if the problem persists.',

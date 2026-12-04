@@ -18,6 +18,31 @@ const setWindow = () => {
   globalThis.window = { truediv: { command() {} }, addEventListener() {}, removeEventListener() {}, innerWidth: 1280, innerHeight: 800 };
 };
 
+test('editing or leaving a selected item uses the same localized name as choosing it', async () => {
+  const Picker = await component('dashboard/ItemPicker.vue');
+  setLanguage('en');
+  const catalog = [{ id: 'unique_unidentified', name: 'Único a confirmar', category: 'Uniques' }];
+  const updates = [];
+  const screen = mount(() => vue.h(Picker, { catalog, modelValue: catalog[0].id, 'onUpdate:modelValue': (id) => updates.push(id) }));
+  try {
+    const input = screen.find(({ tag }) => tag === 'input');
+    input.props.onFocus();
+    await settle();
+    screen.find((el) => el.props.role === 'option').props.onMousedown({ preventDefault() {} });
+    await settle();
+    assert.equal(input.value, 'Unconfirmed unique');
+    assert.deepEqual(updates, ['unique_unidentified']);
+    input.props.onInput();
+    assert.deepEqual(updates, ['unique_unidentified'], 'the unchanged translated label keeps the selection');
+    input.props.onBlur();
+    await settle();
+    assert.equal(input.value, 'Unconfirmed unique');
+  } finally {
+    screen.unmount();
+    setLanguage('pt-BR');
+  }
+});
+
 test('item search with no match uses the default text and retains a caller override', async () => {
   const Picker = await component('dashboard/ItemPicker.vue');
   const emptyText = vue.ref(undefined);

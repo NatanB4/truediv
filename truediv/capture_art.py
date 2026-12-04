@@ -65,17 +65,19 @@ def _cell_bounds():
                                round(col * REF_W / 12), round((col + 1) * REF_W / 12))
 
 
-def _text_zones() -> np.ndarray:
+def _text_zones() -> tuple[np.ndarray, np.ndarray]:
     """Cantos onde ficam o número da pilha (topo esquerdo) e o tier em algarismo romano."""
-    zones = np.zeros((REF_H, REF_W), bool)
+    stack = np.zeros((REF_H, REF_W), bool)
+    tier = np.zeros_like(stack)
     for _, (y0, y1, x0, x1) in _cell_bounds():
         h, w = y1 - y0, x1 - x0
-        zones[y0:y0 + round(h * 0.42), x0:x0 + round(w * 0.55)] = True
-        zones[y1 - round(h * 0.42):y1, x1 - round(w * 0.5):x1] = True
-    return zones
+        stack[y0:y0 + round(h * 0.42), x0:x0 + round(w * 0.55)] = True
+        tier[y1 - round(h * 0.42):y1, x1 - round(w * 0.5):x1] = True
+    return stack, tier
 
 
-_ZONES = _text_zones()
+_STACK_ZONE, _TIER_ZONE = _text_zones()
+_ZONES = _STACK_ZONE | _TIER_ZONE
 
 
 def _components(mask: np.ndarray, keep) -> np.ndarray:
@@ -99,6 +101,7 @@ class ArtReport:
     busy: int  # células ocupadas (fundo tingido)
     blank: int  # ocupadas sem arte, explicadas ou não
     missing: tuple[tuple[int, int], ...]  # (linha, coluna) das ocupadas sem arte e sem explicação
+    stack_missing: int = 0  # células sem arte com contador branco visível
 
     @property
     def ratio(self) -> float:
@@ -109,7 +112,7 @@ class ArtReport:
         return not self.missing and self.ratio <= MAX_BLANK
 
 
-def _overlays(img: np.ndarray, i16: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _overlays(img: np.ndarray, i16: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Máscara dos enfeites (encaixes vazios, número da pilha, tier) e das letras altas."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     chroma = (i16.max(axis=2) - i16.min(axis=2)).astype(np.float32)
@@ -122,7 +125,8 @@ def _overlays(img: np.ndarray, i16: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     white_text = _glyphs((i16.min(axis=2) > 150) & _ZONES)  # pilha e tier em branco
     hidden = cv2.dilate(sockets.astype(np.uint8), _disk(_SOCKET_RADIUS)) > 0
     hidden |= cv2.dilate((red_text | white_text).astype(np.uint8), _disk(3)) > 0
-    return hidden, _tall(red_text) | _tall(white_text)
+    white_letters = _tall(white_text)
+    return hidden, _tall(red_text) | white_letters, white_letters & _STACK_ZONE
 
 
 @cache
@@ -141,15 +145,20 @@ def art_report(frame: np.ndarray) -> ArtReport:
     """Decide se a grade está completa: `ready` só sem célula ocupada sem arte explicada."""
     img = _reference(frame)
     busy, logits = _divider().predict(img)
-    return _explain(cell_art(img), solve(busy, logits), logits)
+    cells, stack_missing = _cell_art(img)
+    return _explain(cells, solve(busy, logits), logits, stack_missing)
 
 
 def cell_art(frame: np.ndarray) -> dict[tuple[int, int], tuple[int, bool, bool]]:
     """(linha, coluna) das células ocupadas -> (canal do tingido, tem arte, tem texto alto)."""
-    img = _reference(frame)
+    return _cell_art(_reference(frame))[0]
+
+
+def _cell_art(img: np.ndarray) -> tuple[dict[tuple[int, int], tuple[int, bool, bool]], int]:
     i16 = img.astype(np.int16)
-    hidden, letters = _overlays(img, i16)
+    hidden, letters, stack_letters = _overlays(img, i16)
     cells = {}
+    stack_missing = 0
     for key, (y0, y1, x0, x1) in _cell_bounds():
         cell = i16[y0:y1, x0:x1]
         corners = np.concatenate([cell[3:10, 3:10].reshape(-1, 3), cell[-10:-3, -10:-3].reshape(-1, 3)])
@@ -158,9 +167,15 @@ def cell_art(frame: np.ndarray) -> dict[tuple[int, int], tuple[int, bool, bool]]
             continue
         m = _MARGIN
         art = (np.abs(cell[m:-m, m:-m] - color).max(axis=2) > _ART_DIFF) & ~hidden[y0 + m:y1 - m, x0 + m:x1 - m]
-        cells[key] = (int(np.argmax(color)), float(art.mean()) >= ART_MIN,
-                      int(letters[y0:y1, x0:x1].sum()) >= _TEXT_PIXELS)
-    return cells
+        has_art = float(art.mean()) >= ART_MIN
+        has_text = int(letters[y0:y1, x0:x1].sum()) >= _TEXT_PIXELS
+        cells[key] = (int(np.argmax(color)), has_art, has_text)
+        if not has_art and has_text:
+            counter = stack_letters[y0:y1, x0:x1]
+            # O contador fica afastado da borda, ao contrário de fragmentos de armas longas.
+            if not (counter[:m].any() or counter[:, :m].any()) and int(counter.sum()) >= _TEXT_PIXELS:
+                stack_missing += 1
+    return cells, stack_missing
 
 
 def _edge_strips(piece: Footprint) -> list[set[tuple[int, int]]]:
@@ -176,7 +191,7 @@ def _edge_strips(piece: Footprint) -> list[set[tuple[int, int]]]:
 
 
 def _explain(cells: dict[tuple[int, int], tuple[int, bool, bool]], pieces: list[Footprint],
-             logits: dict[Edge, float]) -> ArtReport:
+             logits: dict[Edge, float], stack_missing: int = 0) -> ArtReport:
     """Célula sem arte fica sem explicação se tem texto ou se nenhuma célula com arte da
     mesma peça se liga a ela por divisas internas fortes."""
     blank = {k for k, v in cells.items() if not v[1]}
@@ -201,7 +216,7 @@ def _explain(cells: dict[tuple[int, int], tuple[int, bool, bool]], pieces: list[
         flat = {k for k in members if k in blank}
         if flat and flat in _edge_strips(piece):
             missing |= flat
-    return ArtReport(len(cells), len(blank), tuple(sorted(missing)))
+    return ArtReport(len(cells), len(blank), tuple(sorted(missing)), stack_missing)
 
 
 def blank_ratio(frame: np.ndarray) -> float:

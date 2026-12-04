@@ -36,7 +36,8 @@ OPEN_CHOICES = ("continue", "new")
 OPEN_RECENT_SETTING = "session_open_recent_min"
 OPEN_RECENT_CHOICES = (0, 15, 30, 60)
 OPEN_RECENT_DEFAULT = 30
-UNKNOWN_NAME = "Anterior"
+DATE_NAME = "date"
+PREVIOUS_NAME = "previous"
 MAX_NAME = 60
 # Linhas do truediv.log que começavam uma sessão nova antes desta versão.
 _BOUNDARY = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[+-]\d{4}) (?:Lendo |Sessão arquivada)")
@@ -46,8 +47,8 @@ class SessionError(ValueError):
     """Pedido inválido (nome vazio, sessão inexistente): vira mensagem para o usuário."""
 
 
-def default_name(at: datetime) -> str:
-    return f"{at.astimezone():%d/%m %H:%M}"  # o contexto já diz que é sessão
+def session_identity(session: dict) -> dict:
+    return {key: session[key] for key in ("id", "name", "name_kind", "started_at") if key in session}
 
 
 def log_boundaries(paths: list[Path]) -> list[datetime]:
@@ -76,11 +77,10 @@ def migrate(store: RunStore, boundaries: list[datetime]) -> int:
         groups.setdefault(bisect_right(boundaries, aware(row[0])), []).append(row)
     with store.db:  # tudo ou nada
         for index, group in groups.items():
-            first = aware(group[0][0])
             ends = [row[2] for row in group if row[2]]
-            name = UNKNOWN_NAME if index == 0 else default_name(first)
-            cursor = store.db.execute("INSERT INTO sessions (name, started_at, ended_at) VALUES (?, ?, ?)",
-                                      (name, group[0][0], max(ends) if ends else group[-1][0]))
+            kind = PREVIOUS_NAME if index == 0 else DATE_NAME
+            cursor = store.db.execute("INSERT INTO sessions (name, name_kind, started_at, ended_at) VALUES ('', ?, ?, ?)",
+                                      (kind, group[0][0], max(ends) if ends else group[-1][0]))
             store.db.executemany("UPDATE runs SET session_id = ? WHERE started_at = ? AND seed = ?",
                                  [(cursor.lastrowid, row[0], row[1]) for row in group])
     return len(groups)
@@ -99,10 +99,10 @@ class SessionStore:
         self.store = store
         self.db = store.db
 
-    def create(self, name: str, at: datetime, league: str | None = None) -> int:
+    def create(self, name: str | None, at: datetime, league: str | None = None) -> int:
         """`league`: a liga em uso ao começar (None = não registrada)."""
-        cursor = self.db.execute("INSERT INTO sessions (name, started_at, league) VALUES (?, ?, ?)",
-                                 (name, at.isoformat(), league))
+        cursor = self.db.execute("INSERT INTO sessions (name, name_kind, started_at, league) VALUES (?, ?, ?, ?)",
+                                 (name or "", DATE_NAME if name is None else None, at.isoformat(), league))
         self.store.commit()
         return cursor.lastrowid
 
@@ -122,7 +122,7 @@ class SessionStore:
             found.setdefault(session, []).append({"league": league, "maps": maps})
         return found
 
-    _LIST = """SELECT id, name, started_at, ended_at, league FROM sessions
+    _LIST = """SELECT id, name, name_kind, started_at, ended_at, league FROM sessions
                WHERE (? IS NULL OR id = ?) ORDER BY started_at DESC, id DESC"""
 
     def get(self, session_id: int | None) -> dict | None:
@@ -142,19 +142,20 @@ class SessionStore:
         figures = coverage.stored_figures(self.db, session_id)
         sums = {row[0]: coverage.totals(figures.get(row[0], ())) for row in rows}
         # `league`: a da sessão ao começar; `leagues`: as dos mapas (mais de uma se a liga foi trocada no meio).
-        return [{"id": i, "name": name, "started_at": started, "ended_at": ended,
+        return [{"id": i, "name": name, "name_kind": kind, "started_at": started, "ended_at": ended,
                  "maps": sums[i]["runs"] + sums[i]["unreadable"],
                  "profit_divine": sums[i]["loot_divine"], "unreadable": sums[i]["unreadable"],
                  "league": league, "leagues": leagues.get(i, [])}
-                for i, name, started, ended, league in rows]
+                for i, name, kind, started, ended, league in rows]
 
-    def name(self, session_id: int) -> str:
-        """Só o nome (vai no `state` a cada segundo: sem somar os mapas)."""
-        row = self.db.execute("SELECT name FROM sessions WHERE id = ?", (session_id,)).fetchone()
-        return row[0] if row else ""
+    def identity(self, session_id: int) -> dict:
+        """Dados do nome no estado ao vivo, sem somar os mapas."""
+        fields = ("id", "name", "name_kind", "started_at")
+        row = self.db.execute(f"SELECT {', '.join(fields)} FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        return dict(zip(fields, row)) if row else {"id": session_id, "name": ""}
 
     def rename(self, session_id: int, name: str) -> None:
-        self.db.execute("UPDATE sessions SET name = ? WHERE id = ?", (name, session_id))
+        self.db.execute("UPDATE sessions SET name = ?, name_kind = NULL WHERE id = ?", (name, session_id))
         self.db.commit()
 
     def set_ended(self, session_id: int, at: datetime | None) -> bool:

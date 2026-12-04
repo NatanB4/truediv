@@ -79,6 +79,7 @@ def test_demo_contract_for_unreadable_maps_and_inventory_quotes(tmp_path):
     actions = ("unreadable_preview", "unreadable_repair", "unreadable_delete")
     commands = [{"cmd": "unreadable_runs", **scope},
                 *({"cmd": cmd, "key": "absent", "confirm": True, "maps": 1} for cmd in actions),
+                {"cmd": "catalog", "scope": "label"},
                 {"cmd": "sessions"}, {"cmd": "session_receipt", "session": 1}]
     try:
         state = _answers(process, "state")["state"]
@@ -90,8 +91,19 @@ def test_demo_contract_for_unreadable_maps_and_inventory_quotes(tmp_path):
     replies = {message.get("cmd", message["type"]): message for message in map(json.loads, stdout.splitlines())}
     assert state["inventory_unpriced"] is False
     assert state["session_prompt"]["unreadable"] == 0
+    assert all("label" not in row for row in state["prices"]["categories"])
+    items = {item["id"]: item for item in replies["catalog"]["items"]}
+    assert items["tablet:Breach Precursor Tablet"]["category"] == "Tablets"
     sessions = replies["sessions"]["sessions"]
     assert sessions and all(row["unreadable"] == 0 for row in sessions)
+    assert [row["name"] for row in sessions[1:]] == [
+        "Runes of Aldur · T15 Waystones · Breach Tablets", "T15 Waystones", "Pit T15",
+    ]
+    assert [profile["name"] for profile in state["profiles"]] == ["T15 Breach"]
+    all_stats = state["stats"]["periods"]["all"]
+    assert {row["profile_name"] for row in all_stats["strategies"]} == {"T15 Breach", "Breach", None}
+    assert {row["profile_name"] for row in all_stats["by_map"]} == {"T15 Breach", "Breach", None}
+    assert [all_stats["noise"]["first_name"], all_stats["noise"]["second_name"]] == ["T15 Breach", "Breach"]
     assert replies["session_receipt"]["unreadable"] == 0
     assert replies["unreadable_runs"] == {"type": "unreadable_runs", **scope, "runs": []}
     for cmd in actions:
