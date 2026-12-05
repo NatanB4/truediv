@@ -23,7 +23,7 @@ export const glossary = () => [
 ];
 
 export const enough = (group) => (group?.runs || 0) >= MIN_RUNS;
-export const strategyName = (row) => row?.profile_name || noStrategy();
+export const strategyName = (row) => (row?.profile_id === null ? noStrategy() : row?.profile_name || noStrategy());
 
 export function missingText(runs) {
   const done = runs || 0;

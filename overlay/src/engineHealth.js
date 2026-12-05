@@ -35,10 +35,11 @@ const DB_WAIT_TITLE = {
 // Issue invalidating the on-screen figures, or null. `live`: engine state with `alive`, `health`;
 // `engineStatus`: latest engine_status from the main process; `engineDetail`: its message (an engine that
 // fails to start or gives up restarting tells the player what to do); `lastStateAt`: ms of the latest state.
-export function engineProblem({ alive, health, engineStatus, engineDetail, dbWait, lastStateAt }, now = Date.now()) {
+export function engineProblem({ alive, health, engineStatus, engineDetail, dbWait, lastStateAt, restartPending }, now = Date.now()) {
   if (engineStatus === 'stopped')
     return { kind: 'stopped', title: t('engineUi.health.engineStopped'), detail: engineDetail || t('engineUi.health.restartingEngine') };
   if (dbWait) return dbWait;
+  if (restartPending) return { kind: 'stopped', title: t('engineUi.health.engineStopped'), detail: t('engineUi.health.restartingEngine') };
   if (alive && lastStateAt && now - lastStateAt > STALE_MS) {
     return { kind: 'stale', title: t('engineUi.health.engineResponding'), detail: t('engineUi.health.figuresBelowMayBeOutDate') };
   }
@@ -76,6 +77,7 @@ export function engineStatusStep(previous, message, now) {
     reason: stopped && typeof message.reason === 'string' ? message.reason : null,
     seq: message.seq,
     ready: !stopped && !otherRun && Boolean(previous?.ready),
+    restartPending: !stopped && (previous?.restartPending || (previous?.reason === 'crash' && previous.restartAt !== null)),
     dbWait: !stopped && !otherRun ? (previous?.dbWait ?? null) : null,
   };
   return { next, recovered: !stopped && otherRun };
@@ -118,7 +120,7 @@ export function engineMessageStep(previous, message, now) {
     return { next: { ...previous, dbWait }, recovered: false };
   }
   const answered = message.type === 'state' && previous.status !== 'stopped' && (!previous.ready || previous.dbWait);
-  return { next: answered ? { ...previous, status: 'running', ready: true, dbWait: null } : previous, recovered: false };
+  return { next: answered ? { ...previous, status: 'running', ready: true, dbWait: null, restartPending: false } : previous, recovered: false };
 }
 
 export function restartLeft(restartAt, now) {

@@ -50,6 +50,7 @@ export function engineMessageText(event) {
   const { code, params, message } = event;
   if (!Object.hasOwn(ptBR, code)) return typeof message === 'string' ? message : '';
   const values = Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) => [name, engineParameter(code, name, value)]));
+  if (code === 'engine.cost.price_limit') values.unit ??= ' div'; // Older engines only sent this code for a limit in div.
   if (code === 'engine.loot.excluded' || code === 'engine.loot.restored') {
     values.name = itemLabel({ id: event.item_id ?? event.undo?.item_id, name: values.name });
   }

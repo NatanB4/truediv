@@ -29,7 +29,7 @@ class Game(World):
     def __init__(self, tmp_path, monkeypatch):
         super().__init__(tmp_path)
         self.folder, self.engine = tmp_path, None
-        monkeypatch.setattr(engine_module, "ClientTail", lambda path: self.tail)
+        monkeypatch.setattr(engine_module, "ClientTail", lambda path, *, live: self.tail)
         world = self
 
         class Clock(datetime):
@@ -44,7 +44,7 @@ class Game(World):
         self.open()
 
     def open(self):
-        self.tail = type(self.tail)(self.path, clock=lambda: self.wall, mono=lambda: self.mono)
+        self.tail = type(self.tail)(self.path, clock=lambda: self.wall, mono=lambda: self.mono, live=True)
         self.engine = engine_module.Engine(self.path, self.folder / "cache", self.folder / "live", self.folder / "truediv.db",
                                            lambda message: None)
         self.engine.costs.entry_cost = lambda: RunCost("profile", [CostLine("Waystone", 1, 0.5)])

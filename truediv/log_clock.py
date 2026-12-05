@@ -9,9 +9,9 @@ Windows clock adjustment in the middle of a map did the same. Two safeguards:
   its elapsed time and window do not absorb the jump. The next map starts on the new time (`release`). Save the jump
   with the map so the same map can be recognized and continue on its timeline after app restart (`resume`).
 - **Implausible time on a line:** the game writes local time when the event occurs, and the engine reads it immediately afterward.
-  A live line outside this window (older than the last read or in the future) is rejected in favor of engine time. The stricter rule applies
-  only after the first current line. Until then (just-recreated log, history from another day), reject only future times
-  and those older than the history already read. A line from a recreated file reread from the beginning may be old.
+  In live mode, an appended line outside the expected window is stamped with engine time, including the first line.
+  Historical replay keeps the original timeline until a current line establishes live timing. A recreated file reread
+  from the beginning can also contain older lines, within the bounds of the history already read.
 
 Timestamps from history read at startup do not pass through here because they do not produce events.
 """
@@ -28,8 +28,9 @@ _LOG = logging.getLogger(__name__)
 
 
 class LogClock:
-    def __init__(self, wall: Callable[[], datetime], mono: Callable[[], float]) -> None:
+    def __init__(self, wall: Callable[[], datetime], mono: Callable[[], float], *, live: bool = False) -> None:
         self.wall, self.mono = wall, mono
+        self.live = live
         self.shift = _ZERO  # Windows time − open map timeline.
         self.jumps = 0
         self.fixed = 0  # Log timestamps replaced by engine time.
@@ -40,8 +41,8 @@ class LogClock:
         self._floor_shift = _ZERO
         self._last: datetime | None = None  # Last accepted timestamp.
         self._last_mono = self._mono
-        self._strict = False  # A current line has been seen, so the log and Windows clock are in sync.
-        self._doubt = False  # The last accepted timestamp could not be verified.
+        self._strict = False  # Replay has reached current log time.
+        self._doubt = False  # Replay has accepted a timestamp that could not be checked against the engine clock.
 
     def now(self) -> datetime:
         """Now, on the open map's timeline."""
@@ -86,8 +87,9 @@ class LogClock:
         """Live event timestamp on the open map's timeline. `reread`: file was reread from the beginning."""
         now, at = self.now(), at - self.shift
         if now - self._unread - LATE <= at <= now + FUTURE:
-            at = self._checked(at)
-        elif self._strict and not reread:
+            if not self.live:
+                at = self._checked(at)
+        elif not reread and (self.live or self._strict):
             at = self._absurd(at, now)
         else:
             low = self._last or self._floor
@@ -103,8 +105,7 @@ class LogClock:
         return self._last + timedelta(seconds=self._mono - self._last_mono)
 
     def _checked(self, at: datetime) -> datetime:
-        """Current line. If the previous line could not be checked and lagged behind, that line was wrong. The map
-        continues from where it was placed, using the time that actually elapsed."""
+        """The first current line lets replay continue an open map on its original timeline."""
         if self._doubt and not self._strict and self._last is not None:
             real = self._elapsed()
             if at - real > LATE:

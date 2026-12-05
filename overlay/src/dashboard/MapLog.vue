@@ -19,6 +19,7 @@ import { ENGINE_WAIT } from '../engineTexts.js';
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   runs: { type: Array, default: () => [] },
+  incompleteRuns: { type: Array, default: () => [] },
   selected: { type: String, default: null },
   live: Boolean,
   // Timestamps (ms) of jackpot maps in the period, from stats.periods[range].by_map[].jackpot_runs.
@@ -83,18 +84,32 @@ const empty = computed(() => {
 });
 
 const PAGE = 12;
-// History is capped (most recent maps). The chip and notice show the actual count for the period.
-const shownCount = computed(() => props.runs.length);
-const truncated = computed(() => props.total > props.runs.length);
-const page = ref(0);
-const pages = computed(() => Math.max(1, Math.ceil(props.runs.length / PAGE)));
-const visible = computed(() => props.runs.slice(page.value * PAGE, (page.value + 1) * PAGE).map((run) => ({ run, mark: runLeagueMark(run, props.league) })));
-watch(
-  () => props.runs.length,
-  () => (page.value = Math.min(page.value, pages.value - 1)),
-);
-
+const rowTags = { incomplete: 'div', selectable: 'button' };
 const keyOf = (run) => `${run.started_at}|${run.seed}`;
+const start = ({ run }) => {
+  const time = Date.parse(run.started_at);
+  return Number.isFinite(time) ? time : -Infinity;
+};
+// History is capped (most recent maps). The chip and notice show the actual count for the period.
+const list = computed(() => {
+  const readable = props.runs.map((run) => ({ run, key: keyOf(run), incomplete: false }));
+  if (!props.incompleteRuns.length) return readable;
+  const incomplete = props.incompleteRuns.map((run) => ({ run, key: `incomplete:${run.key}`, incomplete: true }));
+  return [...readable, ...incomplete].sort((a, b) => start(b) - start(a));
+});
+const shownCount = computed(() => list.value.length);
+const truncated = computed(() => props.total > shownCount.value);
+const page = ref(0);
+const pages = computed(() => Math.max(1, Math.ceil(shownCount.value / PAGE)));
+const visible = computed(() =>
+  list.value.slice(page.value * PAGE, (page.value + 1) * PAGE).map((row) => ({
+    ...row,
+    tag: row.incomplete ? rowTags.incomplete : rowTags.selectable,
+    mark: row.incomplete ? null : runLeagueMark(row.run, props.league),
+  })),
+);
+watch(shownCount, () => (page.value = Math.min(page.value, pages.value - 1)));
+
 // Active map with no loot read yet: the balance is only the entry cost, not a loss.
 // The state comes from the engine (`run.state`): once a return is read with no drops, the map is confirmed zero.
 const pending = costOnly;
@@ -104,8 +119,8 @@ const rate = (run) => mapRateText(run);
 
 const cols = computed(() =>
   props.compact
-    ? 'grid-cols-[minmax(0,3.25fr)_repeat(2,minmax(64px,1fr))_minmax(70px,1.15fr)_repeat(2,minmax(56px,1fr))]'
-    : 'grid-cols-[minmax(0,3.25fr)_minmax(56px,0.75fr)_minmax(44px,0.75fr)_repeat(2,minmax(64px,1fr))_minmax(70px,1.15fr)_repeat(2,minmax(56px,1fr))]',
+    ? 'grid-cols-[minmax(0,3.25fr)_repeat(2,minmax(64px,1fr))_minmax(86px,1.15fr)_repeat(2,minmax(56px,1fr))]'
+    : 'grid-cols-[minmax(0,3.25fr)_minmax(56px,0.75fr)_minmax(44px,0.75fr)_repeat(2,minmax(64px,1fr))_minmax(86px,1.15fr)_repeat(2,minmax(56px,1fr))]',
 );
 const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : '');
 </script>
@@ -116,7 +131,7 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
       <div class="flex items-center gap-2">
         <h2 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.maps.title') }}</h2>
         <span v-if="!loading" class="px-2 rounded bg-white/[0.06] text-[11px] font-mono text-slate-300">{{
-          truncated ? t('dashboard.maps.shownCount', { shown: number(shownCount), total: number(total) }) : runs.length
+          truncated ? t('dashboard.maps.shownCount', { shown: number(shownCount), total: number(total) }) : shownCount
         }}</span>
         <span class="inline-flex self-center -my-1"><InfoPopover :label="legendLabel()" :items="legend()" /></span>
       </div>
@@ -142,19 +157,21 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
           }}</span>
         </div>
         <div class="flex-1 overflow-y-auto min-h-0">
-          <button
-            v-for="{ run, mark } in visible"
-            :key="keyOf(run)"
+          <component
+            :is="tag"
+            v-for="{ run, mark, key, incomplete, tag } in visible"
+            :key="key"
+            :data-incomplete-map="incomplete ? '' : undefined"
             :class="[
               'w-full grid gap-1.5 items-center px-3 py-2 text-left border-b border-white/[0.04] transition-colors',
               cols,
-              selected === keyOf(run) ? 'bg-gold/[0.08] shadow-[inset_2px_0_0_#e8b75a]' : 'hover:bg-white/[0.03]',
+              !incomplete && (selected === key ? 'bg-gold/[0.08] shadow-[inset_2px_0_0_#e8b75a]' : 'hover:bg-white/[0.03]'),
             ]"
-            @click="$emit('select', selected === keyOf(run) ? null : keyOf(run))"
+            @click="!incomplete && $emit('select', selected === key ? null : key)"
           >
             <span class="min-w-0">
               <span class="flex items-center gap-1 text-[13px] text-slate-100 min-w-0">
-                <span class="truncate">{{ run.name }}</span>
+                <span class="truncate">{{ run.name || t('dashboard.maps.unreadable.unreadableArea') }}</span>
                 <span v-if="isJackpot(jackpots, run)" class="inline-flex shrink-0 text-gold" :title="jackpotTitle()" role="img" :aria-label="jackpotTitle()">
                   <SparklesIcon class="w-3.5 h-3.5" />
                 </span>
@@ -170,8 +187,9 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
                 </template>
                 <span v-if="run.active" class="shrink-0 ml-1 text-[11px] text-emerald-300">{{ t('dashboard.maps.now') }}</span>
               </span>
+              <span v-if="incomplete" class="block text-[11px] text-amber-200">{{ t('dashboard.maps.incompleteRecord') }}</span>
               <span class="flex items-center gap-1 whitespace-nowrap font-mono text-[11px] text-slate-300">
-                <span class="min-w-0 truncate">
+                <span v-if="run.started_at" class="min-w-0 truncate">
                   {{ day(run.started_at) }} {{ clock(run.started_at) }}
                   <template v-if="run.area_level != null"> · {{ t('dashboard.maps.level', { area_level: run.area_level }) }}</template>
                 </span>
@@ -182,37 +200,45 @@ const day = (iso) => (iso ? date(iso, { day: '2-digit', month: '2-digit' }) : ''
             </span>
             <template v-if="!compact">
               <span class="text-right font-mono text-[12px] text-slate-300" :title="run.entries > 1 ? entriesText(run.entries) : ''">
-                {{ run.entries > 1 ? `×${run.entries}` : '1'
+                {{ run.entries > 1 ? `×${run.entries}` : incomplete ? run.entries : '1'
                 }}<span v-if="run.stale_entries?.length" class="ml-1 text-amber-300" :title="staleText(run)">!</span>
               </span>
-              <span :class="['text-right font-mono text-[12px]', run.deaths ? 'text-rose-300' : 'text-slate-300']">{{ run.deaths || '—' }}</span>
+              <span :class="['text-right font-mono text-[12px]', run.deaths ? 'text-rose-300' : 'text-slate-300']">{{
+                incomplete ? run.deaths : run.deaths || '—'
+              }}</span>
             </template>
-            <span class="text-right font-mono text-[12px] text-slate-300">
-              {{ div(run.loot_divine)
-              }}<span
-                v-if="run.unpriced_items"
-                class="ml-1 text-amber-200"
-                :title="unpricedText(run.unpriced_items)"
-                role="img"
-                :aria-label="unpricedText(run.unpriced_items)"
-                >+?</span
+            <span v-if="incomplete" class="col-span-4"></span>
+            <template v-else>
+              <span class="text-right font-mono text-[12px] text-slate-300">
+                {{ div(run.loot_divine)
+                }}<span
+                  v-if="run.unpriced_items"
+                  class="ml-1 text-amber-200"
+                  :title="unpricedText(run.unpriced_items)"
+                  role="img"
+                  :aria-label="unpricedText(run.unpriced_items)"
+                  >+?</span
+                >
+              </span>
+              <span :class="['flex items-center justify-end gap-1 font-mono text-[12px]', run.cost_divine ? 'text-rose-300' : 'text-slate-300']">
+                <CostBadge :check="run.cost_check" data-guide="cost" />{{ run.cost_divine ? div(run.cost_divine) : '—' }}
+              </span>
+              <span
+                v-if="pending(run)"
+                class="text-right text-[12px] text-slate-300 whitespace-nowrap"
+                :title="t('dashboard.maps.lootCapturedReturnHideout')"
+                >{{ t('dashboard.maps.progress') }}</span
               >
-            </span>
-            <span :class="['flex items-center justify-end gap-1 font-mono text-[12px]', run.cost_divine ? 'text-rose-300' : 'text-slate-300']">
-              <CostBadge :check="run.cost_check" data-guide="cost" />{{ run.cost_divine ? div(run.cost_divine) : '—' }}
-            </span>
-            <span v-if="pending(run)" class="text-right text-[12px] text-slate-300 whitespace-nowrap" :title="t('dashboard.maps.lootCapturedReturnHideout')">{{
-              t('dashboard.maps.progress')
-            }}</span>
-            <span v-else :class="['text-right font-mono text-[13px] font-semibold', run.profit_divine < 0 ? 'text-rose-300' : 'text-emerald-300']"
-              ><Uncertain :confidence="run.confidence">{{ signed(run.profit_divine) }}</Uncertain></span
-            >
-            <span :class="['text-right font-mono text-[12px]', rate(run).state === 'firm' ? 'text-slate-200' : 'text-slate-300']" :title="rate(run).title">{{
-              rate(run).text
-            }}</span>
-            <span class="text-right font-mono text-[12px] text-slate-300">{{ duration(run.seconds) }}</span>
-          </button>
-          <div v-if="!runs.length" class="py-16 px-6 flex flex-col items-center gap-2 text-center text-[13px] text-slate-300">
+              <span v-else :class="['text-right font-mono text-[13px] font-semibold', run.profit_divine < 0 ? 'text-rose-300' : 'text-emerald-300']"
+                ><Uncertain :confidence="run.confidence">{{ signed(run.profit_divine) }}</Uncertain></span
+              >
+              <span :class="['text-right font-mono text-[12px]', rate(run).state === 'firm' ? 'text-slate-200' : 'text-slate-300']" :title="rate(run).title">{{
+                rate(run).text
+              }}</span>
+            </template>
+            <span class="text-right font-mono text-[12px] text-slate-300">{{ run.seconds == null ? '' : duration(run.seconds) }}</span>
+          </component>
+          <div v-if="!shownCount" class="py-16 px-6 flex flex-col items-center gap-2 text-center text-[13px] text-slate-300">
             <template v-if="loading">{{ waitText(t('dashboard.lootPanel.loading')) }}</template>
             <template v-else>
               <span>{{ empty.text }}</span>

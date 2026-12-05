@@ -26,7 +26,8 @@ const oldCount = computed(() => categories.value.filter((row) => row.old).length
 const wait = computed(() => props.prices?.refresh_wait || 0);
 const busy = computed(() => Boolean(props.prices?.refreshing));
 // With no engine state yet, the button stays available: the request is sent and the engine responds.
-const disabled = computed(() => busy.value || wait.value > 0 || (props.prices != null && !props.prices.enabled));
+const updatesOff = computed(() => props.prices != null && !props.prices.enabled);
+const disabled = computed(() => busy.value || wait.value > 0 || updatesOff.value);
 const hasQuotes = computed(() => Boolean(props.prices?.ninja_at || props.prices?.community_at));
 const label = computed(() => {
   if (busy.value) return t('dashboard.priceStatus.updating');
@@ -80,7 +81,8 @@ const tone = computed(
       <ArrowPathIcon :class="['w-3.5 h-3.5', busy && 'animate-spin']" />
       {{ label }}
     </button>
+    <span v-if="updatesOff" class="text-[12px] text-slate-300">{{ t('dashboard.priceStatus.updatesOff') }}</span>
     <span v-if="result && result.status !== 'running'" :class="['text-[11px]', tone]">{{ engineMessageText(result) }}</span>
-    <span v-else-if="hasQuotes" class="text-[12px] text-slate-300">{{ t('dashboard.priceStatus.downloadsBothSetsPricesNowPrices') }}</span>
+    <span v-else-if="hasQuotes && !updatesOff" class="text-[12px] text-slate-300">{{ t('dashboard.priceStatus.downloadsBothSetsPricesNowPrices') }}</span>
   </section>
 </template>

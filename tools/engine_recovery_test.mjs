@@ -30,6 +30,23 @@ function health(t) {
   return { ...view, feed, calls };
 }
 
+test('a replacement engine keeps the restarting banner until its first state', async (t) => {
+  const h = supervised();
+  const view = health(t);
+  h.last().emit('spawn');
+  await h.last().say({ type: 'state', location: 'map' });
+  const seen = h.sent.length;
+  view.feed(...h.sent);
+  h.last().die(1);
+  h.run();
+  h.last().emit('spawn');
+  view.feed(...h.sent.slice(seen));
+  assert.match(view.problem.value?.detail ?? '', /reiniciando/i);
+  await h.last().say({ type: 'state', location: 'hideout' });
+  view.feed(h.sent.at(-1));
+  assert.equal(view.problem.value, null);
+});
+
 test('composable: a queda mostra a faixa, um state atrasado não a tira e só o motor novo a tira', (t) => {
   const h = supervised();
   const view = health(t);

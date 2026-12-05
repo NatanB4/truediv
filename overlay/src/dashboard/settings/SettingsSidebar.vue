@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import PixelIcon from '../../components/PixelIcon.vue';
 import { groupedSections, searchSettings } from './settingsIndex.js';
 import { playUiSound } from '../../uiSounds.js';
+import { version } from '../../../package.json';
 
 defineProps({
   activeId: { type: String, required: true },
@@ -119,7 +120,9 @@ defineExpose({
     <div class="p-3 border-b space-y-2.5">
       <div class="flex items-center justify-between px-1">
         <span :id="titleId" class="font-serif text-[21px] leading-none text-[#f4f4f5]">{{ t('settings.title') }}</span>
-        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#18181c] ring-1 ring-white/[0.08] text-[#a1a1aa]">v1.2</span>
+        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#18181c] ring-1 ring-white/[0.08] text-[#a1a1aa]">{{
+          t('settings.appVersion', { version })
+        }}</span>
       </div>
       <div ref="searchRoot" class="relative" @keydown="onSearchKey" @focusout="onFocusOut">
         <PixelIcon name="search" class="w-3.5 h-3.5 text-[#71717a] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />

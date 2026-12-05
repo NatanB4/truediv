@@ -72,6 +72,22 @@ def test_recreated_log_that_grew_past_old_offset_is_detected(tmp_path):
     assert tail.poll() == ARRIVAL
 
 
+def test_recreated_empty_log_forgets_the_old_files_readiness(tmp_path):
+    path = tmp_path / "Client.txt"
+    _append(path, *MAP)
+    tail = ClientTail(path)
+    assert tail.status == "reading" and tail.last_data_at is not None
+    path.unlink()
+    tail.poll()
+    assert tail.status == "missing"
+    path.touch()
+    tail.poll()
+    assert tail.status == "reading" and tail.last_data_at is None
+    _append(path, *HIDEOUT)
+    tail.poll()
+    assert tail.status == "reading" and tail.last_data_at is not None
+
+
 def test_arrival_survives_temporary_read_error(tmp_path, monkeypatch):
     path = tmp_path / "Client.txt"
     _append(path, *MAP)

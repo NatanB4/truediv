@@ -4,6 +4,6 @@
 
 ユーザー単位のインストーラーには、Electron のオーバーレイと、PyInstaller でパッケージ化した Python エンジンが含まれます。インストール、初回の読み取り、データ保持方針については README を参照してください。
 
-Node と Python をインストールした環境で、クローンからパッケージを作成するには、`npm ci` を `overlay/` で実行し、その後、リポジトリのルートで PowerShell を使って `./tools/build_installer.ps1` を実行します。インストーラーは `overlay/release/` に生成されます。
+Node と Python をインストールした環境で、クローンしたリポジトリからパッケージを作成するには、`npm ci` を `overlay/` で実行し、その後、リポジトリのルートで PowerShell を使って `./tools/build_installer.ps1` を実行します。インストーラーは `overlay/release/` に生成されます。
 
 初回起動では、`data/` でバージョン管理されている数字のサンプル、カタログ、アイコンを使います。エンジンは `seed/data/` からモデルと補助カタログを補完し、SHA-256 マニフェストを検証します。更新時は、プレイヤーのデータが Windows のユーザーデータフォルダーに保持されます。配布する素材の入手元については `overlay/THIRD_PARTY.md` を参照してください。

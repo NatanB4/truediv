@@ -22,7 +22,7 @@ export function lineTotal(unit, quantity) {
 // `invalid` and keeps the finite value), or a newly entered value. It has no quote until corrected.
 export function componentNeedsFix(component) {
   const within = (value, cap, min = 0) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= cap;
-  if (!within(component.quantity, COST_LIMITS.quantity)) return true;
+  if (!within(component.quantity, COST_LIMITS.quantity, 1)) return true;
   if (component.kind === 'catalog') return false;
   if (!within(component.price, COST_LIMITS.price[component.unit] ?? COST_LIMITS.price.div)) return true;
   return component.kind === 'tablet' && !within(component.uses, COST_LIMITS.uses, 1);
@@ -90,6 +90,7 @@ export function componentUnpriced(component, catalog, cached, exaltedPerDivine) 
   if (componentNeedsFix(component)) return true;
   if (component.kind === 'catalog') return Boolean(component.item_id) && !(catalog?.get(component.item_id)?.value_divine > 0);
   if (component.item_id && cached?.get(component.item_id)?.value_divine > 0) return false;
+  if (component.price === 0) return Boolean(component.item_id);
   return component.unit === 'ex' && !(exaltedPerDivine > 0);
 }
 

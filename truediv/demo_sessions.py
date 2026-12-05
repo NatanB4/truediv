@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import os
 
 from truediv.messages import say
-from truediv.sessions import DATE_NAME, session_identity
+from truediv.sessions import DATE_NAME, clean_session_name, session_identity
 from truediv.stats import group_stats
 
 DEMO_MARK = "demo"  # Session deletion confirmation marker. Here nothing arrives between preview and request.
@@ -98,7 +98,7 @@ class DemoSessions:
     def _apply(self, command: str, message: dict) -> dict | None:
         """Notice or error for the UI, as in the real engine."""
         session = self._get(message.get("id"))
-        name = message.get("name").strip() if isinstance(message.get("name"), str) else ""
+        name = clean_session_name(message.get("name"))
         if command == "session_open_recent":
             if message.get("value") not in (0, 15, 30, 60):
                 return {"type": "error", **say("engine.session.open_mode_invalid")}

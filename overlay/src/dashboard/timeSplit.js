@@ -22,7 +22,9 @@ export const PARTS = [
   },
   {
     key: 'hideout',
-    label: 'Hideout',
+    get label() {
+      return t('dashboard.timeSplit.hideout');
+    },
     color: '#e76624',
     ink: '#0c1018',
     get without() {

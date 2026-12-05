@@ -57,6 +57,16 @@ test('usos decimais gravados: a tela conta e cobra pela parte inteira, como o mo
   assert.equal(componentNeedsFix(decimal), false); // does not disappear or become "unpriced": the engine keeps charging
 });
 
+test('zero without a linked quote is free and zero with a missing linked quote is unpriced', () => {
+  for (const unit of ['div', 'ex']) {
+    const linked = { ...TABLET, price: 0, unit };
+    const free = { ...linked, item_id: undefined };
+    assert.equal(componentPrice(free, new Map(), 0).perUse, 0);
+    assert.equal(componentUnpriced(free, new Map(), new Map(), 0), false);
+    assert.equal(componentUnpriced(linked, new Map(), new Map(), 500), true);
+  }
+});
+
 test('usos do tablet atual e chave igual à do motor', () => {
   assert.equal(usesLeft({ uses: 10, uses_spent: 3 }), 7);
   assert.equal(usesLeft({ uses: 10, uses_spent: 12 }), 0);

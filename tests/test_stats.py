@@ -109,7 +109,7 @@ def test_runs_without_profile_id_use_unique_profile_name_and_no_cost_is_no_profi
     old = RunCost("profile", [CostLine("Waystone", 1, 0.2)], "Breach", None)
     stats = group_stats([record(0, {"chaos": 1.0}, cost=old), record(1, {"chaos": 1.0})], profiles, False)
     names = {(row["profile_id"], row["profile_name"]) for row in stats["strategies"]}
-    assert names == {(7, "Breach"), (None, "Sem estratégia")}
+    assert names == {(7, "Breach"), (None, None)}
 
 
 def test_session_pause_changes_only_real_rate():
@@ -170,7 +170,7 @@ def test_periods_cut_runs_by_start():
     runs = {period: sum(row["runs"] for row in periods[period]["by_map"]) for period in PERIODS}
     assert runs == {"session": 2, "today": 3, "week": 4, "month": 5, "all": 6}
     assert periods["session"]["by_map"][0]["p50"] == pytest.approx(5.5)
-    assert periods["session"]["strategies"][0]["profile_name"] == "Sem estratégia"
+    assert periods["session"]["strategies"][0]["profile_name"] is None
     empty = {"runs": 0, "left_out": 0, "rate_level": None, "p25": None, "p50": None, "p75": None}
     assert _core(period_stats(records, [], False, now, None)["session"]) == {"by_map": [], "strategies": [], "overall": empty}
 

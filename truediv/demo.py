@@ -15,7 +15,7 @@ import time
 from truediv.messages import say
 from truediv.catalog import LocalCatalog
 from truediv.cost_desk import CostDesk
-from truediv.costs import InvalidProfile
+from truediv.costs import InvalidProfile, profile_reply_fields
 from truediv.demo_capture import capture_at
 from truediv.demo_folder import DATABASE, DemoFolder, sweep
 from truediv.demo_league import DemoLeague
@@ -346,12 +346,14 @@ def _demo(store: RunStore) -> int:
                 _emit(_demo_not_drop(command, message, tracker, store, payloads))
                 next_state = 0.0
             elif command in {"profile_save", "profile_delete", "profile_activate", "run_cost", "tablet_new", "tablet_restore"}:
+                reply = profile_reply_fields(command, message)
                 try:
                     notice = desk.handle(command, message, tracker)
                     undo, desk.undo = desk.undo, None
-                    _emit({"type": "notice", **notice.fields, **({"undo": undo} if undo else {})})
+                    _emit({"type": "notice", **notice.fields, **reply, **({"undo": undo} if undo else {})})
                 except InvalidProfile as error:
-                    _emit({"type": "error", **error.args[0].fields})
+                    _emit({"type": "error", **error.args[0].fields, **reply,
+                           **({"component_index": error.component_index} if error.component_index is not None else {})})
         _answering["cmd"] = None
         if time.monotonic() < next_state:
             time.sleep(0.05)  # Commands are handled immediately. State is published every 1 s.

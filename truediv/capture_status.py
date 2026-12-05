@@ -27,6 +27,7 @@ from truediv.read_quality import Assessment
 
 READ_ERROR = "read_error"  # Exception while capturing, reading, or saving the grid.
 NO_BASE = "no_base"  # Return read, but the entry had no complete, fresh baseline.
+BASE_LOST_ON_RESTART = "base_lost_on_restart"
 MOUSE_OVER_ITEMS = "mouse_over_items"  # The tooltip covers the very cell that changed. Move the mouse away.
 TOOLTIP_COVERED = "tooltip_covered"  # Part of the return was behind the game's tooltip.
 TOOLTIP_PARTIAL = "tooltip_partial"  # The return already credited visible loot and still has unchecked cells.

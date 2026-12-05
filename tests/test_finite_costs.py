@@ -47,10 +47,10 @@ def _catalog(rate):
 
 # 1. Input
 @pytest.mark.parametrize("component,message", [
-    ({"price": 1e308, "unit": "ex", "quantity": 1}, r"Preço: valor alto demais \(máximo 100\.000\.000 ex\)"),
-    ({"price": MAX_PRICE + 1, "unit": "div", "quantity": 1}, r"Preço: valor alto demais \(máximo 100\.000 div\)"),
+    ({"price": 1e308, "unit": "ex", "quantity": 1}, r"Informe um preço menor que 100\.000\.000 ex"),
+    ({"price": MAX_PRICE + 1, "unit": "div", "quantity": 1}, r"Informe um preço menor que 100\.000 div"),
     ({"price": 1, "unit": "ex", "quantity": 1e10}, r"Quantidade: valor alto demais \(máximo 10\.000\)\."),
-    ({"price": "inf", "unit": "div", "quantity": 1}, "Preço: valor alto demais"),
+    ({"price": "inf", "unit": "div", "quantity": 1}, "Informe um preço menor que"),
     ({"price": "nan", "unit": "div", "quantity": 1}, "Preço: informe um número"),
     ({"price": True, "unit": "div", "quantity": 1}, "Preço: informe um número"),
     ({"price": -5, "unit": "ex", "quantity": 1}, "Preço: informe zero ou um valor positivo"),
@@ -63,7 +63,7 @@ def test_strategy_prices_and_quantities_have_a_finite_ceiling(component, message
 
 def test_price_in_exalted_is_checked_in_divine_with_the_league_rate():
     over = {"name": "x", "components": [{"kind": "manual", "label": "W", "price": 60_000_000, "unit": "ex", "quantity": 1}]}
-    with pytest.raises(InvalidProfile, match=r"máximo 100\.000 div"):
+    with pytest.raises(InvalidProfile, match=r"menor que 100\.000 div"):
         validate_profile(over, catalog=_catalog(500.0))  # 60 million ex at 500 ex/div = 120,000 div
     assert validate_profile(over, catalog=_catalog(1000.0))["components"][0]["price"] == 60_000_000  # 60,000 div
 
@@ -77,7 +77,7 @@ def test_tablet_uses_have_a_ceiling():
 
 def test_largest_accepted_strategy_still_has_a_finite_cost():
     profile = {"name": "teto", "components": [
-        {"kind": "manual", "label": f"c{i}", "price": MAX_PRICE, "unit": "div", "quantity": MAX_QUANTITY}
+        {"kind": "manual", "label": f"c{i}", "price": math.nextafter(MAX_PRICE, 0), "unit": "div", "quantity": MAX_QUANTITY}
         for i in range(40)]}
     assert math.isfinite(sum(c["price"] * c["quantity"] for c in validate_profile(profile, None)["components"]))
 
@@ -86,7 +86,7 @@ def test_qa_strategy_is_refused_by_the_engine_and_not_saved(tmp_path):
     engine = _engine(tmp_path)
     engine.commands.put({"cmd": "profile_save", "profile": QA_PROFILE})
     assert engine._handle_commands() is False
-    assert _errors(engine) == ["Preço: valor alto demais (máximo 100.000.000 ex)."]
+    assert _errors(engine) == ["Informe um preço menor que 100.000.000 ex."]
     assert engine.store.profiles() == []
     engine.store.close()
 
@@ -219,11 +219,20 @@ def test_stored_strategy_goes_back_through_validation_when_saved():
     """Save the output of `profiles()` again through the editor and pass it through `validate_profile`: the value
     over the cap is rejected (the player corrects it), and a valid value comes back unchanged."""
     stored = costs.stored_profile({"id": 1, **QA_PROFILE})
-    with pytest.raises(InvalidProfile, match="valor alto demais"):
+    with pytest.raises(InvalidProfile, match="Informe um preço menor que"):
         validate_profile({"name": stored["name"], "components": stored["components"]}, None)
     good = {"name": "ok", "components": [{"kind": "manual", "label": "W", "price": 3.0, "unit": "div", "quantity": 1.0}]}
     again = costs.stored_profile({"id": 2, **validate_profile(good, None)})
     assert validate_profile({"name": again["name"], "components": again["components"]}, None) == good
+
+
+@pytest.mark.parametrize(("fields", "unpriced"), [({"price": 0}, False), ({"quantity": 0}, True)])
+def test_legacy_zero_price_is_known_on_new_maps_when_quantity_is_valid(fields, unpriced):
+    component = {"kind": "manual", "label": "Waystone", "price": 2, "unit": "div", "quantity": 1, **fields}
+    profile = costs.stored_profile({"id": 1, "name": "Old strategy", "components": [component]})
+    cost = costs.price_profile(profile, _catalog(500))
+    assert (cost.total, cost.lines[0].unpriced) == (0, unpriced)
+    assert all(profile["components"][0][key] == value for key, value in fields.items())
 
 
 def test_poisoned_strategy_can_be_fixed_and_the_unreadable_one_deleted(tmp_path):

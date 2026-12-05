@@ -90,6 +90,7 @@ function focused() {
   <div class="flex-1 min-h-[380px] grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-4">
     <MapLog
       :runs="history.runs.value"
+      :incomplete-runs="history.incompleteRuns?.value"
       :total="history.historyTotal.value"
       :selected="history.selected.value"
       :range="range"

@@ -47,6 +47,8 @@ function createClientLogSetup({
   let lastSearch = null; // { found, installs }
   let picks = 0; // how many times the player picked the file during this launch
   let reading = null; // path the engine is reading (null: it has yet to start); the saved path may differ if the engine could not be replaced
+  let logState = null;
+  let latestLookup = 0;
 
   function current() {
     if (env.TRUEDIV_CLIENT_LOG) return { path: env.TRUEDIV_CLIENT_LOG, source: 'env' };
@@ -67,14 +69,33 @@ function createClientLogSetup({
     return Boolean(!demo && reading && !samePath(reading, current().path));
   }
 
-  async function broadcast() {
-    send('client-log', await status());
+  async function publishStatus(publish = (next) => next) {
+    const lookup = ++latestLookup;
+    const next = await status();
+    return lookup === latestLookup ? publish(next) : null;
+  }
+
+  function broadcast() {
+    return publishStatus((next) => send('client-log', next));
   }
 
   // Path for an engine to start with. Every new engine reads the most recently saved path.
   function forLaunch() {
     reading = current().path;
+    logState = null;
     return reading;
+  }
+
+  function onState({ health }) {
+    const log = health?.log;
+    if (demo || typeof log?.path !== 'string' || !samePath(log.path, current().path)) return;
+    const next = log.ok ? (log.last_data_at ? 'reading' : 'empty') : log.status;
+    if (next === logState) return;
+    const previous = logState;
+    logState = next;
+    // Initial setup already checks for an absent or empty file.
+    if (previous === null && next !== 'reading') return;
+    return broadcast().catch(() => {});
   }
 
   // Saves the path that was found or selected. Restarts the engine only if it was already running and reading a different file (the demo
@@ -168,11 +189,11 @@ function createClientLogSetup({
     return { ok: true, message: warning || MESSAGES.chosen(file) };
   }
 
-  ipcMain.handle('client-log-status', (event) => (fromDashboard(event) ? status() : null));
+  ipcMain.handle('client-log-status', (event) => (fromDashboard(event) ? publishStatus() : null));
   ipcMain.handle('find-client-log', (event) => (fromDashboard(event) ? search() : { ok: false }));
   ipcMain.handle('choose-client-log', (event) => (fromDashboard(event) ? choose() : { ok: false }));
 
-  return { current: () => current().path, forLaunch, startup, status, search, choose };
+  return { current: () => current().path, forLaunch, onState, startup, status, search, choose };
 }
 
 module.exports = { MESSAGES, createClientLogSetup };

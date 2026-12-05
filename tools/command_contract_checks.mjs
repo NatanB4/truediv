@@ -43,7 +43,7 @@ const WRITES = {
   session_open_recent: 'value',
   loot_exclude: 'started_at seed item_id',
   loot_restore: 'started_at seed item_id',
-  profile_save: 'id profile',
+  profile_save: 'id profile profile_request_id profile_creation_id',
   profile_delete: 'id confirm',
   profile_activate: 'id',
   run_cost: 'started_at seed source profile_id',
@@ -74,7 +74,17 @@ const READ_ELSEWHERE = { map_drops: 'engine_commands.py', unique_identify: 'engi
 const AHEAD = [];
 
 // A value that passes scope validation, for fields with such a check.
-const SAMPLES = { scope: 'label', range: 'week', session: 7, league: 'Runes of Aldur', include_session: true, backup_id: 'f7b65064-1e42-462e-851c-6cb28a5ab007', cell_request_id: '7a2a8451-8fc2-4698-914b-15760bfc96e0' };
+const SAMPLES = {
+  scope: 'label',
+  range: 'week',
+  session: 7,
+  league: 'Runes of Aldur',
+  include_session: true,
+  backup_id: 'f7b65064-1e42-462e-851c-6cb28a5ab007',
+  cell_request_id: '7a2a8451-8fc2-4698-914b-15760bfc96e0',
+  profile_request_id: '79322c86-b721-4059-a988-1d3ff235c155',
+  profile_creation_id: '846cf80e-1278-4da9-bdd1-7d4803e8050c',
+};
 const sample = (field) => SAMPLES[field] ?? `valor de ${field}`;
 
 function engineFiles(dir = join(ROOT, 'truediv')) {

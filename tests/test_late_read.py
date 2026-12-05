@@ -311,6 +311,30 @@ def test_reopened_engine_inside_the_same_map_marks_the_entry_only_at_the_return(
     engine.store.close()
 
 
+def test_reopened_map_with_a_previously_saved_base_reports_the_restart(tmp_path):
+    engine = open_engine(tmp_path)
+    tracker = engine.tracker
+    base = {"chaos": Stack(10, 0.1)}
+    read_id = engine.quality.add_read(T0, "passiva", engine.session_id, base)
+    tracker.snapshot(base, T0, ref=read_id)
+    at = T0 + timedelta(minutes=1)
+    for event in (AreaGenerated(at, "MapPit", 240446755), AreaLoaded(at, "MapPit", 240446755)):
+        tracker.feed(event)
+    engine._persist()
+    assert engine._visible_capture(at)["base_at"] is not None
+    engine.store.close()
+
+    reopened = open_engine(tmp_path, *IN_MAP)
+    try:
+        emitted = []
+        reopened.emit = emitted.append
+        reopened.publish(force=True)
+        state = next(reply for reply in reversed(emitted) if reply["type"] == "state")
+        assert state["capture"]["reason"] == "base_lost_on_restart"
+    finally:
+        reopened.store.close()
+
+
 def test_unproven_return_shows_its_own_reason_and_becomes_a_notice(eng, monkeypatch, tmp_path):
     """State and log report the exact reason (rather than "no baseline"), and the warnings box offers manual baseline selection."""
     import json

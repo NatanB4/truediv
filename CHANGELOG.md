@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.1.3
+
+- A janela de mapas ilegíveis deixou de travar no carregamento. Mapas de bancos antigos com campos faltantes aparecem no
+  histórico como registros incompletos e ficam fora dos totais e das estatísticas. / The unreadable maps window no longer
+  gets stuck loading. Maps with missing fields from older databases appear in history as incomplete records and are
+  excluded from totals and statistics.
+- O formulário de estratégia mantém a digitação se o salvamento falhar. O preço manual é obrigatório, e `0` é gratuito
+  para componentes sem vínculo com o catálogo. / The strategy form keeps your input if saving fails. A manual price is
+  required, and `0` is free for components without a catalog link.
+- Divisão do tempo e rótulos de estratégia no idioma escolhido, com termos oficiais como Refúgio, Pedra-guia e Tábua. Nomes de itens do catálogo
+  em inglês. Em português, o mapa ativo aparece como “em andamento”. / The time breakdown and strategy labels use the
+  selected language and official game terms such as Hideout, Waystone and Tablet. Catalog item names stay in English. In Brazilian Portuguese, the active map
+  is labeled “em andamento”.
+- Os textos da interface e dos guias em japonês passaram por uma revisão de nível nativo. A redação ficou mais natural e a terminologia foi padronizada. /
+  A native-level review of the Japanese interface text and guides made the wording more natural and the terminology more consistent.
+- O aviso de `Client.txt` ausente ou vazio some quando o arquivo começa a ser lido. / The missing or empty `Client.txt`
+  warning clears when TrueDiv starts reading the file.
+- “Fazer cópia agora” fica desabilitado e explica o motivo quando o banco não pode ser aberto. / “Back up now” is disabled
+  and shows why if the database can’t be opened.
+- As configurações mostram a versão do TrueDiv, e a tela de preços avisa quando as atualizações estão desligadas. /
+  Settings show the TrueDiv version, and the prices screen explains when price updates are turned off.
+
 ## v1.1.2
 
 - O cronômetro para quando o jogo fecha dentro de um mapa. Ao reiniciar o TrueDiv com a mesma instância do jogo ainda

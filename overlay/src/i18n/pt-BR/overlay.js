@@ -314,4 +314,5 @@ export default {
   'overlay.stats.divHCurrentMap': 'Div/h do mapa atual',
   'overlay.stats.session': 'Sessão:',
   'overlay.stats.sessionDivHMaps': 'Div/h em mapa da sessão',
+  'overlay.capture.baseUnavailableAfterRestart': 'Base indisponível após reiniciar',
 };

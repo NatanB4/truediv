@@ -46,7 +46,7 @@ const COMMANDS = {
   session_open_recent: write(['value']),
   loot_exclude: write(['started_at', 'seed', 'item_id']),
   loot_restore: write(['started_at', 'seed', 'item_id']),
-  profile_save: write(['id', 'profile']),
+  profile_save: write(['id', 'profile', 'profile_request_id', 'profile_creation_id']),
   profile_delete: write(['id', 'confirm']),
   profile_activate: write(['id']),
   run_cost: write(['started_at', 'seed', 'source', 'profile_id']),
@@ -96,7 +96,7 @@ function fieldsOf(cmd, rule, extra) {
   // League: a short name; the engine checks that it exists. Otherwise omit the field (use the current league).
   if ('league' in payload && (typeof payload.league !== 'string' || !payload.league.trim() || payload.league.length > 100)) delete payload.league;
   if ('include_session' in payload && payload.include_session !== true) delete payload.include_session;
-  for (const field of ['backup_id', 'cell_request_id']) {
+  for (const field of ['backup_id', 'cell_request_id', 'profile_request_id']) {
     if (field in payload && (typeof payload[field] !== 'string' || payload[field].length !== 36)) delete payload[field];
   }
   return payload;
@@ -120,7 +120,10 @@ function checkCommand(from, cmd, extra) {
   const message = { cmd, ...fieldsOf(cmd, rule, extra) };
   const line = toLine(message);
   if (line === null) return { ok: false, reason: `${cmd} com valor que não vira JSON` };
-  if (Buffer.byteLength(line) > MAX_COMMAND_BYTES) return { ok: false, reason: `${cmd} grande demais`, error: tooBig() };
+  if (Buffer.byteLength(line) > MAX_COMMAND_BYTES) {
+    const { profile_request_id } = message;
+    return { ok: false, reason: `${cmd} grande demais`, error: tooBig(), ...(profile_request_id && { profile_request_id }) };
+  }
   return { ok: true, message, line, changes: rule.changes };
 }
 

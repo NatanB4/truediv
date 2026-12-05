@@ -417,7 +417,7 @@ def test_v13_preserves_an_existing_tooltip_column(tmp_path):
         db.execute("ALTER TABLE runs ADD COLUMN tooltip_partial_segments INTEGER NOT NULL DEFAULT 0")
     store = RunStore(path)
     try:
-        assert db_schema.version(store.db) == 13
+        assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION
         columns = [row[1] for row in store.db.execute("PRAGMA table_info(runs)")]
         assert columns.count("tooltip_partial_segments") == 1
     finally:

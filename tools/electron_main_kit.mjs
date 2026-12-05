@@ -200,6 +200,7 @@ async function bootMain({
     };
   }
   const app = Object.assign(new EventEmitter(), {
+    setName: (name) => (app.name = name),
     getPreferredSystemLanguages: () => systemLanguages,
     getLocale: () => appLocale,
     isPackaged: packaged,

@@ -1,13 +1,16 @@
 <script setup>
 import { displayNumber, t } from '../i18n/index.js';
 
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { CheckCircleIcon, PencilSquareIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { div } from '../format.js';
 import { cacheCatalog as onlyCache, componentPrice, componentUnpriced, costUnpricedText, tabletKey, usesLeft } from '../costs.js';
 import { COST_LIMITS, componentNeedsFix, lineTotal } from '../costs.js';
 import ItemPicker from './ItemPicker.vue';
+import CostNumberField from './CostNumberField.vue';
 import { useDialog, useBackdrop } from './dialog.js';
+import { createPending } from './clickGuard.js';
+import { engineMessageText } from '../engineTexts.js';
 
 // Cost profiles: the active profile applies to each new map (price locked on entry).
 const props = defineProps({
@@ -16,9 +19,10 @@ const props = defineProps({
   catalog: { type: Array, default: () => [] },
   // Expanded catalog (scope "label"): only tablets and waystones become cached prices.
   cacheCatalog: { type: Array, default: () => [] },
-  exaltedPerDivine: { type: Number, default: 1 },
+  exaltedPerDivine: { type: Number, default: 0 },
   // Strategy being deleted (id), or false.
   deleting: { type: [Number, Boolean], default: false },
+  saveReply: { type: Object, default: null },
 });
 const emit = defineEmits(['close', 'save', 'delete', 'activate', 'tablet-new']);
 const backdrop = useBackdrop(() => emit('close'));
@@ -29,6 +33,17 @@ const KINDS = computed(() => [
   ['tablet', t('dashboard.costProfiles.tabletUses')],
 ]);
 const draft = ref(null);
+const checked = ref(false);
+const requestId = ref(null);
+let creationId = null;
+const error = ref(null);
+const pending = createPending({
+  onTimeout() {
+    requestId.value = null;
+    error.value = { key: 'dashboard.costProfiles.saveUnconfirmed' };
+  },
+});
+onBeforeUnmount(pending.done);
 // Esc closes, Tab is trapped, and focus goes back to its origin, as in other dialogs.
 const panel = ref(null);
 useDialog(panel, { close: () => emit('close') });
@@ -40,9 +55,13 @@ const tablets = (profile) => profile.components.filter((c) => c.kind === 'tablet
 
 function blank(kind = 'manual') {
   if (kind === 'catalog') return { kind, item_id: '', quantity: 1 };
-  return { kind, label: kind === 'tablet' ? 'Tablet' : 'Waystone', price: 0, unit: 'ex', quantity: 1, uses: 10 };
+  const label = kind === 'tablet' ? t('dashboard.costProfiles.tabletLabel') : t('dashboard.costProfiles.waystoneLabel');
+  return { kind, label, price: '', unit: 'ex', quantity: 1, uses: 10 };
 }
 function edit(profile) {
+  creationId = null;
+  checked.value = false;
+  error.value = null;
   draft.value = profile
     ? { id: profile.id, name: profile.name, components: profile.components.map((c) => ({ ...c })) }
     : { id: null, name: '', components: [blank('manual')] };
@@ -63,10 +82,12 @@ watch(
   { flush: 'pre' },
 );
 function changeKind(index, kind) {
+  error.value = null;
   draft.value.components[index] = blank(kind);
 }
-// Draft row cost. Null on overflow (the engine would reject the value).
+// Draft row cost. An invalid amount cannot contribute to the estimate.
 function lineCost(component) {
+  if (invalidAmounts(component)) return null;
   if (component.kind === 'catalog') return lineTotal(byId.value.get(component.item_id)?.value_divine || 0, Number(component.quantity) || 0);
   const { perUse } = componentPrice(component, quoteById.value, props.exaltedPerDivine);
   return lineTotal(perUse, Number(component.quantity) || 0);
@@ -76,13 +97,79 @@ const missingItem = computed(() => draft.value?.components.some((c) => c.kind ==
 const canSave = computed(() => draft.value && draft.value.name.trim() && !missingItem.value);
 const draftTotal = computed(() => (draft.value ? draft.value.components.reduce((sum, c) => sum + (lineCost(c) ?? 0), 0) : 0));
 // No price available now (catalog item, or price in exalted with no Ex/Div rate): excluded from the cost, rather than costing 0.
-const lineUnpriced = (component) => componentUnpriced(component, byId.value, quoteById.value, props.exaltedPerDivine);
+const lineUnpriced = (component) => invalidAmounts(component) || componentUnpriced(component, byId.value, quoteById.value, props.exaltedPerDivine);
 const draftUnpriced = computed(() => (draft.value ? draft.value.components.filter(lineUnpriced).length : 0));
+
+function invalidAmounts(component) {
+  return Boolean(fieldIssue(component, 'quantity') || (component.kind !== 'catalog' && fieldIssue(component, 'price')));
+}
+
+function fieldIssue(component, field) {
+  if (field === 'quantity') {
+    if (!Number.isFinite(component.quantity) || component.quantity < 1) return { code: 'engine.cost.quantity_minimum' };
+    if (component.quantity > COST_LIMITS.quantity) {
+      return { code: 'engine.cost.number_limit', params: { field, limit: COST_LIMITS.quantity, unit: '' } };
+    }
+    return null;
+  }
+  if (component.price == null || component.price === '') return { code: 'engine.cost.price_required' };
+  if (!Number.isFinite(component.price)) return { code: 'engine.cost.number_required', params: { field } };
+  if (component.price < 0) return { code: 'engine.cost.number_negative', params: { field } };
+  const limit = COST_LIMITS.price[component.unit] ?? COST_LIMITS.price.div;
+  if (component.price >= limit) return { code: 'engine.cost.price_limit', params: { limit, unit: component.unit } };
+  const rate = props.exaltedPerDivine;
+  if (component.unit === 'ex' && Number.isFinite(rate) && rate > 0 && component.price / rate >= COST_LIMITS.price.div) {
+    return { code: 'engine.cost.price_limit', params: { limit: COST_LIMITS.price.div, unit: 'div' } };
+  }
+  return null;
+}
+function fieldError(component, index, field) {
+  const local = checked.value && fieldIssue(component, field);
+  return engineMessageText(local || (error.value?.component_index === index && error.value.field === field ? error.value : null));
+}
+const saveError = computed(() => {
+  if (!error.value || (error.value.component_index != null && error.value.field)) return '';
+  return error.value.key ? t(error.value.key) : engineMessageText(error.value);
+});
+const COST_FIELDS = ['kind', 'label', 'price', 'unit', 'item_id', 'quantity', 'uses'];
+watch(
+  () => props.saveReply,
+  (reply) => {
+    if (!requestId.value || reply?.profile_request_id !== requestId.value) return;
+    pending.done();
+    requestId.value = null;
+    if (reply.code === 'engine.cost.profile_saved') {
+      draft.value = null;
+      return;
+    }
+    const field =
+      reply.params?.field ??
+      { 'engine.cost.price_limit': 'price', 'engine.cost.price_required': 'price', 'engine.cost.quantity_minimum': 'quantity' }[reply.code];
+    error.value = { ...reply, field };
+  },
+);
 function save() {
-  if (!canSave.value) return;
-  const components = draft.value.components.map((component) => ({ ...component }));
-  emit('save', { id: draft.value.id, profile: { name: draft.value.name, components } });
-  draft.value = null;
+  if (!canSave.value || requestId.value) return;
+  checked.value = true;
+  error.value = null;
+  if (draft.value.components.some(invalidAmounts)) return;
+  const components = draft.value.components.map((component) =>
+    Object.fromEntries(
+      COST_FIELDS.flatMap((field) => {
+        const value = component[field];
+        return typeof value === 'string' || typeof value === 'number' ? [[field, value]] : [];
+      }),
+    ),
+  );
+  pending.start();
+  requestId.value = globalThis.crypto.randomUUID();
+  if (draft.value.id == null) creationId ??= globalThis.crypto.randomUUID();
+  emit('save', {
+    id: draft.value.id,
+    profile: { name: draft.value.name, components },
+    profile_request_id: requestId.value,
+    ...(creationId && { profile_creation_id: creationId }),
+  });
 }
 const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] text-slate-100 focus:outline-none focus:ring-gold/60';
 </script>
@@ -175,8 +262,8 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
         </button>
       </div>
 
-      <form v-else class="flex-1 min-h-0 flex flex-col" @submit.prevent="save">
-        <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+      <form v-else class="flex-1 min-h-0 flex flex-col" @submit.prevent="save" @input="error = null">
+        <fieldset :disabled="!!requestId" class="flex-1 min-w-0 overflow-y-auto p-4 flex flex-col gap-3">
           <label class="flex flex-col gap-1">
             <span class="label">{{ t('dashboard.costProfiles.name') }}</span>
             <input v-model="draft.name" :class="input" maxlength="60" :placeholder="t('dashboard.costProfiles.eGJuicedT15XeshtBoss')" required />
@@ -199,7 +286,10 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
               <button
                 type="button"
                 class="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-300 hover:bg-rose-500/15"
-                @click="draft.components.splice(index, 1)"
+                @click="
+                  draft.components.splice(index, 1);
+                  error = null;
+                "
               >
                 <TrashIcon class="w-4 h-4" />
               </button>
@@ -209,20 +299,32 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
                 <span class="label">{{ t('dashboard.costProfiles.item') }}</span>
                 <ItemPicker v-model="component.item_id" :catalog="catalog" />
               </div>
-              <label class="w-20 flex flex-col gap-1">
-                <span class="label">{{ t('dashboard.costProfiles.qtyMap') }}</span>
-                <input v-model.number="component.quantity" type="number" min="0" :max="COST_LIMITS.quantity" step="1" :class="input" />
-              </label>
+              <CostNumberField
+                v-model="component.quantity"
+                class="w-20"
+                :label="t('dashboard.costProfiles.qtyMap')"
+                :min="1"
+                :max="COST_LIMITS.quantity"
+                :input-class="input"
+                :error="fieldError(component, index, 'quantity')"
+                @invalid="checked = true"
+              />
             </div>
             <div v-else class="flex gap-2">
               <label class="flex-1 flex flex-col gap-1">
                 <span class="label">{{ t('dashboard.costProfiles.name') }}</span>
                 <input v-model="component.label" :class="input" maxlength="60" :placeholder="t('dashboard.costProfiles.waystoneT15')" required />
               </label>
-              <label class="w-24 flex flex-col gap-1">
-                <span class="label">{{ t('dashboard.costProfiles.price2') }}</span>
-                <input v-model.number="component.price" type="number" min="0" :max="COST_LIMITS.price[component.unit]" step="any" :class="input" />
-              </label>
+              <CostNumberField
+                v-model="component.price"
+                class="w-24"
+                :label="t('dashboard.costProfiles.price2')"
+                :min="0"
+                :max="COST_LIMITS.price[component.unit] ?? COST_LIMITS.price.div"
+                :input-class="input"
+                :error="fieldError(component, index, 'price')"
+                @invalid="checked = true"
+              />
               <label class="w-16 flex flex-col gap-1">
                 <span class="label">{{ t('dashboard.costProfiles.currency') }}</span>
                 <select v-model="component.unit" :class="input">
@@ -234,10 +336,16 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
                 <span class="label">{{ t('dashboard.costProfiles.uses') }}</span>
                 <input v-model.number="component.uses" type="number" min="1" :max="COST_LIMITS.uses" step="1" :class="input" />
               </label>
-              <label class="w-16 flex flex-col gap-1">
-                <span class="label">{{ t('dashboard.costProfiles.qty') }}</span>
-                <input v-model.number="component.quantity" type="number" min="0" :max="COST_LIMITS.quantity" step="1" :class="input" />
-              </label>
+              <CostNumberField
+                v-model="component.quantity"
+                class="w-16"
+                :label="t('dashboard.costProfiles.qty')"
+                :min="1"
+                :max="COST_LIMITS.quantity"
+                :input-class="input"
+                :error="fieldError(component, index, 'quantity')"
+                @invalid="checked = true"
+              />
             </div>
             <div v-if="component.kind !== 'catalog' && quotes.length" class="flex flex-col gap-1">
               <span class="label">{{ t('dashboard.costProfiles.cachedPriceOptional') }}</span>
@@ -264,23 +372,26 @@ const input = 'h-8 rounded-md bg-black/30 ring-1 ring-white/10 px-2 text-[12px] 
               + {{ label }}
             </button>
           </div>
-        </div>
+        </fieldset>
         <footer class="flex items-center justify-between gap-2 pl-4 pr-3 h-14 border-t border-white/[0.06]">
-          <span v-if="missingItem" class="text-[12px] text-amber-300">{{ t('dashboard.costProfiles.chooseItemsCatalogList') }}</span>
+          <span v-if="saveError" class="text-[12px] text-amber-300" role="alert">{{ saveError }}</span>
+          <span v-else-if="missingItem" class="text-[12px] text-amber-300">{{ t('dashboard.costProfiles.chooseItemsCatalogList') }}</span>
           <span v-else class="text-[12px] text-slate-300"
             >{{ t('dashboard.costProfiles.costPerMap') }}
-            <span class="font-mono text-[14px] text-rose-300">{{ t('dashboard.costProfiles.div', { value1: div(draftTotal) }) }}</span>
+            <span class="font-mono text-[14px] text-rose-300">{{
+              draftUnpriced && draftUnpriced === draft.components.length ? '—' : t('dashboard.costProfiles.div', { value1: div(draftTotal) })
+            }}</span>
             <span :class="draftUnpriced ? 'ml-2 text-amber-200' : 'sr-only'" role="status">{{
               draftUnpriced ? costUnpricedText(draftUnpriced) : ''
             }}</span></span
           >
           <div class="flex gap-2">
-            <button type="button" class="h-8 px-3 rounded-md text-[12px] text-slate-300 hover:bg-white/10" @click="draft = null">
+            <button type="button" :disabled="!!requestId" class="h-8 px-3 rounded-md text-[12px] text-slate-300 hover:bg-white/10" @click="draft = null">
               {{ t('dashboard.backupsSection.cancel') }}
             </button>
             <button
               type="submit"
-              :disabled="!canSave"
+              :disabled="!canSave || !!requestId"
               class="h-8 px-4 rounded-md bg-gold/90 text-ink text-[12px] font-semibold hover:bg-gold disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {{ t('dashboard.costProfiles.save') }}

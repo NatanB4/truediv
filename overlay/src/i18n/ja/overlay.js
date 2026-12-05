@@ -220,7 +220,7 @@ export default {
   'overlay.capture.returnCapturedDrops2': '帰還を読み取り済み · ドロップなし',
   'overlay.capture.returnCaptureDidnTMatchFollowing': '帰還時の読み取りが次の読み取りと一致しませんでした',
   'overlay.capture.returnCapturedWhatDo': '帰還時の読み取りなし：{what}。対処方法：{todo}。',
-  'overlay.capture.returnCaptureRunGameRegainsFocus': 'ゲームがアクティブになったら帰還時の読み取りを行います。それまではキーを送信しません。',
+  'overlay.capture.returnCaptureRunGameRegainsFocus': 'ゲームに戻ると、帰還時のインベントリを読み取ります。それまではキーを送信しません。',
   'overlay.capture.returnCaptureWaitingGame': '帰還の読み取りはゲーム待ちです',
   'overlay.capture.returnGameHideout': '隠れ家にいる状態でゲームに戻ってください',
   'overlay.capture.returnItemsUnconfirmed': '帰還時のアイテムを確認できませんでした',
@@ -320,4 +320,5 @@ export default {
   'overlay.stats.divHCurrentMap': '現在のマップの Div/h',
   'overlay.stats.session': 'セッション：',
   'overlay.stats.sessionDivHMaps': 'セッションのマップ内 Div/h',
+  'overlay.capture.baseUnavailableAfterRestart': '再起動後は基準データを利用できません',
 };

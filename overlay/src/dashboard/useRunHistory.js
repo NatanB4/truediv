@@ -33,6 +33,7 @@ export function useRunHistory(api, live, sessions, mapsRange, wholeActive) {
     return { rows, parts: rows, added: 0 };
   });
   const runs = computed(() => withOlder(period.value.rows, history.value.older));
+  const incompleteRuns = computed(() => history.value.incomplete_runs ?? []);
   // Maps in the period from the database: the list has only the latest 500, and MapLog warns if there are more.
   const historyTotal = computed(() => (history.value.total ?? history.value.runs.length) + period.value.added);
   // Before the engine's first state, or while a new request is still pending.
@@ -76,5 +77,5 @@ export function useRunHistory(api, live, sessions, mapsRange, wholeActive) {
     loading.value = false;
     return true;
   }
-  return { historyTotal, selected, loading, runs, waiting, selectedRun, totals, confidence, cumulative, load, onHistory };
+  return { historyTotal, selected, loading, runs, incompleteRuns, waiting, selectedRun, totals, confidence, cumulative, load, onHistory };
 }

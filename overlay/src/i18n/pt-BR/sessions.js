@@ -89,6 +89,7 @@ export default {
   'dashboard.sessionsPanel.receipt': 'Recibo',
   'dashboard.sessionsPanel.rename': 'Renomear',
   'dashboard.sessionsPanel.sessionName': 'Nome da sessão',
+  'dashboard.sessionsPanel.nameRequired': 'O nome da sessão não pode ficar vazio.',
   'dashboard.sessionsPanel.sessionPeriodPlayStartsFreshWithout':
     'Sessão é um período de jogo que começa do zero, sem o inventário e os mapas de antes. Estratégia é o custo de entrada dos mapas e fica em Estratégias.',
   'dashboard.sessionsPanel.sessions': 'Suas sessões',

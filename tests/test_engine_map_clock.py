@@ -34,7 +34,7 @@ def game(tmp_path, monkeypatch):
     monkeypatch.setattr(engine_loop, "datetime", Clock)
     monkeypatch.setattr(engine_quality, "datetime", Clock)
     monkeypatch.setattr(engine, "time", SimpleNamespace(sleep=end_tick))
-    monkeypatch.setattr(engine, "ClientTail", lambda path: ClientTail(path, lambda: world.wall, lambda: world.mono))
+    monkeypatch.setattr(engine, "ClientTail", lambda path, **options: ClientTail(path, lambda: world.wall, lambda: world.mono, **options))
     monkeypatch.setattr(engine, "Health", lambda tail, offline: engine_health.Health(
         tail, offline, alive=lambda pid: world.alive and pid == world.pid, clock=lambda: world.mono))
     desktop = SimpleNamespace(focused_window=lambda _: None)

@@ -59,7 +59,6 @@ MIN_OVERALL_RUNS = 5  # Same minimum sample as the groups. Below it, the overall
 IQR_FACTOR = 3.0
 ITEM_LOOT_SHARE = 0.5
 ITEM_MEDIAN_FACTOR = 10.0
-NO_PROFILE_NAME = "Sem estratégia"
 PERIODS = ("session", "today", "week", "month", "all")  # Dashboard selector IDs (RANGES).
 
 
@@ -222,7 +221,7 @@ def group_stats(records: list[dict], profiles: list[dict], pause_hideout: bool) 
         counted = _counted(group)
         hits = sum(1 for sample in counted if sample.started_at in flagged)
         strategies.append({
-            "profile_id": profile_id, "profile_name": group[-1].profile_name or NO_PROFILE_NAME,
+            "profile_id": profile_id, "profile_name": group[-1].profile_name,
             "runs": len(counted), "p50": percentile([s.profit for s in counted], 50),
             **noise.p50_interval([s.profit for s in counted]),
             "base_p50": percentile([s.profit for s in counted if s.started_at not in flagged], 50),
@@ -231,7 +230,7 @@ def group_stats(records: list[dict], profiles: list[dict], pause_hideout: bool) 
             "avg_cost_level": coverage.rate_level(Level.APPROX if sample.cost_unpriced else Level.FIRM for sample in counted),
         })
     by_map.sort(key=lambda row: (row["area_name"], row["area_level"] or 0, row["profile_name"] or ""))
-    strategies.sort(key=lambda row: (-row["runs"], row["profile_name"]))
+    strategies.sort(key=lambda row: (-row["runs"], row["profile_name"] or ""))
     # F4, F9, and F10 (separate modules): by level, "is it still noise?", and where time goes.
     # The same interval test decides all three verdicts (strategy, map, and level).
     levels = level_stats.by_level(items, pause_hideout)

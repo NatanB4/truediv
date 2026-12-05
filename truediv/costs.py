@@ -126,14 +126,23 @@ class RunCost:
 class InvalidProfile(ValueError):
     """Profile received from the UI with a field in an unexpected format."""
 
+    component_index: int | None = None
+
+
+def profile_reply_fields(command: str, message: dict) -> dict:
+    request_id = message.get("profile_request_id")
+    if command == "profile_save" and isinstance(request_id, str) and len(request_id) == 36:
+        return {"profile_request_id": request_id}
+    return {}
+
 
 def _unreadable_cost() -> None:
     _warn(("cost",), "Custo de mapa gravado ilegível: o mapa aparece sem custo.")
     return None
 
 
-def _positive(value, field: str, limit: float, unit: str = "") -> float:
-    """Finite number from 0 through `limit`. Booleans do not count as numbers."""
+def _nonnegative(value, field: str, limit: float = math.inf) -> float:
+    """Number from 0 through `limit`. Booleans do not count as numbers."""
     try:
         number = float(value) if not isinstance(value, bool) else math.nan
     except (TypeError, ValueError, OverflowError):
@@ -142,14 +151,14 @@ def _positive(value, field: str, limit: float, unit: str = "") -> float:
         raise InvalidProfile(message_text("engine.cost.number_required", field=field))
     if number < 0:
         raise InvalidProfile(message_text("engine.cost.number_negative", field=field))
-    if number > limit:  # Includes infinity.
-        raise InvalidProfile(message_text("engine.cost.number_limit", field=field, limit=limit, unit=unit))
+    if number > limit:
+        raise InvalidProfile(message_text("engine.cost.number_limit", field=field, limit=limit, unit=""))
     return number
 
 
 def _uses(value) -> int:
     """Entered tablet uses: an integer from 1 through `MAX_USES`. Text and booleans do not count as numbers."""
-    number = _positive(value if isinstance(value, (int, float)) else None, "uses", MAX_USES)
+    number = _nonnegative(value if isinstance(value, (int, float)) else None, "uses", MAX_USES)
     if number < 1:
         raise InvalidProfile(message_text("engine.cost.tablet_needs_use"))
     if not number.is_integer():
@@ -166,11 +175,27 @@ def whole_uses(component: dict) -> int:
 
 def _price(raw: dict, unit: str, catalog: Catalog | None) -> float:
     """Entered price, checked in div. For exalted, uses the league rate once loaded."""
-    price = _positive(raw.get("price"), "price", PRICE_CAPS[unit], unit)
+    value = raw.get("price")
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise InvalidProfile(message_text("engine.cost.price_required"))
+    price = _nonnegative(value, "price")
+    if price >= PRICE_CAPS[unit]:
+        raise InvalidProfile(message_text("engine.cost.price_limit", limit=PRICE_CAPS[unit], unit=unit))
     rate = _rate(catalog) if unit == "ex" else 1.0
-    if rate and price / rate > MAX_PRICE:
-        raise InvalidProfile(message_text("engine.cost.price_limit", limit=MAX_PRICE))
+    if rate and price / rate >= MAX_PRICE:
+        raise InvalidProfile(message_text("engine.cost.price_limit", limit=MAX_PRICE, unit="div"))
     return price
+
+
+def _quantity(value, index: int) -> float:
+    try:
+        number = _nonnegative(value, "quantity", MAX_QUANTITY)
+        if number < 1:
+            raise InvalidProfile(message_text("engine.cost.quantity_minimum"))
+        return number
+    except InvalidProfile as error:
+        error.component_index = index
+        raise
 
 
 def _rate(catalog: Catalog | None) -> float | None:
@@ -227,7 +252,7 @@ def stored_profile(profile: dict) -> dict:
             [("uses", MAX_USES)] if kind == "tablet" else [])
         for key, limit in limits:
             number = _stored(fixed.get(key), limit)
-            if number is None or (key == "uses" and number < 1):
+            if number is None or (key in ("uses", "quantity") and number < 1):
                 fixed[key], bad = _finite_or_none(fixed.get(key)), True
             else:
                 fixed[key] = number
@@ -252,15 +277,15 @@ def unreadable_profile(profile_id: int, name: str) -> dict:
     return {"id": profile_id, "name": name or "?", "components": [], "invalid": True}
 
 
-def validate_profile(data: dict, catalog: Catalog) -> dict:
-    """Field allowlist: raw data from the UI never goes straight to the database."""
+def validate_profile(data: dict, catalog: Catalog | None) -> dict:
+    """Normalize allowed fields. With no catalog, compare a retry independently of current market data."""
     if not isinstance(data, dict) or not isinstance(data.get("components", []), list):
         raise InvalidProfile(message_text("engine.cost.profile_invalid"))
     name = str(data.get("name", "")).strip()[:60]
     if not name:
         raise InvalidProfile(message_text("engine.cost.profile_name_missing"))
     components = []
-    for raw in data.get("components", [])[:40]:
+    for index, raw in enumerate(data.get("components", [])[:40]):
         if not isinstance(raw, dict):
             raise InvalidProfile(message_text("engine.cost.component_invalid"))
         kind = raw.get("kind")
@@ -270,10 +295,10 @@ def validate_profile(data: dict, catalog: Catalog) -> dict:
             item_id = str(raw.get("item_id", "")).strip()
             if not item_id:
                 raise InvalidProfile(message_text("engine.cost.choose_item"))
-            if catalog.get(item_id) is None:
+            if catalog is not None and catalog.get(item_id) is None:
                 raise InvalidProfile(message_text("engine.cost.item_unknown", item_id=item_id))
             components.append({"kind": kind, "item_id": item_id,
-                               "quantity": _positive(raw.get("quantity"), "quantity", MAX_QUANTITY)})
+                               "quantity": _quantity(raw.get("quantity"), index)})
             continue
         label = str(raw.get("label", "")).strip()[:60]
         if not label:
@@ -281,8 +306,13 @@ def validate_profile(data: dict, catalog: Catalog) -> dict:
         unit = raw.get("unit", "div")
         if unit not in UNITS:
             raise InvalidProfile(message_text("engine.cost.currency_invalid"))
-        component = {"kind": kind, "label": label, "price": _price(raw, unit, catalog), "unit": unit,
-                     "quantity": _positive(raw.get("quantity", 1), "quantity", MAX_QUANTITY)}
+        try:
+            price = _price(raw, unit, catalog)
+        except InvalidProfile as error:
+            error.component_index = index
+            raise
+        component = {"kind": kind, "label": label, "price": price, "unit": unit,
+                     "quantity": _quantity(raw.get("quantity", 1), index)}
         cached = str(raw.get("item_id") or "").strip()
         if cached:
             if not cached.startswith(CACHE_PREFIXES) or len(cached) > 120:
@@ -335,22 +365,23 @@ def price_profile(profile: dict, catalog: Catalog, extra_price: ExtraPrice | Non
             lines.append(CostLine(item.name, component["quantity"], value or 0.0, item.id, "catalog",
                                   unpriced=value is None))
             continue
-        quote = extra_price(component["item_id"]) if extra_price and component.get("item_id") else None
+        item_id = component.get("item_id")
+        quote = extra_price(item_id) if extra_price and item_id else None
         unpriced = False
         if quote and 0 < quote[1] <= UNIT_CAP:  # A value above the limit (or infinite) does not qualify as a quote. Use the entered price.
             price, source = quote[1], "cache"
+        elif component["price"] == 0:
+            price, source, unpriced = 0.0, "manual", bool(item_id)
         elif component["unit"] == "ex" and not exalted_per_divine:
             price, source, unpriced = 0.0, "manual", True
         else:
             price, source = component["price"] / (exalted_per_divine if component["unit"] == "ex" else 1.0), "manual"
-            # Component linked to a cached quote, without one and without an entered price. The cost is unknown, so it cannot count as free.
-            unpriced = bool(component.get("item_id")) and not price
         use = total_uses = None
         if component["kind"] == "tablet":
             total_uses = whole_uses(component)
             price /= total_uses
             use = (uses or {}).get(tablet_key(profile.get("id"), component))
-        lines.append(CostLine(component["label"], component["quantity"], price, component.get("item_id"), source,
+        lines.append(CostLine(component["label"], component["quantity"], price, item_id, source,
                               use, total_uses, unpriced))
     return RunCost("profile", lines, profile["name"], profile.get("id"))
 

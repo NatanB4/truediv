@@ -22,6 +22,9 @@ export const SHOW_UNREADABLE = Symbol('showUnreadable');
 export const unreadableLabel = () => t('dashboard.maps.unreadable.viewUnreadableMaps');
 
 const REASONS = {
+  get incomplete_record() {
+    return t('dashboard.maps.incompleteRecord');
+  },
   get loot_mismatch() {
     return t('dashboard.maps.unreadable.savedTotalDiffersSumMapS');
   },
@@ -84,7 +87,7 @@ export function useUnreadableRuns(api, changed = () => {}) {
   function refresh() {
     if (!scope.value || busy.value) return;
     runs.value = confirmation.value = null;
-    send(LIST, scope.value);
+    send(LIST, { ...scope.value });
   }
 
   function open(selection = {}) {

@@ -19,7 +19,7 @@ from truediv.run_check import READABLE, aware, unreadable
 from truediv.runs import RunTracker
 from truediv.sessions import (ACTIVE_SETTING, MAX_NAME, OPEN_CHOICES, OPEN_MODES, OPEN_RECENT_CHOICES,
                               OPEN_RECENT_DEFAULT, OPEN_RECENT_SETTING, OPEN_SETTING, SessionError, SessionStore,
-                              log_boundaries, migrate, session_identity)
+                              clean_session_name, log_boundaries, migrate, session_identity)
 
 SESSION_COMMANDS = {"sessions", "session_new", "session_rename", "session_activate", "session_delete",
                     "session_open_choice", "session_open_mode", "session_open_recent"}
@@ -202,8 +202,7 @@ class SessionsMixin:
 
     @staticmethod
     def _session_name(message: dict) -> str:
-        name = message.get("name")
-        name = name.strip() if isinstance(name, str) else ""
+        name = clean_session_name(message.get("name"))
         if not name or len(name) > MAX_NAME:
             raise SessionError(message_text("engine.session.name_invalid", maximum=MAX_NAME))
         return name

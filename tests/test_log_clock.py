@@ -20,11 +20,11 @@ HOME = ("HideoutRemidusMonastery_", 1, "Saints End Monastery Hideout")
 class World:
     """Windows clock, monotonic clock, and a Client.txt in which the game writes Windows time."""
 
-    def __init__(self, tmp_path, *history):
+    def __init__(self, tmp_path, *history, live=False):
         self.wall, self.mono = START, 1000.0
         self.path = tmp_path / "Client.txt"
         self.path.write_text("".join(history), encoding="utf-8")
-        self.tail = ClientTail(self.path, clock=lambda: self.wall, mono=lambda: self.mono)
+        self.tail = ClientTail(self.path, clock=lambda: self.wall, mono=lambda: self.mono, live=live)
 
     def wait(self, *, seconds=0.0, minutes=0.0, poll=True):
         """Time passes. With `poll`, the engine continues reading the log every 10 s."""
@@ -65,7 +65,7 @@ def _engine(tmp_path):
 @pytest.fixture
 def game(tmp_path):
     """The real engine on a temporary database reading simulated Client.txt, already caught up with history."""
-    world = World(tmp_path, f"{START - timedelta(hours=2):%Y/%m/%d %H:%M:%S} 123 2caa22f9 [DEBUG Client 34116] Olá\n")
+    world = World(tmp_path, f"{START - timedelta(hours=2):%Y/%m/%d %H:%M:%S} 123 2caa22f9 [DEBUG Client 34116] Olá\n", live=True)
     engine = _engine(tmp_path)
     world.engine = engine
     engine.tail = world.tail
@@ -201,8 +201,8 @@ def test_line_written_before_the_jump_and_read_after_it_has_the_right_time(game)
     assert game.engine.tracker.runs[0].map_seconds == minutes(5)
 
 
-def test_first_line_ever_with_an_absurd_hour_is_put_right_by_the_next_one(tmp_path):
-    world = World(tmp_path)  # newly created Client.txt: no history to compare
+def test_first_line_ever_with_an_absurd_hour_keeps_the_elapsed_map_time(tmp_path):
+    world = World(tmp_path, live=True)  # newly created Client.txt: no history to compare
     engine = _engine(tmp_path)
     engine.tail = world.tail
     world.go(HOME, at=datetime(2020, 1, 1))
@@ -220,15 +220,47 @@ def test_first_line_ever_with_an_absurd_hour_is_put_right_by_the_next_one(tmp_pa
     engine.store.close()
 
 
+def test_out_of_range_first_map_is_current_in_the_overlay_and_every_recent_history(tmp_path, monkeypatch):
+    world = World(tmp_path)
+    monkeypatch.setattr("truediv.engine.ClientTail",
+                        lambda path, **options: ClientTail(path, lambda: world.wall, lambda: world.mono, **options))
+    engine = _engine(tmp_path)
+    world.path, world.tail = engine.tail.path, engine.tail
+    emitted = []
+    engine.emit = emitted.append
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return world.wall.astimezone(tz)
+
+    monkeypatch.setattr("truediv.engine_commands.datetime", Clock)
+    try:
+        world.go(PIT, at=START - timedelta(days=400))
+        engine._feed_log()
+        world.wait(minutes=5)
+        world.go(HOME, at=START + timedelta(days=30))
+        engine._feed_log()
+        engine._persist()
+        engine.publish(force=True)
+        current = next(reply["current"] for reply in reversed(emitted) if reply["type"] == "state")
+        for period in ("today", "week", "month", "all"):
+            engine.commands.put({"cmd": "history", "session": "all", "range": period})
+            engine._handle_commands()
+            history = next(reply for reply in reversed(emitted) if reply["type"] == "history")
+            run, = history["runs"]
+            assert run["started_at"] == current["started_at"] == START.isoformat()
+    finally:
+        engine.store.close()
+
+
 @pytest.mark.parametrize("history", [True, False])
 @pytest.mark.parametrize("hour", [datetime(2020, 1, 1), datetime(2099, 1, 1)])
 def test_first_live_line_with_an_absurd_hour_is_the_hour_of_the_engine(tmp_path, history, hour):
-    """Before any current line, only history and the clock identify absurd timestamps."""
+    """The live window also applies to the first append to an empty file."""
     world = World(tmp_path)
-    if not history and hour.year == 2020:
-        return  # with no history, an old timestamp is only discovered on the following line (the test above)
     world.path.write_text(world.area(HOME, at=START - timedelta(hours=1)) if history else "", encoding="utf-8")
-    world.tail = ClientTail(world.path, clock=lambda: world.wall, mono=lambda: world.mono)
+    world.tail = ClientTail(world.path, clock=lambda: world.wall, mono=lambda: world.mono, live=True)
     world.wait(minutes=3)
     world.go(PIT, at=hour)
     assert {event.at for event in world.tail.drain()} == {world.wall} and world.tail.times.fixed == 2
@@ -342,6 +374,23 @@ def test_dates_of_a_log_that_is_not_live_are_left_alone(tmp_path):
     world.go(HOME, at=datetime(2025, 3, 1, 10, 0))
     world.go(PIT, at=datetime(2025, 3, 1, 10, 5))
     world.go(HOME, at=datetime(2025, 3, 1, 10, 25))
+    times = [event.at for event in world.tail.drain() if isinstance(event, AreaLoaded)]
+    assert [f"{at:%Y-%m-%d %H:%M}" for at in times] == ["2025-03-01 10:00", "2025-03-01 10:05", "2025-03-01 10:25"]
+    assert world.tail.times.fixed == 0
+
+
+def test_dates_from_a_recreated_log_are_left_alone(tmp_path):
+    """A replaced file can replay historical lines without stamping them with the current time."""
+    world = World(tmp_path)
+    world.go(HOME, at=datetime(2025, 3, 1, 9, 0), poll=False)
+    world.tail = ClientTail(world.path, clock=lambda: world.wall, mono=lambda: world.mono)
+    world.path.write_text(
+        world.area(HOME, at=datetime(2025, 3, 1, 10, 0))
+        + world.area(PIT, at=datetime(2025, 3, 1, 10, 5))
+        + world.area(HOME, at=datetime(2025, 3, 1, 10, 25)),
+        encoding="utf-8",
+    )
+    world.tail.poll()
     times = [event.at for event in world.tail.drain() if isinstance(event, AreaLoaded)]
     assert [f"{at:%Y-%m-%d %H:%M}" for at in times] == ["2025-03-01 10:00", "2025-03-01 10:05", "2025-03-01 10:25"]
     assert world.tail.times.fixed == 0

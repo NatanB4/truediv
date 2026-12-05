@@ -341,8 +341,20 @@ class RunStore:
             profile_id = cursor.lastrowid
         else:
             self.db.execute("UPDATE cost_profiles SET name = ?, profile_json = ? WHERE id = ?", (profile["name"], data, profile_id))
-        self.db.commit()
+        self.commit()
         return profile_id
+
+    def create_profile_once(self, creation_id: str, validate: Callable[[bool], dict]) -> dict | None:
+        """Commit the creation and receipt together, passing True to validation only for a new creation."""
+        key = f"profile_creation:{creation_id}"
+        with self.transaction():
+            profile_id = self.setting(key)
+            profile = validate(profile_id is None)
+            if profile_id is None:
+                self.set_setting(key, str(self.save_profile(profile)))
+                return profile
+            row = self.db.execute("SELECT profile_json FROM cost_profiles WHERE id = ?", (profile_id,)).fetchone()
+            return profile if row is not None and row[0] == json.dumps(profile) else None
 
     def delete_profile(self, profile_id: int) -> None:
         self.db.execute("DELETE FROM cost_profiles WHERE id = ?", (profile_id,))

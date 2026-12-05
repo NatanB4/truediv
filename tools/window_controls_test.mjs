@@ -237,7 +237,7 @@ test("Fechar pede a gravação do motor e aguarda a saída, inclusive durante a 
         "./client-log-setup.cjs": {
           createClientLogSetup({ restartEngine }) {
             lateRestart = restartEngine;
-            return { startup: async () => {}, forLaunch: () => "Client.txt" };
+            return { startup: async () => {}, forLaunch: () => "Client.txt", onState() {} };
           },
         },
       },

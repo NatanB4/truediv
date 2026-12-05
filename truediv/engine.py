@@ -89,7 +89,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
                   gems: GemArtLibrary | None = None, community: community_prices.CommunityPriceClient | None = None,
                   exchange: ExchangeFeed | None = None, price_cache: PriceFeedClient | None = None,
                   offline: bool = False, leagues: LeagueIndexClient | None = None, env_league: str = "") -> None:
-        self.tail = ClientTail(client_log)
+        self.tail = ClientTail(client_log, live=True)
         self.health = Health(self.tail, offline)
         self.health.doctor.notify = self.log  # The player sees the reason once. After that it remains in the state.
         self.health.doctor.retract = self._take_back
