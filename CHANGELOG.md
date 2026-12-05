@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.5
+
+- A versão 1.1.5 corrige a falha que fazia o TrueDiv fechar ao iniciar nas versões 1.1.3 e 1.1.4. / Version 1.1.5 fixes the startup crash in versions 1.1.3 and 1.1.4.
+
 ## v1.1.4
 
 - “Confirmar a tecla” abre as Configurações direto em “Captura & Jogo”. / “Confirm key” opens Settings directly to “Capture & Game”.

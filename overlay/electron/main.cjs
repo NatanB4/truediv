@@ -1,6 +1,7 @@
 const { DEFAULT_LANGUAGE, LEGACY_LANGUAGE, LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t } = require('./i18n.cjs');
 // Overlay main process: always-on-top window + Python engine over a pipe.
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session } = require('electron');
+const { getAppName } = require('./app-name.cjs');
 const { createLineParser, dataFolders, engineLaunch, engineLogger, ignoreRemoteDebugging, useDataFolder } = require('./engine-runtime.cjs');
 const { createClientLogSetup } = require('./client-log-setup.cjs');
 const { checkCommand } = require('./engine-commands.cjs');
@@ -20,7 +21,7 @@ const { createSettingsStore } = require('./settings-store.cjs');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-app.setName(require('../package.json').build.productName);
+app.setName(getAppName(require('../package.json')));
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const PAGE = path.join(__dirname, '..', 'dist', 'index.html');
