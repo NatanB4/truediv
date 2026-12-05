@@ -36,6 +36,7 @@ function agree() {
 <template>
   <section class="flex flex-col gap-4">
     <h3 class="text-[13px] font-semibold text-slate-100">{{ t('dashboard.privacySection.privacy') }}</h3>
+    <p class="text-[12px] leading-snug text-slate-300">{{ t('dashboard.privacySection.localReadingPreviews') }}</p>
     <div class="flex items-start justify-between gap-4">
       <div class="flex flex-col gap-1 min-w-0">
         <label :for="switchId" class="text-[13px] text-slate-200">{{ t('dashboard.privacySection.sendLabeledCrops') }}</label>

@@ -1,4 +1,10 @@
 export default {
+  'dashboard.dataSection.previewUsage': 'ディスク上：{previews}（{size}）。',
+  'dashboard.dataSection.previewsUnavailable': '読み取りプレビューの使用量を確認できません。',
+  'dashboard.dataSection.previewCount': { other: '読み取りプレビュー {count} 件' },
+  'dashboard.dataSection.previewsRemoved': { other: '読み取りプレビューを {count} 件削除しました。' },
+  'dashboard.privacySection.localReadingPreviews':
+    'TrueDiv は、読み取り結果の報告用にマップ帰還時のインベントリのプレビューを PC に保存します（最大 500 MB）。「データと診断」から削除できます。',
   'dashboard.itemPicker.noMatches': 'その名前のアイテムはカタログにありません。',
   'dashboard.statsView.withStrategy': '戦略：{strategy}',
   'dashboard.leagueDialog.includePreviousMap': '確認前にこのセッションでプレイしたマップにも適用します。',

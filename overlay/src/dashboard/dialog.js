@@ -87,7 +87,7 @@ export function handFocus(self, mounted, top) {
 // Mounted dialogs, so focus returns correctly with stacked windows.
 const mounted = new Set();
 
-export function useDialog(panel, { close, modal = () => true, returnTo = () => null }) {
+export function useDialog(panel, { close, modal = () => true, returnTo = () => null, manual = false }) {
   const id = Symbol('dialog');
   const self = { origin: null, holds: (el) => Boolean(el && panel.value?.contains(el)) };
 
@@ -107,18 +107,22 @@ export function useDialog(panel, { close, modal = () => true, returnTo = () => n
   }
 
   // preventScroll: the panel is still entering (off screen or scaling); no outline when opened with the mouse.
-  onMounted(() => {
+  function activate() {
     self.origin = returnTo() || document.activeElement;
     dialogStack.open(id);
     mounted.add(self);
     (panel.value?.querySelector('[data-autofocus]') || tabStops(panel.value)[0])?.focus({ preventScroll: true, focusVisible: hadKey });
     window.addEventListener('keydown', onKeydown);
-  });
-  onBeforeUnmount(() => {
+  }
+  function deactivate() {
+    if (!mounted.has(self)) return;
     window.removeEventListener('keydown', onKeydown);
     const top = dialogStack.isTop(id);
     dialogStack.close(id);
     mounted.delete(self);
     handFocus(self, mounted, top);
-  });
+  }
+  if (!manual) onMounted(activate);
+  onBeforeUnmount(deactivate);
+  return { activate, deactivate };
 }

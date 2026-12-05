@@ -1,5 +1,6 @@
 // Mirrors engine-codes.json, checked in tools/i18n_engine_test.mjs.
 export default {
+  'engine.data.previews_unavailable': 'Não foi possível acessar as prévias de leitura. Tente apagar as capturas novamente.',
   'engine.backup.copied': 'Cópia feita: {filename}.',
   'engine.backup.copy_busy': 'Não foi possível fazer a cópia agora: banco travado por outro programa.',
   'engine.backup.copy_disk_full': 'Não foi possível fazer a cópia agora. Confira o espaço em disco.',

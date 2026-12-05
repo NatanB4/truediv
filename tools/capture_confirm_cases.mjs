@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { component, focus, freeClock, holdClock, mount, settle, text, time, vue } from './click_dom.mjs';
+import { useEngineReplies } from '../overlay/src/dashboard/useEngineReplies.js';
+import { setLanguage, t } from '../overlay/src/i18n/index.js';
 
 let Section;
 let sent = [];
@@ -55,6 +57,50 @@ async function screen(action, captures = 4) {
   return view;
 }
 const marks = () => sent.map((one) => one.mark);
+
+test('open Data & Diagnostics updates preview usage after publication and after pending deletion finishes', async (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const locale of ['pt-BR', 'en', 'ja']) {
+    setLanguage(locale);
+    sent = [];
+    let receive;
+    const view = mount(() => vue.h({
+      setup() {
+        const { dataInfo, onMessage } = useEngineReplies(window.truediv);
+        receive = onMessage;
+        return () => vue.h(Section, { info: dataInfo });
+      },
+    }));
+    try {
+      const usage = { ...USAGE, type: 'data_usage', captures: 0, capture_sets: 0, previews: 0, preview_bytes: 0 };
+      const trigger = () => view.button(t('dashboard.dataSection.deleteCapturesNow'))[0];
+      const publish = (revision, pending) => receive({ type: 'state', reading_records_revision: revision, reading_previews_pending: pending });
+      publish(0, 1);
+      receive(usage);
+      await settle();
+      assert.ok(trigger().disabled, locale);
+      sent = [];
+      publish(1, 1);
+      await settle();
+      assert.deepEqual(sent, [{ cmd: 'data_usage' }], locale);
+      receive({ ...usage, previews: 1, preview_bytes: 1024 });
+      await settle();
+      assert.ok(!trigger().disabled, locale);
+      assert.ok(view.find((node) => node.tag === 'p' && text(node) === t('dashboard.dataSection.previewUsage', {
+        previews: t('dashboard.dataSection.previewCount', { count: 1 }), size: '1 KB',
+      })), locale);
+      sent = [];
+      publish(1, 0);
+      await settle();
+      assert.deepEqual(sent, [{ cmd: 'data_usage' }], locale);
+      receive(usage);
+      await settle();
+      assert.ok(trigger().disabled, locale);
+    } finally {
+      view.unmount();
+    }
+  }
+});
 
 for (const [action, command] of Object.entries(ACTIONS)) {
   test(`${action}: o 2º clique do duplo clique não confirma a prévia que reabriu, e depois de ler ela vale`, async () => {

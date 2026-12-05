@@ -1,0 +1,35 @@
+<script setup>
+import { t } from '../i18n/index.js';
+import { LABELS, problemText } from '../engineTexts.js';
+import StartupCheck from './StartupCheck.vue';
+
+defineProps(['engine', 'live', 'restarting', 'leagueInBanner']);
+defineEmits(['retry', 'open-settings', 'refresh-prices', 'blocking', 'log-blocking']);
+</script>
+
+<template>
+  <p v-if="engine.problem.value" role="alert" class="px-3 py-2 rounded-lg bg-amber-500/15 text-amber-100 text-[12px]">
+    <strong class="font-semibold">{{ engine.problem.value.title }}.</strong>
+    {{ problemText(engine.problem.value, engine.status.value) }}
+    <template v-if="engine.problem.value.kind === 'stopped' && engine.restartIn.value">
+      {{ t('dashboard.retryingS', { restartIn: engine.restartIn.value }) }}</template
+    >
+    <button
+      v-if="engine.problem.value.kind === 'stopped' && engine.gaveUp.value"
+      type="button"
+      class="ml-2 h-7 px-3 rounded-md bg-amber-300/20 text-amber-50 font-medium hover:bg-amber-300/30 aria-disabled:opacity-50"
+      :aria-disabled="restarting"
+      @click="!restarting && $emit('retry')"
+    >
+      {{ restarting ? LABELS.retrying : LABELS.retry }}
+    </button>
+  </p>
+  <StartupCheck
+    :live="live"
+    :league-in-banner="leagueInBanner"
+    @open-settings="$emit('open-settings', $event)"
+    @refresh-prices="$emit('refresh-prices')"
+    @blocking="$emit('blocking', $event)"
+    @log-blocking="$emit('log-blocking', $event)"
+  />
+</template>

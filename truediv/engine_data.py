@@ -34,15 +34,28 @@ class DataMixin:
         if removed:
             self.log(f"Capturas antigas apagadas pela retenção: {removed} arquivos.", show=False)
 
+    _preview_retry_at = 0.0
+    reading_previews_pending = 0
+
+    def _retry_preview_deletions(self) -> None:
+        records = getattr(self, "reading_records", None)
+        if records is None or self.mono() < self._preview_retry_at:
+            return
+        self._preview_retry_at = self.mono() + 30
+        self.reading_previews_pending = retention.retry_preview_deletions(self.store.db, records)
+
     def _forget_session(self, session_id: int, mark: object = retention.UNCHECKED) -> dict | None:
         """Deletes the session (one database transaction), then crops and captures for its maps
         (captures are kept if blind-test protection is on). None: the deletion set no longer matches `mark`."""
         active = self.session_id == session_id
         result = retention.forget_session(self.store.db, session_id, self.crops, self.out, protect=self._capture_protected(),
                                           mark=mark, unsaved=self._unsaved_maps(session_id),
-                                          list_sessions=self.sessions.list if active else None)
+                                          list_sessions=self.sessions.list if active else None,
+                                          reading_records=getattr(self, "reading_records", None))
         if result is None:
             return None
+        if "previews_pending" in result:
+            self.reading_previews_pending = result["previews_pending"]
         forget = getattr(self, "_forget_waiting", None)  # Writes that were waiting for the database in that session will not be retried.
         if forget is not None:
             forget(session_id)
@@ -51,8 +64,9 @@ class DataMixin:
             self.tracker = self._fresh_tracker()
             self.tracker.unreadable = 0
             self.session_prompt = self.session_resumed = None
-        failed = f", {result['failed']} arquivos não puderam ser apagados" if result["failed"] else ""
-        self.log(f"Sessão excluída: {result['captures']} capturas e {result['crops']} recortes apagados{failed}.", show=False)
+        failed = f", {result['failed']} itens não puderam ser apagados" if result["failed"] else ""
+        self.log(f"Sessão excluída: {result['captures']} capturas, {result['crops']} recortes e "
+                 f"{result.get('previews', 0)} prévias apagados{failed}.", show=False)
         self.quality._changed()  # Its maps' readings and cells were removed, so `manual_bases` and `counts` rebuild.
         return result
 
@@ -63,23 +77,35 @@ class DataMixin:
 
     def _forget_preview(self, session_id: int) -> dict:
         found = retention.session_targets(self.store.db, session_id, self.crops, self.out, protect=self._capture_protected(),
-                                          unsaved=self._unsaved_maps(session_id))
+                                          unsaved=self._unsaved_maps(session_id),
+                                          reading_records=getattr(self, "reading_records", None))
         return {**found.counts, "mark": found.mark}
 
     def _data_usage(self) -> dict:
+        try:
+            previews = self._preview_inventory()
+            count, size = len(previews), sum(previews.values())
+        except OSError:
+            count = size = None
         return {"type": "data_usage", "retention_days": self._retention_days(), "protected": self._capture_protected(),
-                "choices": list(retention.RETENTION_CHOICES), **retention.usage(self.out, self.crops)}
+                "choices": list(retention.RETENTION_CHOICES), "previews": count, "preview_bytes": size,
+                **retention.usage(self.out, self.crops)}
 
-    def _agreed(self, message: dict, action: str, days: int | None, files: list, *, always: bool = False) -> bool:
+    def _preview_inventory(self) -> dict[str, int]:
+        records = getattr(self, "reading_records", None)
+        return records.preview_inventory() if records is not None else {}
+
+    def _agreed(self, message: dict, action: str, days: int | None, files: list, *, always: bool = False, previews=()) -> bool:
         """Whether the request is valid. With no files to delete, no confirmation is required (`always` requires it anyway). With files,
         requires `confirm: true` and a marker for the current deletion set. Otherwise, returns a preview and changes nothing."""
         protected = self._capture_protected()
-        mark = retention.captures_mark(files, action, days, protected)
-        if not files and not always and message.get("confirm", True) is True:
+        mark = retention.captures_mark(files, action, days, protected, previews)
+        if not files and not previews and not always and message.get("confirm", True) is True:
             return True
         if message.get("confirm") is True and message.get("mark") == mark:
             return True
         self.emit({"type": "capture_preview", "action": action, "days": days, "protected": protected, "mark": mark,
+                   "previews": len(previews),
                    **retention.capture_preview(self.store.db, self.out, days, datetime.now(UTC), files)})
         return False
 
@@ -89,6 +115,24 @@ class DataMixin:
         if gone:
             self.log(f"Capturas apagadas a pedido: {len(gone)} de {len(files)} arquivos.", show=False)
         return {**self._data_usage(), "removed": retention.capture_count(gone), "removed_files": len(gone)}
+
+    def _clear_captures(self, message: dict) -> None:
+        try:
+            previews = self._preview_inventory().keys()
+        except OSError:
+            self.log("Reading previews unavailable while preparing capture deletion.", show=False)
+            self.emit({"type": "error", **say("engine.data.previews_unavailable")})
+            return
+        files = retention.capture_files(self.out)
+        if not self._agreed(message, "clear", None, files, previews=previews):
+            return
+        removed = 0
+        if previews:
+            removed, self.reading_previews_pending = retention.remove_reading_previews(self.store.db, self.reading_records, set(previews))
+        usage = self._remove_agreed(files)
+        if usage["removed_files"] or not previews:
+            self.emit({"type": "notice", **retention.removed_text(usage["removed_files"]).fields})
+        self.emit({**usage, "removed_previews": removed})
 
     def _data_command(self, command: str, message: dict) -> None:
         if command == "data_usage":
@@ -115,12 +159,7 @@ class DataMixin:
             self.store.set_setting(retention.PROTECT_SETTING, "1" if on else "0")
             self.emit(self._remove_agreed(files))
         elif command == "captures_clear":
-            files = retention.capture_files(self.out)
-            if not self._agreed(message, "clear", None, files):
-                return
-            usage = self._remove_agreed(files)
-            self.emit({"type": "notice", **retention.removed_text(usage["removed_files"]).fields})
-            self.emit(usage)
+            self._clear_captures(message)
         elif command == "session_forget_preview":
             session_id = message.get("id")
             if isinstance(session_id, int) and not isinstance(session_id, bool):

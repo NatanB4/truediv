@@ -76,7 +76,7 @@ const COMMANDS = {
 
 // Never come from a page. `quit` and `support_bundle` (whose path comes from the system "Salvar como" dialog) belong to the main
 // process. `reset` is the old name for session_new, which the engine still understands and no screen sends (F17).
-const NEVER_FROM_PAGE = ['quit', 'support_bundle', 'reset'];
+const NEVER_FROM_PAGE = ['quit', 'support_bundle', 'reset', 'ui_language'];
 
 const tooBig = () => t('electron.engineCommands.tooLargeTruedivStoreNothingChanged');
 

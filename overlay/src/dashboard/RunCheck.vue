@@ -7,6 +7,7 @@ import { LEVEL_TEXT, reasonLines, shownFirmPercent } from '../confidence.js';
 import { checkLevel, checkNote, checkTitle } from './runCheck.js';
 import BasePicker from './BasePicker.vue';
 import UnknownCells from './UnknownCells.vue';
+import ReadingReport from '../components/ReadingReport.vue';
 
 // "Review profit" for the selected map: why the number is estimated or incomplete, the
 // unread items (with their crops), and the loot baseline. Hidden when there is nothing to review.
@@ -57,7 +58,7 @@ const TONE = { firm: 'text-emerald-300', approx: 'text-amber-200', unknown: 'tex
 </script>
 
 <template>
-  <section v-if="visible" class="rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]" aria-labelledby="run-check-title">
+  <section v-if="visible || run.reading_records?.length" class="rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]" aria-labelledby="run-check-title">
     <header class="flex items-center justify-between gap-2 pl-4 pr-4 h-10 border-b border-white/[0.06]">
       <h2 id="run-check-title" class="text-[13px] font-semibold text-slate-100 whitespace-nowrap">{{ t('dashboard.maps.review.reviewProfit') }}</h2>
       <span :class="['flex items-center gap-1 min-w-0 text-[11px] font-medium', TONE[level]]">
@@ -101,6 +102,7 @@ const TONE = { firm: 'text-emerald-300', approx: 'text-amber-200', unknown: 'tex
         <span class="flex-1">{{ t('dashboard.maps.review.wantHelpReaderRecognizeItemSending') }}</span>
         <button class="shrink-0 h-6 px-2 rounded text-sky-200 hover:bg-sky-400/10" @click="closeTip">{{ t('dashboard.maps.review.got') }}</button>
       </div>
+      <ReadingReport v-if="run.reading_records?.length" :key="`${run.started_at}|${run.seed}`" :records="run.reading_records" class="text-xs" show-time />
     </div>
   </section>
 </template>

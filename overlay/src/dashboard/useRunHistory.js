@@ -4,10 +4,11 @@ import { withOlder } from '../olderMaps.js';
 import { perTime, clock } from '../format.js';
 export { clock } from '../format.js';
 import { cumulativeProfit, keyOf, periodConfidence, periodRuns, sumPeriod } from './periodTotals.js';
+import { ALL_SESSIONS } from './sessions.js';
 
 const NOTHING = { runs: [], total: 0, totals: null, older: null };
 
-export function useRunHistory(api, live, sessions, mapsRange, wholeActive) {
+export function useRunHistory(api, live, sessions, mapsRange, wholeActive, onMapChanged = () => {}) {
   // Latest engine response: the list (500 newest maps), the number in the period, and totals for all of them.
   const message = shallowRef(NOTHING);
   // Session and period of the data in `message`: until the engine answers the new request, the list
@@ -67,6 +68,22 @@ export function useRunHistory(api, live, sessions, mapsRange, wholeActive) {
     api.command('history', { range: mapsRange.value, session: sessions.scope.value });
   }
   watch(wantedKey, () => load());
+  const runSignature = computed(() =>
+    live.runs
+      .map(
+        (run) =>
+          `${run.started_at}|${run.entries}|${run.loot_divine}|${run.cost_divine}|${run.loot?.length ?? 0}|${run.incomplete}|${run.unknown_pending ?? 0}|${run.active}|${run.state}`,
+      )
+      .join(','),
+  );
+  // Retention can evict a preview in a different session even when that session's maps are unchanged.
+  watch([runSignature, () => live.reading_records_revision], ([runsNow, recordsNow], [runsBefore, recordsBefore]) => {
+    const mapsChanged = runsNow !== runsBefore;
+    if (recordsNow !== recordsBefore || (mapsChanged && (sessions.isActive.value || sessions.scope.value === ALL_SESSIONS))) {
+      load({ keepSelection: true });
+    }
+    if (mapsChanged) onMapChanged();
+  });
   // Engine response to the history request; false if it is for a request the screen already replaced.
   function onHistory(answer) {
     const key = `${answer.session}|${answer.range}`;

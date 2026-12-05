@@ -11,6 +11,7 @@ import { component, mount, settle, text, vue } from './click_dom.mjs';
 import { renderer } from './render_kit.mjs';
 import appPackage from '../overlay/package.json' with { type: 'json' };
 import { setLanguage } from '../overlay/src/i18n/index.js';
+import './reading_report_layout_checks.mjs';
 
 let draw;
 before(async () => {

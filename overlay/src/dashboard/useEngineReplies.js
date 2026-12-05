@@ -63,6 +63,8 @@ export function useEngineReplies(api) {
   const report = useFileSave('dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime');
   const dataInfo = reactive({
     usage: null,
+    readingRecordsRevision: 0,
+    readingPreviewsPending: 0,
     preview: null,
     bundle: report.result,
     captures: null,
@@ -112,6 +114,8 @@ export function useEngineReplies(api) {
     } else if (message.type === 'vote_result') voteResult.value = message;
     else if (message.type === 'price_refresh') priceResult.value = message;
     else if (message.type === 'state') {
+      dataInfo.readingRecordsRevision = message.reading_records_revision ?? dataInfo.readingRecordsRevision;
+      dataInfo.readingPreviewsPending = message.reading_previews_pending ?? dataInfo.readingPreviewsPending;
       const updates = message.prices?.updates;
       const feeds = priceResult.value?.feeds;
       if (updates && feeds && Object.entries(feeds).some(([name, status]) => status === 'failed' && updates[name] === null)) {

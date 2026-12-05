@@ -1,4 +1,5 @@
 export default {
+  'engine.data.previews_unavailable': 'Could not access the reading previews. Try deleting the screenshots again.',
   'engine.backup.copied': 'Backup created: {filename}.',
   'engine.backup.copy_busy': 'Could not create the backup now. Another program has locked the database.',
   'engine.backup.copy_disk_full': 'Could not create the backup now. Check the available disk space.',

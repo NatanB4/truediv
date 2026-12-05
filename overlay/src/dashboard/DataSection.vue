@@ -24,7 +24,9 @@ const RETENTION = {
   30: 'dashboard.dataSection.days3',
 };
 
-onMounted(() => api.command('data_usage'));
+const requestUsage = () => api.command('data_usage');
+onMounted(requestUsage);
+watch([() => props.info.readingRecordsRevision, () => props.info.readingPreviewsPending], requestUsage);
 const usage = computed(() => props.info.usage);
 const mb = (bytes) => `${fixed(bytes / (1024 * 1024), bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
 const kb = (bytes) => (!bytes ? '0 KB' : bytes >= 1024 * 1024 ? mb(bytes) : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -91,8 +93,13 @@ function confirmDialog() {
 watch(
   () => props.info.usage,
   async (next) => {
-    if (!next?.removed) return;
-    removed.value = removedText(next.removed);
+    if (!next?.removed && !next?.removed_previews) return;
+    removed.value = [
+      next.removed && removedText(next.removed),
+      next.removed_previews && t('dashboard.dataSection.previewsRemoved', { count: next.removed_previews }),
+    ]
+      .filter(Boolean)
+      .join(' ');
     await nextTick();
     if (trigger?.disabled) removedLine.value?.focus();
   },
@@ -110,7 +117,8 @@ watch(
   () => props.info.captures,
   (preview) => preview?.action === 'unprotect' && protectLock.done(),
 );
-const askClear = (event) => usage.value?.captures && request('captures_clear', {}, event);
+const canClear = computed(() => usage.value?.captures > 0 || usage.value?.previews > 0);
+const askClear = (event) => canClear.value && request('captures_clear', {}, event);
 </script>
 
 <template>
@@ -155,6 +163,16 @@ const askClear = (event) => usage.value?.captures && request('captures_clear', {
           t('dashboard.dataSection.todayUnreadItemCrops', { value1: captureCount(usage), value2: kb(usage.capture_bytes), crops: usage.crops })
         }}</template>
       </p>
+      <p v-if="usage" class="text-[12px] leading-snug text-slate-300">
+        {{
+          usage.previews === null
+            ? t('dashboard.dataSection.previewsUnavailable')
+            : t('dashboard.dataSection.previewUsage', {
+                previews: t('dashboard.dataSection.previewCount', { count: usage.previews ?? 0 }),
+                size: kb(usage.preview_bytes),
+              })
+        }}
+      </p>
       <div class="flex items-start justify-between gap-4">
         <div class="flex flex-col gap-1">
           <span :id="protectId" class="text-[12px] text-slate-100">{{ t('dashboard.dataSection.protectCapturesReaderTesting') }}</span>
@@ -196,7 +214,7 @@ const askClear = (event) => usage.value?.captures && request('captures_clear', {
       <p v-if="usage?.protected !== false && usage?.retention_days" class="text-[12px] leading-snug text-slate-300">
         {{ t('dashboard.dataSection.protectionRetentionPeriodStartsDeletingCaptures', { value1: t(RETENTION[usage.retention_days]) }) }}
       </p>
-      <button :class="[pill(false), 'self-start']" :disabled="!usage?.captures" @click="askClear">{{ t('dashboard.dataSection.deleteCapturesNow') }}</button>
+      <button :class="[pill(false), 'self-start']" :disabled="!canClear" @click="askClear">{{ t('dashboard.dataSection.deleteCapturesNow') }}</button>
       <div
         v-if="dialog"
         class="flex flex-wrap items-center gap-2 rounded-md bg-rose-500/10 ring-1 ring-rose-400/30 px-3 py-2"

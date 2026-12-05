@@ -17,23 +17,21 @@ from truediv import capture_log, capture_status as status, covered_read, return_
 from truediv.capture import STABLE_DELTA, Outcome, capture_grid, cell_delta, save_capture, signature
 from truediv.capture_art import art_report, cell_art
 from truediv.capture_tooltip import covered_tooltip_cells
-from truediv.contracts import SnapshotResult
 from truediv.db_trouble import disk_full
 from truediv.engine_covered import CoveredReadMixin
 from truediv.engine_proof import ReturnProofMixin
 from truediv.engine_focus import FocusWaitMixin
 from truediv.engine_guard import DISK_FULL, stack
 from truediv.engine_reading import ReadingMixin
-from truediv.engine_uniques import unique_spots
-from truediv.inventory_space import free_cells
+from truediv.engine_snapshot import SnapshotMixin
 from truediv.layout import inventory_is_open
 from truediv.log_watcher import HideoutArrival
 from truediv.map_median import median_comparison
 from truediv.passive_state import _Passive  # noqa: F401 - Re-exported for engine_sessions.
 from truediv.payloads import display_area
 from truediv.grid_change import changed_set, differs as _differs, fading, hand_cells, local_jump
-from truediv.read_quality import Assessment, Quality, flat_cells
-from truediv.runs import Inventory, inventory_from, merge, value_of
+from truediv.read_quality import flat_cells
+from truediv.runs import Inventory
 from truediv.windows_capture import WindowsInventory
 
 # In the Hideout, passive reading checks every 0.1 s (~7 ms per check: screen grab, open grid, and thumbnail),
@@ -53,7 +51,7 @@ def _now() -> datetime:
     return datetime.now().astimezone()
 
 
-class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMixin):
+class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMixin, SnapshotMixin):
     """The part of `Engine` that captures and reads inventory. Uses attributes initialized in `Engine`."""
 
     capture_status: dict | None = None  # `state.capture`
@@ -77,6 +75,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
 
     def _on_arrival(self, arrival: HideoutArrival, desktop: WindowsInventory) -> None:
         self.log(message_text("engine.capture.hideout_return", area=display_area(arrival.map_area)))
+        self._start_reading_return()
         self._return_image = None  # Image from the previous partial return does not apply to this return.
         self._focus_wait = None
         if not desktop.focused_window(arrival.pid):
@@ -111,6 +110,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
                 self._return_failed(status.reason_of(capture), capture)
                 return
             # Recognition and saving happen after closing the inventory.
+            self._grid_resolution = getattr(desktop, "last_grid_resolution", None)
             watched_at = time.monotonic()
             result, extras, ms = self._read_grid(capture.frame)
             quality = self._assess(capture.frame, result).with_tooltip(covered_tooltip_cells(capture.frame))
@@ -194,6 +194,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             state.previous = state.steady = state.jump_from = None
             return
         try:
+            self._grid_resolution = getattr(desktop, "last_grid_resolution", None)
             self._passive_open(frame, now)
         except (ScreenShotError, ValueError, OSError):
             return
@@ -378,96 +379,3 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             return
         self._base_fresh_logged = fresh
         self._log_attempt(status.base_event(_now(), fresh, None if fresh else reason, self.tracker))
-
-    def _snapshot(self, result: SnapshotResult, source: str, extras: Inventory, ms: float,
-                  frame: np.ndarray | None = None, quality: Assessment | None = None, capture=None,
-                  inventory: Inventory | None = None, pieces: list | None = None) -> None:
-        # `pieces`: positioned pieces from the composite `inventory`. Without them, uniques cannot be matched by outline.
-        if inventory is None:  # Sum values because an app currency may appear in both readings.
-            inventory, pieces = merge(inventory_from(result), extras), self._pieces(result)
-        inventory = self.community.pricing.reprice(inventory)  # Community mode: value used per item.
-        quality = quality or (self._assess(frame, result) if frame is not None else Assessment(Quality.COMPLETE))
-        names = ", ".join(f"{k} x{s.quantity}" for k, s in extras.items()) or "nenhum"
-        unread = quality.uncertain + quality.blank  # Common equipment does not count.
-        self.log(
-            f"Leitura {source} ({quality.quality.value}): {len(result.items)} itens, {unread} não reconhecidos, "
-            f"{value_of(inventory):.2f} div | únicos e extras: {names} ({ms:.0f} ms)",
-            show=False,
-        )
-        at = _now()
-        tracker = self.tracker
-        pending = tracker.pending
-        had_base = tracker.entry_base_at is not None
-        missing_base = status.BASE_LOST_ON_RESTART if tracker.entry_resumed else status.NO_BASE
-        unproven = pending and not tracker.return_provable and had_base
-        pieces = pieces or []
-        quantities = return_view.pending_quantities(pieces)
-        # Partial readings are not saved for review because they cannot become manually selected baselines.
-        read_id = (self._record_read(frame, result, inventory, source, at, skip=self._skip_cells(), quantities=quantities)
-                   if frame is not None and quality.complete else None)
-        view, lost, parts, view_pieces = None, False, self._return_image, []
-        visible_loot = None
-        items, others = getattr(self, "_last_value_items", ()), getattr(self, "_last_others", None)
-        if source == "volta" and not quality.complete and frame is not None:  # What the image makes possible.
-            self._return_image = return_view.PartialReturn(frame, result, items, others, inventory, quality.tooltip)
-            if quality.tooltip:
-                visible_loot = tracker.credit_visible_return(inventory, pieces, quality.unreadable, unique_spots(pieces))
-                if capture is not None and capture.outcome is Outcome.CAPTURED:
-                    self._return_unproven("close_unread")
-        elif parts is not None and pending and quality.complete and (not parts.tooltip or tracker.return_provable):
-            image = return_view.return_image(*parts)
-            view, lost = return_view.confirm(image, result, items, others, inventory)
-            view_pieces = return_view.view_pieces(image, return_view.pieces(*parts[1:4]), pieces)
-        visible_credited = tracker.return_has_visible_loot
-        loot = tracker.snapshot(inventory, at, ref=read_id, complete=quality.complete, return_view=view,
-                                return_lost=lost, spots=unique_spots(pieces), return_spots=unique_spots(view_pieces),
-                                pending_quantities=quantities, return_quantities=return_view.pending_quantities(view_pieces),
-                                pending_cells=return_view.pending_cells(pieces),
-                                return_pending_cells=return_view.pending_cells(view_pieces), pieces=tuple(pieces))
-        if visible_loot is not None:
-            loot = visible_loot
-        if not tracker.pending:
-            self._return_image = None
-        self._track_base(None if quality.complete else "partial_read")
-        back = tracker.last_return
-        trigger = "return" if source == "volta" else "passive"
-        reason = None if quality.complete else status.partial_reason(
-            quality, unique_reader_off=bool(self.unique_reader_error))
-        if not quality.complete and visible_credited:
-            reason = status.TOOLTIP_PARTIAL
-        if back is not None and loot is None:
-            if visible_credited:
-                reason = status.TOOLTIP_PARTIAL
-            elif not had_base:
-                reason = missing_base
-            elif lost:
-                reason = status.RETURN_MISMATCH
-            elif parts is not None and parts.tooltip:
-                reason = status.TOOLTIP_COVERED
-            else:
-                reason = status.RETURN_UNPROVEN if unproven else status.NO_BASE
-        self._log_attempt(status.attempt_record(
-            at, trigger, capture=capture, grid=frame.shape[:2] if frame is not None else None, read_ms=ms,
-            items=len(inventory), assessment=quality, base_id=back.base_ref if back else None,
-            base_at=back.base_at if back else None, gained=len(loot) if loot is not None else None, reason=reason))
-        if quality.complete:
-            tracker.free_cells, tracker.free_cells_at = free_cells(result), at
-        # After a covered return is no longer visible, the late grid serves as the next map's baseline.
-        # Linking it to the previous entry would also offer that grid in the manual return review.
-        if not (back is not None and loot is None and parts is not None and parts.tooltip):
-            self._after_read(read_id)
-        self._persist()
-        run = back.run if back is not None else tracker.current  # The return can close the map (league_return.py).
-        if quality.complete and loot is not None and run:
-            self.emit(self._revelation(run, loot))
-        # After the reveal, the overlay uses the previous state as the "before" state of the profit animation.
-        uncertain = quality.uncertain + quality.blank
-        if not quality.complete:
-            self._set_capture("pending", at, items=len(inventory), uncertain=uncertain, reason=reason,
-                              gained=len(loot) if loot is not None else None,
-                              base_at=tracker.entry_base_at if pending else None)
-        elif back is not None and loot is not None:
-            self._set_capture("done", at, items=len(inventory), gained=len(back.loot), uncertain=uncertain,
-                              base_at=back.base_at)
-        else:  # Complete reading: the baseline is valid (the reason says whether the entry closed without loot).
-            self._set_capture("base", at, items=len(inventory), uncertain=uncertain, base_at=at, reason=reason)

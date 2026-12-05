@@ -1,0 +1,52 @@
+name: Leitura errada / Wrong reading
+description: Relate uma leitura errada na volta do mapa / Report a misread on a map return
+title: "[Leitura errada / Wrong reading] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Esta issue será pública. / This issue will be public.**
+        **Não anexe / Do not attach:** `Client.txt`, banco de dados / database, print sem recorte / uncropped screenshot, log, relatório de problema / problem report.
+        Esconda nome de personagem, conta e chat. / Hide character name, account and chat.
+  - type: input
+    id: version
+    attributes:
+      label: Versão do TrueDiv / TrueDiv version
+  - type: input
+    id: language
+    attributes:
+      label: Idioma do TrueDiv / TrueDiv language
+  - type: input
+    id: resolution
+    attributes:
+      label: Resolução do jogo / Game resolution
+  - type: input
+    id: map
+    attributes:
+      label: Mapa e seed / Map and seed
+  - type: textarea
+    id: items
+    attributes:
+      label: Itens lidos / Items read
+  - type: input
+    id: flags
+    attributes:
+      label: Sinais de confiança / Confidence flags
+  - type: textarea
+    id: what
+    attributes:
+      label: Qual item ou quantidade deveria aparecer? / Which item or quantity should have appeared?
+    validations:
+      required: true
+  - type: textarea
+    id: attachment
+    attributes:
+      label: Recorte da grade / Grid crop
+      description: Esconda os dados pessoais e arraste grid.png para este campo. / Hide personal information and drag grid.png into this field.
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Privacidade / Privacy
+      options:
+        - label: Conferi que não há dado pessoal nem arquivo do jogo na issue. / I checked that the issue contains no personal data or game files.
+          required: true

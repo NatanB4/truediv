@@ -8,6 +8,7 @@ import CaptureStatus from '../components/CaptureStatus.vue';
 import LeagueChip from './LeagueChip.vue';
 import NoticesButton from './NoticesButton.vue';
 import OverlayToggle from './OverlayToggle.vue';
+import ReadingRecordStatus from './ReadingRecordStatus.vue';
 import ViewTabs from './ViewTabs.vue';
 import { useOverlayVisibility } from '../useOverlayVisibility.js';
 import { ranges, SHORT_RANGES } from './dashboardRanges.js';
@@ -50,6 +51,7 @@ const winButton = 'w-8 h-8 rounded-md flex items-center justify-center text-slat
         ></span>
         <span>{{ statusText }}</span>
       </span>
+      <ReadingRecordStatus :live="live" />
       <CaptureStatus class="no-drag ml-1 max-w-[220px] text-[11px] max-[1100px]:hidden" :capture="live.capture" :stale="captureStale" variant="chip" />
     </div>
     <div

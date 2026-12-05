@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.6
+
+- “Relatar leitura errada” permite revisar a leitura antes de abrir o formulário público pré-preenchido no GitHub. Você anexa a imagem da grade e publica o relato manualmente. / “Report wrong reading” lets you review the reading before opening the prefilled public GitHub form. You attach the grid image and post the report yourself.
+- O TrueDiv guarda as prévias das voltas recentes mesmo com o modo desenvolvedor desligado, até atingir 300 registros ou 500 MB, o que vier primeiro. Em “Dados & Diagnóstico”, você vê quantas prévias estão no disco e quanto espaço ocupam. / TrueDiv keeps previews of recent map returns even with developer mode off, up to 300 records or 500 MB, whichever comes first. Data & Diagnostics shows the number of previews on disk and the space they use.
+- Adicionamos um modo desenvolvedor oculto para validar o leitor em partidas reais sem interromper o jogo. Ele vem desligado e é ativado por `TRUEDIV_DEV_RECORDS`. / We added a hidden developer mode to validate the reader during real games without interrupting play. It is off by default and enabled through `TRUEDIV_DEV_RECORDS`.
+
 ## v1.1.5
 
 - A versão 1.1.5 corrige a falha que fazia o TrueDiv fechar ao iniciar nas versões 1.1.3 e 1.1.4. / Version 1.1.5 fixes the startup crash in versions 1.1.3 and 1.1.4.

@@ -1,4 +1,10 @@
 export default {
+  'dashboard.dataSection.previewUsage': 'On disk: {previews} ({size}).',
+  'dashboard.dataSection.previewsUnavailable': 'Reading preview usage is unavailable.',
+  'dashboard.dataSection.previewCount': { one: '{count} reading preview', other: '{count} reading previews' },
+  'dashboard.dataSection.previewsRemoved': { one: 'Deleted {count} reading preview.', other: 'Deleted {count} reading previews.' },
+  'dashboard.privacySection.localReadingPreviews':
+    'TrueDiv keeps local inventory previews of map returns for reading reports (up to 500 MB). You can delete them in Data & Diagnostics.',
   'dashboard.itemPicker.noMatches': 'No item with that name in the catalog.',
   'dashboard.statsView.withStrategy': 'with {strategy}',
   'dashboard.leagueDialog.includePreviousMap': 'This also applies to the map I ran this session before confirming.',

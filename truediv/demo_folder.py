@@ -15,9 +15,10 @@ Folders from older versions have no lock, so there is no way to prove that their
 from pathlib import Path
 import re
 import shutil
-import sys
 import tempfile
 import time
+
+from truediv.engine_lock import try_file_lock
 
 PREFIX = "truediv-demo-"
 LOCK = "owner.lock"
@@ -28,23 +29,6 @@ _NAME = re.compile(r"^truediv-demo-[a-z0-9_]{8}$")
 _OURS = re.compile(r"^(?:owner\.lock|demo\.db(?:-journal|-wal|-shm)?|backups|live|log|cells|"
                    r"truediv-\d{8}-\d{6}-\w+\.(?:db|partial)|truediv\.log(?:\.1)?|capture_log\.jsonl(?:\.1)?|"
                    r"\d{8}T\d{6}_\w+\.(?:png|json)|\d+_\d+_\d+\.png)$")
-
-
-def _lock(stream) -> bool:
-    """Exclusive process lock on the file, without waiting. False means another process holds it."""
-    try:
-        if sys.platform == "win32":
-            import msvcrt
-
-            stream.seek(0)
-            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return False
-    return True
 
 
 def _linked(path: Path) -> bool:
@@ -79,7 +63,7 @@ def _abandoned(folder: Path) -> bool:
     """`owner.lock` belongs to this folder and its lock is available, proving that the owner died."""
     try:
         with (folder / LOCK).open("r+b") as stream:
-            if not _lock(stream):
+            if not try_file_lock(stream):
                 return False
             stream.seek(0)
             return stream.read(200) == _signature(folder)
@@ -106,7 +90,7 @@ class DemoFolder:
         self._stream = (self.path / LOCK).open("w+b")
         self._stream.write(_signature(self.path))
         self._stream.flush()
-        _lock(self._stream)
+        try_file_lock(self._stream)
 
     def close(self) -> None:
         self._stream.close()  # Releases the lock.

@@ -36,11 +36,13 @@ export function captureDialog(preview, timeZone) {
   const days = t('common.days', { days: preview.days });
   const action = t('dashboard.captureDialog.deleteCount', { value1: plural(preview.captures, t('common.capture'), t('common.captures')) }); // the button says how much will be deleted
   if (preview.action === 'clear') {
+    const previews = preview.previews && t('dashboard.dataSection.previewCount', { count: preview.previews });
+    const targets = (captures) => list([preview.captures && captures, previews].filter(Boolean)) || captures;
     return {
       title: t('dashboard.captureDialog.deleteSavedCaptures'),
-      body: t('dashboard.captureDialog.deleteHistoryProfitStaySame', { what, UNDO: undo() }),
-      warning: preview.protected ? t('dashboard.captureDialog.capturesProtected', { BLIND: blind() }) : '',
-      action,
+      body: t('dashboard.captureDialog.deleteHistoryProfitStaySame', { what: targets(what), UNDO: undo() }),
+      warning: preview.protected && preview.captures ? t('dashboard.captureDialog.capturesProtected', { BLIND: blind() }) : '',
+      action: t('dashboard.captureDialog.deleteCount', { value1: targets(plural(preview.captures, t('common.capture'), t('common.captures'))) }),
       confirm: { cmd: 'captures_clear', extra: { confirm: true, mark: preview.mark } },
     };
   }
@@ -81,7 +83,12 @@ export function removedText(captures) {
 
 // The image section of the session deletion confirmation (SessionsPanel).
 export function sessionImagesText(preview) {
-  if (!preview.captures && !preview.crops) return '';
+  const records = !preview.previews
+    ? ''
+    : isSingular(preview.previews)
+      ? t('dashboard.captureDialog.readingPreviewDeleted')
+      : t('dashboard.captureDialog.readingPreviewsDeleted', { count: preview.previews });
+  if (!preview.captures && !preview.crops) return records;
   const crops = plural(preview.crops, t('common.crop'), t('common.crops'));
   const captures = plural(preview.captures, t('common.capture'), t('common.captures'));
   if (preview.protected) {
@@ -91,13 +98,13 @@ export function sessionImagesText(preview) {
       : preview.captures === 1
         ? t('dashboard.captureDialog.returnCaptureKeptBecauseCaptureProtection')
         : t('dashboard.captureDialog.allReturnCapturesKeptBecauseCapture', { captures: preview.captures });
-    return [gone, kept].filter(Boolean).join(' ');
+    return [gone, records, kept].filter(Boolean).join(' ');
   }
   const parts = [
     preview.captures && t('dashboard.captureDialog.returns', { captures }),
     preview.crops && t('dashboard.captureDialog.unreadItems', { crops }),
   ].filter(Boolean);
-  return t('dashboard.captureDialog.alsoRemovesImagesAlsoProvideReal', { value1: list(parts) });
+  return [t('dashboard.captureDialog.alsoRemovesImagesAlsoProvideReal', { value1: list(parts) }), records].filter(Boolean).join(' ');
 }
 
 // There is no undo. The day's backup (engine, outside the map) could contain what was removed, but none is made when deleting: hence

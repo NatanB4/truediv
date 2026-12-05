@@ -8,4 +8,6 @@ import settings from './pt-BR/settings.js';
 import engine from './pt-BR/engine.js';
 import mascot from './pt-BR/mascot.js';
 
-export default { ...common, ...overlay, ...dashboard, ...maps, ...sessions, ...settings, ...mascot, ...engine };
+import readingReport from './pt-BR/reading-report.js';
+
+export default { ...common, ...overlay, ...dashboard, ...maps, ...sessions, ...settings, ...mascot, ...engine, ...readingReport };

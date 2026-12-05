@@ -9,8 +9,10 @@ over an empty cell, where a Headhunter and divine from the stash landed in one m
 or an occupied unreadable cell that became empty, makes the return unconfirmable and leaves the entry unread.
 """
 
+from __future__ import annotations
+
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 import cv2
@@ -21,7 +23,7 @@ from truediv.consumption_review import PendingCells
 from truediv.contracts import SnapshotResult, WAYSTONE_LEVEL_PENDING
 from truediv.loot_diff import gained, merge
 from truediv.quote_age import UNIT_IDS
-from truediv.read_quality import flat_cells
+from truediv.read_quality import Assessment, flat_cells
 from truediv.quotes import Inventory, Stack, removed, resized
 from truediv.segmenter import Footprint
 
@@ -46,6 +48,7 @@ class ReturnImage:
     unknown: Cells  # Cells that are neither empty nor read.
     tinted: Cells  # Cells with an occupied-cell background.
     tooltip: Cells = frozenset()
+    original: tuple[Piece, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,7 +112,7 @@ def return_image(frame: np.ndarray, result: SnapshotResult, values: tuple, other
     read = frozenset().union(*(p.cells for p in back if p.legible and not p.cells <= flat and not p.cells & blocked))
     every = frozenset((r, c) for r in range(ROWS) for c in range(COLS))
     unknown = (every - empty_cells(frame, tinted) - read) | blocked
-    return ReturnImage(without_covered(legible, back, blocked), unknown, tinted, blocked)
+    return ReturnImage(without_covered(legible, back, blocked), unknown, tinted, blocked, tuple(back))
 
 
 def expand_cover(cells: Cells, *reads) -> Cells:
@@ -169,7 +172,7 @@ def resolve(image: ReturnImage, passive: list[Piece], inventory: Inventory) -> I
             found[piece.key] = found.get(piece.key, 0) + piece.quantity
     if hidden - covered:
         return None  # An unreadable item was there and disappeared before passive reading.
-    view = dict(image.legible)
+    view = without_covered(image.legible, (piece for piece in image.original if not piece.cells & image.tooltip), covered)
     for key, quantity in found.items():
         quantity += view[key].quantity if key in view else 0
         stack = inventory.get(key)
@@ -183,8 +186,35 @@ def resolve(image: ReturnImage, passive: list[Piece], inventory: Inventory) -> I
 
 def view_pieces(image: ReturnImage, back: list[Piece], passive: list[Piece]) -> list[Piece]:
     """Pieces of the inventory assembled by `resolve`: return pieces plus those read passively in unreadable cells."""
-    return [*(piece for piece in back if not piece.cells & image.tooltip),
-            *(piece for piece in passive if piece.cells & image.unknown)]
+    recovered = [piece for piece in passive if piece.cells & image.unknown]
+    replaced = image.tooltip.union(*(piece.cells for piece in recovered))
+    return [*(piece for piece in back if not piece.cells & replaced), *recovered]
+
+
+def reconciled_evidence(part: PartialReturn, image: ReturnImage, frame: np.ndarray, result: SnapshotResult,
+                        passive: list[Piece], quality: Assessment) -> tuple[np.ndarray, SnapshotResult, Assessment]:
+    """Use return pixels for visible items and the later frame only for accepted recovery cells."""
+    recovered = frozenset().union(*(piece.cells for piece in passive if piece.cells & image.unknown))
+    occupied = frozenset(cell_art(frame)) | frozenset().union(*(piece.cells for piece in passive))
+    cleared = image.tooltip & empty_cells(frame, occupied)
+    evidence = part.frame.copy()
+    for row, col in recovered | cleared:
+        a, b, c, d = _bounds(evidence, row, col)
+        y0, y1, x0, x1 = _bounds(frame, row, col)
+        pixels = frame[y0:y1, x0:x1]
+        if pixels.shape[:2] != (b - a, d - c):
+            pixels = cv2.resize(pixels, (d - c, b - a))
+        evidence[a:b, c:d] = pixels
+    recognized = replace(result, items=[item for item in part.result.items if (item.row, item.col) not in recovered | cleared]
+                         + [item for item in result.items if (item.row, item.col) in recovered])
+    remaining = image.unknown - recovered - cleared
+    return evidence, recognized, replace(quality, unreadable=remaining, tooltip=image.tooltip & remaining)
+
+
+def _bounds(frame: np.ndarray, row: int, col: int) -> tuple[int, int, int, int]:
+    height, width = frame.shape[:2]
+    return (round(row * height / ROWS), round((row + 1) * height / ROWS),
+            round(col * width / COLS), round((col + 1) * width / COLS))
 
 
 def confirm(image: ReturnImage, result: SnapshotResult, values: tuple, others: tuple | None,

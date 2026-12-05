@@ -428,12 +428,18 @@ test('overlay, dashboard and settings render in all three languages without raw 
       Overlay: 'App.vue',
       Dashboard: 'dashboard/Dashboard.vue',
       Settings: 'dashboard/SettingsModal.vue',
+      RecordStatus: 'dashboard/ReadingRecordStatus.vue',
     });
-    for (const [language, settings, appearance] of [
-      ['pt-BR', 'Configurações', 'Aparência'],
-      ['en', 'Settings', 'Appearance'],
-      ['ja', '設定', '外観'],
+    for (const [language, settings, appearance, pendingLabel] of [
+      ['pt-BR', 'Configurações', 'Aparência', 'Prévias de leitura aguardando exclusão: 2'],
+      ['en', 'Settings', 'Appearance', 'Reading previews pending deletion: 2'],
+      ['ja', '設定', '外観', '削除待ちの読み取りプレビュー：2 件'],
     ]) {
+      const pending = await draw('RecordStatus', { live: { reading_previews_pending: 2 } }, language);
+      assert.match(pending.html, /role="status"/);
+      assert.ok(pending.text.includes(pendingLabel), language);
+      const clear = await draw('RecordStatus', { live: { reading_previews_pending: 0 } }, language);
+      assert.doesNotMatch(clear.html, /role="status"/);
       for (const view of ['Overlay', 'Dashboard', 'Settings']) {
         const { html, text } = await draw(view, {}, language);
         assert.doesNotMatch(html, /\b(?:overlay|dashboard|settings|common|prices|engine|electron)(?:\.[a-z][\w-]*)+\b/);

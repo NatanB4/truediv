@@ -19,6 +19,7 @@ import time
 from typing import Callable
 
 from truediv import capture_status as capture_view
+from truediv.engine_records import record_fields
 from truediv.confidence import Level, combine
 from truediv.coverage import RunState, in_seal
 from truediv.db_trouble import Trouble, classify
@@ -67,7 +68,7 @@ class ScreenMixin:
     def _run_payload(self, run: Run, now: datetime) -> dict:
         live = run is self.tracker.current
         seconds = self.tracker.map_seconds_now(now) if live else run.map_seconds
-        return self.payloads.run(run, seconds, live, self.tracker.waiting)
+        return record_fields(self, self.payloads.run(run, seconds, live, self.tracker.waiting))
 
     @contextmanager
     def _db_time(self) -> Iterator[None]:
@@ -228,6 +229,10 @@ class ScreenMixin:
             "session": tracker.session_stats(now),
             "baseline_read_at": baseline_read_at(tracker),
             "capture": self._visible_capture(now),
+            "developer_records": bool(getattr(getattr(self, "reading_records", None), "developer", None)),
+            "developer_records_refused": getattr(self, "developer_records_refused", False),
+            "reading_previews_pending": getattr(self, "reading_previews_pending", 0),
+            "reading_records_revision": getattr(getattr(self, "reading_records", None), "revision", 0),
             **dict(zip(("free_cells", "free_cells_at"), free_cells_state(tracker))),
             "session_prompt": self.session_prompt,
             "session_resumed": self.session_resumed,

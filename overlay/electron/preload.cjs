@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('truediv', {
   },
   saveCsv: (name, text) => ipcRenderer.invoke('save-csv', name, text),
   saveSupportBundle: () => ipcRenderer.invoke('save-support-bundle'),
+  readingReportPreview: (id) => ipcRenderer.invoke('reading-report-preview', id),
+  readingReportConfirm: (id) => ipcRenderer.invoke('reading-report-confirm', id),
   fitSize: (width, height) => ipcRenderer.send('fit-size', width, height),
   minimize: () => ipcRenderer.send('minimize'),
   close: () => ipcRenderer.send('close'),

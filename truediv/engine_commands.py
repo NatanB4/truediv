@@ -13,12 +13,14 @@ from truediv.engine_quality import QUALITY_COMMANDS, cell_reply_fields
 from truediv.engine_receipts import RECEIPT_COMMANDS
 from truediv.engine_backups import BACKUP_COMMANDS, backup_reply_fields
 from truediv.engine_notices import NOTICE_COMMANDS
+from truediv.engine_records import record_fields
 from truediv.engine_data import DATA_COMMANDS
 from truediv.engine_guard import COMMAND_BUSY, COMMAND_FAILED, Guard, validation_message
 from truediv.engine_sessions import SESSION_COMMANDS
 from truediv.engine_uniques import UNIQUE_COMMANDS
 from truediv.league import scope_name
 from truediv.period_totals import PeriodTotalsMixin
+from truediv.reading_records import ui_language
 from truediv.runs import Stack
 from truediv.stats import period_starts
 from truediv.store import ANY_LEAGUE
@@ -28,7 +30,7 @@ LOOT_COMMANDS = {"loot_exclude", "loot_restore"}  # "Not a drop" and its undo ac
 # Only read data (or only download prices), so they do not need the database write lock. Everything else writes.
 READ_COMMANDS = {"state", "history", "stats", "catalog", "sessions", "run_check", "capture_health", "backups", "data_usage",
                  "support_preview", "support_bundle", "session_receipt", "session_csv", "session_forget_preview",
-                 map_drops.COMMAND, price_cycle.COMMAND} | unreadable_runs.READ_COMMANDS
+                 "ui_language", map_drops.COMMAND, price_cycle.COMMAND} | unreadable_runs.READ_COMMANDS
 
 
 class CommandsMixin(PeriodTotalsMixin):
@@ -112,6 +114,9 @@ class CommandsMixin(PeriodTotalsMixin):
 
     def _dispatch(self, command: str, message: dict) -> bool:
         """One command (except `quit`). True when the engine should exit (database restored)."""
+        if command == "ui_language":
+            self.ui_language = ui_language(message.get("language"))
+            return False
         if command in BACKUP_COMMANDS and self._backup_command(command, message):
             return True  # The database was restored. Exit without writing over it.
         if command == "reset":  # Old name for "Start new session". Same clean session.
@@ -241,8 +246,9 @@ class CommandsMixin(PeriodTotalsMixin):
         start = since.isoformat() if since else None
         # `runs` and `total`: the list contains only the most recent maps. The dashboard warns when the limit is exceeded. The UI
         # numbers count all maps in the period: `totals` and `older` (truediv/period_totals.py).
-        self.emit({"type": "history", "range": period, "session": "all" if scope is None else scope,
-                   **self._history_page(start, scope, now)})
+        page = self._history_page(start, scope, now)
+        page["runs"] = [record_fields(self, run) for run in page["runs"]]
+        self.emit({"type": "history", "range": period, "session": "all" if scope is None else scope, **page})
 
     def _history_runs(self, since: str | None, scope: int | None) -> list[dict]:
         """All stored maps as payloads, without the list limit (receipt and CSV)."""

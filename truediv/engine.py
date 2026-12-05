@@ -43,6 +43,7 @@ from truediv.cost_desk import CostDesk
 from truediv.payloads import Payloads
 from truediv.price_cycle import PriceCycle
 from truediv.quality_store import QualityStore
+from truediv.reading_records import PREVIEWS, ReadingRecords, developer_folder, ui_language
 from truediv.price_client import DEFAULT_URL, LeagueIndexClient, PriceFeedClient
 from truediv.quote_book import QuoteBook
 from truediv.engine_uniques import UniquesMixin
@@ -97,6 +98,15 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         self.out = out
         self.log_path = db.parent / "truediv.log"
         self.capture_log_path = db.parent / "capture_log.jsonl"  # One line per reading attempt.
+        self.ui_language = ui_language(os.environ.get("TRUEDIV_UI_LANGUAGE"))
+        self.reading_records = ReadingRecords(db.parent / PREVIEWS, developer_folder())
+        developer = self.reading_records.developer
+        self.developer_records_refused = developer is None and bool(os.environ.get("TRUEDIV_DEV_RECORDS", "").strip())
+        if developer is not None:
+            name = "".join(char for char in developer.name if char.isprintable())
+            self.log(f"Developer mode recording readings in {name}", show=False)
+        elif self.developer_records_refused:
+            self.log("Developer mode folder refused: a separate local recording folder is required.", show=False)
         # Database locked by another program: each query waits at most this long instead of sqlite3's 5 s (A2).
         self.store.db.execute(f"PRAGMA busy_timeout = {DB_BUSY_MS}")
         # The active league comes from the database (the player's choice), and the catalog and quotes start in that league.
@@ -230,6 +240,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         guard = self._engine_guard
         guard.run("pasta das capturas", lambda: self.out.mkdir(parents=True, exist_ok=True))
         guard.run("retenção das capturas", self._prune_captures)  # Default: keep everything.
+        guard.run("exclusão de prévias pendentes", self._retry_preview_deletions)
         self._desktop = desktop
         self._apply_inventory_key()
         self._warn_reader_off()  # Unique reader disabled due to a corrupt model (engine_reading).
@@ -266,6 +277,8 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             self._flush_background_logs()
             guard.run("verificação da tela", self.health.check_screen)
             guard.run("gravação pendente", self._retry_writes)
+            if not busy and not self._return_first():
+                guard.run("exclusão de prévias pendentes", self._retry_preview_deletions)
             guard.run("estado da tela", self.publish)
             time.sleep(POLL_SECONDS)
 

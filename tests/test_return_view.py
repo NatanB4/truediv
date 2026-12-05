@@ -21,6 +21,7 @@ from truediv.capture import Capture, Outcome, signature
 from truediv.contracts import DetectedItem, SnapshotResult
 from truediv.log_watcher import AreaGenerated, AreaLoaded, HideoutArrival
 from truediv.read_quality import Assessment, Quality
+from truediv.reading_records import ReadingRecords
 from truediv.quotes import SOURCE_CATALOG, stamped
 from truediv.runs import Stack
 from truediv.segmenter import Footprint
@@ -57,6 +58,26 @@ def coin(r, c, key, qty):
 
 def stacks(**items):
     return {key: Stack(qty, 1.0) for key, qty in items.items()}
+
+
+def test_recovery_without_tooltip_uses_only_the_corrected_piece_at_the_recovered_cell():
+    at_return = frame(items=[(0, 1)])
+    y0, y1, x0, x1 = cell_box(0, 0)
+    at_return[y0:y1, x0:x1] = (60, 20, 15)
+    later = frame(items=[(0, 0), (0, 1)])
+    wrong = SnapshotResult([coin(0, 0, "chaos", 2), coin(0, 1, "chaos", 3)])
+    right = SnapshotResult([coin(0, 0, "divine", 5), coin(0, 1, "chaos", 3)])
+    original = return_view.pieces(wrong, (), None)
+    passive = return_view.pieces(right, (), None)
+    image = return_view.return_image(at_return, wrong, (), None, stacks(chaos=5))
+    assert image.unknown == {(0, 0)} and not image.tooltip
+    assert return_view.view_pieces(image, original, passive) == [original[1], passive[0]]
+    assert return_view.resolve(image, passive, stacks(divine=5, chaos=3)) == stacks(divine=5, chaos=3)
+    part = return_view.PartialReturn(at_return, wrong, (), None, stacks(chaos=5), frozenset())
+    grid, read, _ = return_view.reconciled_evidence(part, image, later, right, passive, Assessment(Quality.COMPLETE))
+    assert read.items == [wrong.items[1], right.items[0]]
+    assert np.array_equal(grid[y0:y1, x0:x1], later[y0:y1, x0:x1])
+    assert np.array_equal(grid[:, x1:], at_return[:, x1:])
 
 
 # Return: readable chaos (2,0) and divine (3,0); map text over occupied (0,0) and (0,1) (tinted corners),
@@ -283,6 +304,62 @@ def test_first_full_read_credits_hidden_stack_once(eng, monkeypatch, new_stack, 
         show(eng, clean, 1.5)
         assert run.loot == stacks(chaos=5, divine=2, exalted=gain)
         assert (run.missing_segments, eng.tracker.pending) == (0, False)
+
+
+@pytest.mark.parametrize(("stash", "failed_store"), [
+    (False, None), (True, None), (False, "developer"), (False, "previews"),
+])
+def test_recovered_return_replaces_the_partial_record_with_the_confirmed_grid(eng, monkeypatch, tmp_path, stash, failed_store):
+    eng.reading_records = ReadingRecords(tmp_path / "reading-records", tmp_path / "developer")
+    eng.ui_language = "en"
+    eng.payloads.name = lambda key: {"chaos": "Chaos Orb", "divine": "Divine Orb", "mirror": "Mirror of Kalandra"}[key]
+    eng._confidence = lambda _payload: {}
+
+    def payload(run, _at):
+        loot = sum(stack.quantity * stack.value_divine_unit for stack in run.loot.values())
+        return {"loot_divine": loot, "cost_divine": 0, "profit_divine": loot}
+
+    eng._run_payload = payload
+    stores = (eng.reading_records.previews, eng.reading_records.developer)
+    mkdir = type(tmp_path).mkdir
+    blocked = getattr(eng.reading_records, failed_store) if failed_store else None
+
+    def fail_store(path, *args, **kwargs):
+        if path == blocked:
+            raise PermissionError("Synthetic sharing violation")
+        return mkdir(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(tmp_path), "mkdir", fail_store)
+        run, clean = tooltip_return(eng, monkeypatch, new_stack=True, hidden_exalted=13, hidden_key="divine", visible_gain=False)
+    key = (run.started_at.isoformat(), run.seed)
+    partial, = {record.name for parent in stores if parent.exists() for record in parent.glob("rr-*")}
+    assert payload(run, None)["profit_divine"] == 0
+    expected = clean.copy()
+    if stash:
+        reading, *extra = READS[id(clean)]
+        reading.items.append(coin(1, 6, "mirror", 1))
+        READS[id(clean)] = (reading, *extra)
+        y0, y1, x0, x1 = cell_box(1, 6)
+        clean[y0:y1, x0:x1] = frame(items=[(1, 6)])[y0:y1, x0:x1]
+        # The passive snapshot was already accepted by capture. Exercise reconciliation with a
+        # later full inventory regardless of how the passive watcher happened to see the change.
+        eng._snapshot(reading, "passiva", {}, 1, clean, Assessment(Quality.COMPLETE))
+    else:
+        show(eng, clean, 1.5)
+        show(eng, clean, 1.5)
+    assert payload(run, None)["profit_divine"] == 13
+    recovered, = eng.reading_records.for_map(*key)
+    assert recovered != partial
+    for parent in stores:
+        assert not (parent / partial).exists()
+        folder = parent / recovered
+        data = json.loads((folder / "reading.json").read_text(encoding="utf-8"))
+        assert data["profit_divine"] == 13 and data["loot"]["return_divine"] == 13
+        assert data["excluded_cells"] == {"tooltip": [], "unreadable": []}
+        assert {"name": "Divine Orb", "quantity": 13, "confidence": .9, "cells": [[0, 0]]} in data["items"]
+        assert all(item["name"] != "Mirror of Kalandra" for item in data["items"])
+        assert np.array_equal(cv2.imread(str(folder / "grid.png")), expected)
 
 
 def test_leaving_with_tooltip_keeps_visible_loot_and_one_missing_segment(eng, monkeypatch):

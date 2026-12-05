@@ -82,6 +82,15 @@ test('apagar tudo: avisa quando as capturas estão protegidas; confirma com capt
   assert.equal(guarded.warning, 'Estas capturas estão protegidas. Elas servem para testar o leitor com imagens que ele nunca viu.');
 });
 
+test('capture deletion shows the preview count even when there are no screenshots', () => {
+  const both = captureDialog(preview({ action: 'clear', captures: 1, previews: 2 }), TZ);
+  assert.equal(both.action, 'Apagar 1 captura e 2 prévias de leitura');
+  const onlyPreviews = captureDialog(preview({ action: 'clear', captures: 0, previews: 1, protected: true }), TZ);
+  assert.equal(onlyPreviews.action, 'Apagar 1 prévia de leitura');
+  assert.match(onlyPreviews.body, /^Apagar 1 prévia de leitura\?/);
+  assert.equal(onlyPreviews.warning, '');
+});
+
 test('retenção e desligar a proteção: o texto diz o prazo e o confirmar reenvia com confirm', () => {
   const retention = captureDialog(preview({ action: 'retention', days: 7 }), TZ);
   assert.match(retention.body, /^Guardar só 7 dias apaga agora 12 capturas.* Não dá para desfazer\.$/);

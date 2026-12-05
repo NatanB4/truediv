@@ -2,6 +2,10 @@
 // Run: node --test tools/dashboard_interactions_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { nextTick, reactive, ref } from '../overlay/node_modules/vue/index.mjs';
+import { useRunHistory } from '../overlay/src/dashboard/useRunHistory.js';
+import { sessionImagesText } from '../overlay/src/dashboard/captureDialog.js';
+import { setLanguage } from '../overlay/src/i18n/index.js';
 import './rate_components.mjs'; // Div/h in the real components (runs here so the package.json test list stays unchanged)
 import { createClickGuard, createPending } from '../overlay/src/dashboard/clickGuard.js';
 import { dialogStack, handFocus, tabStops, trapTarget, useBackdrop } from '../overlay/src/dashboard/dialog.js';
@@ -22,6 +26,29 @@ function clock() {
   const state = { t: 1000 };
   return { now: () => state.t, advance: (ms) => (state.t += ms) };
 }
+
+test('uma revisão de prévias atualiza até o histórico de outra sessão e conserva a seleção', async () => {
+  const live = reactive({ runs: [], reading_records_revision: 1 });
+  const calls = [];
+  const sessions = { scope: ref(12), isActive: ref(false) };
+  const history = useRunHistory({ command: (cmd, fields) => calls.push([cmd, fields]) }, live, sessions, ref('all'), ref(false));
+  history.selected.value = 'selected-map';
+  live.reading_records_revision++;
+  await nextTick();
+  assert.deepEqual(calls, [['history', { range: 'all', session: 12 }]]);
+  assert.equal(history.selected.value, 'selected-map');
+});
+
+test('a confirmação mostra a contagem de prévias mesmo com proteção de captura', () => {
+  setLanguage('en');
+  try {
+    for (const protectedCapture of [true, false]) {
+      assert.match(sessionImagesText({ previews: 2, captures: 0, crops: 0, protected: protectedCapture }), /2 reading previews/i);
+    }
+  } finally {
+    setLanguage('pt-BR');
+  }
+});
 
 test('C1: depois de excluir, os cliques do mesmo triplo clique são ignorados e voltam a valer depois', () => {
   const time = clock();

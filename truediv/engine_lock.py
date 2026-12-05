@@ -1,4 +1,4 @@
-"""Single-engine lock without importing the engine. Database recovery and seed repair use it too."""
+"""Process locks without importing the engine. Database recovery and seed repair use them too."""
 
 import sys
 
@@ -42,6 +42,23 @@ class EngineLock:
 
             ctypes.WinDLL("kernel32").CloseHandle(self.handle)
             self.handle = None
+
+
+def try_file_lock(stream) -> bool:
+    """Exclusive process lock on the file, without waiting. False means another process holds it."""
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
 
 
 def hold() -> EngineLock | None:

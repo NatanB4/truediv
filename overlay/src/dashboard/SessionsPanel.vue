@@ -9,7 +9,7 @@ import { signed } from '../format.js';
 import { receiptLeagues } from '../league.js';
 import { sessionDates, sessionName } from './sessions.js';
 import { sessionDeleteText } from './captureDialog.js';
-import { pill } from './ui.js';
+import { actionButton, pill } from './ui.js';
 import { createClickGuard } from './clickGuard.js';
 import { ENGINE_WAIT } from '../engineTexts.js';
 
@@ -151,7 +151,7 @@ watch(
 const maps = (count) => `${count} ${isSingular(count) ? t('common.map') : t('common.maps')}`;
 // Session league(s) (W7): those of its maps. With no maps, the league it started in.
 const leaguesOf = (session) => receiptLeagues(session.leagues?.length ? session.leagues : session.league ? [{ league: session.league, maps: 0 }] : []);
-const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white hover:bg-white/10';
+const action = [actionButton, 'h-7 text-[12px]'];
 </script>
 
 <template>

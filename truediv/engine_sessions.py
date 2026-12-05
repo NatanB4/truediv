@@ -241,7 +241,7 @@ class SessionsMixin:
         # F10: confirmation applies to the marker and, if files are to be deleted, to the displayed protection setting.
         preview = getattr(self, "_forget_preview", None)
         counts = preview(session_id) if preview is not None else {}
-        deletes = counts.get("crops") or (counts.get("captures") and not counts["protected"])
+        deletes = counts.get("crops") or counts.get("previews") or (counts.get("captures") and not counts["protected"])
         mark = counts.get("mark")
         agreed = (message.get("confirm") is True and mark is not None and message.get("mark") == mark
                   and (not deletes or message.get("protected") is counts["protected"]))

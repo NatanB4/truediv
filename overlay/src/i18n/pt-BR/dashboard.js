@@ -1,4 +1,10 @@
 export default {
+  'dashboard.dataSection.previewUsage': 'No disco: {previews} ({size}).',
+  'dashboard.dataSection.previewsUnavailable': 'O tamanho das prévias de leitura está indisponível.',
+  'dashboard.dataSection.previewCount': { one: '{count} prévia de leitura', other: '{count} prévias de leitura' },
+  'dashboard.dataSection.previewsRemoved': { one: '{count} prévia de leitura apagada.', other: '{count} prévias de leitura apagadas.' },
+  'dashboard.privacySection.localReadingPreviews':
+    'O TrueDiv guarda prévias locais do inventário na volta dos mapas para relatos de leitura (até 500 MB). Você pode apagá-las em Dados & Diagnóstico.',
   'dashboard.itemPicker.noMatches': 'Nenhum item com esse nome no catálogo.',
   'dashboard.statsView.withStrategy': 'com {strategy}',
   'dashboard.leagueDialog.includePreviousMap': 'Vale também para o mapa desta sessão feito antes de eu confirmar.',

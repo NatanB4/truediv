@@ -5,6 +5,7 @@ MESSAGES = {
     "engine.command.period_invalid": "Período inválido.",
     "engine.data.capture_removed": "1 arquivo de captura da volta apagado.",
     "engine.data.captures_removed": "{files} arquivos de captura da volta apagados.",
+    "engine.data.previews_unavailable": "Não foi possível acessar as prévias de leitura. Tente apagar as capturas novamente.",
     "engine.data.retention_invalid": "Escolha uma retenção da lista.",
     "engine.demo.simulated": "Modo demo: dados simulados.",
     "engine.error.db_busy": (

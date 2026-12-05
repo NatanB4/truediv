@@ -13,6 +13,8 @@ import MinimalBar from './components/MinimalBar.vue';
 import OverlayHeader from './components/OverlayHeader.vue';
 import OverlayStats from './components/OverlayStats.vue';
 import PriceUpdateNotice from './components/PriceUpdateNotice.vue';
+import OverlayReadingReport from './components/OverlayReadingReport.vue';
+import ReadingRecordStatus from './dashboard/ReadingRecordStatus.vue';
 import SettingsPanel from './components/SettingsPanel.vue';
 import { useMascot } from './useMascot.js';
 import { useEngineHealth } from './useEngineHealth.js';
@@ -24,13 +26,10 @@ import { trackGuideSession } from './mascot-guide.js';
 import { captureAlert, inventoryAlmostFull } from './capture.js';
 import { REDUCED_MOTION, useReducedMotion } from './effects.js';
 import { duration } from './format.js';
-import { useOverlayPointer } from './useOverlayPointer.js';
+import { useOverlayLayout } from './useOverlayLayout.js';
 import './components/overlay-v12.css';
 
 const api = window.truediv;
-// The border is a 1 px shadow outside the root: the window has that padding around it (m-px), or the shadow gets clipped.
-const EDGE_PX = 1;
-const WINDOW_MIN_HEIGHT = 40; // electron/main.cjs, fit-size: a small font leaves extra window space beneath the minimal bar
 const EMPTY_SESSION = {
   runs: 0,
   rate_divine: 0,
@@ -62,6 +61,7 @@ const onBar = ref(false);
 const header = ref(null);
 const bar = ref(null);
 const showSettings = ref(false);
+const showReadingReport = ref(false);
 const root = ref(null);
 const revelation = ref(null);
 const revelationKey = ref(0);
@@ -74,7 +74,6 @@ const warningEvent = ref(null);
 const warning = computed(() => engineMessageText(warningEvent.value));
 let toastTimer = null;
 let warningTimer = null;
-let observer = null;
 
 // Map in focus in the overlay: the active map or last map of the session (including in the Hideout).
 const shownRun = computed(() => state.current || state.runs?.[0] || null);
@@ -84,18 +83,12 @@ const celebrated = computed(() => celebratedMap.value !== null && celebratedMap.
 const engine = useEngineHealth(state);
 const statusText = computed(() => trackingStatus(state, engine.problem.value));
 const minimalBar = computed(() => mode.value === 'minimal' && !showSettings.value);
-const {
-  hovered,
-  send: sendPointer,
-  onMouseMove,
-  leave: leavePointer,
-} = useOverlayPointer(api, () => ({
+const { hovered, sendPointer, fit, syncLayout, observe } = useOverlayLayout(api, root, () => ({
   passthrough: passthrough.value,
-  settingsOpen: showSettings.value,
+  settingsOpen: showSettings.value || showReadingReport.value,
   minimal: minimalBar.value,
   inMap: state.location === 'map',
   barBottom: bar.value?.barBottom() ?? header.value?.$el?.getBoundingClientRect().bottom ?? 0,
-  windowBottom: root.value ? Math.max(WINDOW_MIN_HEIGHT, Math.ceil(root.value.scrollHeight + 2 * EDGE_PX)) : 0,
 }));
 // The same background (opacity and theme) applies in all three modes. In minimal mode it goes on the bar.
 const background = computed(() => {
@@ -195,12 +188,6 @@ function showWarning(event) {
   clearTimeout(warningTimer);
   warningTimer = setTimeout(() => (warningEvent.value = null), 10000);
 }
-function fit() {
-  if (!root.value) return;
-  if (showSettings.value) api.fitSize(Math.max(325, root.value.scrollWidth), 460);
-  else api.fitSize(root.value.scrollWidth + 2 * EDGE_PX, root.value.scrollHeight + 2 * EDGE_PX);
-}
-
 onMounted(async () => {
   const saved = await api.getMode();
   mode.value = MODES.includes(saved) ? saved : 'extended';
@@ -223,23 +210,11 @@ onMounted(async () => {
     Object.assign(state, message, { alive: true });
   });
   api.command('state');
-  window.addEventListener('mousemove', onMouseMove);
-  // Enter and leave events come from the main process: the drag bar misleads mousemove and mouseleave.
-  api.onOverlayHover((inside) => (inside ? (hovered.value = true) : leavePointer()));
-  api.onOverlayBar((value) => (onBar.value = value));
-  sendPointer();
-  observer = new ResizeObserver(() => {
-    fit();
-    sendPointer();
-  });
-  if (root.value) observer.observe(root.value);
+  observe((value) => (onBar.value = value));
 });
 onBeforeUnmount(() => {
-  window.removeEventListener('mousemove', onMouseMove);
-  observer?.disconnect();
   clearTimeout(toastTimer);
   clearTimeout(warningTimer);
-  api.setPointer({ on: false });
 });
 watch(
   () => state.runs.length,
@@ -255,6 +230,7 @@ watch(
   () => [passthrough.value, mode.value, showSettings.value, settings.value.fontScale, state.location],
   () => nextTick(sendPointer),
 );
+watch(showReadingReport, syncLayout);
 </script>
 
 <template>
@@ -305,6 +281,7 @@ watch(
       <CaptureStatus v-if="inventoryWarning" inventory-full variant="compact" class="self-start w-0 min-w-full mt-1 text-[0.75em] pointer-events-none" />
       <CaptureStatus v-if="lootBaseReady" :capture="state.capture" variant="compact" class="self-start w-0 min-w-full mt-1 text-[0.75em] pointer-events-none" />
     </template>
+    <ReadingRecordStatus v-if="minimalBar" :live="state" class="mt-1 self-start" />
 
     <template v-if="!minimalBar">
       <OverlayHeader
@@ -319,6 +296,7 @@ watch(
         :time="shownRun ? duration(shownRun.seconds) : '–'"
         :toast="modeToast"
         :scale="settings.fontScale"
+        :live="state"
         @settings="showSettings = true"
         @next-mode="nextMode"
         @dashboard="api.openDashboard()"
@@ -385,6 +363,7 @@ watch(
       </div>
       <LootList v-if="mode === 'extended'" :run="shownRun" />
     </template>
+    <OverlayReadingReport v-model:open="showReadingReport" :run="shownRun" :available="mode === 'extended' && !showSettings && state.location === 'hideout'" />
 
     <!-- In minimal mode the reveal goes right below the bar. -->
     <LootRevelation

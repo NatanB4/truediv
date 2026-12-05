@@ -135,6 +135,7 @@ class SessionTargets:
     notices: list
     images: list[Path]
     captures: list[Path]
+    previews: tuple[str, ...]
     counts: dict
     mark: str
 
@@ -155,7 +156,7 @@ def _inside(folder: Path, image) -> bool:
 
 
 def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captures: Path, *, protect: bool = False,
-                    unsaved=()) -> SessionTargets:
+                    unsaved=(), reading_records=None) -> SessionTargets:
     """Everything belonging to the session. A cell with an unreadable map is included via its reading, since leaving it would show
     it as visible in other sessions. A cell from another session's map stays because only its `read_id` is wrong. `unsaved`:
     session maps still only in memory. The marker includes each row's identity, map cost, and cell label,
@@ -185,10 +186,13 @@ def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captur
     # A PNG + JSON pair is one capture. With protection, `captures` counts the captures that stay. `maps`: the confirmation count is the count
     # to be deleted, including maps that cannot be summed (run_check.py). `crops`: each cell counts as a crop, whether its file exists or not.
     total = len(runs) + len(waiting)
+    previews = reading_records.preview_targets(keys.union(waiting)) if reading_records is not None else ()
     counts = {"runs": total, "maps": total, "crops": len(cells),
               "captures": len({path.with_suffix("") for path in doomed}), "protected": protect}
-    mark = _mark("session", session_id, protect, runs, waiting, cells, reads, picks, notices, [path.name for path in doomed])
-    return SessionTargets(runs, [(cell[0],) for cell in cells], reads, picks, notices, images, doomed, counts, mark)
+    if previews:
+        counts["previews"] = len(previews)
+    mark = _mark("session", session_id, protect, runs, waiting, cells, reads, picks, notices, [path.name for path in doomed], previews)
+    return SessionTargets(runs, [(cell[0],) for cell in cells], reads, picks, notices, images, doomed, previews, counts, mark)
 
 
 def forget_preview(db: sqlite3.Connection, session_id: int, crops: Path, captures: Path, *, protect: bool = False) -> dict:
@@ -196,8 +200,44 @@ def forget_preview(db: sqlite3.Connection, session_id: int, crops: Path, capture
     return session_targets(db, session_id, crops, captures, protect=protect).counts
 
 
+_PREVIEW_DELETE = "reading_preview_delete:"
+
+
+def _pending_previews(db: sqlite3.Connection) -> set[str]:
+    return {key.removeprefix(_PREVIEW_DELETE) for key, in
+            db.execute("SELECT key FROM settings WHERE key GLOB ?", (_PREVIEW_DELETE + "*",))}
+
+
+def _remove_pending_previews(db: sqlite3.Connection, records, pending: set[str]) -> set[str]:
+    removed = {key for key in pending if records.remove_preview(key)}
+    if removed:
+        try:
+            with db:
+                db.executemany("DELETE FROM settings WHERE key = ?", ((_PREVIEW_DELETE + key,) for key in removed))
+        except sqlite3.Error:
+            return pending  # Keep the queue until the acknowledgement is durable.
+    return pending - removed
+
+
+def retry_preview_deletions(db: sqlite3.Connection, records) -> int:
+    return len(_remove_pending_previews(db, records, _pending_previews(db)))
+
+
+def _queue_preview_deletions(db: sqlite3.Connection, keys) -> None:
+    db.executemany("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')",
+                   ((_PREVIEW_DELETE + key,) for key in keys))
+
+
+def remove_reading_previews(db: sqlite3.Connection, records, keys: set[str]) -> tuple[int, int]:
+    with db:
+        _queue_preview_deletions(db, keys)
+    remaining = _remove_pending_previews(db, records, keys)
+    return len(keys) - len(remaining), len(_pending_previews(db))
+
+
 def forget_session(db: sqlite3.Connection, session_id: int, crops: Path, captures: Path, *, protect: bool = False,
-                   mark: object = UNCHECKED, unsaved=(), list_sessions: Callable[[], list[dict]] | None = None) -> dict | None:
+                   mark: object = UNCHECKED, unsaved=(), list_sessions: Callable[[], list[dict]] | None = None,
+                   reading_records=None) -> dict | None:
     """Deletes the entire session in one transaction: readings, cells, notices, runs, and the session. Builds the list with
     the write lock held. If the marker differs from what was confirmed (`mark`), nothing is removed and the response is None.
     The files (listed crops and captures, without rescanning the folder) are removed only after commit. A file deletion failure
@@ -206,7 +246,7 @@ def forget_session(db: sqlite3.Connection, session_id: int, crops: Path, capture
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
     with db:
-        found = session_targets(db, session_id, crops, captures, protect=protect, unsaved=unsaved)
+        found = session_targets(db, session_id, crops, captures, protect=protect, unsaved=unsaved, reading_records=reading_records)
         if mark is not UNCHECKED and mark != found.mark:
             return None
         for table, rows in (("unknown_cells", found.cells), ("inventory_reads", found.reads),
@@ -216,11 +256,18 @@ def forget_session(db: sqlite3.Connection, session_id: int, crops: Path, capture
         db.execute("DELETE FROM runs WHERE session_id = ?", (session_id,))
         db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         db.execute("DELETE FROM settings WHERE key = ? AND value = ?", (ACTIVE_SETTING, str(session_id)))
+        if found.previews:
+            _queue_preview_deletions(db, found.previews)
+        pending = _pending_previews(db) if found.previews else set()
         remaining = list_sessions() if list_sessions is not None else None
     doomed = [] if protect else found.captures
     crops_removed, captures_removed = _remove(found.images), _remove(doomed)
+    still_pending = _remove_pending_previews(db, reading_records, pending) if pending else set()
+    previews_removed = len(found.previews) - len(still_pending.intersection(found.previews))
     result = {"runs": len(found.runs), "crops": crops_removed, "captures": captures_removed,
-              "failed": len(found.images) + len(doomed) - crops_removed - captures_removed}
+              "failed": len(found.images) + len(doomed) + len(found.previews) - crops_removed - captures_removed - previews_removed}
+    if found.previews:
+        result.update(previews=previews_removed, previews_pending=len(still_pending))
     if remaining is not None:
         result["sessions"] = remaining
     return result
@@ -241,9 +288,9 @@ def prune_captures(captures: Path, days: int, now: datetime, *, protect: bool = 
     return _remove(f.path for f in older_than(captures, days, now))
 
 
-def captures_mark(files: list[CaptureFile], action: str, days: int | None, protected: bool) -> str:
-    """Capture confirmation marker: the action, retention, displayed protection, and name of every file to be deleted."""
-    return _mark("captures", action, days, protected, sorted(f.path.name for f in files))
+def captures_mark(files: list[CaptureFile], action: str, days: int | None, protected: bool, previews=()) -> str:
+    """Bind confirmation to the action, displayed settings, and every capture and preview to delete."""
+    return _mark("captures", action, days, protected, sorted(f.path.name for f in files), sorted(previews))
 
 
 def remove_captures(files: list[CaptureFile]) -> list[CaptureFile]:

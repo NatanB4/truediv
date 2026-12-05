@@ -435,6 +435,10 @@
     "params": ["files"],
     "pt-BR": "{files} arquivos de captura da volta apagados."
   },
+  "engine.data.previews_unavailable": {
+    "params": [],
+    "pt-BR": "Não foi possível acessar as prévias de leitura. Tente apagar as capturas novamente."
+  },
   "engine.data.retention_invalid": {
     "params": [],
     "pt-BR": "Escolha uma retenção da lista."

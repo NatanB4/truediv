@@ -8,4 +8,6 @@ import settings from './ja/settings.js';
 import engine from './ja/engine.js';
 import mascot from './ja/mascot.js';
 
-export default { ...common, ...overlay, ...dashboard, ...maps, ...sessions, ...settings, ...mascot, ...engine };
+import readingReport from './ja/reading-report.js';
+
+export default { ...common, ...overlay, ...dashboard, ...maps, ...sessions, ...settings, ...mascot, ...engine, ...readingReport };

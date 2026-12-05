@@ -127,8 +127,9 @@ test('contrato: cada campo é lido pelo motor no código daquele comando', () =>
   );
 });
 
-test('contrato: todo campo que o motor lê de um comando passa por algum comando das telas', () => {
-  const known = new Set([...Object.values(CONTRACT).flat(), 'cmd', 'path', 'type', 'message']); // path: main process only; type and message: from the engine itself
+test('contrato: todo campo que o motor lê de um comando passa por uma origem conhecida', () => {
+  // `path` and `language` come from main. `type` and `message` come from the engine itself.
+  const known = new Set([...Object.values(CONTRACT).flat(), 'cmd', 'path', 'language', 'type', 'message']);
   const found = engineFiles().flatMap(({ text }) => [...text.matchAll(/\bmessage(?:\.get\(|\[)["'](\w+)["']/g)].map(([, field]) => field));
   assert.ok(found.length > 60, `a busca no motor achou só ${found.length}`);
   assert.deepEqual([...new Set(found)].filter((field) => !known.has(field)), []);

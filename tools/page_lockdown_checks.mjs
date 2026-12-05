@@ -1,12 +1,13 @@
 // What pages and other programs are prevented from doing: overlay/electron/page-lockdown.cjs, the index.html CSP, package fuses,
 // and the Chromium debugger. Imported by engine_runtime_test.mjs (does not run on its own).
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
 import fs from "node:fs";
+import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-
 const require = createRequire(import.meta.url);
 const { dataFolders, ignoreRemoteDebugging } = require("../overlay/electron/engine-runtime.cjs");
 const { allowedUrl, lockDown } = require("../overlay/electron/page-lockdown.cjs");
@@ -90,12 +91,279 @@ test("toda página que o app criar: sem janela nova, sem sair do app, sem webvie
   assert.equal(request("data:image/png;base64,AA=="), false);
 });
 
-test("nada abre no navegador: nenhum arquivo do processo principal usa o shell do Electron", () => {
+test("só o relato de leitura tem acesso à abertura controlada pelo processo principal", () => {
   const folder = new URL("../overlay/electron/", import.meta.url);
   for (const name of fs.readdirSync(folder)) {
     const text = fs.readFileSync(new URL(name, folder), "utf-8").replace(/\/\/.*$/gm, "");
-    assert.doesNotMatch(text, /openExternal|openPath|showItemInFolder|\bshell\b|<webview|executeJavaScript|insertCSS/, name);
+    assert.doesNotMatch(text, /openPath|<webview|executeJavaScript|insertCSS/, name);
+    if (name !== "reading-report.cjs") assert.doesNotMatch(text, /openExternal|showItemInFolder/, name);
+    if (!["main.cjs", "reading-report.cjs"].includes(name)) assert.doesNotMatch(text, /\bshell\b/, name);
   }
+  assert.equal(allowedUrl("https://github.com/NatanB4/truediv/issues/new?template=leitura-errada.yml", APP_ROOT, "win32"), false);
+});
+
+const ISSUE = "https://github.com/NatanB4/truediv/issues/new?template=leitura-errada.yml";
+const RECORD = "rr-" + "a".repeat(32) + "-" + "b".repeat(32);
+
+function reports() {
+  assert.ok(fs.existsSync(new URL("../overlay/electron/reading-report.cjs", import.meta.url)));
+  return require("../overlay/electron/reading-report.cjs");
+}
+
+test("o aviso da prévia informa o envio ao abrir o formulário nos três idiomas", () => {
+  const { translate } = require("../overlay/src/i18n/core.js");
+  const checks = {
+    en: /fields.+GitHub.+before.+submit/i,
+    "pt-BR": /campos.+GitHub.+antes.+enviar/i,
+    ja: /項目.+送信前.+GitHub/,
+  };
+  for (const [locale, warning] of Object.entries(checks)) {
+    assert.match(translate(locale, "readingReport.publicWarning"), warning, locale);
+  }
+});
+
+test("o endereço da issue tem campos codificados; só a lista é truncada e outros endereços são recusados", async () => {
+  const { issueSummary, openReadingIssue } = reports();
+  const reading = {
+    version: "1.2.3", language: "ja", resolution: [1920, 1080], map: { area: "Ice Cave & Co", seed: "9223372036854775807" },
+    items: Array.from({ length: 60 }, (_, i) => ({ name: "Example's Orb ".repeat(8) + i, quantity: 5 })),
+    confidence: { level: "unknown", flags: ["tooltip_partial"] },
+  };
+  const summary = issueSummary(reading);
+  assert.ok(summary.url.startsWith(ISSUE + "&"));
+  assert.ok(summary.url.length <= 2081);
+  const params = new URL(summary.url).searchParams;
+  assert.equal(params.get("map"), "Ice Cave & Co (9223372036854775807)");
+  assert.equal(params.get("version"), "1.2.3");
+  assert.equal(params.get("language"), "ja");
+  assert.equal(params.get("resolution"), "1920 × 1080");
+  assert.equal(params.get("flags"), "Lucro incompleto, Células cobertas por uma dica");
+  assert.match(params.get("items"), /…$/u);
+  assert.equal(params.get("items"), summary.fields.items);
+  assert.match(params.get("attachment"), /grid\.png/);
+  const opened = [];
+  const shell = { openExternal: async (url) => opened.push(url) };
+  for (const url of ["https://example.com", summary.url.replace("github.com", "github.com.evil.example"),
+    summary.url.replace("/issues/new?", "/issues/new/other?"), summary.url.replace("leitura-errada.yml", "bug.yml"),
+    summary.url.replace("https:", "http:"), summary.url + "#fragment", summary.url + "&template=bug.yml"]) {
+    assert.equal(await openReadingIssue(shell, url), false, url);
+  }
+  assert.deepEqual(opened, []);
+  assert.equal(await openReadingIssue(shell, summary.url), true);
+  assert.deepEqual(opened, [summary.url]);
+});
+
+test("reading confidence is localized in the preview and the GitHub form", (t) => {
+  const { setLanguage, getLanguage } = require("../overlay/electron/i18n.cjs");
+  const { issueSummary } = reports();
+  const original = getLanguage();
+  t.after(() => setLanguage(original));
+  for (const [locale, expected] of [
+    ["en", "Incomplete profit, Missing inventory baseline"],
+    ["pt-BR", "Lucro incompleto, Leitura de base ausente"],
+    ["ja", "不完全な利益, 基準の読み取りなし"],
+  ]) {
+    setLanguage(locale);
+    const summary = issueSummary({ confidence: { level: "unknown", flags: ["no_base", "no_base", "internal_code"] } });
+    assert.equal(summary.fields.flags, expected);
+    assert.equal(new URL(summary.url).searchParams.get("flags"), expected);
+  }
+});
+
+test("o Electron aceita 2081 caracteres codificados no Windows e recusa 2082", async () => {
+  const { openReadingIssue } = reports();
+  const prefix = ISSUE + "&version=1&language=en&resolution=1920x1080&map=Map&flags=firm&attachment=grid.png&items=";
+  const url = prefix + "a".repeat(2081 - prefix.length);
+  const opened = [];
+  const shell = { openExternal: async (value) => opened.push(value) };
+  assert.equal(await openReadingIssue(shell, url), true);
+  assert.equal(await openReadingIssue(shell, url + "a"), false);
+  assert.deepEqual(opened, [url]);
+});
+
+test("um registro adulterado com campos fixos grandes demais não produz uma URL para envio", () => {
+  const { issueSummary } = reports();
+  assert.equal(issueSummary({
+    version: "界".repeat(128),
+    map: { area: "界".repeat(100) },
+    confidence: { flags: Array(24).fill("z".repeat(32)) },
+  }), null);
+});
+
+test("prévia não cria relatório nem abre browser; confirmação usa os mesmos bytes e só aceita o ID da prévia", async (t) => {
+  const { createReadingReports } = reports();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "truediv-reading-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const folder = path.join(home, "data", "reading-records", RECORD);
+  const output = path.join(home, "data", "reports", RECORD);
+  fs.mkdirSync(folder, { recursive: true });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a20QAAAAASUVORK5CYII=", "base64");
+  const json = JSON.stringify({ version: "1.2.3", language: "en", map: { area: "Ice Cave", seed: 17 }, items: [] });
+  fs.writeFileSync(path.join(folder, "grid.png"), png);
+  fs.writeFileSync(path.join(folder, "reading.json"), json);
+  const calls = [];
+  const shell = {
+    showItemInFolder: (file) => calls.push(["reveal", file]),
+    openExternal: async (url) => calls.push(["browser", url]),
+  };
+  const service = createReadingReports({ root: home, app: { isPackaged: false }, shell });
+  const player = {};
+  assert.equal(await service.confirm(player, RECORD), false);
+  assert.equal(await service.preview(player, "../" + RECORD), null);
+  const preview = await service.preview(player, RECORD);
+  assert.equal(preview.image, "data:image/png;base64," + png.toString("base64"));
+  assert.equal(preview.fields.map, "Ice Cave (17)");
+  assert.equal(fs.existsSync(output), false);
+  assert.deepEqual(calls, []);
+  assert.equal(await service.confirm({}, RECORD), false);
+  assert.equal(await service.confirm(player, ISSUE), false);
+  fs.writeFileSync(path.join(folder, "reading.json"), "{}");
+  assert.equal(await service.confirm(player, RECORD), true);
+  assert.deepEqual(fs.readFileSync(path.join(output, "grid.png")), png);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, "reading.json"), "utf8")), { ...JSON.parse(json), storage: "report" });
+  assert.deepEqual(calls[0], ["reveal", path.join(output, "grid.png")]);
+  assert.ok(calls[1][1].startsWith(ISSUE + "&"));
+  assert.equal(await service.confirm(player, RECORD), false);
+});
+
+test("overlapping reading confirmations share success and open GitHub once", async (t) => {
+  const { createReadingReports } = reports();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "truediv-reading-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const folder = path.join(home, "data", "reading-records", RECORD);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "grid.png"), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  fs.writeFileSync(path.join(folder, "reading.json"), "{}");
+  const calls = [];
+  const shell = { showItemInFolder: () => calls.push("reveal"), openExternal: async () => calls.push("browser") };
+  const service = createReadingReports({ root: home, app: { isPackaged: false }, shell });
+  const overlay = {}, dashboard = {};
+  assert.ok(await service.preview(overlay, RECORD));
+  assert.ok(await service.preview(dashboard, RECORD));
+  assert.deepEqual(await Promise.all([service.confirm(overlay, RECORD), service.confirm(dashboard, RECORD)]), [true, true]);
+  assert.deepEqual(calls, ["reveal", "browser"]);
+  assert.equal(await service.confirm(overlay, RECORD), false);
+  assert.equal(await service.confirm(dashboard, RECORD), false);
+});
+
+test("overlapping reading confirmations with different localized payloads require a new preview and confirmation", async (t) => {
+  const { createReadingReports } = reports();
+  const { setLanguage, getLanguage } = require("../overlay/electron/i18n.cjs");
+  const original = getLanguage();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "truediv-reading-"));
+  t.after(() => {
+    setLanguage(original);
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const folder = path.join(home, "data", "reading-records", RECORD);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "grid.png"), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  fs.writeFileSync(path.join(folder, "reading.json"), JSON.stringify({
+    map: { area: "Ice Cave", seed: 12 },
+    items: Array.from({ length: 60 }, () => ({ name: "Example's Orb ".repeat(8).trim(), quantity: 5 })),
+    confidence: { level: "unknown", flags: ["no_base", "mostly_unpriced"] },
+  }));
+  const browsing = Promise.withResolvers();
+  const hold = Promise.withResolvers();
+  const urls = [];
+  const shell = {
+    showItemInFolder() {},
+    async openExternal(url) {
+      urls.push(url);
+      browsing.resolve();
+      await hold.promise;
+    },
+  };
+  const service = createReadingReports({ root: home, app: { isPackaged: false }, shell });
+  const overlay = {}, dashboard = {};
+  setLanguage("en");
+  const firstPreview = await service.preview(overlay, RECORD);
+  const first = service.confirm(overlay, RECORD);
+  await Promise.race([browsing.promise, first]);
+  setLanguage("ja");
+  const secondPreview = await service.preview(dashboard, RECORD);
+  assert.notEqual(firstPreview.fields.items, secondPreview.fields.items);
+  const second = service.confirm(dashboard, RECORD);
+  hold.resolve();
+  assert.equal(await first, true);
+  assert.equal(await second, "stale");
+  assert.deepEqual(urls.map((url) => new URL(url).searchParams.get("items")), [firstPreview.fields.items]);
+  assert.equal(await service.confirm(dashboard, RECORD), false);
+  assert.deepEqual(await service.preview(dashboard, RECORD), secondPreview);
+  assert.equal(await service.confirm(dashboard, RECORD), true);
+  assert.equal(new URL(urls.at(-1)).searchParams.get("items"), secondPreview.fields.items);
+});
+
+test("prévia e relatório recusam um FixtureData que resolve para um compartilhamento", async (t) => {
+  const { createReadingReports } = reports();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "truediv-local-review-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const parent = path.join(home, "data", "reading-records");
+  const folder = path.join(parent, RECORD);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "grid.png"), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  fs.writeFileSync(path.join(folder, "reading.json"), "{}");
+  const realpath = fsPromises.realpath;
+  let redirected = home;
+  const probes = [];
+  const lstat = fsPromises.lstat;
+  t.mock.method(fsPromises, "lstat", async (value, ...args) => {
+    if (value.startsWith(redirected + path.sep)) probes.push(value);
+    return lstat(value, ...args);
+  });
+  t.mock.method(fsPromises, "realpath", async (value, ...args) =>
+    value === redirected || value.startsWith(redirected + path.sep) ? "//test-server/share" : realpath(value, ...args));
+  const calls = [];
+  const shell = { showItemInFolder: () => calls.push("reveal"), openExternal: async () => calls.push("browser") };
+  const service = createReadingReports({ root: home, app: { isPackaged: true, getPath: () => home }, shell });
+  const player = {};
+  assert.equal(await service.preview(player, RECORD), null);
+  assert.deepEqual(probes, []);
+  redirected = home + "-other";
+  assert.ok(await service.preview(player, RECORD));
+  redirected = home;
+  assert.equal(await service.confirm(player, RECORD), false);
+  assert.deepEqual(probes, []);
+  assert.deepEqual(calls, []);
+  assert.equal(fs.existsSync(path.join(home, "reports")), false);
+});
+
+test("prévia e confirmação recusam drives mapeados antes do primeiro acesso ao disco", { skip: process.platform !== "win32" }, async (t) => {
+  const { createReadingReports } = reports();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "truediv-mapped-review-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const folder = path.join(home, "data", "reading-records", RECORD);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "grid.png"), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  fs.writeFileSync(path.join(folder, "reading.json"), "{}");
+  const probes = [];
+  const lstat = fsPromises.lstat;
+  t.mock.method(fsPromises, "lstat", async (value, ...args) => {
+    if (/^Z:\\/i.test(value)) {
+      probes.push(value);
+      throw Object.assign(new Error("Synthetic unmapped probe"), { code: "ENOENT" });
+    }
+    return lstat(value, ...args);
+  });
+  const queries = [];
+  t.mock.method(childProcess, "execFile", (_program, args, options, done) => {
+    if (args.at(-1).includes("Z:\\")) queries.push(options.windowsHide);
+    done(null, args.at(-1).includes("Z:\\") ? "4\n" : "3\n", "");
+  });
+  const calls = [];
+  const shell = { showItemInFolder: () => calls.push("reveal"), openExternal: async () => calls.push("browser") };
+  let userData = "Z:\\TrueDiv";
+  const service = createReadingReports({ root: home, app: { isPackaged: true, getPath: () => userData }, shell });
+  const player = {};
+  assert.equal(await service.preview(player, RECORD), null);
+  assert.deepEqual(probes, []);
+  userData = home;
+  assert.ok(await service.preview(player, RECORD));
+  userData = "Z:\\TrueDiv";
+  assert.equal(await service.confirm(player, RECORD), false);
+  assert.deepEqual(probes, []);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(queries, [true, true]);
 });
 
 test("CSP: nega tudo por padrão e só libera o que o app usa; sem base, formulário, objeto, iframe, worker nem rede", () => {

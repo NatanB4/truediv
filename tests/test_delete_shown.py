@@ -1,8 +1,11 @@
 """Delete only what confirmation showed. If anything appears or disappears between preview and `confirm`, delete
 nothing and return a new preview. Each rejection checks the entire database and all files."""
 
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 import sqlite3
+
+import numpy as np
 
 import pytest
 
@@ -10,6 +13,7 @@ from test_confirm_delete import CAPTURE_COMMANDS, _seeds, _snapshot, _world
 from test_engine_reset import FakeEngine
 from test_support_data import NOW, capture
 from truediv import retention
+from truediv.reading_records import PREVIEWS, ReadingRecords
 from truediv.runs import Run
 
 MARKS = {"ausente": None, "vazia": "", "outra": "0" * 32, "true": True, "lista": []}
@@ -31,6 +35,139 @@ def confirm(engine, session, preview):
 
 def _key(engine, session):
     return engine.store.db.execute("SELECT started_at, seed FROM runs WHERE session_id = ?", (session,)).fetchone()
+
+
+@pytest.mark.parametrize("protect", [False, True])
+def test_session_confirmation_counts_and_removes_only_its_reading_previews(tmp_path, protect):
+    engine, (first, _), (second, _) = _world(tmp_path, protect=protect)
+    records = engine.reading_records = ReadingRecords(tmp_path / PREVIEWS, tmp_path / "developer")
+    crop = np.zeros((50, 120, 3), dtype=np.uint8)
+
+    def save(session, delay):
+        start, seed = _key(engine, session)
+        at = datetime.fromisoformat(start)
+        reading = {"format": "truediv-reading-record-v1", "map": {"seed": seed},
+                   "returned_at": (at + timedelta(minutes=delay)).isoformat()}
+        return records.save(crop, reading, started_at=at).preview
+
+    first_key = _key(engine, first)
+    target = save(first, 5)
+    other = save(second, 6)
+    preview = shown(engine, first)
+    assert preview["previews"] == 1
+    extra = save(first, 7)
+    again, = confirm(engine, first, preview)
+    assert again["previews"] == 2
+    assert (records.previews / target).is_dir() and (records.previews / extra).is_dir()
+    assert confirm(engine, first, again) == []
+    assert not (records.previews / target).exists() and not (records.previews / extra).exists()
+    assert (records.previews / other).is_dir() and (records.developer / target).is_dir()
+    assert records.for_map(*first_key) == []
+
+
+@pytest.mark.parametrize("renamed", [False, True])
+def test_locked_preview_from_deleted_session_is_visible_and_retried_after_restart(tmp_path, monkeypatch, renamed):
+    from truediv import reading_records
+
+    engine, (first, _), _ = _world(tmp_path)
+    records = engine.reading_records = ReadingRecords(tmp_path / PREVIEWS)
+    started_at, seed = _key(engine, first)
+    at = datetime.fromisoformat(started_at)
+    key = records.save(np.zeros((50, 120, 3), dtype=np.uint8),
+                       {"format": "truediv-reading-record-v1", "map": {"seed": seed}, "returned_at": at.isoformat()}, started_at=at).preview
+    folder = records.previews / key
+    helper = "_finish_retired" if renamed else "_remove"
+    target = reading_records._retired(folder) if renamed else folder
+    original = getattr(reading_records, helper)
+
+    def locked(path, *args, **kwargs):
+        if path == target:
+            raise PermissionError("Synthetic sharing violation")
+        return original(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(reading_records, helper, locked)
+        assert confirm(engine, first, shown(engine, first)) == []
+        assert engine.sessions.get(first) is None
+        assert target.is_dir()
+        assert engine.reading_previews_pending == 1
+        with closing(sqlite3.connect(engine.store.path)) as db:
+            restarted = ReadingRecords(records.previews)
+            assert retention.retry_preview_deletions(db, restarted) == 1
+            assert restarted.for_map(started_at, seed) == []
+    with closing(sqlite3.connect(engine.store.path)) as db:
+        assert retention.retry_preview_deletions(db, records) == 0
+        restarted = ReadingRecords(records.previews)
+        assert restarted.for_map(started_at, seed) == []
+    assert not target.exists()
+
+
+def test_session_deletion_queues_preview_already_retired_by_retention(tmp_path, monkeypatch):
+    from truediv import reading_records
+
+    engine, (first, _), (second, _) = _world(tmp_path)
+    store = engine.reading_records = ReadingRecords(tmp_path / PREVIEWS)
+    crop = np.zeros((50, 120, 3), dtype=np.uint8)
+
+    def save(session):
+        started_at, seed = _key(engine, session)
+        at = datetime.fromisoformat(started_at)
+        return store.save(crop, {"map": {"seed": seed}, "returned_at": at.isoformat()}, started_at=at).preview
+
+    key = save(first)
+    retired = store.previews / (".rr-retired-" + key.removeprefix("rr-"))
+    unlink = type(retired).unlink
+
+    def locked(path, *args, **kwargs):
+        if path == retired / "grid.png":
+            raise PermissionError("Synthetic sharing violation")
+        return unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(reading_records, "MAX_RECORDS", 1)
+    with monkeypatch.context() as patch:
+        patch.setattr(type(retired), "unlink", locked)
+        with pytest.raises(PermissionError):
+            save(second)
+        assert (retired / "grid.png").is_file()
+        assert store.for_map(*_key(engine, first)) == []
+        preview = shown(engine, first)
+        assert preview.get("previews", 0) == 1
+        assert confirm(engine, first, preview) == []
+        assert engine.reading_previews_pending == 1
+    assert retention.retry_preview_deletions(engine.store.db, store) == 0
+    assert not retired.exists()
+
+
+@pytest.mark.parametrize("error", [PermissionError, FileNotFoundError])
+def test_session_deletion_stops_when_previews_cannot_be_enumerated(tmp_path, monkeypatch, error):
+    engine, (first, _), _ = _world(tmp_path)
+    store = engine.reading_records = ReadingRecords(tmp_path / PREVIEWS)
+    started_at, seed = _key(engine, first)
+    at = datetime.fromisoformat(started_at)
+    key = store.save(np.zeros((50, 120, 3), dtype=np.uint8),
+                     {"map": {"seed": seed}, "returned_at": at.isoformat()}, started_at=at).preview
+    lstat = type(store.previews).lstat
+
+    def denied(path, *args, **kwargs):
+        if path == store.previews:
+            raise error("Synthetic preview folder outage")
+        return lstat(path, *args, **kwargs)
+
+    before = _snapshot(engine)
+    preview = shown(engine, first)
+    with monkeypatch.context() as patch:
+        patch.setattr(type(store.previews), "lstat", denied)
+        engine.emitted.clear()
+        engine.send(cmd="session_forget_preview", id=first)
+        assert [msg["type"] for msg in engine.emitted] == ["error"]
+        assert confirm(engine, first, preview) == []
+        assert any(msg["type"] == "error" for msg in engine.emitted)
+        with pytest.raises(error):
+            retention.forget_session(engine.store.db, first, engine.crops, engine.out, reading_records=store)
+    assert _snapshot(engine) == before
+    assert (store.previews / key / "grid.png").is_file()
+    assert confirm(engine, first, shown(engine, first)) == []
+    assert not (store.previews / key).exists()
 
 
 def _sql(engine, text, *values):
@@ -261,6 +398,59 @@ def ask(engine, command, **fields):
     engine.emitted.clear()
     engine.send(cmd=command, **fields)
     return [m for m in engine.emitted if m["type"] == "capture_preview"]
+
+
+@pytest.mark.parametrize("with_captures", [False, True])
+def test_clear_captures_counts_and_removes_the_confirmed_reading_previews(tmp_path, with_captures):
+    engine, (first, _), _ = _world(tmp_path, protect=True)
+    records = engine.reading_records = ReadingRecords(tmp_path / PREVIEWS, tmp_path / "developer")
+    started_at, seed = _key(engine, first)
+    at = datetime.fromisoformat(started_at)
+    if not with_captures:
+        for file in retention.capture_files(engine.out):
+            file.path.unlink()
+
+    def save(minutes):
+        reading = {"map": {"seed": seed}, "returned_at": (at + timedelta(minutes=minutes)).isoformat()}
+        return records.save(np.zeros((50, 120, 3), dtype=np.uint8), reading, started_at=at).preview
+
+    one = save(5)
+    folder = records.previews / one
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "grid.png").write_bytes(b"confirmed report")
+    engine.send(cmd="data_usage")
+    usage = engine.emitted[-1]
+    assert (usage.get("previews"), usage.get("preview_bytes")) == (1, sum(f.stat().st_size for f in folder.iterdir()))
+
+    (preview,) = ask(engine, "captures_clear")
+    assert preview.get("previews") == 1
+    two = save(6)
+    (again,) = ask(engine, "captures_clear", confirm=True, mark=preview["mark"])
+    assert again["previews"] == 2
+    assert records.for_map(started_at, seed) == [two, one]
+    assert ask(engine, "captures_clear", confirm=True, mark=again["mark"]) == []
+    usage = engine.emitted[-1]
+    assert (usage["removed"], usage["removed_previews"], usage["previews"], usage["preview_bytes"]) == (
+        again["captures"], 2, 0, 0,
+    )
+    assert not folder.exists() and not (records.previews / two).exists()
+    assert records.for_map(started_at, seed) == []
+    assert (records.developer / one).is_dir() and (records.developer / two).is_dir()
+    assert (reports / "grid.png").is_file()
+
+
+def test_clear_captures_keeps_files_when_preview_folder_is_unavailable(tmp_path):
+    engine, _, _ = _world(tmp_path)
+    path = tmp_path / PREVIEWS
+    engine.reading_records = ReadingRecords(path)
+    (preview,) = ask(engine, "captures_clear")
+    before = _snapshot(engine)
+    path.write_bytes(b"not a directory")
+
+    assert ask(engine, "captures_clear", confirm=True, mark=preview["mark"]) == []
+    assert engine.emitted[-1]["code"] == "engine.data.previews_unavailable"
+    assert _snapshot(engine) == before
 
 
 def _old_shot(engine):

@@ -1,4 +1,5 @@
 <script setup>
+import { chip as chipStyle } from './ui.js';
 import { t } from '../i18n/index.js';
 
 import { computed } from 'vue';
@@ -26,7 +27,7 @@ const SOURCES = {
 };
 const consumedTotal = computed(() => (props.run.consumed || []).reduce((sum, item) => sum + item.total, 0));
 const set = (source, extra = {}) => emit('set', { started_at: props.run.started_at, seed: props.run.seed, source, ...extra });
-const chip = 'h-7 px-3 rounded-md ring-1 ring-white/10 text-[11px] text-slate-300 hover:bg-white/[0.06] transition-colors';
+const chip = [chipStyle, 'h-7 text-[11px]'];
 </script>
 
 <template>

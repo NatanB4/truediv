@@ -1,4 +1,6 @@
 export default {
+  'dashboard.captureDialog.readingPreviewDeleted': 'This also deletes 1 reading preview.',
+  'dashboard.captureDialog.readingPreviewsDeleted': 'This also deletes {count} reading previews.',
   'dashboard.sessionsPanel.earlierSession': 'Earlier',
   'dashboard.sessionPrompt.unreadableDetail': ' · {reason}',
   'dashboard.sessionPrompt.continueQuestion': 'Continue “{name}” ({maps}, {profit}{unreadable}) or start a new session from scratch?',

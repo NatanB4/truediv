@@ -3,24 +3,21 @@ import { t } from '../i18n/index.js';
 
 import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import CaptureStatus from '../components/CaptureStatus.vue';
-import CostProfiles from './CostProfiles.vue';
 import DashboardMascot from './DashboardMascot.vue';
 import MascotGuide from './MascotGuide.vue';
-import { trackGuideSession } from '../mascot-guide.js';
 import { guideSessionReady } from '../mascot-visibility.js';
 import ItemDetail from './ItemDetail.vue';
 import LeagueBanner from './LeagueBanner.vue';
 import LeagueChip from './LeagueChip.vue';
-import LeagueDialog from './LeagueDialog.vue';
 import LeagueTabs from './LeagueTabs.vue';
 import MapDrops from './MapDrops.vue';
-import SettingsModal from './SettingsModal.vue';
-import StartupCheck from './StartupCheck.vue';
+import DashboardStartup from './DashboardStartup.vue';
 import { useEngineHealth } from '../useEngineHealth.js';
-import { ENGINE_WAIT, LABELS, engineMessageText, footerText, guideAllowed, problemText, trackingStatus, waitText } from '../engineTexts.js';
+import { ENGINE_WAIT, footerText, guideAllowed, trackingStatus, waitText } from '../engineTexts.js';
+import { useDashboardEngineEvents } from './useDashboardEngineEvents.js';
 import { askAgain } from './engineRecovered.js';
 import StatsView from './StatsView.vue';
-import SessionPrompt from './SessionPrompt.vue';
+import DashboardDialogs from './DashboardDialogs.vue';
 import SessionReceipt from './SessionReceipt.vue';
 import UndoToast from './UndoToast.vue';
 import { useLootUndo } from './useLootUndo.js';
@@ -48,7 +45,7 @@ import { bindUiSound, playUiSound } from '../uiSounds.js';
 import './motion.css';
 
 const api = window.truediv;
-const cellReply = ref(null);
+const { cellReply, profileSaveReply, notice, footerEvent, flash, connect } = useDashboardEngineEvents(api);
 provide(CELL_REPLY, cellReply);
 // The app's motion toggle (Settings › Overlay, shared through localStorage) also applies here.
 const uiSettings = useSettings();
@@ -57,7 +54,7 @@ const reducedMotion = computed(() => uiSettings.value.motion === 'reduced');
 const live = reactive(initialLive());
 const sessions = useSessions(api, live);
 // Refs at the top for the template: selected session, list, and whether the selection is active.
-const { choice: sessionChoice, list: sessionList, isActive: sessionActive, others: otherSessions } = sessions;
+const { choice: sessionChoice, isActive: sessionActive, others: otherSessions } = sessions;
 const sessionCommand = (cmd, extra) => api.command(cmd, extra);
 // Drops (F6) uses the same period as Statistics.
 const drops = useMapDrops(api);
@@ -84,12 +81,7 @@ const onCompact = (event) => (compact.value = event.matches);
 const { catalog, labelCatalog, runCheck, captureHealth, dataInfo, receipt, exported, exporting, voteResult, priceResult, backups, ...replies } =
   useEngineReplies(api);
 const openNoticeRun = (run, action) => openNoticeRunIn(run, action, { view, sessions, mapsRange, selected });
-const showCosts = ref(false);
-const profileSaveReply = ref(null);
-const notice = ref(null);
-const footerEvent = ref(null);
-let noticeTimer = null;
-let restoredPending = false; // Database restored: reload everything on the first state from the new engine.
+const dialogs = ref(null);
 const detail = ref(null);
 const showSettings = ref(false);
 const settingsSection = ref('visual');
@@ -99,8 +91,8 @@ const WIDE = window.matchMedia('(min-width: 1440px)');
 const wide = ref(WIDE.matches);
 const onWide = (event) => (wide.value = event.matches);
 
-const history = useRunHistory(api, live, sessions, mapsRange, wholeActive);
-const { selected, runs, selectedRun, load, onHistory } = history;
+const history = useRunHistory(api, live, sessions, mapsRange, wholeActive, () => requestDrops());
+const { selected, runs, selectedRun, load } = history;
 const unreadable = useUnreadableRuns(api, () => {
   load({ keepSelection: true });
   sessions.refresh();
@@ -228,82 +220,10 @@ const guideOn = computed(() =>
 );
 const statusText = computed(() => trackingStatus(live, engine.problem.value));
 
-// New map, closed map, or map with loot in the active session: the database history changes with it.
-const liveSignature = computed(() =>
-  live.runs
-    .map(
-      (run) =>
-        `${run.started_at}|${run.entries}|${run.loot_divine}|${run.cost_divine}|${run.loot?.length ?? 0}|${run.incomplete}|${run.unknown_pending ?? 0}|${run.active}|${run.state}`,
-    )
-    .join(','),
-);
-watch(liveSignature, () => {
-  if (sessions.isActive.value || sessions.scope.value === ALL_SESSIONS) load({ keepSelection: true });
-  requestDrops();
-});
-
-function flash(value, kind) {
-  notice.value = {
-    get text() {
-      return engineMessageText(value);
-    },
-    kind,
-  };
-  clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => (notice.value = null), 4000);
-}
-function openCosts() {
-  showCosts.value = true;
-  if (!catalog.value.length) api.command('catalog');
-  // Cached prices for tablets and waystones (expanded catalog) for cost per use (N2).
-  if (!labelCatalog.value.length) api.command('catalog', { scope: 'label' });
-}
-const saveProfile = (payload) => api.command('profile_save', payload);
-const activateProfile = (id) => api.command('profile_activate', { id });
-
 onMounted(() => {
   WIDE.addEventListener('change', onWide);
   COMPACT.addEventListener('change', onCompact);
-  api.onEngine((message) => {
-    if (message.cell_request_id && (message.type === 'notice' || message.type === 'error')) cellReply.value = message;
-    if (message.profile_request_id && (message.code === 'engine.cost.profile_saved' || message.type === 'error')) profileSaveReply.value = message;
-    engine.onMessage(message);
-    locks.onMessage(message);
-    if (unreadable.onMessage(message)) return;
-    if (sessions.onMessage(message) || drops.onMessage(message) || replies.onMessage(message)) return;
-    if (message.type === 'state') {
-      trackGuideSession(uiSettings.value, message);
-      Object.assign(live, message, { alive: true });
-      if (Object.hasOwn(message, 'message') || typeof message.code === 'string') footerEvent.value = message;
-      if (restoredPending) {
-        // First state from the new engine with the restored database: reload history, sessions, and statistics.
-        restoredPending = false;
-        load();
-        sessions.refresh();
-        sessions.requestStats();
-      }
-    } else if (message.type === 'history') onHistory(message);
-    else if (message.type === 'notice' || message.type === 'error') {
-      if (message.undo) pushNotice({ event: message, undo: message.undo });
-      else if (engineMessageText(message)) flash(message, message.type);
-      if (message.type === 'notice') {
-        load({ keepSelection: true });
-        sessions.requestStats();
-        requestDrops();
-      }
-    } else if (message.type === 'backup_restored') {
-      // The engine restarts with the restored database. The notice stays in the footer and Settings closes.
-      showSettings.value = false;
-      backups.value = null;
-      flash(message, 'notice');
-      restoredPending = true;
-    } else if (message.type === 'zoom') flash(message, 'notice');
-    else if (message.type === 'log' && !engine.status.value.dbWait?.matches(message)) footerEvent.value = message;
-  });
   stopCloseRequests = api.onDashboardCloseRequested?.((show) => (closeRequested.value = show));
-  api.command('state');
-  sessions.refresh();
-  load();
 });
 onBeforeUnmount(() => {
   stopCloseRequests?.();
@@ -311,6 +231,7 @@ onBeforeUnmount(() => {
   WIDE.removeEventListener('change', onWide);
   COMPACT.removeEventListener('change', onCompact);
 });
+connect({ engine, locks, unreadable, sessions, drops, replies, live, uiSettings, history, pushNotice, requestDrops, showSettings, backups });
 </script>
 
 <template>
@@ -329,7 +250,7 @@ onBeforeUnmount(() => {
       :show-settings="showSettings"
       :capture-health="captureHealth"
       :other-sessions="otherSessions"
-      @costs="openCosts"
+      @costs="dialogs?.openCosts()"
       @settings="openSettings"
       @league="showLeague = true"
       @open-run="openNoticeRun"
@@ -356,25 +277,12 @@ onBeforeUnmount(() => {
         detailItem && wide && 'pr-[356px]',
       ]"
     >
-      <p v-if="engine.problem.value" role="alert" class="px-3 py-2 rounded-lg bg-amber-500/15 text-amber-100 text-[12px]">
-        <strong class="font-semibold">{{ engine.problem.value.title }}.</strong>
-        {{ problemText(engine.problem.value, engine.status.value) }}
-        <template v-if="engine.problem.value.kind === 'stopped' && engine.restartIn.value">
-          {{ t('dashboard.retryingS', { restartIn: engine.restartIn.value }) }}</template
-        >
-        <button
-          v-if="engine.problem.value.kind === 'stopped' && engine.gaveUp.value"
-          type="button"
-          class="ml-2 h-7 px-3 rounded-md bg-amber-300/20 text-amber-50 font-medium hover:bg-amber-300/30 aria-disabled:opacity-50"
-          :aria-disabled="restarting"
-          @click="!restarting && retryEngine()"
-        >
-          {{ restarting ? LABELS.retrying : LABELS.retry }}
-        </button>
-      </p>
-      <StartupCheck
+      <DashboardStartup
+        :engine="engine"
         :live="live"
+        :restarting="restarting"
         :league-in-banner="leagueInBanner"
+        @retry="retryEngine"
         @open-settings="openSettings"
         @refresh-prices="refreshPrices"
         @blocking="checkBlocking = $event"
@@ -459,82 +367,27 @@ onBeforeUnmount(() => {
 
     <UnreadableRuns v-if="unreadable.scope.value" :view="unreadable" />
 
-    <Transition name="modal">
-      <SessionPrompt
-        v-if="live.session_prompt && !showSettings"
-        :prompt="live.session_prompt"
-        :engine="engine.status.value"
-        :restarting="restarting"
-        @retry="retryEngine"
-        @dismiss="live.session_prompt = null"
-        @answer="answerPrompt"
-      />
-    </Transition>
-
-    <Transition name="modal">
-      <LeagueDialog
-        v-if="showLeague && live.league"
-        :league="live.league"
-        :map-open="live.current?.active === true"
-        @close="showLeague = false"
-        @choose="chooseLeague"
-      />
-    </Transition>
-
-    <Transition name="settings-dialog">
-      <SettingsModal
-        v-if="showSettings"
-        :initial-section="settingsSection"
-        :price-source="live.price_source"
-        :prices="live.prices"
-        :price-result="priceResult"
-        :pause-hideout="pauseHideout"
-        :return-to="gear"
-        @close="closeSettings"
-        :sessions="sessionList"
-        :active-session="live.session_info?.id ?? null"
-        :open-mode="live.session_info?.open_mode ?? 'ask'"
-        :open-recent="live.session_info?.open_recent ?? 30"
-        @new-session="newSession"
-        @session="sessionCommand"
-        @delete-session="sessions.remove"
-        :forget-preview="sessions.forgetPreview.value"
-        :delete-error="sessions.deleteError.value"
-        @confirm-delete="sessions.confirmRemove"
-        @cancel-delete="sessions.cancelRemove"
-        @price-source="setPriceSource"
-        @refresh-prices="refreshPrices"
-        @pause-hideout="setPauseHideout"
-        :label-upload="!!live.label_upload"
-        :data-info="dataInfo"
-        @label-upload="api.command('label_upload_set', { on: $event })"
-        :backups="backups"
-        :backup-unavailable="backupUnavailable"
-        :backup-busy="locks.busy.backup"
-        :backup-feedback="locks.copyFeedback.value"
-        :backup-restoring="locks.restoring.value"
-        :session-busy="locks.busy.session !== false"
-        @backup="locks.backup"
-        :inventory-key="live.health?.inventory_key ?? null"
-        :default-inventory-key="live.health?.default_inventory_key ?? 'I'"
-        @inventory-key="api.command('inventory_key_set', $event)"
-      />
-    </Transition>
-
-    <CostProfiles
-      v-if="showCosts"
-      :profiles="live.profiles"
-      :active="live.active_profile"
-      :catalog="catalog"
-      :cache-catalog="labelCatalog"
-      :exalted-per-divine="live.exalted_per_divine"
-      :save-reply="profileSaveReply"
-      @close="showCosts = false"
-      @save="saveProfile"
-      :deleting="locks.busy.profile"
-      @delete="locks.deleteProfile"
-      @activate="activateProfile"
-      @tablet-new="api.command('tablet_new', $event)"
+    <DashboardDialogs
+      ref="dialogs"
+      v-model:show-league="showLeague"
+      :live="live"
+      :engine="engine"
+      :restarting="restarting"
+      :show-settings="showSettings"
+      :sessions="sessions"
+      :locks="locks"
+      :settings="{ section: settingsSection, priceResult, pauseHideout, gear, dataInfo, backups, backupUnavailable }"
+      :command="sessionCommand"
+      :costs="{ catalog, labelCatalog, profileSaveReply }"
+      @retry="retryEngine"
+      @answer-prompt="answerPrompt"
+      @dismiss-prompt="live.session_prompt = null"
+      @choose-league="chooseLeague"
+      @close-settings="closeSettings"
+      @new-session="newSession"
+      @price-source="setPriceSource"
+      @refresh-prices="refreshPrices"
+      @pause-hideout="setPauseHideout"
     />
   </div>
 </template>

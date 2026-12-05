@@ -55,6 +55,8 @@ def inventory_vk(name: str | None) -> int | None:
 
 
 class WindowsInventory:
+    last_grid_resolution: tuple[int, int] | None = None
+
     def __init__(self) -> None:
         if sys.platform != "win32":
             raise OSError("A captura automática requer Windows.")
@@ -133,6 +135,7 @@ class WindowsInventory:
         ))
         bgr = np.asarray(frame)[:, :, :3]
         start = margin + inventory_horizontal_shift(bgr, margin)
+        self.last_grid_resolution = width, height
         return np.ascontiguousarray(bgr[:, start : start + rect.width])
 
     def set_key(self, name: str | None) -> bool:

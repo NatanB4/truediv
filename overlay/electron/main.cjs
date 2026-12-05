@@ -1,11 +1,11 @@
 const { DEFAULT_LANGUAGE, LEGACY_LANGUAGE, LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t } = require('./i18n.cjs');
 // Overlay main process: always-on-top window + Python engine over a pipe.
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session, shell } = require('electron');
 const { getAppName } = require('./app-name.cjs');
 const { createLineParser, dataFolders, engineLaunch, engineLogger, ignoreRemoteDebugging, useDataFolder } = require('./engine-runtime.cjs');
 const { createClientLogSetup } = require('./client-log-setup.cjs');
 const { checkCommand } = require('./engine-commands.cjs');
-const { MESSAGES: MAILBOX_MESSAGES, createEngineMailbox } = require('./engine-mailbox.cjs');
+const { createEngineMailbox } = require('./engine-mailbox.cjs');
 const { createEngineRelay } = require('./engine-relay.cjs');
 const { createEngineSupervisor } = require('./engine-supervisor.cjs');
 const { createEngineWatchdog } = require('./engine-watchdog.cjs');
@@ -16,7 +16,8 @@ const { createOverlayVisibility } = require('./overlay-visibility.cjs');
 const { MIN, createOverlayPlacement } = require('./overlay-placement.cjs');
 const { createOverlayPointer } = require('./overlay-pointer.cjs');
 const { lockDown } = require('./page-lockdown.cjs');
-const { writeFileAtomic } = require('./atomic-file.cjs');
+const { createReadingReports } = require('./reading-report.cjs');
+const { registerSaveDialogs } = require('./save-dialogs.cjs');
 const { createSettingsStore } = require('./settings-store.cjs');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
@@ -68,6 +69,7 @@ const parseEngineLine = createLineParser(logEngine);
 const refused = createRefusalLog(logEngine);
 const mailbox = createEngineMailbox({ engine: () => supervisor.accepting(), log: logEngine });
 const watchdog = createEngineWatchdog({ send: (message) => send('engine', message), log: logEngine });
+const readingReports = createReadingReports({ root: ROOT, app, shell, log: logEngine });
 
 // A line of engine stdout: protocol JSON for the windows.
 function engineLine(line) {
@@ -91,7 +93,7 @@ const supervisor = createEngineSupervisor({
   // TRUEDIV_DEMO=1 replaces the engine with simulated data (preview the UI without playing).
   launch: () => ({
     ...engineLaunch(app, { root: ROOT, demo: Boolean(process.env.TRUEDIV_DEMO), clientLog: clientLogSetup.forLaunch() }),
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', TRUEDIV_UI_LANGUAGE: getLanguage() },
   }),
   spawn,
   send: (message) => engineRelay.send(message),
@@ -248,11 +250,14 @@ ipc.on('engine-command', (event, cmd, extra) => {
   mailbox.send(command, event.sender);
 });
 ipc.on('open-dashboard', () => openDashboard());
+ipc.handle('reading-report-preview', (event, ...args) => (!quitting && args.length === 1 ? readingReports.preview(event.sender, args[0]) : null));
+ipc.handle('reading-report-confirm', (event, ...args) => (!quitting && args.length === 1 ? readingReports.confirm(event.sender, args[0]) : false));
 // Dashboard "Try again": after the supervisor gives up, start a fresh round of attempts; if the engine is alive but silent,
 // replace it. If the engine is alive and responding, do nothing.
 ipc.on('set-language', (_event, language) => {
   if (!LANGUAGES.includes(language)) return;
   setLanguage(language);
+  mailbox.command({ cmd: 'ui_language', language });
   if (loadSettings().language !== language) saveSettings({ language });
 });
 ipc.on('engine-restart', (event) => {
@@ -292,42 +297,6 @@ ipc.on('dashboard-close-shown', dashboardClose.shown);
 ipc.on('dashboard-close-choice', (_event, choice) => dashboardClose.choose(choice));
 ipc.handle('get-mode', () => placement.mode());
 
-const saveDialogs = new Set();
-async function saveWithDialog(channel, fileName, options, save) {
-  if (saveDialogs.has(channel)) return { ok: false, message: t('electron.main.saveDialogAlreadyOpenCompleteCancel') };
-  saveDialogs.add(channel);
-  let errorMessage = t('electron.main.couldAccessDocumentsFolderCheckAvailable');
-  try {
-    const defaultPath = path.join(app.getPath('documents'), fileName);
-    errorMessage = t('electron.main.couldOpenSaveDialogTry');
-    const result = await dialog.showSaveDialog(dashboard, { ...options, defaultPath });
-    if (result.canceled || !result.filePath) return { ok: null };
-    errorMessage = t('electron.main.couldSaveFileChooseAnotherFolder');
-    return save(result.filePath);
-  } catch (error) {
-    logEngine(`${channel}: ${error?.stack ?? error}`);
-    return { ok: false, message: errorMessage };
-  } finally {
-    saveDialogs.delete(channel);
-  }
-}
-
-// Problem report (W4): only the dashboard requests it; the user chooses where to save it and the engine writes
-// the .zip there (the path never comes from the page). Nothing is sent.
-ipc.handle('save-support-bundle', () => {
-  const day = new Date().toISOString().slice(0, 10);
-  return saveWithDialog(
-    'save-support-bundle',
-    `truediv-relatorio-${day}.zip`,
-    { title: t('electron.main.saveProblemReport'), filters: [{ name: 'Zip', extensions: ['zip'] }] },
-    (filePath) => {
-      const target = filePath.toLowerCase().endsWith('.zip') ? filePath : `${filePath}.zip`;
-      if (mailbox.command({ cmd: 'support_bundle', path: target })) return { ok: true };
-      send('engine', { type: 'error', message: MAILBOX_MESSAGES.stopped, undelivered: 'support_bundle' });
-      return { ok: false, message: MAILBOX_MESSAGES.stopped };
-    },
-  );
-});
 // W6: display scaling and whether the overlay is visible and fully on one display (checked on launch).
 ipc.handle('display-check', () => placement.check(overlayVisibility.isVisible()));
 // Client.txt: startup detection, "Search again", and the file picker (electron/client-log-setup.cjs).
@@ -342,20 +311,7 @@ const clientLogSetup = createClientLogSetup({
   send,
   demo: Boolean(process.env.TRUEDIV_DEMO),
 });
-// Session receipt CSV: only the dashboard requests it, the user chooses where to save it, and only text is written.
-const CSV_MAX_CHARS = 5_000_000;
-ipc.handle('save-csv', async (_event, name, text) => {
-  if (typeof text !== 'string' || text.length > CSV_MAX_CHARS) return { ok: false, message: t('electron.main.fileTooLargeExport') };
-  const safe = String(name || 'truediv.csv')
-    .replace(/[^A-Za-z0-9_.-]+/g, '-')
-    .replace(/^\.+/, '')
-    .slice(0, 60);
-  const fileName = safe.toLowerCase().endsWith('.csv') ? safe : `${safe}.csv`;
-  return saveWithDialog('save-csv', fileName, { title: t('electron.main.exportSessionMaps'), filters: [{ name: 'CSV', extensions: ['csv'] }] }, (filePath) => {
-    writeFileAtomic(filePath, text);
-    return { ok: true, message: t('electron.main.saved', { value1: path.basename(filePath) }) };
-  });
-});
+registerSaveDialogs({ ipc, app, dialog, getDashboard: () => dashboard, mailbox, send, logEngine });
 // Control in the dashboard header and eye icon on the overlay itself.
 ipc.on('overlay-visible', (event, visible) => {
   if (quitting) return;

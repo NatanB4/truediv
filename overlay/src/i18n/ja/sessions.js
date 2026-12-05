@@ -1,4 +1,6 @@
 export default {
+  'dashboard.captureDialog.readingPreviewDeleted': '読み取り結果のプレビューも1件削除されます。',
+  'dashboard.captureDialog.readingPreviewsDeleted': '読み取り結果のプレビューも{count}件削除されます。',
   'dashboard.sessionsPanel.earlierSession': '以前のセッション',
   'dashboard.sessionPrompt.unreadableDetail': ' · {reason}',
   'dashboard.sessionPrompt.continueQuestion': '「{name}」（{maps}、{profit}{unreadable}）を続けますか？ それとも新しいセッションを始めますか？',
