@@ -69,12 +69,13 @@ class SessionsMixin:
             self.session_prompt = {**session_identity(previous), **self._active_session_numbers()}
 
     def _active_session_numbers(self) -> dict:
-        # As on the session screen, adds the current map to the closed-map subtotal.
+        # Match the session screen's rounding by adding the current map after summing closed maps.
         closed, live = coverage.scope_figures(self.store.db, self.tracker, self.session_id, self.session_id, _now())
         sums = coverage.totals(closed)
         return {"maps": sums["runs"] + sums["unreadable"] + int(live is not None),
                 "profit_divine": sums["loot_divine"] + (live.profit if live is not None else 0.0),
-                "unreadable": sums["unreadable"]}
+                "unreadable": sums["unreadable"],
+                "profit_level": coverage.profit_level((sums["profit_level"], live.level if live is not None else None))}
 
     def _last_activity(self, session_id: int) -> datetime | None:
         """Last moment with a map in the session (end of the last map, or its start if it did not close)."""

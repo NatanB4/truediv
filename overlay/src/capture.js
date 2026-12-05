@@ -69,6 +69,9 @@ export const REASONS = {
   get no_base() {
     return [t('overlay.capture.validInventoryCaptureMadeBeforeMap'), t('overlay.capture.openInventoryHideoutBeforeEntering')];
   },
+  get base_lost_on_restart() {
+    return [t('overlay.capture.previousBaselineUnavailableAfterRestart'), ''];
+  },
   get return_mismatch() {
     return [t('overlay.capture.returnCaptureDidnTMatchFollowing'), t('overlay.capture.keepInventoryStillReturningMap')];
   },
@@ -295,7 +298,7 @@ export function captureView(capture, { stale = false } = {}) {
       };
     }
     // New baseline, but the previous return was omitted (no baseline or unverified): warn while still showing the baseline.
-    const previous = ['no_base', 'return_mismatch', 'return_unproven'].includes(capture.reason);
+    const previous = ['no_base', 'base_lost_on_restart', 'return_mismatch', 'return_unproven'].includes(capture.reason);
     if (previous) {
       const { what } = reasonOf(capture);
       return {

@@ -40,6 +40,7 @@ const props = defineProps({
   openRecent: { type: Number, default: 30 },
   // Element that opened the dialog: gets focus back on close.
   returnTo: { type: Object, default: null },
+  initialSection: { type: String, default: 'visual' },
   // Deletion requested: { id, name, maps, captures, crops } (counts null until the engine responds).
   forgetPreview: { type: Object, default: null },
   // Counter incremented when the engine returns an error deleting a session.
@@ -87,7 +88,7 @@ const panel = ref(null);
 const sidebar = ref(null);
 const contentPane = ref(null);
 
-const activeId = ref('visual');
+const activeId = ref(resolveSectionId(props.initialSection));
 const activeSection = computed(() => sectionById(activeId.value));
 const previewCorner = ref('top-right');
 

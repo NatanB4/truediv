@@ -227,6 +227,8 @@ export default {
   'dashboard.leagueChip.league': 'Liga:',
   'dashboard.leagueDialog.chooseLeagueListConfirm': 'Escolha uma liga da lista para confirmar.',
   'dashboard.leagueDialog.completedMapsRetainLeagueTheyRecorded': 'Os mapas já feitos continuam com a liga em que foram gravados.',
+  'dashboard.leagueDialog.firstChoiceConsequences':
+    'Ao confirmar {league}, a próxima leitura completa do inventário no Refúgio vira a base. O TrueDiv usa as cotações dessa liga quando estiverem disponíveis.',
   'dashboard.leagueDialog.confirmLeague': 'Confirmar {chosenName}',
   'dashboard.leagueDialog.eachLeagueSeparateEconomyPricesProfits':
     'Cada liga é uma economia: as cotações, o lucro e as estatísticas valem só para ela. O TrueDiv usa a liga que você marcar aqui e grava essa liga em cada mapa.',

@@ -1,5 +1,5 @@
 <script setup>
-import { isSingular, t } from '../i18n/index.js';
+import { isSingular, language, t } from '../i18n/index.js';
 
 // League choice (W7): the player chooses their league. TrueDiv never chooses for them.
 // Confirming the current league changes nothing. Switching changes the economy. The effect is explained
@@ -34,9 +34,15 @@ const chosenName = computed(() => selectedOption.value?.name || '');
 // Closed maps from the active session played in this league before confirmation: the player decides whether the league applies to them.
 const earlier = computed(() => (changing.value || props.league.confirmed ? 0 : props.league.unconfirmed_maps || 0));
 const canSubmit = computed(() => selectedOption.value?.listed === true && (changing.value || !props.league.confirmed));
+const consequences = computed(() => {
+  const summary = current.value ? t('dashboard.leagueDialog.switchConsequences') : t('dashboard.leagueDialog.firstChoiceConsequences');
+  const closure = current.value ? t('dashboard.leagueDialog.openMapBeClosed') : t('dashboard.leagueDialog.openMapMayBeClosed');
+  const retained = t('dashboard.leagueDialog.completedMapsRetainLeagueTheyRecorded');
+  return (props.mapOpen ? [summary, closure, retained] : [summary, retained]).join(language.value === 'ja' ? '' : ' ');
+});
 const submitText = computed(() => {
   if (!selectedOption.value) return t('common.confirm');
-  if (changing.value) return t('dashboard.leagueDialog.switch', { chosenName: chosenName.value });
+  if (changing.value && current.value != null) return t('dashboard.leagueDialog.switch', { chosenName: chosenName.value });
   return props.league.confirmed ? t('dashboard.leagueDialog.leagueAlreadyUse') : t('dashboard.leagueDialog.confirmLeague', { chosenName: chosenName.value });
 });
 const quotesText = (option) => {
@@ -118,13 +124,11 @@ function submit() {
         <p v-else-if="!selectedOption?.listed" class="text-[12px] text-slate-300" role="status">{{ t('dashboard.leagueDialog.chooseLeagueListConfirm') }}</p>
 
         <p v-if="changing && canSubmit" class="px-3 py-2 rounded-lg bg-amber-500/10 text-amber-100 text-[12px]" role="status">
-          <LocalizedText :message="t('dashboard.leagueDialog.switchConsequences')">
+          <LocalizedText :message="consequences">
             <template #league
               ><strong>{{ chosenName }}</strong></template
             >
           </LocalizedText>
-          <template v-if="mapOpen">{{ current ? t('dashboard.leagueDialog.openMapBeClosed') : t('dashboard.leagueDialog.openMapMayBeClosed') }}</template>
-          {{ t('dashboard.leagueDialog.completedMapsRetainLeagueTheyRecorded') }}
         </p>
         <label v-else-if="earlier" class="flex items-start gap-2 text-slate-300 cursor-pointer select-none">
           <input v-model="includeSession" type="checkbox" class="accent-gold w-4 h-4 mt-0.5 shrink-0" />

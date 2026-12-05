@@ -229,6 +229,8 @@ export default {
   'dashboard.leagueChip.league': 'League:',
   'dashboard.leagueDialog.chooseLeagueListConfirm': 'Choose a league from the list to confirm.',
   'dashboard.leagueDialog.completedMapsRetainLeagueTheyRecorded': 'Completed maps retain the league they were recorded with.',
+  'dashboard.leagueDialog.firstChoiceConsequences':
+    'When you confirm {league}, the next complete inventory reading in the Hideout becomes the baseline. TrueDiv uses that league’s quotes when available.',
   'dashboard.leagueDialog.confirmLeague': 'Confirm {chosenName}',
   'dashboard.leagueDialog.eachLeagueSeparateEconomyPricesProfits':
     'Each league is a separate economy: prices, profits and statistics only apply to that league. TrueDiv uses the league you select here and records it with each map.',

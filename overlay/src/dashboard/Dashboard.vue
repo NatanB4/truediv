@@ -92,6 +92,7 @@ let noticeTimer = null;
 let restoredPending = false; // Database restored: reload everything on the first state from the new engine.
 const detail = ref(null);
 const showSettings = ref(false);
+const settingsSection = ref('visual');
 const gear = ref(null);
 // Wide window: the item panel pushes the main area aside. Narrow: it overlays it with a dark backdrop.
 const WIDE = window.matchMedia('(min-width: 1440px)');
@@ -138,9 +139,10 @@ function openDetail(item) {
   voteResult.value = null;
   detail.value = item;
 }
-function openSettings() {
+function openSettings(section = 'visual') {
   if (!showSettings.value) playUiSound('open');
   detail.value = null;
+  settingsSection.value = section;
   showSettings.value = true;
   sessions.refresh(); // Each session's maps and profit change during play.
   backups.value = null;
@@ -482,6 +484,7 @@ onBeforeUnmount(() => {
     <Transition name="settings-dialog">
       <SettingsModal
         v-if="showSettings"
+        :initial-section="settingsSection"
         :price-source="live.price_source"
         :prices="live.prices"
         :price-result="priceResult"

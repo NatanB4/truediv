@@ -7,6 +7,16 @@ import { useUnreadableRuns } from '../overlay/src/dashboard/unreadableRuns.js';
 import { engineMessageText, sessionPromptView } from '../overlay/src/engineTexts.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import { open } from './mascot_lifecycle_kit.mjs';
+
+test('Confirm key on first launch opens the inventory key setting', async (t) => {
+  const view = await open(t, null);
+  await view.setLanguage('pt-BR');
+  await view.state(null, { health: { inventory_key: { confirmed: false } } });
+  const confirm = view.button('Confirmar a tecla')[0];
+  assert.ok(confirm);
+  await view.click(confirm);
+  assert.ok(view.find(({ props }) => props['data-setting-id'] === 'capture-key'));
+});
 import { component, mount, settle, text, vue } from './click_dom.mjs';
 
 const fixture = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));

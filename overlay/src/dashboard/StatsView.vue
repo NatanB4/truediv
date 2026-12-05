@@ -43,8 +43,23 @@ const mapContext = computed(() => {
 });
 const waiting = computed(() => !props.period);
 const leftOut = computed(() => leftOutText(props.period?.overall));
+const typicalSummary = computed(() => {
+  const overall = props.period?.overall;
+  const range = `${t('dashboard.statsView.halfMapsBetween')} ${profitText(overall, 'p25')} ${t('dashboard.statsView.and')} ${profitText(overall, 'p75')}`;
+  return leftOut.value ? `${range} · ${leftOut.value}` : range;
+});
+const typicalTitle = computed(() => {
+  const estimate = profitTitle(props.period?.overall, 'p25');
+  return estimate ? `${typicalSummary.value} · ${estimate}` : typicalSummary.value;
+});
+const openMaps = computed(() => {
+  const count = props.period?.open_maps;
+  if (!count) return '';
+  const excluded = t('dashboard.maps.exclusions.excluded', { value1: t('common.count.maps', { count }) });
+  return excluded + t('dashboard.maps.exclusions.progress');
+});
 const empty = computed(() => t('dashboard.statsView.shownMapsPeriod', { MIN_RUNS }));
-const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] px-4 pt-3 pb-3 flex flex-col';
+const card = 'min-h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] px-4 pt-3 pb-3 flex flex-col';
 </script>
 
 <template>
@@ -118,10 +133,7 @@ const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] p
             }}</span>
             <span class="text-[12px] text-slate-300">div</span>
           </div>
-          <div class="mt-auto text-[12px] text-slate-300 truncate" :title="profitTitle(period.overall, 'p25')">
-            {{ t('dashboard.statsView.halfMapsBetween') }} {{ profitText(period.overall, 'p25') }} {{ t('dashboard.statsView.and') }}
-            {{ profitText(period.overall, 'p75') }}<template v-if="leftOut"> · {{ leftOut }}</template>
-          </div>
+          <div class="mt-auto text-[12px] text-slate-300 wrap-break-word" :title="typicalTitle">{{ typicalSummary }}</div>
         </template>
         <div v-else class="mt-auto text-[12px] text-slate-300">
           {{ waiting ? waitText(t('dashboard.statsView.loadingStatistics')) : empty }}<template v-if="!waiting && leftOut"> · {{ leftOut }}</template>
@@ -130,6 +142,7 @@ const card = 'h-24 min-w-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02] p
     </div>
 
     <TimeSplit :time="period?.time ?? null" :waiting="waiting" />
+    <p v-if="openMaps" class="-mt-2 text-[12px] text-slate-300">{{ openMaps }}</p>
 
     <div class="shrink-0 flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:items-start">
       <div class="flex flex-col gap-4">

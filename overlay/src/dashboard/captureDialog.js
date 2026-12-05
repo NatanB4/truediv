@@ -106,10 +106,16 @@ export const undoText = (what) => t('dashboard.captureDialog.earlierBackupWouldR
 
 // Session deletion confirmation (SessionsPanel); counts are `null` until the engine responds.
 export function sessionDeleteText(preview) {
-  const what = preview.maps ? t('dashboard.captureDialog.andItsMaps', { maps: t('common.count.maps', { count: preview.maps }) }) : '';
+  const what =
+    preview.maps === 1
+      ? t('dashboard.captureDialog.andItsMap')
+      : preview.maps
+        ? t('dashboard.captureDialog.andItsMaps', { maps: t('common.count.maps', { count: preview.maps }) })
+        : '';
   const images = preview.captures == null ? t('dashboard.captureDialog.countingImages') : sessionImagesText(preview);
   const parts = [
-    t('dashboard.captureDialog.deleteMapsRemovedAllViewsStatistics', { name: preview.name, what }),
+    t('dashboard.captureDialog.deleteSessionQuestion', { name: preview.name, what }),
+    preview.maps ? t('dashboard.captureDialog.mapsRemovedFromViewsAndStatistics') : '',
     images,
     undoText(t('dashboard.captureDialog.session2')),
   ];

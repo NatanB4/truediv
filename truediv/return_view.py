@@ -20,6 +20,7 @@ from truediv.capture_art import cell_art
 from truediv.consumption_review import PendingCells
 from truediv.contracts import SnapshotResult, WAYSTONE_LEVEL_PENDING
 from truediv.loot_diff import gained, merge
+from truediv.quote_age import UNIT_IDS
 from truediv.read_quality import flat_cells
 from truediv.quotes import Inventory, Stack, removed, resized
 from truediv.segmenter import Footprint
@@ -170,8 +171,13 @@ def resolve(image: ReturnImage, passive: list[Piece], inventory: Inventory) -> I
         return None  # An unreadable item was there and disappeared before passive reading.
     view = dict(image.legible)
     for key, quantity in found.items():
-        unit = inventory[key].value_divine_unit if key in inventory else 0.0
-        view[key] = Stack(quantity + (view[key].quantity if key in view else 0), unit)
+        quantity += view[key].quantity if key in view else 0
+        stack = inventory.get(key)
+        if stack is not None and key in UNIT_IDS:
+            view[key] = resized(stack, quantity)
+        else:
+            # Keep the legacy valuation for other recovered items, where zero means no quote.
+            view[key] = Stack(quantity, stack.value_divine_unit if stack is not None else 0.0)
     return view
 
 

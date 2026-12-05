@@ -4,7 +4,8 @@ Phases of `state.capture`:
 - `map`: frozen map-entry baseline, including during loading. `no_base` means this
   entry had no valid pre-map inventory reading.
 - `base`: complete Hideout reading that became the baseline for the next map, with a `reason` when it
-  closed an entry without loot (`no_base`: no pre-map baseline. `return_mismatch`: a partial return
+  closed an entry without loot (`no_base`: no pre-map baseline. `base_lost_on_restart`: resumed without a baseline.
+  `return_mismatch`: a partial return
   the passive reader did not confirm. `return_unproven`: the entry had a baseline, but the return failed without
   an image and the inventory changed or was visible without a complete reading before this reading).
 - `reading`: reading the map return (emitted before capture, which blocks the engine).

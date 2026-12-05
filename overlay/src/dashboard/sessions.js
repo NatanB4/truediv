@@ -16,6 +16,7 @@ export function useSessions(api, live) {
   const isActive = computed(() => scope.value !== null && scope.value === activeId.value);
   // Stats for another session (or all sessions) arrive via the `stats` command; active-session stats come in state.
   const otherStats = ref(null);
+  let retryStats = false;
   // Stats league (W7): 'current' = league in use; a name = another league with maps; 'unknown' = maps
   // without a recorded league. This is a UI filter and does not change the league in use. Medians never combine leagues.
   const league = ref(CURRENT);
@@ -28,6 +29,7 @@ export function useSessions(api, live) {
 
   const refresh = () => api.command('sessions');
   function requestStats() {
+    retryStats = false;
     if (fromState.value || scope.value === null) return;
     otherStats.value = null;
     api.command('stats', { session: scope.value, ...(leagueAsked.value ? { league: leagueAsked.value } : {}) });
@@ -51,6 +53,7 @@ export function useSessions(api, live) {
     requestStats();
   });
   watch(league, requestStats);
+  watch(() => (live.current?.active === true ? `${live.current.started_at}|${live.current.seed}` : null), requestStats);
   // The league in use changed: show its stats.
   watch(
     () => live.league?.id,
@@ -84,6 +87,9 @@ export function useSessions(api, live) {
   const cancelRemove = () => (forgetPreview.value = null);
 
   function onMessage(message) {
+    // A complete state confirms the database is readable again after a scoped query failed.
+    if (message.type === 'error' && message.cmd === 'stats' && message.code === 'engine.command.db_busy') retryStats = true;
+    if (message.type === 'state' && message.db_busy === false && retryStats) requestStats();
     if (message.type === 'error' && deletingId !== null) {
       deletingId = null;
       deleteError.value += 1;
@@ -98,8 +104,10 @@ export function useSessions(api, live) {
     } else if (message.type === 'sessions') {
       list.value = message.sessions;
       if (deletingId !== null && !message.sessions.some((s) => s.id === deletingId)) deletingId = null;
-    } else if (message.type === 'stats') otherStats.value = message;
-    else return false;
+    } else if (message.type === 'stats') {
+      otherStats.value = message;
+      if (shown.value === otherStats.value) retryStats = false;
+    } else return false;
     return true;
   }
   return {

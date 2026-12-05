@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.4
+
+- “Confirmar a tecla” abre as Configurações direto em “Captura & Jogo”. / “Confirm key” opens Settings directly to “Capture & Game”.
+- O botão de confirmação mostra o nome da primeira liga escolhida. O aviso explica que a próxima leitura completa do inventário no Refúgio servirá de base e que o TrueDiv usará as cotações dessa liga quando disponíveis. / The confirmation button names the first league you select. The notice explains that the next complete inventory reading in the Hideout becomes the baseline and that TrueDiv uses prices from that league when available.
+- A tela mostra quantos mapas em andamento ficaram fora da conta. Se o banco estiver ocupado durante a consulta, o TrueDiv tenta de novo quando consegue ler o banco. A explicação de “Lucro típico por mapa” agora pode ocupar mais de uma linha. / Statistics shows how many maps are still in progress and excluded from the totals. If the database is busy when TrueDiv requests statistics, it retries once the database is readable again. The explanation under “Typical profit per map” now wraps to show the full text.
+- A pergunta sobre a sessão anterior marca o lucro parcial com `?`. A confirmação de exclusão usa o singular quando há um mapa e só menciona mapas quando a sessão tem algum. / The previous-session prompt marks partial profit with `?`. The deletion confirmation uses singular wording for one map and mentions maps only when the session has any.
+- Se a base do inventário ficou indisponível após reiniciar o TrueDiv, o overlay explica por que o loot da volta anterior ficou de fora. Divine Orb recuperado após um tooltip mantém a origem da cotação. / If the inventory baseline was unavailable after TrueDiv restarted, the overlay explains why loot from the previous return was left out. Recovered Divine Orb stacks retain their quote source after a tooltip clears.
+
 ## v1.1.3
 
 - A janela de mapas ilegíveis deixou de travar no carregamento. Mapas de bancos antigos com campos faltantes aparecem no

@@ -85,9 +85,21 @@ for (const [language, fallback] of [
   }
 }
 
-test('the Japanese map statistics header stays on one rendered line at 1280 px', async (t) => {
-  const period = { by_map: [{ area: 'Pit', runs: 5, p25: 1, p50: 2, p75: 3 }] };
-  const { html } = await draw('StatsView', { period }, 'ja');
+test('statistics text remains readable at 1280 px in all three languages', async (t) => {
+  const period = {
+    by_map: [{ area: 'Pit', runs: 5, p25: 1, p50: 2, p75: 3 }],
+    overall: { runs: 5, p25: -0.5, p50: 1, p75: 2.62, left_out: 3 },
+  };
+  const examples = [
+    ['pt-BR', 'metade dos mapas entre −0,50 e +2,62 · 3 mapas com lucro incompleto (?) fora da conta'],
+    ['en', 'half the maps between −0.50 and +2.62 · 3 maps with incomplete profit (?) excluded'],
+    ['ja', 'マップの半数の範囲： −0.50 〜 +2.62 · 3 件のマップは利益が不完全（?）なため対象外です'],
+  ];
+  const dashboards = [];
+  for (const [locale] of examples) {
+    const { html } = await draw('StatsView', { period }, locale);
+    dashboards.push(`<section lang="${locale}" class="dash" style="width:1280px;height:780px">${html}</section>`);
+  }
   const overlay = new URL('../overlay/', import.meta.url);
   const require = createRequire(new URL('package.json', overlay));
   const { build } = await import(pathToFileURL(require.resolve('vite')).href);
@@ -116,13 +128,25 @@ test('the Japanese map statistics header stays on one rendered line at 1280 px',
     fixture,
     `<!doctype html><html lang="ja"><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-layout'">
-    <style>${css}</style><body><div id="dashboard" class="dash" style="width:1280px;height:780px">${html}</div>
+    <style>${css}</style><body>${dashboards.join('')}
     <script nonce="layout">
-      const heading = [...document.querySelectorAll('span')].find((span) => span.textContent === '大当たりなし');
+      const heading = [...document.querySelectorAll('[lang="ja"] span')].find((span) => span.textContent === '大当たりなし');
       const range = document.createRange();
       range.selectNodeContents(heading);
       const lines = new Set([...range.getClientRects()].map((rect) => rect.top)).size;
-      document.body.dataset.layout = [document.querySelector('#dashboard').getBoundingClientRect().width, lines].join('x');
+      document.body.dataset.layout = [heading.closest('.dash').getBoundingClientRect().width, lines].join('x');
+      for (const [locale, expected] of ${JSON.stringify(examples)}) {
+        const dashboard = document.querySelector('section[lang="' + locale + '"]');
+        const row = [...dashboard.querySelectorAll('article div')].find((node) => node.textContent.replace(/\\s+/g, ' ').trim() === expected);
+        let visible = false;
+        if (row) {
+          range.selectNodeContents(row);
+          const card = row.closest('article').getBoundingClientRect();
+          const bounds = range.getBoundingClientRect();
+          visible = row.scrollWidth <= row.clientWidth && bounds.right <= card.right && bounds.bottom <= card.bottom;
+        }
+        dashboard.dataset.summary = [visible, row?.title === expected].join(',');
+      }
     </script></body></html>`,
   );
   const browser =
@@ -149,6 +173,7 @@ test('the Japanese map statistics header stays on one rendered line at 1280 px',
     { windowsHide: true, timeout: 15_000 },
   );
   assert.equal(stdout.match(/<body[^>]*\bdata-layout="([^"]+)"/)?.[1], '1280x1');
+  assert.deepEqual([...stdout.matchAll(/data-summary="([^"]+)"/g)].map((match) => match[1]), examples.map(() => 'true,true'));
 });
 
 async function strategyEditor(t, language = 'pt-BR') {

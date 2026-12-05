@@ -227,6 +227,8 @@ export default {
   'dashboard.leagueChip.league': 'リーグ：',
   'dashboard.leagueDialog.chooseLeagueListConfirm': '一覧からリーグを選んで確定してください。',
   'dashboard.leagueDialog.completedMapsRetainLeagueTheyRecorded': '完了したマップには記録時のリーグが残ります。',
+  'dashboard.leagueDialog.firstChoiceConsequences':
+    '{league} を確定すると、次に隠れ家でインベントリ全体を読み取った結果が基準になります。そのリーグの相場データが利用できる場合は、その価格を使います。',
   'dashboard.leagueDialog.confirmLeague': '{chosenName} を確定する',
   'dashboard.leagueDialog.eachLeagueSeparateEconomyPricesProfits':
     'アイテムの相場はリーグごとに異なります。価格、利益、統計はそのリーグだけに適用されます。TrueDiv はここで選んだリーグを使用し、各マップに記録します。',

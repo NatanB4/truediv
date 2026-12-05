@@ -23,6 +23,20 @@ test('volta esperando o foco do jogo: em andamento, com o que fazer', () => {
   assert.match(view.detail, /Nenhuma tecla/);
 });
 
+test('the first reading after a resumed map explains the missing baseline in each language', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, expected] of [
+    ['pt-BR', /a base ficou indisponível após reiniciar o TrueDiv/],
+    ['en', /the baseline was unavailable after TrueDiv restarted/],
+    ['ja', /TrueDiv の再起動後に基準を利用できなかった/],
+  ]) {
+    setLanguage(locale);
+    const view = captureView({ phase: 'base', reason: 'base_lost_on_restart' });
+    assert.equal(view.tone, 'warn');
+    assert.match(view.detail, expected);
+  }
+});
+
 test('espera cancelada porque o jogo fechou diz o motivo', () => {
   const view = captureView({ phase: 'failed', reason: 'game_closed' });
   assert.equal(view.text, 'Volta não lida: o jogo foi fechado antes da leitura');

@@ -300,6 +300,24 @@ def test_startup_prompt_counts_only_unreadable_maps_outside_the_profit(tmp_path,
         reopened.engine.store.close()
 
 
+def test_startup_prompt_carries_incomplete_profit_for_readable_maps(tmp_path, monkeypatch):
+    freeze(monkeypatch)
+    first = World(_engine(tmp_path))
+    try:
+        first.add(first.engine.session_id, 7)
+        first.engine.store.set_setting(OPEN_RECENT_SETTING, "0")
+        first.engine.store.db.execute("UPDATE runs SET missing_segments = 1 WHERE seed IN (5002, 5004)")
+        first.engine.store.db.commit()
+    finally:
+        first.engine.store.close()
+    reopened = World(_engine(tmp_path))
+    try:
+        prompt = reopened.send(cmd="state")["session_prompt"]
+        assert (prompt["maps"], prompt["unreadable"], prompt.get("profit_level")) == (7, 0, "unknown")
+    finally:
+        reopened.engine.store.close()
+
+
 def test_remembered_new_starts_a_clean_session_on_open(tmp_path):
     previous, engine = _engine_with_previous_session(tmp_path, "new")
     assert engine.session_prompt is None

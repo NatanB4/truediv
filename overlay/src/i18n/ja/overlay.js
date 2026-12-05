@@ -320,5 +320,6 @@ export default {
   'overlay.stats.divHCurrentMap': '現在のマップの Div/h',
   'overlay.stats.session': 'セッション：',
   'overlay.stats.sessionDivHMaps': 'セッションのマップ内 Div/h',
+  'overlay.capture.previousBaselineUnavailableAfterRestart': 'TrueDiv の再起動後に基準を利用できなかったためです',
   'overlay.capture.baseUnavailableAfterRestart': '再起動後は基準データを利用できません',
 };

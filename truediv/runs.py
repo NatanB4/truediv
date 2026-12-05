@@ -486,8 +486,8 @@ class RunTracker:
 
     @property
     def entry_resumed(self) -> bool:
-        """The game was already in the current map at engine startup."""
-        return self._in_map and self._entered_at is None
+        """The game was already in this entry at startup, including while its return awaits reading."""
+        return (self._in_map or self.pending) and self._entered_at is None
 
     def resume(self, area: str, seed: int, at: datetime, instance: tuple[str, int] | None = None,
                *, loaded_at: datetime | None = None) -> None:

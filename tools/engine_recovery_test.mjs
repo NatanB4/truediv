@@ -116,6 +116,58 @@ test('composable: a contagem até a próxima tentativa anda com o relógio; outr
 
 // ---------- What the dashboard requests again ----------
 
+test('All Sessions Statistics refreshes on map open and close', async (t) => {
+  const live = reactive({ ...initialLive(), session_info: { id: 7 }, league: { id: 'Runes of Aldur' } });
+  const calls = [];
+  const view = mount(() => useSessions({ command: (cmd, data) => calls.push({ cmd, ...data }) }, live));
+  t.after(view.unmount);
+  const stats = { cmd: 'stats', session: 'all', league: 'Runes of Aldur' };
+  view.choice.value = 'all';
+  await tick();
+  assert.deepEqual(calls.splice(0), [stats]);
+  live.current = { started_at: '2026-12-04T23:00:00Z', seed: 13, active: true };
+  await tick();
+  view.onMessage({ type: 'stats', session: 'all', league: stats.league, periods: { all: { open_maps: 1 } } });
+  assert.equal(view.periods.value.all.open_maps, 1);
+  await tick();
+  live.current = { ...live.current, active: false };
+  await tick();
+  assert.deepEqual(calls, [stats, stats]);
+  assert.equal(view.periods.value, null);
+  view.onMessage({ type: 'stats', session: 'all', league: stats.league, periods: { all: { overall: { runs: 3 } } } });
+  assert.equal(view.periods.value.all.open_maps, undefined);
+});
+
+test('All Sessions Statistics retries a locked read when the database recovers', async (t) => {
+  const live = reactive({ ...initialLive(), session_info: { id: 7 }, league: { id: 'Runes of Aldur' } });
+  live.current = { started_at: '2026-12-04T23:00:00Z', seed: 13, active: true };
+  const calls = [];
+  const view = mount(() => useSessions({ command: (cmd, data) => calls.push({ cmd, ...data }) }, live));
+  t.after(view.unmount);
+  const scope = { session: 'all', league: 'Runes of Aldur' };
+  const feed = async (message) => {
+    view.onMessage(message);
+    if (message.type === 'state') Object.assign(live, message);
+    await tick();
+  };
+  view.choice.value = 'all';
+  await tick();
+  await feed({ type: 'stats', ...scope, periods: { all: { open_maps: 1 } } });
+  calls.length = 0;
+  await feed({ type: 'state', db_busy: true, current: { ...live.current, active: false } });
+  assert.deepEqual(calls, [{ cmd: 'stats', ...scope }]);
+  await feed({ type: 'error', cmd: 'stats', code: 'engine.command.db_busy' });
+  await feed({ type: 'state', db_busy: true });
+  assert.equal(calls.length, 1);
+  assert.equal(view.periods.value, null);
+  await feed({ type: 'state', db_busy: false });
+  assert.deepEqual(calls, [{ cmd: 'stats', ...scope }, { cmd: 'stats', ...scope }]);
+  await feed({ type: 'stats', ...scope, periods: { all: { overall: { runs: 3 } } } });
+  await feed({ type: 'state', db_busy: false });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(view.periods.value.all, { overall: { runs: 3 } });
+});
+
 test('período e sessão trocados com o motor parado: na volta, tudo é pedido de novo e a tela sai do "carregando"', async (t) => {
   const engineUp = { on: true };
   const reached = []; // only what reaches a live engine

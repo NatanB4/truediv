@@ -21,8 +21,11 @@ from truediv.capture import Capture, Outcome, signature
 from truediv.contracts import DetectedItem, SnapshotResult
 from truediv.log_watcher import AreaGenerated, AreaLoaded, HideoutArrival
 from truediv.read_quality import Assessment, Quality
+from truediv.quotes import SOURCE_CATALOG, stamped
 from truediv.runs import Stack
 from truediv.segmenter import Footprint
+from truediv.stats import StatsDesk
+from truediv.store import RunStore
 
 H, W = 262, 630
 RNG = np.random.default_rng(7)
@@ -199,7 +202,7 @@ def test_0850_passive_that_does_not_match_the_return_image_leaves_the_entry_unre
 
 
 def tooltip_return(eng, monkeypatch, *, new_stack=False, visible_exalted=0, hidden_exalted=6,
-                   outcome=Outcome.CAPTURED_OPEN, visible_gain=True, has_base=True):
+                   outcome=Outcome.CAPTURED_OPEN, visible_gain=True, has_base=True, hidden_key="exalted", resume=False):
     hidden = frozenset({(0, 0), (0, 1)})
     baseline_slots = [(2, 0)] if visible_gain else [(2, 0), (3, 0)]
     before = frame(items=baseline_slots if new_stack else [*baseline_slots, (0, 0)])
@@ -216,15 +219,21 @@ def tooltip_return(eng, monkeypatch, *, new_stack=False, visible_exalted=0, hidd
     base = [coin(2, 0, "chaos", 3)] if visible_gain else visible.copy()
     if not new_stack:
         base.append(coin(0, 0, "exalted", 4))
-    hidden_read = [coin(0, 0, "exalted", hidden_exalted)] if hidden_exalted else []
+    hidden_read = [coin(0, 0, hidden_key, hidden_exalted)] if hidden_exalted else []
     for pixels, read in ((before, base), (back, visible), (clean, [*visible, *hidden_read])):
         monkeypatch.setitem(READS, id(pixels), (SnapshotResult(items=read), (), (), {}))
     if has_base:
         show(eng, before, 0.5)
         show(eng, CLOSED, 0.5)
     at = T0 + timedelta(minutes=10)
-    for event in (AreaGenerated(at, "MapAridPlains", 1), AreaLoaded(at, "MapAridPlains", 1),
-                  AreaGenerated(at, HIDEOUT, 1), AreaLoaded(at, HIDEOUT, 1)):
+    for event in (AreaGenerated(at, "MapAridPlains", 1), AreaLoaded(at, "MapAridPlains", 1)):
+        eng.tracker.feed(event)
+    if resume:
+        previous = eng.tracker
+        eng.tracker = type(previous)()
+        eng.tracker.runs = previous.runs
+        eng.tracker.resume("MapAridPlains", 1, at)
+    for event in (AreaGenerated(at, HIDEOUT, 1), AreaLoaded(at, HIDEOUT, 1)):
         eng.tracker.feed(event)
     monkeypatch.setattr(engine_capture, "covered_tooltip_cells", lambda f: hidden if f is back else frozenset(),
                         raising=False)
@@ -248,6 +257,14 @@ def test_tooltip_return_without_an_entry_base_reports_no_base(eng, monkeypatch, 
     assert (eng.capture_status["phase"], eng.capture_status["reason"]) == ("base", "no_base")
     read = json.loads(eng.capture_log_path.read_text().splitlines()[-1])
     assert (read["trigger"], read["quality"], read["reason"]) == ("passive", "complete", "no_base")
+
+
+def test_return_after_reopening_with_an_entry_baseline_reports_restart(eng, monkeypatch):
+    run, clean = tooltip_return(eng, monkeypatch, resume=True, outcome=Outcome.CAPTURED)
+    show(eng, CLOSED, 0.5)
+    show(eng, clean, 0.5)
+    assert run.loot == {} and run.missing_segments == 1
+    assert (eng.capture_status["phase"], eng.capture_status["reason"]) == ("base", "base_lost_on_restart")
 
 
 def test_tooltip_credits_visible_loot_and_marks_only_the_return_incomplete(eng, monkeypatch):
@@ -274,6 +291,40 @@ def test_leaving_with_tooltip_keeps_visible_loot_and_one_missing_segment(eng, mo
     eng.tracker.feed(AreaGenerated(T0 + timedelta(minutes=20), "MapAridPlains", 2))
     assert run.loot == stacks(chaos=5, divine=2)
     assert run.missing_segments == 1
+
+
+def test_recovered_divines_keep_the_cached_quote(eng, monkeypatch):
+    quote_at = "2026-11-20T18:30:00Z"
+    pricing = eng.community.pricing
+    monkeypatch.setattr(pricing, "reprice", lambda inventory: {
+        key: stamped(stack.quantity, stack.value_divine_unit, SOURCE_CATALOG, quote_at)
+        for key, stack in inventory.items()
+    })
+    run, clean = tooltip_return(eng, monkeypatch, new_stack=True, hidden_exalted=3, hidden_key="divine")
+    show(eng, clean, 1.5)
+    assert [(lot.quantity, lot.unit, lot.source, lot.quoted_at) for lot in run.loot["divine"].lots] == [
+        (5, 1.0, SOURCE_CATALOG, quote_at),
+    ]
+
+
+def test_recovered_zero_price_item_keeps_closed_map_out_of_statistics(eng, monkeypatch, tmp_path):
+    monkeypatch.setattr(eng.community.pricing, "reprice", lambda inventory: {
+        key: stamped(stack.quantity, 0.0 if key == "exalted" else stack.value_divine_unit, SOURCE_CATALOG)
+        for key, stack in inventory.items()
+    })
+    run, clean = tooltip_return(eng, monkeypatch, new_stack=True, visible_gain=False)
+    show(eng, clean, 1.5)
+    assert run.missing_segments == 0
+    assert set(run.loot) == {"exalted"}
+    run.ended_at = run.started_at + timedelta(minutes=5)
+    run.league, run.league_confirmed = "Runes of Aldur", True
+    store = RunStore(tmp_path / "stats.db")
+    try:
+        store.save(run)
+        period = StatsDesk(store).periods(None, eng.tracker, run.ended_at, False)["all"]
+        assert (period["overall"]["runs"], period["overall"]["left_out"]) == (0, 1)
+    finally:
+        store.close()
 
 
 def test_reconciliation_corrects_the_visible_diff_if_the_hidden_stack_shrank(eng, monkeypatch):

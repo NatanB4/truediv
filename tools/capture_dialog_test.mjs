@@ -6,6 +6,36 @@ import { test } from 'node:test';
 import { captureDialog, captureSpan, captureSummary, removedText, sessionDeleteText, sessionImagesText, undoText } from '../overlay/src/dashboard/captureDialog.js';
 import { useActionLocks } from '../overlay/src/dashboard/useActionLocks.js';
 import './session_delete_cases.mjs';
+import { setLanguage } from '../overlay/src/i18n/index.js';
+
+test('session deletion reads naturally with one or several maps in all three languages', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, one, many] of [
+    ['pt-BR', 'e o mapa dela', 'e os 2 mapas dela'],
+    ['en', 'and its map', 'and its 2 maps'],
+    ['ja', 'とその 1 マップ', 'とその 2 マップ'],
+  ]) {
+    setLanguage(locale);
+    for (const [maps, expected] of [[1, one], [2, many]]) {
+      const message = sessionDeleteText({ name: 'Farm', maps, captures: 0, crops: 0 });
+      assert.ok(message.includes(expected), message);
+    }
+  }
+});
+
+test('empty session deletion only mentions removing maps when there are maps', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, effect] of [
+    ['pt-BR', 'Os mapas saem de todas as vistas e estatísticas.'],
+    ['en', 'Its maps are removed from all views and statistics.'],
+    ['ja', 'そのマップはすべての表示と統計から除外されます。'],
+  ]) {
+    setLanguage(locale);
+    const preview = { name: 'Farm', captures: 0, crops: 0 };
+    assert.ok(!sessionDeleteText({ ...preview, maps: 0 }).includes(effect));
+    assert.ok(sessionDeleteText({ ...preview, maps: 1 }).includes(effect));
+  }
+});
 import './capture_confirm_cases.mjs'; // the dialog in the real component (runs here so the package.json test list stays unchanged)
 
 const TZ = 'America/Sao_Paulo';

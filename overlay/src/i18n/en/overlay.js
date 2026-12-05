@@ -322,5 +322,6 @@ export default {
   'overlay.stats.divHCurrentMap': 'Div/h for the current map',
   'overlay.stats.session': 'Session:',
   'overlay.stats.sessionDivHMaps': 'Session Div/h in maps',
+  'overlay.capture.previousBaselineUnavailableAfterRestart': 'the baseline was unavailable after TrueDiv restarted',
   'overlay.capture.baseUnavailableAfterRestart': 'Baseline unavailable after restart',
 };

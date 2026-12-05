@@ -3,6 +3,7 @@ import { before, test } from 'node:test';
 import { useMapDrops } from '../overlay/src/dashboard/mapDrops.js';
 import { searchSettings } from '../overlay/src/dashboard/settings/settingsIndex.js';
 import { useEngineReplies } from '../overlay/src/dashboard/useEngineReplies.js';
+import { setLanguage } from '../overlay/src/i18n/index.js';
 import { component, mount, settle, text, vue } from './click_dom.mjs';
 import { renderer } from './render_kit.mjs';
 
@@ -30,7 +31,7 @@ for (const [view, props] of [
     const session = { id: 1, name: 'Farm de teste', maps: 12, profit_divine: 3.2, unreadable: 1 };
     const result = await draw(view, props(session));
     assert.match(result.text, /12 mapas/);
-    assert.match(result.text, /\+3,20 div \?/);
+    assert.match(result.text, view === 'SessionPrompt' ? /\+3,20 \? , incompleto div/ : /\+3,20 div \?/);
     assert.match(result.text, /1 mapa ilegível fora da soma/);
   });
 
@@ -39,7 +40,7 @@ for (const [view, props] of [
     ['volta pendente', -0.125, /−0,13 div/],
   ]) {
     test(`${view} mantém o lucro sem marca com ${state} e todos os mapas legíveis`, async () => {
-      const session = { id: 1, name: 'Farm de teste', maps: 1, profit_divine: profit, unreadable: 0, profit_level: 'unknown' };
+      const session = { id: 1, name: 'Farm de teste', maps: 1, profit_divine: profit, unreadable: 0, profit_level: 'firm' };
       const result = await draw(view, props(session));
       assert.match(result.text, amount);
       assert.doesNotMatch(result.text, /div \?|~|fora da soma/);
@@ -207,7 +208,10 @@ test('escolher ou trocar de liga só avisa sobre o fechamento quando existe mapa
   const warning = () => text(view.find(({ props }) => props.role === 'status'));
   const submit = () => view.find(({ props }) => props.type === 'submit');
   assert.equal(submit().disabled, false);
-  assert.match(warning(), /próxima leitura do inventário vira a base/);
+  assert.equal(text(submit()), 'Confirmar Liga QA 2');
+  assert.match(warning(), /Ao confirmar Liga QA 2/);
+  assert.match(warning(), /próxima leitura completa do inventário no Refúgio vira a base/);
+  assert.match(warning(), /cotações dessa liga quando estiverem disponíveis/);
   assert.doesNotMatch(warning(), /mapa aberto/);
 
   state.mapOpen = true;
@@ -215,12 +219,75 @@ test('escolher ou trocar de liga só avisa sobre o fechamento quando existe mapa
   assert.match(warning(), /O mapa aberto pode ser fechado\./);
   state.league.id = FIRST;
   await settle();
+  assert.equal(text(submit()), 'Trocar para Liga QA 2');
   assert.match(warning(), /O mapa aberto será fechado\./);
   state.mapOpen = false;
   await settle();
   assert.doesNotMatch(warning(), /mapa aberto/);
   view.find(({ tag }) => tag === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(choices, [{ league: SECOND }]);
+});
+
+for (const [locale, switching, firstChoice, closed] of [
+  ['pt-BR', /dessa liga\. O mapa aberto será fechado\. Os mapas/, /disponíveis\. O mapa aberto pode ser fechado\. Os mapas/, /disponíveis\. Os mapas/],
+  ['en', /that league\. The open map will be closed\. Completed maps/, /available\. The open map may be closed\. Completed maps/, /available\. Completed maps/],
+  ['ja', /使います。開いているマップは終了します。完了したマップ/, /使います。開いているマップが終了する場合があります。完了したマップ/, /使います。完了したマップ/],
+]) {
+  test(`league warnings join sentences correctly in ${locale}`, async (t) => {
+    setLanguage(locale);
+    t.after(() => setLanguage('pt-BR'));
+    const LeagueDialog = await component('dashboard/LeagueDialog.vue');
+    const state = vue.reactive({ mapOpen: true, league: { id: FIRST, confirmed: true, available } });
+    globalThis.document = { activeElement: null };
+    t.after(() => delete globalThis.document);
+    const view = mount(() => vue.h(LeagueDialog, { ...state }));
+    t.after(view.unmount);
+    view.find(({ tag, props }) => tag === 'input' && props.value === SECOND).props['onUpdate:modelValue'](SECOND);
+    await settle();
+    const warning = () => text(view.find(({ props }) => props.role === 'status'));
+    assert.match(warning(), switching);
+    state.league = { ...state.league, id: null, confirmed: false };
+    await settle();
+    assert.match(warning(), firstChoice);
+    state.mapOpen = false;
+    await settle();
+    assert.match(warning(), closed);
+  });
+}
+
+test('Statistics explains why the open third map is outside the measured maps', async () => {
+  const period = { overall: { runs: 2 }, time: { runs: 2, runs_measured: 2, total: 189, seconds: { map: 189 } } };
+  const open = await draw('StatsView', { period: { ...period, open_maps: 1 } });
+  const closed = await draw('StatsView', { period });
+  assert.match(open.text, /2 mapas/);
+  assert.match(open.text, /1 mapa de fora: em andamento/);
+  assert.doesNotMatch(closed.text, /em andamento/);
+});
+
+test('Previous session marks partial profit even when every map is readable', async () => {
+  const prompt = { id: 1, name: 'Farm de Pit', maps: 7, profit_divine: 10.5, unreadable: 0, profit_level: 'unknown' };
+  const { text } = await draw('SessionPrompt', { prompt, engine: {} });
+  assert.match(text, /\+10,5 \? , incompleto div/);
+});
+
+test('Previous session marks partial profit alongside the unreadable-map count', async () => {
+  const prompt = { id: 1, name: 'Farm de Pit', maps: 7, profit_divine: 10.5, unreadable: 1, profit_level: 'unknown' };
+  const { text } = await draw('SessionPrompt', { prompt, engine: {} });
+  assert.match(text, /\+10,5 \? , incompleto div/);
+  assert.match(text, /1 mapa ilegível fora da soma/);
+});
+
+test('Previous session announces incomplete profit even with zero unreadable maps', async () => {
+  const prompt = { id: 1, name: 'Farm de Pit', maps: 7, profit_divine: 10.5, unreadable: 0, profit_level: 'unknown' };
+  for (const [language, announcement] of [
+    ['en', ', incomplete'],
+    ['pt-BR', ', incompleto'],
+    ['ja', '、不完全'],
+  ]) {
+    const { html } = await draw('SessionPrompt', { prompt, engine: {} }, language);
+    const dialogText = html.match(/<p id="[^"]+" class="text-slate-300">([\s\S]*?)<\/p>/)?.[1];
+    assert.ok(dialogText?.includes(`<span class="sr-only">${announcement}</span>`), dialogText);
+  }
 });
 
 test('a demonstração do overlay é identificada na tela e na busca', async () => {

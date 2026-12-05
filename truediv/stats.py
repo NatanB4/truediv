@@ -315,13 +315,24 @@ class StatsDesk:
         started = tracker.session_started if active else None
         key = (id(tracker), closed, pause, started, now.strftime("%Y-%m-%d %H"))
         cached = self._cache.get((session_id, league))
+        current = tracker.current
         if cached is None or cached[0] != key:
-            current = tracker.current
             live = (current.started_at.isoformat(), current.seed) if current is not None else None
             records = self.store.stats_records(session_id, league, live)
             groups = period_stats(records, self.store.profiles(), pause, now, started)
             cached = self._cache[(session_id, league)] = (key, groups)
-        return cached[1]
+        groups = cached[1]
+        if (current is None or (session_id is not None and not active)
+                or (league is not ANY_LEAGUE and league != current.league)):
+            return groups
+        # The open map can change without invalidating the closed-map statistics.
+        starts = {**period_starts(now), "session": started}
+        return {
+            period: (group | {"open_maps": 1}
+                     if period == "all" or (starts[period] is not None and current.started_at >= starts[period])
+                     else group)
+            for period, group in groups.items()
+        }
 
     def leagues(self, session_id: int | None, tracker: RunTracker) -> list[dict]:
         """Leagues with closed maps in the session (or across all sessions), so the dashboard can offer statistics for each.

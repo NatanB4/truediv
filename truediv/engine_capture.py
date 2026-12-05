@@ -398,6 +398,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         tracker = self.tracker
         pending = tracker.pending
         had_base = tracker.entry_base_at is not None
+        missing_base = status.BASE_LOST_ON_RESTART if tracker.entry_resumed else status.NO_BASE
         unproven = pending and not tracker.return_provable and had_base
         pieces = pieces or []
         quantities = return_view.pending_quantities(pieces)
@@ -438,7 +439,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             if visible_credited:
                 reason = status.TOOLTIP_PARTIAL
             elif not had_base:
-                reason = status.NO_BASE
+                reason = missing_base
             elif lost:
                 reason = status.RETURN_MISMATCH
             elif parts is not None and parts.tooltip:

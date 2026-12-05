@@ -71,7 +71,7 @@ async function act(action) {
   if (action.kind === 'choose-log') {
     const result = await clientLog.choose();
     if (result.message) note.value = result.message;
-  } else if (action.kind === 'settings-key') emit('open-settings');
+  } else if (action.kind === 'settings-key') emit('open-settings', 'capture');
   else if (action.kind === 'refresh-prices') emit('refresh-prices');
   else if (action.kind === 'show-overlay') api.showOverlay();
   else if (action.kind === 'place-overlay') api.placeOverlay('top-right');

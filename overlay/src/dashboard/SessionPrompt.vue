@@ -5,6 +5,7 @@ import { t } from '../i18n/index.js';
 // Initial focus and Esc take the safe path (continue). Tab stays trapped in the dialog.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import LocalizedText from '../components/LocalizedText.vue';
+import Uncertain from '../components/Uncertain.vue';
 import { REASONS } from '../confidence.js';
 import { signed } from '../format.js';
 import { useDialog } from './dialog.js';
@@ -40,10 +41,10 @@ watch(
 );
 useDialog(panel, { close: proceed });
 const reason = computed(() => (props.prompt.unreadable > 0 ? REASONS.unreadable(props.prompt.unreadable) : ''));
+const confidence = computed(() => ({ level: reason.value ? 'unknown' : props.prompt.profit_level }));
 const question = computed(() =>
   t('dashboard.sessionPrompt.continueQuestion', {
     maps: t('common.count.maps', { count: props.prompt.maps }),
-    profit: t('dashboard.sessionPrompt.div', { value1: signed(props.prompt.profit_divine) }),
   }),
 );
 </script>
@@ -64,10 +65,15 @@ const question = computed(() =>
           <template #name
             ><strong class="text-slate-100">{{ sessionName(prompt) }}</strong></template
           >
-          <template #unreadable>
-            <LocalizedText v-if="reason" :message="t('dashboard.sessionPrompt.unreadableDetail', { reason })">
-              <template #mark><span class="font-bold text-amber-300" aria-hidden="true">?</span></template>
+          <template #profit>
+            <LocalizedText :message="t('dashboard.sessionPrompt.div')">
+              <template #value1>
+                <Uncertain :confidence="confidence">{{ signed(prompt.profit_divine) }}</Uncertain>
+              </template>
             </LocalizedText>
+          </template>
+          <template #unreadable>
+            <template v-if="reason">{{ t('dashboard.sessionPrompt.unreadableDetail', { reason }) }}</template>
           </template>
         </LocalizedText>
       </p>

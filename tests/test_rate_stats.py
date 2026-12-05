@@ -32,6 +32,22 @@ def world(tmp_path, monkeypatch):
 
 
 # Stats, by league, and reveal median
+def test_statistics_excludes_the_third_open_map_and_counts_it_in_its_scope(world):
+    session = world.engine.session_id
+    other = world.session("Earlier farm")
+    world.add(session, 2)
+    world.activate(session)
+    world.enter_map().league = LEAGUE
+    world.return_with(1)
+
+    current = world.send(cmd="stats", session=session, league=LEAGUE)["periods"]["all"]
+    assert current["overall"]["runs"] == 2
+    assert current.get("open_maps", 0) == 1
+    for scope, league in ((other, LEAGUE), (session, "Forbidden Rites")):
+        period = world.send(cmd="stats", session=scope, league=league)["periods"]["all"]
+        assert period.get("open_maps", 0) == 0
+
+
 def test_each_league_has_its_own_count(world):
     session = world.session("A")
     add(world, session, {"a": priced()})
