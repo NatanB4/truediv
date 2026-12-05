@@ -15,6 +15,8 @@ const waitText = inject(ENGINE_WAIT, (loading) => loading);
 const props = defineProps({
   // Engine response, failure to list, or null while checking.
   backups: { type: Object, default: null },
+  // Engine status message explaining why backup commands cannot run.
+  unavailable: { type: String, default: null },
   // Backup or restore in progress ('backup_now' | 'backup_restore'), or false: the buttons wait (useActionLocks.js).
   busy: { type: [String, Boolean], default: false },
   // Name of the backup being restored.
@@ -37,6 +39,7 @@ const KIND = {
   },
 };
 const titleId = useId();
+const unavailableId = useId();
 const confirming = ref(null); // Name of the backup with confirmation open.
 const cancelButton = ref(null);
 const items = computed(() => props.backups?.items ?? null);
@@ -67,7 +70,12 @@ function restore(item) {
   <section class="flex flex-col gap-4" :aria-labelledby="titleId">
     <div class="flex items-center justify-between gap-3">
       <h3 :id="titleId" class="text-[13px] font-semibold text-slate-100">{{ t('dashboard.backupsSection.backups') }}</h3>
-      <button :class="[pill(false), 'inline-flex items-center gap-2']" :disabled="busy !== false" @click="emit('backup', 'backup_now')">
+      <button
+        :class="[pill(false), 'inline-flex items-center gap-2']"
+        :disabled="busy !== false || !!unavailable"
+        :aria-describedby="unavailable ? unavailableId : undefined"
+        @click="emit('backup', 'backup_now')"
+      >
         <ArrowPathIcon :class="['w-3.5 h-3.5', copying && 'animate-spin motion-reduce:animate-none']" aria-hidden="true" />
         {{ copying ? t('dashboard.backupsSection.creatingBackup') : t('dashboard.backupsSection.backNow') }}
       </button>
@@ -76,7 +84,8 @@ function restore(item) {
       {{ t('dashboard.backupsSection.truedivBacksDatabaseMapsSessionsStrategies') }}
     </p>
 
-    <p v-if="!items" role="status" class="text-[12px] text-slate-300">
+    <p v-if="unavailable" :id="unavailableId" role="status" class="text-[12px] text-amber-200">{{ unavailable }}</p>
+    <p v-else-if="!items" role="status" class="text-[12px] text-slate-300">
       {{ backups?.error ? t('dashboard.backupsSection.couldCheckBackupsRightNow') : waitText(t('dashboard.backupsSection.checkingBackups')) }}
     </p>
     <p v-else-if="!items.length" class="text-[12px] text-slate-300">{{ t('dashboard.backupsSection.backupsFoundCreateOneNow') }}</p>

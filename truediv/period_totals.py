@@ -16,8 +16,8 @@ appears in `state`. To prevent double-counting or omission in the UI regardless 
 excluded, and whether the rate is "~" (G2, truediv/coverage.py). The UI adds the current map using the same rule
 (coverage.js), checked in tests/test_rate_rule.py.
 
-`totals.unreadable`: how many maps from the period cannot be summed (truediv/run_check.py). They are excluded from the list,
-`total`, and all sums.
+`totals.unreadable`: how many maps from the period cannot be summed (truediv/run_check.py). Incomplete legacy records
+are shown via `incomplete_runs`. They remain excluded from sums.
 
 `history.older`: data that the UI sums map by map and that the list lacks: loot by item and leagues for maps
 outside the list.
@@ -36,6 +36,7 @@ from truediv.quality_store import RunKey
 from truediv.quotes import SOURCE_UNRECORDED, Inventory, Lot, Stack
 from truediv.runs import counted
 from truediv.store import history_record
+from truediv.unreadable_runs import incomplete_history
 
 
 def key_of(run: dict) -> RunKey:
@@ -157,6 +158,7 @@ class PeriodTotalsMixin:
             older = self.__dict__["_older_maps"] = OlderMaps(self.history.build)
         older.show(rest, self._confidence_marks())
         runs = self._live_runs(recent, now)
+        incomplete, incomplete_total = incomplete_history(self.store.db, scope, since)
         closed, live = coverage.scope_figures(self.store.db, self.tracker, self.session_id, scope, now, since)
         current = self.tracker.current
         key = (current.started_at.isoformat(), current.seed) if live is not None and current is not None else None
@@ -165,7 +167,8 @@ class PeriodTotalsMixin:
         payloads, quality = getattr(self, "payloads", None), getattr(self, "quality", None)
         lost_cells = quality.lost_cells(scope) if quality is not None else 0
         return {
-            "runs": runs, "total": len(recent) + len(rest),
+            "runs": runs, "total": len(recent) + len(rest) + incomplete_total,
+            **({"incomplete_runs": incomplete} if incomplete else {}),
             "totals": {
                 **history_totals(closed, [*parts.values(), *older.confidences(key)], self.stats.pause_hideout, lost_cells),
                 "open": open_map(live, key, shown) if live is not None and key is not None else None,

@@ -85,6 +85,7 @@ const { catalog, labelCatalog, runCheck, captureHealth, dataInfo, receipt, expor
   useEngineReplies(api);
 const openNoticeRun = (run, action) => openNoticeRunIn(run, action, { view, sessions, mapsRange, selected });
 const showCosts = ref(false);
+const profileSaveReply = ref(null);
 const notice = ref(null);
 const footerEvent = ref(null);
 let noticeTimer = null;
@@ -191,6 +192,10 @@ const engine = useEngineHealth(live, {
   },
 });
 provide(ENGINE_WAIT, (loading) => waitText(engine.status.value, loading));
+const backupUnavailable = computed(() => {
+  const { status, dbWait } = engine.status.value;
+  return status === 'stopped' || dbWait ? engine.problem.value?.detail : null;
+});
 const restarting = ref(false);
 function retryEngine() {
   restarting.value = true;
@@ -251,7 +256,7 @@ function openCosts() {
   // Cached prices for tablets and waystones (expanded catalog) for cost per use (N2).
   if (!labelCatalog.value.length) api.command('catalog', { scope: 'label' });
 }
-const saveProfile = ({ id, profile }) => api.command('profile_save', { id, profile });
+const saveProfile = (payload) => api.command('profile_save', payload);
 const activateProfile = (id) => api.command('profile_activate', { id });
 
 onMounted(() => {
@@ -259,6 +264,7 @@ onMounted(() => {
   COMPACT.addEventListener('change', onCompact);
   api.onEngine((message) => {
     if (message.cell_request_id && (message.type === 'notice' || message.type === 'error')) cellReply.value = message;
+    if (message.profile_request_id && (message.code === 'engine.cost.profile_saved' || message.type === 'error')) profileSaveReply.value = message;
     engine.onMessage(message);
     locks.onMessage(message);
     if (unreadable.onMessage(message)) return;
@@ -500,6 +506,7 @@ onBeforeUnmount(() => {
         :data-info="dataInfo"
         @label-upload="api.command('label_upload_set', { on: $event })"
         :backups="backups"
+        :backup-unavailable="backupUnavailable"
         :backup-busy="locks.busy.backup"
         :backup-feedback="locks.copyFeedback.value"
         :backup-restoring="locks.restoring.value"
@@ -518,6 +525,7 @@ onBeforeUnmount(() => {
       :catalog="catalog"
       :cache-catalog="labelCatalog"
       :exalted-per-divine="live.exalted_per_divine"
+      :save-reply="profileSaveReply"
       @close="showCosts = false"
       @save="saveProfile"
       :deleting="locks.busy.profile"

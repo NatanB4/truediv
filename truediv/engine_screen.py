@@ -249,8 +249,11 @@ class ScreenMixin:
         entering = location is Location.LOADING and tracker._heading is not None and is_map(tracker._heading[0])
         if tracker._in_map or entering:
             base_at = tracker.entry_base_at if tracker._in_map else tracker.baseline_at
+            reason = None
+            if base_at is None:
+                reason = capture_view.BASE_LOST_ON_RESTART if tracker.entry_resumed else capture_view.NO_BASE
             return capture_view.capture_state("map", tracker.since or now, base_at=base_at,
-                                              reason=capture_view.NO_BASE if base_at is None else None)
+                                              reason=reason)
         if location is Location.OTHER and is_map(tracker.area or ""):
             return capture_view.capture_state("map", tracker.since or now, reason=capture_view.NO_BASE)
         if tracker.pending:

@@ -10,7 +10,7 @@ from truediv import run_check
 from truediv.league import scope_name
 from truediv.payloads import display_area
 from truediv.stats import period_starts
-from truediv.store import ANY_LEAGUE, league_filter
+from truediv.store import ANY_LEAGUE, HISTORY_LIMIT, league_filter
 
 READ_COMMANDS = {"unreadable_runs", "unreadable_preview"}
 WRITE_COMMANDS = {"unreadable_repair", "unreadable_delete"}
@@ -59,13 +59,33 @@ def _date(start_type: str, start: object) -> str | None:
     return None
 
 
+def _area(area: object) -> str | None:
+    return (display_area(run_check.as_text(area)) or None) if area is not None else None
+
+
+def incomplete_history(db, session: int | None, since: str | None) -> tuple[list[dict], int]:
+    """Display fields for incomplete legacy maps, without reading them as financial records."""
+    rows = db.execute(f"""SELECT rowid, typeof(started_at), CAST(started_at AS BLOB), CAST(area AS BLOB),
+                                 entries, deaths, map_seconds, COUNT(*) OVER ()
+                          FROM runs WHERE {run_check.INCOMPLETE} AND {_SCOPE}
+                          ORDER BY {run_check.START_INSTANT} DESC, started_at DESC, seed DESC LIMIT ?""",
+                      (session, session, since, since, HISTORY_LIMIT)).fetchall()
+    maps = [{"key": str(rowid), "started_at": _date(start_type, start), "name": _area(area),
+             "entries": entries if type(entries) is int and entries >= 1 else None,
+             "deaths": deaths if type(deaths) is int and deaths >= 0 else None,
+             "seconds": seconds if run_check.timed(seconds) and seconds >= 0 else None, "loot_divine": None}
+            for rowid, start_type, start, area, entries, deaths, seconds, _ in rows]
+    return maps, rows[0][-1] if rows else 0
+
+
 def _listed(db, session: int | None, since: str | None, league: object) -> list[dict]:
-    rows = db.execute(f"""SELECT rowid, {_RAW_KEY}, area, {run_check.PROBLEM}
+    rows = db.execute(f"""SELECT rowid, {_RAW_KEY}, CAST(area AS BLOB), {run_check.PROBLEM}
                           FROM runs WHERE {_SCOPE} AND (? OR {run_check.LEAGUE} IS ?)
                           ORDER BY {run_check.START_INSTANT} DESC, started_at DESC, seed DESC""",
                       (session, session, since, since, *league_filter(league)))
     return [{"key": _key(rowid, (start_type, start, seed_type, seed)), "started_at": _date(start_type, start),
-             "area": display_area(run_check.as_text(area)), "reason": reason, "can_repair": reason == run_check.Problem.MISMATCH}
+             "area": _area(area),
+             "reason": reason, "can_repair": reason == run_check.Problem.MISMATCH}
             for rowid, start_type, start, seed_type, seed, area, reason in rows]
 
 

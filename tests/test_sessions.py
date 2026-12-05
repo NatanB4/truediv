@@ -151,6 +151,17 @@ def test_restored_incomplete_runs_degrade_without_losing_their_session(tmp_path,
         ]
         assert engine.sessions.get(1)["unreadable"] == 1
         assert engine.store.db.execute("SELECT seed, session_id, ended_at FROM runs").fetchall() == [(42, 1, None)]
+        engine.commands.put({"cmd": "unreadable_runs", "session": "all", "range": "all"})
+        engine._handle_commands()
+        unreadable = next(message for message in engine.emitted if message["type"] == "unreadable_runs")
+        assert unreadable["runs"][0]["area"] is None
+        engine.commands.put({"cmd": "history", "session": "all", "range": "all"})
+        engine._handle_commands()
+        history = next(message for message in engine.emitted if message["type"] == "history")
+        row, = history["incomplete_runs"]
+        assert row["started_at"] == "2026-11-25T09:00:00-03:00"
+        assert all(row[field] is None for field in ("name", "entries", "deaths", "loot_divine", "seconds"))
+        assert history["totals"]["runs"] == 0 and history["totals"]["unreadable"] == 1
         engine._flush_background_logs()
         assert "ended_at" in (tmp_path / "truediv.log").read_text(encoding="utf-8")
     finally:
@@ -164,6 +175,64 @@ def test_restored_incomplete_runs_degrade_without_losing_their_session(tmp_path,
         assert copy.execute("SELECT seed, session_id FROM runs").fetchall() == [(42, 1)]
     finally:
         copy.close()
+
+
+@pytest.mark.parametrize("missing", ["area", "entries", "deaths", "missing_segments", "ended_at"])
+def test_restored_run_with_one_missing_column_stays_out_of_totals(tmp_path, missing):
+    start, end = "2026-11-25T09:00:00-03:00", "2026-11-25T09:10:00-03:00"
+    original = {
+        "area": ("TEXT NOT NULL", "MapPit"),
+        "ended_at": ("TEXT", end),
+        "entries": ("INTEGER NOT NULL", 3),
+        "deaths": ("INTEGER NOT NULL", 2),
+        "map_seconds": ("REAL NOT NULL", 600),
+        "loot_divine": ("REAL NOT NULL", 4.0),
+        "loot_json": ("TEXT NOT NULL", '{"divine": [4, 1.0]}'),
+        "missing_segments": ("INTEGER NOT NULL", 0),
+    }
+    path = tmp_path / "truediv.db"
+    present = {column: pair for column, pair in original.items() if column != missing}
+    with sqlite3.connect(path) as db:
+        columns = ", ".join(f"{name} {definition}" for name, (definition, _) in present.items())
+        db.execute(f"""CREATE TABLE runs (started_at TEXT NOT NULL, seed INTEGER NOT NULL, {columns},
+                                          PRIMARY KEY (started_at, seed))""")
+        db_schema.migrate(db, migrations=db_schema.MIGRATIONS[:10])
+        db.execute("INSERT INTO sessions (name, started_at, ended_at) VALUES ('Anterior', ?, ?)", (start, end))
+        db.execute(f"""INSERT INTO runs (started_at, seed, session_id, {', '.join(present)})
+                       VALUES (?, 42, 1, {', '.join('?' for _ in present)})""",
+                   (start, *(value for _, value in present.values())))
+    db.close()
+
+    engine = _engine(tmp_path)
+    try:
+        engine.commands.put({"cmd": "history", "session": "all", "range": "all"})
+        engine._handle_commands()
+        history = next(message for message in engine.emitted if message["type"] == "history")
+        assert history["totals"]["loot_divine"] == 0.0
+        assert history["totals"]["unreadable"] == 1 and history["total"] == 1
+        assert history["runs"] == []
+        row, = history["incomplete_runs"]
+        assert row["name"] == (None if missing == "area" else "Pit")
+        assert row["entries"] == (None if missing == "entries" else 3)
+        assert row["deaths"] == (None if missing == "deaths" else 2)
+        assert row["seconds"] == (None if missing == "map_seconds" else 600)
+        assert row["loot_divine"] is None
+        assert engine.sessions.get(1)["unreadable"] == 1
+        assert engine.store.db.execute("SELECT repair_missing FROM runs").fetchall() == [(missing,)]
+        if missing == "ended_at":
+            open_map = Run(2, "MapPit", 43, datetime.fromisoformat(end), map_seconds=60,
+                           loot={"divine": Stack(1, 1.0)})
+            engine.store.save(open_map, engine.session_id)
+            engine.store.commit()
+    finally:
+        engine.store.close()
+    if missing == "ended_at":
+        reopened = RunStore(path)
+        try:
+            visible, = reopened.history()
+            assert visible["seed"] == 43 and visible["ended_at"] is None
+        finally:
+            reopened.close()
 
 
 def test_generated_session_names_use_the_start_instant_and_typed_names_survive_reopen(tmp_path, monkeypatch):

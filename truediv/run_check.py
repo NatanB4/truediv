@@ -3,9 +3,11 @@ statistics, and tracker. The rule and reader accept the same set. Callers readin
 `rows` to receive neutral values for fields as needed. This never rewrites or deletes data.
 
 - **Map money, identity, or time** (loot, quotes, cost, "not a drop" flags affecting loot, start, end, seed, and
-  time in map) is unreadable: exclude the map from sums and lists, because adding one of these numbers makes
+  time in map) is unreadable: exclude the map from sums and readable lists, because adding one of these numbers makes
   `null` in the message, and the UI would display 0.00 for all the other maps' profit. Count excluded maps in `unreadable`,
   and mark overall profit "?" (`confidence.combine`), since the missing value cannot be estimated.
+- **Missing field recorded by schema repair, or NULL in an original required field**: keep the map in the incomplete
+  list and exclude it from sums.
 - **Secondary field** (spend, loading, death loading, stale baseline, Hideout, deaths, entries, unread entries, name, level, and
   map league) is unreadable: use a neutral value, keep the map in profit, and give it at least a "~" badge (`damaged`).
 
@@ -27,7 +29,10 @@ TIME_CEILING = 1e9  # Seconds: no map lasts 30 years, and adding this to a date 
 COLUMNS = ("started_at", "seed", "ended_at", "map_seconds", "loot_divine", "loot_json", "quotes_json", "cost_json",
            "excluded_json", "area", "area_level", "entries", "deaths", "hideout_seconds", "loading_seconds",
            "death_seconds", "missing_segments", "consumed_json", "stale_entries_json", "league", "league_confirmed",
-           "consumption_pending", "tooltip_partial_segments")
+           "consumption_pending", "tooltip_partial_segments", "repair_missing")
+# Original NOT NULL columns that v12 may have restored without values. An open map legitimately has no end.
+_REPAIRED_REQUIRED = ("area", "entries", "deaths", "map_seconds", "loot_divine", "loot_json", "missing_segments")
+INCOMPLETE = "(repair_missing <> '' OR " + " OR ".join(f"{column} IS NULL" for column in _REPAIRED_REQUIRED) + ")"
 
 
 def _safe(column: str) -> str:
@@ -154,6 +159,7 @@ def _cost(raw: object) -> None:
 
 
 class Problem(StrEnum):
+    INCOMPLETE = "incomplete_record"
     DATE = "invalid_date"
     NUMBER = "invalid_number"
     DURATION = "negative_duration"
@@ -166,6 +172,8 @@ class Problem(StrEnum):
 
 def problem(row: dict) -> Problem | None:
     """What prevents summing the map (for logging, without contents), or None if it is good. `row`: the `COLUMNS`."""
+    if row["repair_missing"] or any(row[column] is None for column in _REPAIRED_REQUIRED):
+        return Problem.INCOMPLETE
     try:
         aware(row["started_at"]).astimezone()
         if row["ended_at"] is not None:
@@ -280,7 +288,7 @@ class RunCheck:
         if (reason or fixes) and key not in self._warned:
             self._warned.add(key)
             if reason:
-                _LOG.warning("Mapa gravado que não dá para somar (%s): fica fora da lista, do lucro, do Div/h e das "
+                _LOG.warning("Mapa gravado que não dá para somar (%s): fica fora do lucro, do Div/h e das "
                              "estatísticas. Nada foi regravado.", reason)
             else:
                 _LOG.warning("Mapa gravado com campo ilegível (%s): o campo fica neutro, e o mapa segue no lucro, marcado "

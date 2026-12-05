@@ -117,6 +117,10 @@ export function captureView(capture, { stale = false } = {}) {
   const uncertain = count(capture.uncertain);
   const unsure = uncertain ? ` · ${t('overlay.capture.uncertainCount', { count: uncertain })}` : '';
   if (capture.phase === 'map') {
+    if (capture.reason === 'base_lost_on_restart') {
+      const text = t('overlay.capture.baseUnavailableAfterRestart');
+      return { tone: 'warn', text, short: text, detail: t('overlay.capture.lootEntryBeExcludedAutomaticTotal') };
+    }
     if (capture.reason === 'no_base') {
       return {
         tone: 'warn',

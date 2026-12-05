@@ -210,14 +210,15 @@ class ClientTail:
     locked, or be truncated or recreated with the game open. Failure becomes `status` (for the overlay) instead of
     an exception. A small recreated file is read from the beginning without clearing the current transition
     (e.g. the player left the map, the log was recreated, and the Hideout return arrives). Live event timestamps go
-    through `LogClock` so an implausible log time or a clock jump cannot distort map time.
+    through `LogClock` so an implausible log time or a clock jump cannot distort map time. With `live=False`, callers
+    can replay a historical file by appending its lines in order.
     """
 
     def __init__(self, path: Path, clock: Callable[[], datetime] | None = None,
-                 mono: Callable[[], float] = time.monotonic) -> None:
+                 mono: Callable[[], float] = time.monotonic, *, live: bool = False) -> None:
         self.path = path
         self.clock = clock or (lambda: datetime.now().astimezone())
-        self.times = LogClock(self.clock, mono)
+        self.times = LogClock(self.clock, mono, live=live)
         self.watcher = AreaWatcher()
         self.offset = 0
         self.identity = None
@@ -227,7 +228,7 @@ class ClientTail:
         self.ready = False  # The file has been read once (at startup).
         self.status = "waiting"  # reading | missing | denied | error | waiting
         self.since = self.clock()  # When the current status began.
-        self.last_data_at: datetime | None = None  # Last time new bytes arrived.
+        self.last_data_at: datetime | None = None  # Last time new bytes arrived in the current file.
         self.bad_lines: dict[str, int] = {}  # Lines the reader could not handle, by error type.
         self.poll(initial=True)
 
@@ -277,6 +278,8 @@ class ClientTail:
         self.ready = True
         if data:
             self.last_data_at = self.clock()
+        elif rebuild or reset:
+            self.last_data_at = None
         *lines, self.partial = (self.partial + data).split(b"\n")
         for line in lines:
             pid, last_at = self.watcher.pid, self.watcher.last_at

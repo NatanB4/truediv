@@ -18,6 +18,7 @@ from bisect import bisect_right
 from datetime import datetime
 from pathlib import Path
 import re
+from unicodedata import category
 
 from truediv import coverage
 from truediv.db_schema import ACTIVE_SETTING as ACTIVE_SETTING
@@ -45,6 +46,11 @@ _BOUNDARY = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[+-]\d{4}) (?:Lend
 
 class SessionError(ValueError):
     """Invalid request (empty name or nonexistent session). Becomes a message to the player."""
+
+
+def clean_session_name(name: object) -> str:
+    """Strip control characters before checking or saving a player-entered name."""
+    return "".join(char for char in name if category(char) != "Cc").strip() if isinstance(name, str) else ""
 
 
 def session_identity(session: dict) -> dict:

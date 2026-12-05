@@ -117,7 +117,9 @@ const cellRight = 'flex items-center justify-end font-mono text-[12px] tabular-n
               >
             </div>
           </div>
-          <span class="self-end pb-1 text-right whitespace-normal leading-tight">{{ t('dashboard.maps.stats.withoutJackpots') }}</span>
+          <span class="self-end pb-1 text-right whitespace-normal [&:lang(ja)]:whitespace-nowrap leading-tight">{{
+            t('dashboard.maps.stats.withoutJackpots')
+          }}</span>
           <span class="self-end pb-2 text-right">{{ t('dashboard.maps.stats.jackpots') }}</span>
           <span class="self-end pb-1 text-right whitespace-normal leading-tight">{{ t('dashboard.kpiCards.divHHideout') }}</span>
         </div>

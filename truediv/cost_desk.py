@@ -100,9 +100,19 @@ class CostDesk:
         if command == "profile_delete" and message.get("confirm") is not True:
             raise InvalidProfile(message_text("engine.cost.delete_confirm"))
         if command == "profile_save":
-            profile = validate_profile(message.get("profile") or {}, self.catalog)
+            data = message.get("profile") or {}
             raw_id = message.get("id")
-            self.store.save_profile(profile, self._existing(raw_id) if raw_id is not None else None)
+            creation_id = message.get("profile_creation_id")
+            if raw_id is None and creation_id is not None:
+                if not isinstance(creation_id, str) or len(creation_id) != 36:
+                    raise InvalidProfile(message_text("engine.cost.profile_invalid"))
+                profile = self.store.create_profile_once(
+                    creation_id, lambda is_new: validate_profile(data, self.catalog if is_new else None))
+                if profile is None:
+                    raise InvalidProfile(message_text("engine.cost.profile_retry_changed"))
+            else:
+                profile = validate_profile(data, self.catalog)
+                self.store.save_profile(profile, self._existing(raw_id) if raw_id is not None else None)
             return message_text("engine.cost.profile_saved", name=profile['name'])
         if command == "profile_delete":
             self.store.delete_profile(self._existing(message.get("id")))

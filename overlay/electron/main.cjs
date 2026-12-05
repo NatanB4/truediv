@@ -20,6 +20,8 @@ const { createSettingsStore } = require('./settings-store.cjs');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
+app.setName(require('../package.json').build.productName);
+
 const ROOT = path.resolve(__dirname, '..', '..');
 const PAGE = path.join(__dirname, '..', 'dist', 'index.html');
 const APP_ICON = path.join(app.isPackaged ? __dirname : path.join(__dirname, '..', 'installer'), 'icon.png');
@@ -72,6 +74,7 @@ function engineLine(line) {
   watchdog.heard(message?.type, message);
   if (message === null) return; // line outside the protocol: already logged (without the contents)
   mailbox.onMessage(message);
+  if (message.type === 'state') clientLogSetup.onState(message);
   // The session prompt and the unconfirmed current league (W7) require the dashboard: open it once per engine launch.
   if (message.type === 'state' && (message.session_prompt || message.league?.confirmed === false) && !promptShown && !quitting) {
     promptShown = true;
@@ -230,7 +233,10 @@ ipc.on('engine-command', (event, cmd, extra) => {
   const command = checkCommand(ipc.from(event), cmd, extra);
   if (!command.ok) {
     refused(`Comando recusado: ${command.reason}.`);
-    if (command.error) event.sender.send('engine', { type: 'error', message: command.error, undelivered: cmd });
+    if (command.error) {
+      const { profile_request_id } = command;
+      event.sender.send('engine', { type: 'error', message: command.error, undelivered: cmd, ...(profile_request_id && { profile_request_id }) });
+    }
     return;
   }
   if (cmd === 'state') {

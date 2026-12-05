@@ -53,6 +53,11 @@ async function databaseFails(engine) {
   engine.die(DB_PROBLEM_EXIT);
 }
 
+test('Electron uses TrueDiv as the name for native dialogs', async () => {
+  const main = await bootMain();
+  assert.equal(main.app.name, 'TrueDiv');
+});
+
 test('main: dashboard aberta depois da queda mostra a mensagem do banco, não "Conectando…" (A1 da revisão de janelas)', async () => {
   const main = await bootMain();
   main.overlay.load();

@@ -7,7 +7,7 @@ import sqlite3
 from truediv.messages import message_text, say
 from truediv import community as community_prices
 from truediv import command_input, coverage, map_drops, price_cycle, unreadable_runs
-from truediv.costs import InvalidProfile
+from truediv.costs import InvalidProfile, profile_reply_fields
 from truediv.engine_league import LEAGUE_COMMANDS
 from truediv.engine_quality import QUALITY_COMMANDS, cell_reply_fields
 from truediv.engine_receipts import RECEIPT_COMMANDS
@@ -72,6 +72,7 @@ class CommandsMixin(PeriodTotalsMixin):
         (A database notice emitted meanwhile does not answer any request.) A UI that does not know this field works as before."""
         emit, own, guard = self.emit, "emit" in self.__dict__, self._engine_guard
         reply = backup_reply_fields(request) if command == "backup_now" else cell_reply_fields(command, request)
+        reply.update(profile_reply_fields(command, request))
 
         def tagged(message: dict) -> None:
             emit({**message, "cmd": command, **reply} if message.get("type") == "error" and not guard.telling else message)
@@ -208,10 +209,11 @@ class CommandsMixin(PeriodTotalsMixin):
             notice = self.costs.handle(command, message, self.tracker)
         except InvalidProfile as error:
             # An expected validation error is shown to the player. Other errors do not reach here raw.
-            self.emit({"type": "error", **error.args[0].fields})
+            self.emit({"type": "error", **error.args[0].fields,
+                       **({"component_index": error.component_index} if error.component_index is not None else {})})
             return
         undo, self.costs.undo = self.costs.undo, None
-        self.emit({"type": "notice", **notice.fields, **({"undo": undo} if undo else {})})
+        self.emit({"type": "notice", **notice.fields, **profile_reply_fields(command, message), **({"undo": undo} if undo else {})})
         self.stats.invalidate()  # A closed run's cost may have changed.
         self.tracker.version += 1
         self.publish(force=True)

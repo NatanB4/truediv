@@ -254,6 +254,80 @@ test("caminho salvo sumiu e nada achado: abertura pede o passo de primeiro uso",
   assert.equal(clientLogNeed(status), "missing");
 });
 
+for (const exists of [true, false]) {
+  test(`o aviso do Client.txt ${exists ? "vazio" : "ausente"} desaparece quando o motor lê o log`, async () => {
+    const path = "D:\\PoE2\\logs\\Client.txt";
+    let size = exists ? 0 : null;
+    const { api, calls } = setup({
+      env: { TRUEDIV_CLIENT_LOG: path },
+      stat: async () => (size === null ? null : { isFile: () => true, size }),
+    });
+    api.forLaunch();
+    assert.equal(clientLogNeed(await api.status()), exists ? "empty" : "missing");
+    api.onState?.({ health: { log: { path, ok: true, last_data_at: null } } });
+    assert.equal(calls.sent.length, 0);
+    size = 120;
+    await api.onState?.({ health: { log: { path, ok: true, last_data_at: "2026-12-04T20:00:00Z" } } });
+    assert.equal(calls.sent.at(-1)?.[0], "client-log");
+    assert.equal(clientLogNeed(calls.sent.at(-1)[1]), null);
+    await api.onState({ health: { log: { path, ok: true, last_data_at: "2026-12-04T20:01:00Z" } } });
+    assert.equal(calls.sent.length, 1);
+  });
+}
+
+test("o aviso acompanha um Client.txt que some, volta vazio e volta a receber linhas", async () => {
+  const path = "D:\\PoE2\\logs\\Client.txt";
+  let size = 120;
+  const { api, calls } = setup({
+    env: { TRUEDIV_CLIENT_LOG: path },
+    stat: async () => (size === null ? null : { isFile: () => true, size }),
+  });
+  api.forLaunch();
+  const report = (status, last_data_at) => api.onState({ health: { log: { path, status, ok: status === "reading", last_data_at } } });
+  const warning = () => clientLogNeed(calls.sent.at(-1)?.[1]);
+  const before = "2026-12-04T20:00:00Z";
+  await report("reading", before);
+  assert.equal(warning(), null);
+  size = null;
+  await report("missing", before);
+  assert.equal(warning(), "missing");
+  size = 0;
+  await report("reading", null);
+  assert.equal(warning(), "empty");
+  size = 180;
+  await report("reading", "2026-12-04T20:01:00Z");
+  assert.equal(warning(), null);
+});
+
+for (const lookup of ["engine", "dashboard"]) {
+  test(`um stat atrasado de ${lookup} não substitui a leitura atual do Client.txt`, async () => {
+    const path = "D:\\PoE2\\logs\\Client.txt";
+    let completeMissing;
+    const missing = new Promise((resolve) => (completeMissing = resolve));
+    const ready = { isFile: () => true, size: 180 };
+    let snapshot = Promise.resolve(ready);
+    const { api, calls, handlers } = setup({ env: { TRUEDIV_CLIENT_LOG: path }, stat: () => snapshot });
+    api.forLaunch();
+    const report = (status) =>
+      api.onState({ health: { log: { path, status, ok: status === "reading", last_data_at: "2026-12-04T20:00:00Z" } } });
+
+    await report("reading");
+    if (lookup === "dashboard") await report("missing");
+    snapshot = missing;
+    const older = lookup === "engine" ? report("missing") : handlers["client-log-status"]("dashboard");
+    const count = calls.sent.length;
+    snapshot = Promise.resolve(ready);
+    await report("reading");
+    assert.equal(calls.sent.length, count + 1);
+    const current = calls.sent.at(-1);
+    assert.equal(current[1].exists, true);
+
+    completeMissing(null);
+    assert.equal((await older) ?? null, null);
+    assert.equal(calls.sent.at(-1), current);
+  });
+}
+
 test("Procurar de novo com o motor rodando: salva e reinicia; mesmo caminho não reinicia", async () => {
   const found = steamLog("D:\\SteamLibrary");
   let answer = null;

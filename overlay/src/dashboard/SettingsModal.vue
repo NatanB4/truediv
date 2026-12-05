@@ -50,6 +50,7 @@ const props = defineProps({
   labelUpload: Boolean,
   // List of database backups and schema version ({ items, schema }) or null while loading.
   backups: { type: Object, default: null },
+  backupUnavailable: { type: String, default: null },
   // Backup or restore command awaiting the engine ('backup_now' | 'backup_restore'), or false.
   backupBusy: { type: [String, Boolean], default: false },
   backupFeedback: { type: Object, default: null },
@@ -284,6 +285,7 @@ onBeforeUnmount(() => clearTimeout(focusTimer));
                 </p>
                 <BackupsSettingsSection
                   :backups="backups"
+                  :unavailable="backupUnavailable"
                   :busy="backupBusy"
                   :restoring="backupRestoring"
                   :focused-setting-id="focusedSettingId"

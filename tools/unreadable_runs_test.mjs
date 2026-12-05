@@ -9,7 +9,7 @@ const map = { key: 'map-a', area: 'Pit', started_at: '2026-11-26T12:00:00-03:00'
 
 test('a lista de Drops conserva os filtros da resposta, inclusive ao atualizar', () => {
   const sent = [];
-  const api = { command: (cmd, fields) => sent.push(commands.checkCommand('dashboard', cmd, fields).message) };
+  const api = { command: (cmd, fields) => sent.push(commands.checkCommand('dashboard', cmd, structuredClone(fields)).message) };
   const drops = useMapDrops(api);
   const view = useUnreadableRuns(api);
   const scope = { session: 3, range: 'week', league: 'unknown' };
@@ -50,6 +50,7 @@ test('a lista separa os motivos e a confirmação renderizada segue a resposta d
   const UnreadableRuns = await component('dashboard/UnreadableRuns.vue');
   const { view, sent } = setup();
   view.runs.value.push({ key: 'map-b', area: 'Ice Cave', started_at: null, reason: 'invalid_price', can_repair: false });
+  view.runs.value.push({ key: 'map-c', area: null, started_at: null, reason: 'incomplete_record', can_repair: false });
   globalThis.document = { activeElement: null };
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
   const dom = mount(() => vue.h(UnreadableRuns, { view }));
@@ -61,8 +62,9 @@ test('a lista separa os motivos e a confirmação renderizada segue a resposta d
   const panel = () => text(dom.find((el) => el.props.role === 'dialog'));
   assert.match(panel(), /Pit.*\d{2}\/\d{2}\/\d{4}.*total gravado é diferente/);
   assert.match(panel(), /Ice Cave.*Data e hora ilegíveis.*preço ou uma quantidade inválida.*soma dos itens não corrige/);
+  assert.match(panel(), /Área desconhecida.*Registro incompleto/);
   assert.equal(dom.button('Usar a soma dos itens').length, 1);
-  assert.equal(dom.button('Excluir o mapa').length, 2);
+  assert.equal(dom.button('Excluir o mapa').length, 3);
   await dom.click(dom.button('Excluir o mapa')[1]);
   assert.equal(dom.button('Confirmar exclusão').length, 0);
   view.onMessage({ type: 'unreadable_preview', key: 'map-b', maps: 1 });

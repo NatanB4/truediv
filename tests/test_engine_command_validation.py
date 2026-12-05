@@ -1,5 +1,7 @@
 """Engine QA (28/11): wrong types from the bridge (M3 and B1). The locked database (A2) is in test_db_locked.py."""
 
+from types import SimpleNamespace
+
 import pytest
 
 
@@ -27,6 +29,99 @@ def _replies(sent):
 
 
 PROFILE = {"name": "QA", "components": [{"kind": "manual", "label": "Waystone", "price": 0.5, "unit": "div", "quantity": 1}]}
+
+
+@pytest.mark.parametrize(("fields", "code"), [
+    ({"price": ""}, "engine.cost.price_required"),
+    ({"price": None}, "engine.cost.price_required"),
+    ({"price": True}, "engine.cost.number_required"),
+    ({"price": float("nan")}, "engine.command.number_out_of_range"),
+    ({"price": float("inf")}, "engine.command.number_out_of_range"),
+    ({"price": -1}, "engine.cost.number_negative"),
+    ({"price": 100_000}, "engine.cost.price_limit"),
+    ({"price": 100_001}, "engine.cost.price_limit"),
+    ({"quantity": 0}, "engine.cost.quantity_minimum"),
+    ({"quantity": 0.5}, "engine.cost.quantity_minimum"),
+])
+def test_invalid_entry_cost_cannot_be_saved(tmp_path, fields, code):
+    profile = {**PROFILE, "components": [{**PROFILE["components"][0], **fields}]}
+    engine, sent = _commands(tmp_path, {"cmd": "profile_save", "profile": profile})
+    assert sent[-1]["type"] == "error"
+    assert sent[-1]["code"] == code
+    if code != "engine.command.number_out_of_range":
+        assert sent[-1]["component_index"] == 0
+    assert engine.store.profiles() == []
+
+
+@pytest.mark.parametrize("unit", ["div", "ex"])
+def test_explicit_zero_price_saves_and_freezes_a_known_zero_cost(tmp_path, unit):
+    profile = {**PROFILE, "components": [{**PROFILE["components"][0], "price": 0, "unit": unit}]}
+    engine, sent = _commands(tmp_path, {"cmd": "profile_save", "profile": profile},
+                            {"cmd": "profile_activate", "id": 1})
+    assert sent[-1]["code"] == "engine.cost.profile_active"
+    [saved] = engine.costs.profiles()
+    assert (saved["components"][0]["price"], saved["cost"], saved["cost_unpriced"]) == (0, 0, 0)
+    cost = engine.costs.entry_cost()
+    assert (cost.total, cost.lines[0].unpriced) == (0, False)
+
+
+def test_profile_save_replies_identify_the_request_and_rejected_price_row(tmp_path):
+    request_id = "79322c86-b721-4059-a988-1d3ff235c155"
+    invalid = {**PROFILE, "components": [PROFILE["components"][0], {**PROFILE["components"][0], "price": ""}]}
+    _, sent = _commands(tmp_path, {"cmd": "profile_save", "profile_request_id": request_id, "profile": invalid},
+                        {"cmd": "profile_save", "profile_request_id": request_id, "profile": PROFILE})
+    rejected, saved = [event for event in sent if event["type"] in ("error", "notice")]
+    assert (rejected["profile_request_id"], rejected["component_index"], rejected["code"]) == (
+        request_id, 1, "engine.cost.price_required")
+    assert (saved["profile_request_id"], saved["code"]) == (request_id, "engine.cost.profile_saved")
+
+
+def test_retry_after_lost_creation_confirmation_keeps_one_strategy_after_restart(tmp_path):
+    creation_id = "79322c86-b721-4059-a988-1d3ff235c155"
+    create = {"cmd": "profile_save", "profile_creation_id": creation_id, "profile": PROFILE}
+    first, _lost = _commands(tmp_path, {**create, "profile_request_id": "d39744ce-a59a-49cc-8cca-d456374cab2f"})
+    first.store.close()
+
+    retry_id = "885288a4-e20e-4c81-9a19-0711701b3c08"
+    restarted, replies = _commands(tmp_path, {**create, "profile_request_id": retry_id})
+    assert [row["name"] for row in restarted.store.profiles()] == [PROFILE["name"]]
+    assert replies[-1]["code"] == "engine.cost.profile_saved"
+    assert replies[-1]["profile_request_id"] == retry_id
+
+
+def test_edited_creation_retry_does_not_overwrite_or_insert(tmp_path):
+    create = {"cmd": "profile_save", "profile_creation_id": "79322c86-b721-4059-a988-1d3ff235c155", "profile": PROFILE}
+    engine, replies = _commands(tmp_path, create, {**create, "profile": {**PROFILE, "name": "Edited retry"}})
+    assert [row["name"] for row in engine.store.profiles()] == [PROFILE["name"]]
+    assert replies[-1]["type"] == "error"
+
+
+def test_creation_retry_confirms_saved_strategy_after_exchange_rate_changes(tmp_path):
+    engine, replies = _commands(tmp_path)
+    rate = SimpleNamespace(exalted_per_divine=1000.0)
+    engine.costs.catalog = SimpleNamespace(snapshot=lambda: rate)
+    profile = {**PROFILE, "components": [{**PROFILE["components"][0], "price": 60_000_000, "unit": "ex"}]}
+    create = {"cmd": "profile_save", "profile_creation_id": "79322c86-b721-4059-a988-1d3ff235c155", "profile": profile}
+
+    def send(request):
+        engine.commands.put(request)
+        assert engine._handle_commands() is False
+        return replies.pop()
+
+    assert send(create)["code"] == "engine.cost.profile_saved"
+    rate.exalted_per_divine = 500.0  # The same price is now 120,000 div, above the new-save ceiling.
+    retry_id = "885288a4-e20e-4c81-9a19-0711701b3c08"
+    confirmation = send({**create, "profile_request_id": retry_id})
+    assert (confirmation["code"], confirmation["profile_request_id"]) == ("engine.cost.profile_saved", retry_id)
+    assert send({**create, "profile_creation_id": "d39744ce-a59a-49cc-8cca-d456374cab2f"})["code"] == "engine.cost.price_limit"
+    assert [row["name"] for row in engine.store.profiles()] == [PROFILE["name"]]
+
+
+def test_session_rename_strips_controls_and_rejects_a_name_without_visible_text(tmp_path):
+    engine, sent = _commands(tmp_path, {"cmd": "session_rename", "id": 1, "name": " a\0\u0085b "},
+                             {"cmd": "session_rename", "id": 1, "name": " \0 "})
+    assert engine.sessions.get(1)["name"] == "ab"
+    assert sent[-1]["code"] == "engine.session.name_invalid"
 
 
 @pytest.mark.parametrize("bad", [True, 1.5, 0, -1, "1", [1]])

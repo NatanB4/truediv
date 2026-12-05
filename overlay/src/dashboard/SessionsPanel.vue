@@ -43,6 +43,8 @@ const RECENT = computed(() => [
 ]);
 const editing = ref(null);
 const draft = ref('');
+const nameInvalid = ref(false);
+const nameErrorId = useId();
 const nameInput = ref(null);
 // Each row's "Rename" button: focus returns to it when leaving edit mode.
 const renameButtons = {};
@@ -54,13 +56,18 @@ async function stopRename(session) {
 
 async function startRename(session) {
   editing.value = session.id;
+  nameInvalid.value = false;
   draft.value = sessionName(session);
   await nextTick();
   nameInput.value?.[0]?.select();
 }
 function saveRename(session) {
-  const name = draft.value.trim();
-  if (name && name !== sessionName(session)) emit('session', 'session_rename', { id: session.id, name });
+  const name = draft.value.replace(/\p{Cc}/gu, '').trim();
+  if (!name) {
+    nameInvalid.value = true;
+    return;
+  }
+  if (name !== sessionName(session)) emit('session', 'session_rename', { id: session.id, name });
   stopRename(session);
 }
 // Delete: when the session leaves the list, focus goes to "Rename" on the next row
@@ -173,14 +180,20 @@ const action = 'h-7 px-2 rounded-md text-[12px] text-slate-300 hover:text-white 
               v-model="draft"
               maxlength="60"
               :aria-label="t('dashboard.sessionsPanel.sessionName')"
+              :aria-invalid="nameInvalid || undefined"
+              :aria-describedby="nameInvalid ? nameErrorId : undefined"
               class="flex-1 min-w-0 h-7 px-2 rounded-md bg-black/30 ring-1 ring-white/10 text-[13px] text-slate-100"
               @keydown.esc.stop.prevent="stopRename(session)"
+              @input="nameInvalid = false"
             />
             <button type="submit" :class="action">{{ t('dashboard.costProfiles.save') }}</button>
           </form>
           <span v-else class="truncate text-slate-100">
             {{ sessionName(session) }}
             <span v-if="session.id === props.active" class="ml-1 text-[11px] text-emerald-300">{{ t('dashboard.sessionsPanel.active') }}</span>
+          </span>
+          <span v-if="editing === session.id && nameInvalid" :id="nameErrorId" class="text-[11px] text-amber-200" role="alert">
+            {{ t('dashboard.sessionsPanel.nameRequired') }}
           </span>
           <span class="text-[11px] text-slate-300 font-mono">
             {{ sessionDates(session) }} · <span class="whitespace-nowrap">{{ maps(session.maps) }}</span> ·

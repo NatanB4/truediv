@@ -30,11 +30,12 @@ const ticks = computed(() => axisTicks(scale.value.lo, scale.value.hi));
 const at = (value) => `${(((value - scale.value.lo) / scale.value.span) * 100).toFixed(2)}%`;
 const span = (row) => ({ left: at(row.p50_low), right: `calc(100% - ${at(row.p50_high)})` });
 const tickText = (tick) => (tick === 0 ? '0' : tick > 0 ? `+${tick}` : `−${Math.abs(tick)}`);
+const comparedName = (id, name) => strategyName({ profile_id: id, profile_name: props.strategies.find((row) => row.profile_id === id)?.profile_name ?? name });
 
 const headline = computed(() => {
   const noise = props.noise;
   if (!noise) return null;
-  const pair = `${noise.first_name || t('dashboard.noiseVerdict.strategy')} × ${noise.second_name || t('dashboard.noiseVerdict.strategy')}`;
+  const pair = `${comparedName(noise.first, noise.first_name)} × ${comparedName(noise.second, noise.second_name)}`;
   if (noise.status === 'real')
     return { real: true, title: t('dashboard.noiseVerdict.realDifference'), pair, detail: t('dashboard.noiseVerdict.intervalsDoOverlap') };
   let detail = t('dashboard.noiseVerdict.mediansTiedMoreMapsUnlikelySeparate');

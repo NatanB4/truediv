@@ -1,7 +1,7 @@
 export default {
   'dashboard.sessionsPanel.earlierSession': '以前のセッション',
   'dashboard.sessionPrompt.unreadableDetail': ' {mark} · {reason}',
-  'dashboard.sessionPrompt.continueQuestion': '「{name}」（{maps}、{profit}{unreadable}）を続けますか？ それとも新しいセッションを最初から始めますか？',
+  'dashboard.sessionPrompt.continueQuestion': '「{name}」（{maps}、{profit}{unreadable}）を続けますか？ それとも新しいセッションを始めますか？',
   'dashboard.captureDialog.allReturnCapturesKeptBecauseCapture': 'キャプチャ保護がオンのため、帰還時のキャプチャ {captures} 件は保持します。',
   'dashboard.captureDialog.alsoDeletesUnreadItems': '未読み取りアイテムの {crops}も削除します。',
   'dashboard.captureDialog.alsoRemovesImagesAlsoProvideReal': '{value1}も削除します。これらの画像も読み取り精度を改善するための実データとして使います。',
@@ -26,7 +26,7 @@ export default {
   'dashboard.captureDialog.session': 'セッション',
   'dashboard.captureDialog.session2': 'セッション',
   'dashboard.captureDialog.sessions': 'セッション',
-  'dashboard.captureDialog.theyUsedTestReaderImagesNever': '読み取り機能を初めて見る画像でテストするために使います。',
+  'dashboard.captureDialog.theyUsedTestReaderImagesNever': '読み取り機能が初めて処理する画像として、テストに使います。',
   'dashboard.captureDialog.turnOffCaptureProtection': 'キャプチャ保護をオフにする',
   'dashboard.captureDialog.turnOffCaptureProtectionCapturesBe': 'キャプチャ保護をオフにしますか？ 今すぐ削除されるキャプチャはありません。',
   'dashboard.captureDialog.turnOffProtection': '保護をオフにする',
@@ -89,6 +89,7 @@ export default {
   'dashboard.sessionsPanel.receipt': '明細',
   'dashboard.sessionsPanel.rename': '名前を変更',
   'dashboard.sessionsPanel.sessionName': 'セッション名',
+  'dashboard.sessionsPanel.nameRequired': 'セッション名を入力してください。',
   'dashboard.sessionsPanel.sessionPeriodPlayStartsFreshWithout':
     'セッションは、それ以前のインベントリやマップを引き継がずに始めるプレイ期間です。戦略はマップの入場コストで、「戦略」で設定します。',
   'dashboard.sessionsPanel.sessions': 'セッション一覧',

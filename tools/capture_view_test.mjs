@@ -8,6 +8,12 @@ import { useOverlayPointer } from '../overlay/src/useOverlayPointer.js';
 import './overlay_pointer_cases.mjs'; // overlay mouse behavior (runs here so the package.json test list stays unchanged)
 import './overlay_pointer_late.mjs';
 
+test('um mapa retomado após reiniciar explica por que a base está indisponível, sem pedir para ler no Refúgio', () => {
+  const view = captureView({ phase: 'map', reason: 'base_lost_on_restart', base_at: null });
+  assert.match(view.text, /Base indisponível após reiniciar/);
+  assert.equal(view.action, undefined);
+});
+
 test('volta esperando o foco do jogo: em andamento, com o que fazer', () => {
   const view = captureView({ phase: 'waiting', reason: 'game_unfocused', return_pending: true });
   assert.equal(view.text, 'A volta espera o jogo');

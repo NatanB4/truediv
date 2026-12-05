@@ -89,6 +89,7 @@ export default {
   'dashboard.sessionsPanel.receipt': 'Receipt',
   'dashboard.sessionsPanel.rename': 'Rename',
   'dashboard.sessionsPanel.sessionName': 'Session name',
+  'dashboard.sessionsPanel.nameRequired': 'The session name cannot be empty.',
   'dashboard.sessionsPanel.sessionPeriodPlayStartsFreshWithout':
     'A session is a period of play that starts fresh, without the inventory or maps from before. A strategy is the map entry cost and is set under Strategies.',
   'dashboard.sessionsPanel.sessions': 'Your sessions',

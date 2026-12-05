@@ -348,8 +348,12 @@
     "pt-BR": "{field}: informe um número."
   },
   "engine.cost.price_limit": {
-    "params": ["limit"],
-    "pt-BR": "Preço: valor alto demais (máximo {limit} div)."
+    "params": ["limit", "unit"],
+    "pt-BR": "Informe um preço menor que {limit}{unit}."
+  },
+  "engine.cost.price_required": {
+    "params": [],
+    "pt-BR": "Informe um preço."
   },
   "engine.cost.profile_active": {
     "params": [],
@@ -375,9 +379,17 @@
     "params": [],
     "pt-BR": "A estratégia precisa de um nome."
   },
+  "engine.cost.profile_retry_changed": {
+    "params": [],
+    "pt-BR": "Já houve um salvamento com este rascunho. Confira a estratégia na lista para continuar."
+  },
   "engine.cost.profile_saved": {
     "params": ["name"],
     "pt-BR": "Estratégia “{name}” salva."
+  },
+  "engine.cost.quantity_minimum": {
+    "params": [],
+    "pt-BR": "Informe uma quantidade de pelo menos 1."
   },
   "engine.cost.run_missing": {
     "params": [],

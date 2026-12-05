@@ -329,7 +329,25 @@ def _v13(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE runs ADD COLUMN tooltip_partial_segments INTEGER NOT NULL DEFAULT 0")
 
 
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11, _v12, _v13]
+def _v14(db: sqlite3.Connection) -> None:
+    """Adds per-map provenance for columns filled with NULL by the legacy table repair."""
+    if "repair_missing" not in {row[1] for row in db.execute("PRAGMA table_info(runs)")}:
+        db.execute("ALTER TABLE runs ADD COLUMN repair_missing TEXT NOT NULL DEFAULT ''")
+
+
+def _repair_with_provenance(db: sqlite3.Connection) -> None:
+    """Records additions in the repair transaction, before any new maps can be written."""
+    before = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
+    _v12(db)
+    added = [row[1] for row in db.execute("PRAGMA table_info(runs)") if row[1] not in before]
+    if added:
+        _v14(db)
+        db.execute("UPDATE runs SET repair_missing = ?", (",".join(added),))
+
+
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
+    _v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11, _v12, _v13, _v14,
+]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 
@@ -362,7 +380,11 @@ def migrate(db: sqlite3.Connection, migrations: list | None = None) -> int:
         db.commit()  # Keep any earlier pending work out of the migration transaction.
         try:
             db.execute("BEGIN IMMEDIATE")
-            steps[number - 1](db)
+            step = steps[number - 1]
+            if step is _v12 and _v14 in steps:
+                _repair_with_provenance(db)
+            else:
+                step(db)
             db.execute(f"PRAGMA user_version = {number}")
             db.execute("COMMIT")
         except BaseException:

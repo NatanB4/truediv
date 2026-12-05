@@ -136,6 +136,7 @@ export default {
   'settings.sidebar.settingsFound': 'No settings found for “{query}”.',
   'settings.sidebar.settingsSections': 'Settings sections',
   'settings.title': 'Settings',
+  'settings.appVersion': 'v{version}',
   'settings.visualSection.compact': 'Compact',
   'settings.visualSection.extended': 'Extended',
   'settings.visualSection.mapProfitCurrentRate': 'Map profit and current rate',

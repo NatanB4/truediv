@@ -122,8 +122,8 @@ def test_vote_response_declares_its_coded_message():
     ({"price": False}, "number_required", {"field": "price"}),
     ({"quantity": -1}, "number_negative", {"field": "quantity"}),
     ({"kind": "tablet", "uses": 1500}, "number_limit", {"field": "uses", "limit": 1000, "unit": ""}),
-    ({"price": 100_001}, "number_limit", {"field": "price", "limit": 100_000, "unit": "div"}),
-    ({"price": 200_001, "unit": "ex"}, "price_limit", {"limit": 100_000}),
+    ({"price": 100_001}, "price_limit", {"limit": 100_000, "unit": "div"}),
+    ({"price": 200_001, "unit": "ex"}, "price_limit", {"limit": 100_000, "unit": "div"}),
 ])
 def test_profile_validation_sends_raw_fields_and_limits(component, code, params):
     from truediv.costs import InvalidProfile, validate_profile

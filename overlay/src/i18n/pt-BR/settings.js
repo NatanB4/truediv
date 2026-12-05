@@ -138,6 +138,7 @@ export default {
   'settings.sidebar.settingsFound': 'Nenhuma configuração encontrada para “{query}”.',
   'settings.sidebar.settingsSections': 'Seções de configuração',
   'settings.title': 'Configurações',
+  'settings.appVersion': 'v{version}',
   'settings.visualSection.compact': 'Compacto',
   'settings.visualSection.extended': 'Estendido',
   'settings.visualSection.mapProfitCurrentRate': 'Lucro do mapa e taxa atual',

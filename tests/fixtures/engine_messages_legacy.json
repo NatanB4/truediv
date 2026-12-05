@@ -694,12 +694,20 @@
     },
     "message": "preço: valor alto demais (máximo 1.234 div)",
     "revision": {
-      "message": "Preço: valor alto demais (máximo 1.234 div).",
-      "reason": "Apresenta o erro como frase independente."
+      "message": "Informe um preço menor que 1.234 div.",
+      "reason": "Explicita que o limite é exclusivo e recebe a moeda em que foi aplicado."
     },
     "protocol_params": {
-      "limit": 1234
+      "limit": 1234,
+      "unit": "div"
     }
+  },
+  "engine.cost.price_required": {
+    "sources": [
+      "costs.py:180"
+    ],
+    "params": {},
+    "message": "Informe um preço."
   },
   "engine.cost.profile_active": {
     "sources": [
@@ -769,6 +777,13 @@
       "reason": "Usa o termo estratégia e pontua o erro independente."
     }
   },
+  "engine.cost.profile_retry_changed": {
+    "sources": [
+      "cost_desk.py:112"
+    ],
+    "params": {},
+    "message": "Já houve um salvamento com este rascunho. Confira a estratégia na lista para continuar."
+  },
   "engine.cost.profile_saved": {
     "sources": [
       "cost_desk.py:105"
@@ -781,6 +796,13 @@
       "message": "Estratégia “Ação {A}” salva.",
       "reason": "Usa o termo estratégia adotado na interface."
     }
+  },
+  "engine.cost.quantity_minimum": {
+    "sources": [
+      "costs.py:193"
+    ],
+    "params": {},
+    "message": "Informe uma quantidade de pelo menos 1."
   },
   "engine.cost.run_missing": {
     "sources": [
