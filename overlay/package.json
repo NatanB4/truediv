@@ -2,7 +2,7 @@
   "name": "truediv-overlay",
   "private": true,
   "type": "module",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "license": "GPL-3.0-or-later",
   "description": "Overlay do TrueDiv para Path of Exile 2",
   "main": "electron/main.cjs",
@@ -16,7 +16,7 @@
     "prepare": "cd .. && husky overlay/.husky",
     "preview:mascot": "vite --port 5199 --strictPort --open /mascot-preview.html",
     "start": "vite build && electron .",
-    "test": "node --test ../tools/i18n_coverage_test.mjs ../tools/i18n_test.mjs ../tools/i18n_engine_test.mjs ../tools/i18n_settings_test.mjs ../tools/i18n_review_test.mjs ../tools/i18n_source_test.mjs ../tools/mascot_test.mjs ../tools/mascot_gestures_test.mjs ../tools/mascot_player_test.mjs ../tools/mascot_sound_test.mjs ../tools/mascot_guide_test.mjs ../tools/window_controls_test.mjs ../tools/stock_test.mjs ../tools/league_test.mjs ../tools/quotes_test.mjs ../tools/costs_test.mjs ../tools/engine_health_test.mjs ../tools/coverage_test.mjs ../tools/capture_view_test.mjs ../tools/engine_runtime_test.mjs ../tools/engine_supervisor_test.mjs ../tools/command_fields_test.mjs ../tools/capture_dialog_test.mjs ../tools/client_log_test.mjs ../tools/dashboard_interactions_test.mjs ../tools/engine_exit_test.mjs ../tools/engine_recovery_test.mjs ../tools/engine_order_test.mjs ../tools/engine_window_test.mjs ../tools/qa_baixos_views_test.mjs ../tools/qa112_ui_test.mjs ../tools/inventory_value_test.mjs ../tools/median_line_test.mjs ../tools/backup_integrity_test.mjs ../tools/unreadable_runs_test.mjs ../tools/cell_review_test.mjs ../tools/license_test.mjs ../tools/profit_effects_test.mjs ../tools/packaged_manifest_test.mjs"
+    "test": "node --test ../tools/i18n_coverage_test.mjs ../tools/i18n_test.mjs ../tools/i18n_engine_test.mjs ../tools/i18n_settings_test.mjs ../tools/i18n_review_test.mjs ../tools/run_warning_items_test.mjs ../tools/i18n_source_test.mjs ../tools/mascot_test.mjs ../tools/mascot_gestures_test.mjs ../tools/mascot_player_test.mjs ../tools/mascot_sound_test.mjs ../tools/mascot_guide_test.mjs ../tools/window_controls_test.mjs ../tools/stock_test.mjs ../tools/league_test.mjs ../tools/quotes_test.mjs ../tools/costs_test.mjs ../tools/engine_health_test.mjs ../tools/coverage_test.mjs ../tools/capture_view_test.mjs ../tools/engine_runtime_test.mjs ../tools/engine_supervisor_test.mjs ../tools/command_fields_test.mjs ../tools/capture_dialog_test.mjs ../tools/client_log_test.mjs ../tools/dashboard_interactions_test.mjs ../tools/engine_exit_test.mjs ../tools/engine_recovery_test.mjs ../tools/engine_order_test.mjs ../tools/engine_window_test.mjs ../tools/qa_baixos_views_test.mjs ../tools/qa112_ui_test.mjs ../tools/inventory_value_test.mjs ../tools/median_line_test.mjs ../tools/backup_integrity_test.mjs ../tools/unreadable_runs_test.mjs ../tools/cell_review_test.mjs ../tools/license_test.mjs ../tools/profit_effects_test.mjs ../tools/packaged_manifest_test.mjs"
   },
   "dependencies": {
     "@heroicons/vue": "^2.2.0",

@@ -221,7 +221,9 @@ test("prévia não cria relatório nem abre browser; confirmação usa os mesmos
   assert.equal(await service.confirm(player, RECORD), true);
   assert.deepEqual(fs.readFileSync(path.join(output, "grid.png")), png);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, "reading.json"), "utf8")), { ...JSON.parse(json), storage: "report" });
-  assert.deepEqual(calls[0], ["reveal", path.join(output, "grid.png")]);
+  const [action, revealed] = calls[0];
+  assert.equal(action, "reveal");
+  assert.equal(fs.realpathSync.native(revealed), fs.realpathSync.native(path.join(output, "grid.png")));
   assert.ok(calls[1][1].startsWith(ISSUE + "&"));
   assert.equal(await service.confirm(player, RECORD), false);
 });
@@ -296,7 +298,8 @@ test("overlapping reading confirmations with different localized payloads requir
 
 test("prévia e relatório recusam um FixtureData que resolve para um compartilhamento", async (t) => {
   const { createReadingReports } = reports();
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "truediv-local-review-"));
+  // The resolver canonicalizes ancestors before probing this folder, including Windows 8.3 temp paths.
+  const home = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "truediv-local-review-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const parent = path.join(home, "data", "reading-records");
   const folder = path.join(parent, RECORD);
@@ -304,25 +307,39 @@ test("prévia e relatório recusam um FixtureData que resolve para um compartilh
   fs.writeFileSync(path.join(folder, "grid.png"), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   fs.writeFileSync(path.join(folder, "reading.json"), "{}");
   const realpath = fsPromises.realpath;
-  let redirected = home;
+  let redirectToShare = true;
+  let redirects = 0;
   const probes = [];
   const lstat = fsPromises.lstat;
   t.mock.method(fsPromises, "lstat", async (value, ...args) => {
-    if (value.startsWith(redirected + path.sep)) probes.push(value);
+    if (/^\/+test-server\/share(?:\/|$)/.test(value.replaceAll("\\", "/"))) {
+      probes.push(value);
+      throw new Error("Unexpected access to the simulated share");
+    }
+    if (redirectToShare && value.startsWith(home + path.sep)) probes.push(value);
     return lstat(value, ...args);
   });
-  t.mock.method(fsPromises, "realpath", async (value, ...args) =>
-    value === redirected || value.startsWith(redirected + path.sep) ? "//test-server/share" : realpath(value, ...args));
+  t.mock.method(fsPromises, "realpath", async (value, ...args) => {
+    if (redirectToShare && value === home) {
+      redirects += 1;
+      return "//test-server/share";
+    }
+    return realpath(value, ...args);
+  });
   const calls = [];
   const shell = { showItemInFolder: () => calls.push("reveal"), openExternal: async () => calls.push("browser") };
   const service = createReadingReports({ root: home, app: { isPackaged: true, getPath: () => home }, shell });
   const player = {};
-  assert.equal(await service.preview(player, RECORD), null);
+  const preview = await service.preview(player, RECORD);
+  assert.equal(redirects, 1, "Preview must encounter the simulated share");
+  assert.equal(preview, null);
   assert.deepEqual(probes, []);
-  redirected = home + "-other";
+  redirectToShare = false;
   assert.ok(await service.preview(player, RECORD));
-  redirected = home;
-  assert.equal(await service.confirm(player, RECORD), false);
+  redirectToShare = true;
+  const confirmed = await service.confirm(player, RECORD);
+  assert.equal(redirects, 2, "Confirmation must encounter the simulated share");
+  assert.equal(confirmed, false);
   assert.deepEqual(probes, []);
   assert.deepEqual(calls, []);
   assert.equal(fs.existsSync(path.join(home, "reports")), false);

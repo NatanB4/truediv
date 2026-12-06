@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.7
+
+- Na revisão de Mapas, os avisos listam os itens com preço incerto (variação acima de ±15%), os itens sem cotação, os únicos sem nome e os itens de custo sem cotação. A lista mostra a quantidade afetada e, quando disponível, a faixa de preço por unidade. Depois dos cinco primeiros itens, “Mostrar mais N itens” revela os demais. Mapas antigos sem esses detalhes continuam mostrando só a contagem. / Map reviews now list items with uncertain prices (a price range wider than ±15%), unpriced items, unnamed uniques, and unpriced map cost items. Each entry shows the affected quantity and, when available, the price range per item. After the first five items, “Show N more items” reveals the rest. Older maps with no saved details still show just the count.
+- Na lista de loot, cada item com preço incerto tem um ícone e o texto “Preço incerto”. A ajuda de Div/un pode ser aberta pelo teclado e explica que a faixa é expressa em Orbe Divino por unidade. / In the loot list, each item with an uncertain price has an icon and the text “Uncertain price”. You can use the keyboard to open help for Div/unit, which explains that the range is priced in Divine Orbs per item.
+- As seções de Mapas ficam uma abaixo da outra em janelas estreitas. Nomes longos de itens continuam na linha seguinte. / The Maps sections stack vertically in narrow windows. Long item names wrap onto the next line.
+
 ## v1.1.6
 
 - “Relatar leitura errada” permite revisar a leitura antes de abrir o formulário público pré-preenchido no GitHub. Você anexa a imagem da grade e publica o relato manualmente. / “Report wrong reading” lets you review the reading before opening the prefilled public GitHub form. You attach the grid image and post the report yourself.

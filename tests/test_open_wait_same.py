@@ -88,7 +88,26 @@ def test_opening_after_the_wait_is_the_opening_without_the_lock(db, monkeypatch,
     monkeypatch.setattr(engine_start, "WAIT_SECONDS", interval)
     monkeypatch.setattr(engine_start, "CHECK_SECONDS", interval)
     waiting = engine_start.open_when_possible
-    monkeypatch.setattr(waiting, "__defaults__", (sleep, *waiting.__defaults__[1:]))
+
+    def wait_for_release(build, emit, commands, **kwargs):
+        locked_error = None
+
+        def attempt():
+            nonlocal locked_error
+            if held and locked_error is not None:
+                raise locked_error.with_traceback(None)
+            try:
+                return build()
+            except sqlite3.OperationalError as error:
+                if held:
+                    locked_error = error
+                raise
+
+        # Let SQLite encounter the real lock once. Repeating Windows file I/O
+        # on the same locked bytes incurs real VFS retries even with a fake clock.
+        return waiting(attempt, emit, commands, sleep=sleep, **kwargs)
+
+    monkeypatch.setattr(engine_start, "open_when_possible", wait_for_release)
     try:
         code, waits, state, world = open_it()
     finally:

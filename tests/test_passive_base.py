@@ -97,11 +97,18 @@ def map_and_back(engine, monkeypatch, seed, frame, attempts=2):
     engine._on_arrival(HideoutArrival(42, "MapPlantation", seed), engine.desktop)
 
 
-def test_0813_item_put_in_hideout_and_closed_fast_becomes_the_base(eng, monkeypatch):
+@pytest.mark.parametrize("start", [50.0, 100.0])
+def test_0813_item_put_in_hideout_and_closed_fast_becomes_the_base(eng, monkeypatch, start):
+    eng.clock.now = start
     map_and_back(eng, monkeypatch, 1, A)  # full return: baseline A
     show(eng, CLOSED, 1.0)
     show(eng, A, 1.0)  # user opens the inventory
-    show(eng, D, 0.2)  # adds the 7 div item and closes immediately
+    eng.desktop.frame = D
+    # The item is visible for exactly two samples. Poll at their deadlines so
+    # rounding in the simulated 50 ms loop cannot skip the second sample.
+    for _ in range(2):
+        eng.clock.now = eng._passive.next_check
+        eng._passive_check(eng.desktop)
     show(eng, CLOSED, 1.0)
     assert eng.tracker.last_inventory == INVENTORIES[30] and eng.tracker.last_inventory_fresh
     map_and_back(eng, monkeypatch, 2, D)  # no drops in the map

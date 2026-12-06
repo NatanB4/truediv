@@ -3,7 +3,7 @@ import { isSingular, t } from '../i18n/index.js';
 
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
-import { ChevronRightIcon, NoSymbolIcon, UserGroupIcon } from '@heroicons/vue/16/solid';
+import { ChevronRightIcon, ExclamationTriangleIcon, NoSymbolIcon, UserGroupIcon } from '@heroicons/vue/16/solid';
 import { isCommunity } from '../prices.js';
 import { isUnpriced, partMark, recordTitle, totalText, unitText, unpricedItems, unpricedText } from '../quotes.js';
 import { div, writable, percent } from '../format.js';
@@ -85,6 +85,7 @@ const groups = computed(() => distribution(props.items));
 const hover = ref(null);
 const pct = (share) => (writable(share) ? percent(share, 1) : '—');
 const anyCommunity = computed(() => props.items.some(isCommunity));
+const uncertain = (item) => props.selected && item.reason === 'wide_range';
 // Unpriced items are excluded from the total (they do not count as 0). The list says how many.
 const unpricedNote = computed(() => {
   const unnamedCount = props.items.filter(unnamed).reduce((sum, item) => sum + item.quantity, 0);
@@ -109,7 +110,7 @@ watch(
 </script>
 
 <template>
-  <section class="flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
+  <section class="@container flex flex-col min-h-0 rounded-xl ring-1 ring-white/[0.07] bg-white/[0.02]">
     <header class="flex items-center justify-between pl-4 pr-4 h-11 border-b border-white/[0.06]">
       <div class="flex items-center gap-2 min-w-0">
         <h2 class="text-[14px] font-semibold text-slate-100">{{ t('dashboard.lootPanel.loot') }}</h2>
@@ -164,7 +165,7 @@ watch(
       </span>
     </div>
     <div class="flex-1 overflow-y-auto min-h-0 px-3 pb-3">
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 gap-2 @min-[25rem]:grid-cols-2">
         <div v-for="item in items" :key="item.id" class="relative group/card">
           <div
             v-if="confirming === item.id"
@@ -213,10 +214,8 @@ watch(
               <span class="absolute -bottom-1 -right-1 px-1 rounded bg-black/90 font-mono text-[11px] leading-[14px] text-slate-200">{{ item.quantity }}</span>
             </div>
             <div class="min-w-0 flex-1">
-              <div :class="['flex items-center gap-x-1.5 gap-y-0.5 min-w-0', unnamed(item) && 'flex-wrap']">
-                <span :class="['text-[12px] text-slate-100', unnamed(item) ? 'min-w-0 max-w-full break-words whitespace-normal' : 'truncate']">{{
-                  itemLabel(item)
-                }}</span>
+              <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                <span class="min-w-0 wrap-anywhere text-[12px] text-slate-100">{{ itemLabel(item) }}</span>
                 <span
                   v-if="unnamed(item)"
                   :class="[
@@ -226,16 +225,22 @@ watch(
                   >{{ canExclude ? t('common.choose') : t('dashboard.lootPanel.unnamed') }}</span
                 >
               </div>
-              <div class="flex flex-wrap items-baseline justify-between gap-x-2 font-mono text-[11px]">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 font-mono text-[11px]">
                 <span :class="isUnpriced(item) ? 'text-slate-400' : 'text-emerald-300 font-semibold'">{{ totalText(item, div) }}</span>
-                <span
-                  v-if="!unnamed(item)"
-                  :class="['ml-auto flex items-center gap-1 whitespace-nowrap', isUnpriced(item) || partMark(item) ? 'text-amber-200' : 'text-slate-300']"
-                  :title="recordTitle(item, div)"
-                >
-                  <span v-if="isCommunity(item)" class="flex" :title="t('dashboard.lootPanel.communityPrice2')">
-                    <UserGroupIcon class="w-2.5 h-2.5 text-sky-300/70" :aria-label="t('dashboard.lootPanel.communityPrice2')" /> </span
-                  >{{ partMark(item) || unitText(item, div) }}
+                <span v-if="!unnamed(item)" class="ml-auto flex flex-wrap items-baseline justify-end gap-x-2">
+                  <span
+                    :class="['flex items-center gap-1 whitespace-nowrap', isUnpriced(item) || partMark(item) ? 'text-amber-200' : 'text-slate-300']"
+                    :title="recordTitle(item, div)"
+                  >
+                    <span v-if="isCommunity(item)" class="flex" :title="t('dashboard.lootPanel.communityPrice2')">
+                      <UserGroupIcon class="w-2.5 h-2.5 text-sky-300/70" :aria-label="t('dashboard.lootPanel.communityPrice2')" />
+                    </span>
+                    {{ partMark(item) || unitText(item, div) }}
+                  </span>
+                  <span v-if="uncertain(item)" class="inline-flex items-center gap-1 font-sans text-amber-200">
+                    <ExclamationTriangleIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
+                    {{ t('dashboard.maps.review.uncertainPrice') }}
+                  </span>
                 </span>
               </div>
             </div>

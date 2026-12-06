@@ -13,7 +13,7 @@ from truediv.consumption_review import read_evidence
 from truediv.cost_desk import SUGGESTION, suggested_cost
 from truediv.coverage import RunState, in_seal
 from truediv.engine_guard import message_for, validation_message
-from truediv.engine_late import LateReadsMixin
+from truediv.engine_run_review import LABEL_UPLOAD, MAX_LABEL_QUANTITY, RunReviewMixin
 from truediv.engine_start import waits
 from truediv.money_reader import WAYSTONE
 from truediv.quality_store import BaseKind, CellStatus, RunKey, cell_label_stack
@@ -23,8 +23,6 @@ from truediv.runs import REENTRY_WINDOW, Run, Stack
 QUALITY_COMMANDS = {"run_check", "cell_label", "cell_dismiss", "cell_restore", "run_base_set", "run_base_reset",
                     "label_upload_set"}
 CELL_ACTIONS = {"cell_label", "cell_dismiss", "cell_restore"}
-LABEL_UPLOAD = "label_upload"  # Consent for uploading labeled crops: "on" or absent.
-MAX_LABEL_QUANTITY = 100_000
 # A map left open while the engine was closed longer than this no longer has an instance, so
 # close it at the last observed instant (the same limit as for reentering a map closed with the app).
 OPEN_RUN_KEPT = REENTRY_WINDOW
@@ -41,7 +39,7 @@ def cell_reply_fields(command: str, message: dict) -> dict:
     return {}
 
 
-class QualityMixin(LateReadsMixin):
+class QualityMixin(RunReviewMixin):
     """Uses `self.quality` (QualityStore), `self.recent_unknowns`, and `self.crops` initialized by `Engine`. Saving
     readings and writes waiting for the database are handled in engine_late.py."""
 
@@ -121,6 +119,7 @@ class QualityMixin(LateReadsMixin):
                           dismissed=counts.get(CellStatus.DISMISSED, 0), manual_base=key in manual,
                           league_unconfirmed=self._league_open(payload),
                           cost_unpriced=payload.get("cost_unpriced") or 0,
+                          cost_lines=(payload.get("cost") or {}).get("lines"),
                           consumption_pending=bool(payload.get("consumption_pending")))
 
     def _league_open(self, payload: dict) -> bool:
@@ -250,80 +249,8 @@ class QualityMixin(LateReadsMixin):
                  run.cost) = before
             raise
 
-    def _review_base_quantities(self, read_id: int) -> dict[str, int]:
-        """Integer baseline quantities that can guide the delta label."""
-        try:
-            read = self.quality.read_inventory(read_id)
-            if read is None:
-                return {}
-            pending = self.quality.pending_quantities(read_id)
-        except sqlite3.DataError:
-            return {}  # Unreadable baseline. The hint is optional, and review remains available.
-        return {item_id: stack.quantity for item_id, stack in read[1].items()
-                if item_id not in pending and is_int(stack.quantity) and stack.quantity >= 0}
-
     def _q_run_check(self, message: dict) -> dict:
-        key = self._run_key(message)
-        run_entries = self.quality.entries(key)
-        base_ids = {entry.entry: entry.manual_read_id if entry.manual_read_id is not None else entry.base_read_id
-                    for entry in run_entries}
-        base_quantities: dict[int, dict[str, int]] = {}
-        cells = []
-        run_cells = self.quality.cells(key)
-        reviews = {cell["id"]: read_evidence(cell["consumption_review"]) for cell in run_cells
-                   if cell["consumption_review"] is not None}
-        labeled: dict[tuple, int] = {}
-        for cell in run_cells:
-            evidence = reviews.get(cell["id"])
-            if evidence and evidence[2] is not None and cell["status"] == CellStatus.LABELED:
-                side_key = (cell["entry"], cell["suggested_id"], evidence[0])
-                labeled[side_key] = labeled.get(side_key, 0) + cell["label_quantity"]
-        for cell in run_cells:
-            row = {"id": cell["id"], "entry": cell["entry"], "quantity": cell["quantity"] or None, "status": cell["status"],
-                   "image": Path(cell["image"]).resolve().as_uri() if cell["image"] and Path(cell["image"]).is_file() else None}
-            if cell["waystone"]:
-                row["waystone"] = True
-                if cell["status"] == CellStatus.PENDING:
-                    row["unit"] = None
-            if cell["id"] in reviews:
-                side, peer, read = reviews[cell["id"]]
-                row["consumption_side"] = side
-                if read is None:
-                    row["consumption_legacy"] = True
-                else:
-                    row["consumption_read_quantity"] = read.quantity
-                    row["consumption_labeled_quantity"] = labeled.get((cell["entry"], cell["suggested_id"], side), 0)
-                if peer is not None:
-                    row["consumption_peer_quantity"] = peer.quantity
-            if cell["suggested_id"] and cell["status"] == CellStatus.PENDING:
-                row.update(item_id=cell["suggested_id"], name=cell["suggested_name"], unit=None)
-                read_id = base_ids.get(cell["entry"])
-                if read_id is not None and cell["consumption_review"] is None:
-                    if read_id not in base_quantities:
-                        base_quantities[read_id] = self._review_base_quantities(read_id)
-                    quantity = base_quantities[read_id].get(cell["suggested_id"])
-                    if quantity is not None:
-                        row["before_quantity"] = quantity
-            if cell["status"] == CellStatus.LABELED:
-                item = self.payloads.items({cell["item_id"]: cell_label_stack(cell)})[0]
-                row["label"] = {k: item[k] for k in ("id", "name", "icon", "quantity", "total")}
-                if cell["waystone"]:
-                    row["label"]["unit"] = item["unit"]
-            cells.append(row)
-        entries = []
-        for entry in run_entries:
-            used = base_ids[entry.entry]
-            entries.append({
-                "entry": entry.entry, "kind": entry.base_kind.value, "manual": entry.manual_read_id is not None,
-                "base_read_id": used, "loot_divine": sum(s.quantity * s.value_divine_unit for s in entry.current_loot.values()),
-                "candidates": [{"read_id": c["read_id"], "at": c["at"], "source": c["source"],
-                                "value_divine": c["value_divine"],
-                                "top": [{k: i[k] for k in ("name", "icon", "quantity")}
-                                        for i in self.payloads.items(c["inventory"])[:3]]}
-                               for c in self.quality.candidates(entry, key)],
-            })
-        return {"type": "run_check", "started_at": key[0], "seed": key[1], "cells": cells, "entries": entries,
-                "label_upload": self.store.setting(LABEL_UPLOAD) == "on", "max_label_quantity": MAX_LABEL_QUANTITY}
+        return self._run_review(self._run_key(message))
 
     def _q_cell_label(self, message: dict) -> dict:
         item_id, quantity = message.get("item_id"), message.get("quantity")

@@ -72,6 +72,7 @@ function focused() {
 <template>
   <PriceUpdateNotice :live="live" class="px-3 py-1.5 text-[12px]" />
   <KpiCards
+    class="max-sm:grid-cols-1"
     :class="dimmed && 'opacity-40'"
     :totals="history.totals.value"
     :mixed="mixed"
@@ -87,7 +88,7 @@ function focused() {
   />
   <MapStock v-if="sessionActive" :stock="live.map_stock" />
   <!-- M7 (UI abuse QA): minimum usable height. When it does not fit, the dashboard's main area scrolls. -->
-  <div class="flex-1 min-h-[380px] grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-4">
+  <div class="grid min-h-[380px] grid-cols-1 sm:flex-1 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-4">
     <MapLog
       :runs="history.runs.value"
       :incomplete-runs="history.incompleteRuns?.value"
@@ -102,7 +103,7 @@ function focused() {
       @select="emit('select', $event)"
       @range="range = $event"
     />
-    <div class="min-h-0 flex flex-col gap-4 overflow-y-auto">
+    <div class="min-h-0 min-w-0 flex flex-col gap-4 sm:overflow-y-auto">
       <RunCheck
         v-if="history.selectedRun.value"
         :run="history.selectedRun.value"

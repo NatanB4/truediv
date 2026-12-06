@@ -14,6 +14,7 @@ does not change when today's quotes change. An unquoted item stays out of the su
 """
 
 from enum import StrEnum
+from math import isfinite
 
 from truediv.contracts import UNIDENTIFIED_UNIQUE_KEY
 from truediv.quotes import FIRM_SPREAD, REASON_UNPRICED, REASON_WIDE_RANGE, Inventory, describe
@@ -73,6 +74,10 @@ def _unpriced(item: dict) -> bool:
     return item.get("unit") is None if "reason" in item else not item.get("unit")
 
 
+def _missing_price(item: dict) -> bool:
+    return item.get("id") == UNIDENTIFIED_UNIQUE_KEY or _unpriced(item)
+
+
 def mostly_unpriced(items: list[dict]) -> bool:
     """Does more than half the loot have no price? The single G3 rule (`UNPRICED_SHARE`)."""
     lines = missing = 0
@@ -81,10 +86,33 @@ def mostly_unpriced(items: list[dict]) -> bool:
             continue  # A row with no units is not loot.
         if item.get("id") == UNIDENTIFIED_UNIQUE_KEY:
             pieces = int(item.get("quantity") or 1)
-            lines, missing = lines + pieces, missing + pieces
         else:
-            lines, missing = lines + 1, missing + _unpriced(item)
+            pieces = 1
+        lines += pieces
+        if _missing_price(item):
+            missing += pieces
     return missing > UNPRICED_SHARE * lines
+
+
+def _warning_item(item: dict, reason: Reason) -> dict | None:
+    item_id, name, quantity = item.get("id"), item.get("name"), item.get("quantity")
+    if reason == Reason.COST_UNPRICED:
+        item_id, name = item.get("item_id"), item.get("label")
+    elif reason == Reason.UNPRICED:
+        quantity = item.get("unpriced", quantity)
+    # Loot and cost can use the item key as a fallback when the catalog no longer knows it.
+    localized_unique = reason != Reason.COST_UNPRICED and item_id == UNIDENTIFIED_UNIQUE_KEY
+    if not name or (name == item_id and not localized_unique):
+        return None
+    row = {"id": item_id, "name": name}
+    if quantity is not None and quantity > 0:
+        row["quantity"] = quantity
+    if reason == Reason.WIDE_RANGE:
+        low, high = item.get("low"), item.get("high")
+        if "quantity" not in row or low is None or high is None or not (isfinite(low) and isfinite(high) and 0 <= low <= high):
+            return None
+        row.update(low=low, high=high)
+    return row
 
 
 def map_confidence(loot: Inventory, **marks) -> dict:
@@ -95,22 +123,25 @@ def map_confidence(loot: Inventory, **marks) -> dict:
 
 def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: int = 0,
                dismissed: int = 0, manual_base: bool = False, league_unconfirmed: bool = False,
-               cost_unpriced: int = 0, damaged: bool = False, consumption_pending: bool = False,
+               cost_unpriced: int = 0, cost_lines: list[dict] | None = None, damaged: bool = False,
+               consumption_pending: bool = False,
                tooltip_partial: int = 0) -> dict:
     """`items`: rows from `Payloads.items` (value used in `total`). Counts per map."""
     counts: dict[Reason, int] = {}
+    affected: dict[Reason, list[dict]] = {}
     total = firm = 0.0
     for item in items:
         value = float(item.get("total") or 0.0)
         total += value
         if item.get("id") == UNIDENTIFIED_UNIQUE_KEY:  # Count each piece separately from items without quotes.
-            counts[Reason.UNNAMED_UNIQUE] = counts.get(Reason.UNNAMED_UNIQUE, 0) + int(item.get("quantity") or 1)
-            continue
-        reason = item_firmness(item)
+            reason, count = Reason.UNNAMED_UNIQUE, int(item.get("quantity") or 1)
+        else:
+            reason, count = item_firmness(item), 1
         if reason is None:
             firm += value
         else:
-            counts[reason] = counts.get(reason, 0) + 1
+            counts[reason] = counts.get(reason, 0) + count
+            affected.setdefault(reason, []).append(item)
     for reason, count in ((Reason.UNKNOWN_CELLS, pending), (Reason.NO_BASE, max(0, missing - tooltip_partial)),
                           (Reason.TOOLTIP_PARTIAL, tooltip_partial),
                           (Reason.CONSUMPTION_PENDING, int(consumption_pending)),
@@ -120,13 +151,25 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
                           (Reason.COST_UNPRICED, cost_unpriced)):
         if count:
             counts[reason] = count
+    if Reason.MOSTLY_UNPRICED in counts:
+        affected[Reason.MOSTLY_UNPRICED] = [item for item in items if item.get("quantity", 1) and _missing_price(item)]
+    if cost_unpriced:
+        missing_cost = [line for line in cost_lines or () if line.get("unpriced")]
+        if len(missing_cost) == cost_unpriced:
+            affected[Reason.COST_UNPRICED] = missing_cost
+    reasons = []
+    for reason in Reason:
+        if reason in counts:
+            rows = [_warning_item(item, reason) for item in affected.get(reason, ())]
+            details = {"items": rows} if rows and all(row is not None for row in rows) else {}
+            reasons.append({"code": reason.value, "count": counts[reason], **details})
     level = Level.UNKNOWN if _UNKNOWN & counts.keys() else Level.APPROX if counts else Level.FIRM
     return {
         "level": level.value,
         "firm_share": firm / total if total > 0 else None,
         "loot_divine": total,
         "firm_divine": firm,
-        "reasons": [{"code": reason.value, "count": counts[reason]} for reason in Reason if reason in counts],
+        "reasons": reasons,
         "manual_base": manual_base,
     }
 

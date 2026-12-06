@@ -1,5 +1,4 @@
-"""What CI runs: nothing is silently left out (Windows triggers, one result per hash, and overlay test list)."""
-from fnmatch import fnmatch
+"""Protect the delivery workflow and the overlay test list."""
 import json
 from pathlib import Path
 import re
@@ -10,14 +9,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-# Root documentation and configuration are excluded from the Windows run triggers.
-# This includes internal root documents that track development.
-NOT_WINDOWS = {"docs", "overlay", "AGENTS.md", "CLAUDE.md", "README.md", "LICENSE", "LICENSE-EXCEPTION", "README.pt-BR.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "Dockerfile", "railway.json",
-               "ruff.toml", ".dockerignore", ".env.example", ".gitignore", ".github"}
-
-
-def _workflow(name: str) -> str:
-    return (WORKFLOWS / name).read_text(encoding="utf-8")
 
 
 def _tracked() -> list[str]:
@@ -29,98 +20,106 @@ def _tracked() -> list[str]:
     return p.stdout.splitlines()
 
 
-def _blocks(text: str, section: str) -> dict[str, str]:
-    """The top-level keys of a YAML section (`on`, `jobs`), whatever their names, with the body of each one."""
-    body = re.search(rf"^{section}:\n((?:(?:[ #].*)?\n)+)", text, re.M)[1]
-    parts = re.split(r"^  (?=[^\s#])", body, flags=re.M)[1:]
-    return {re.match(r"""["']?([^"':]+)""", part)[1]: part.split("\n", 1)[1] for part in parts}
+def _section(text: str, name: str) -> list[str]:
+    body = re.search(rf"^{name}:\n((?:[ \t].*\n|\n)*)", text, re.M)
+    assert body, name
+    return [line for line in body[1].splitlines() if line.strip() and not line.lstrip().startswith("#")]
 
 
-# --- triggers ------------------------------------------------------------------------------------------
-def test_ci_runs_on_every_push_and_pull_request():
-    on = _blocks(_workflow("ci.yml"), "on")
-    assert set(on) == {"push", "pull_request"} and all(body.strip() == "" for body in on.values()), "sem filtro nenhum"
+def test_ci_triggers_for_main_delivery_pushes_pull_requests_and_manual_runs():
+    workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    assert _section(workflow, "on") == [
+        "  push:",
+        '    branches: ["main", "ci/**"]',
+        "  pull_request:",
+        "  workflow_dispatch:",
+    ]
 
 
-def test_windows_runs_on_main_on_pull_requests_and_by_hand():
-    on = {k: [x.strip() for x in body.splitlines() if x.strip()] for k, body in _blocks(_workflow("windows.yml"), "on").items()}
-    assert set(on) == {"push", "pull_request", "workflow_dispatch"} and on["workflow_dispatch"] == []
-    assert on["push"][:2] == ["branches: [main]", "paths: &code"] and all(x.startswith('- "') for x in on["push"][2:])
-    assert on["pull_request"] == ["paths: *code"]  # the same paths as push, from any branch
+def test_ci_cancels_superseded_runs_per_ref_with_read_only_access():
+    workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    assert _section(workflow, "permissions") == ["  contents: read"]
+    assert _section(workflow, "concurrency") == [
+        "  group: ci-${{ github.ref }}",
+        "  cancel-in-progress: true",
+    ]
 
 
-@pytest.mark.parametrize("name", ["ci.yml", "windows.yml"])
-def test_both_systems_run_the_whole_suite_but_the_timing(name):
-    runs = re.findall(r"^\s+- run: (.*pytest.*)$", _workflow(name), re.M)
-    assert runs == ['python -m pytest -m "not timing" -rs']
+def _jobs() -> dict[str, str]:
+    workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    jobs = re.split(r"^  (\w+):\n", "\n".join(_section(workflow, "jobs")), flags=re.M)
+    return dict(zip(jobs[1::2], jobs[2::2], strict=True))
 
 
-@pytest.mark.parametrize("extra", ["pos-teste", "job_2", "'com aspas'", "a.b"])
-def test_job_of_any_name_is_seen(extra):
-    text = f"on:\n  push:\n\njobs:\n  # um comentário\n  python:\n    timeout-minutes: 10\n\n  {extra}:  # nota\n    steps: []\n"
-    assert list(_blocks(text, "jobs")) == ["python", extra.strip("'")] and list(_blocks(text, "on")) == ["push"]
-    assert "timeout-minutes" not in _blocks(text, "jobs")[extra.strip("'")]
+def _steps(job: str) -> list[list[str]]:
+    return [step.splitlines() for step in re.split(r"^      - ", job, flags=re.M)[1:]]
 
 
-# --- Windows triggers ----------------------------------------------------------------------------------
-def test_every_root_entry_triggers_windows_or_is_declared_out():
-    paths = re.findall(r'^\s+- "([^"]+)"(?:\s+#.*)?$', _workflow("windows.yml"), re.M)
-    assert {"data/**", ".gitattributes", ".github/workflows/windows.yml"} <= set(paths)
-    root = {line.split("/")[0] for line in _tracked()}
-    covered = {r for r in root if any(p == f"{r}/**" or fnmatch(r, p) for p in paths)}
-    assert root - covered - NOT_WINDOWS == set() and covered & NOT_WINDOWS == set()
+def test_ci_has_two_windows_jobs():
+    assert {path.name for path in WORKFLOWS.glob("*.y*ml")} == {"ci.yml"}
+    assert (WORKFLOWS / "ci.yml").read_text(encoding="utf-8").startswith("name: CI\n")
+    jobs = _jobs()
+    assert set(jobs) == {"lint", "pytest"}
+    assert all("    runs-on: windows-latest" in job.splitlines() for job in jobs.values())
 
 
-# --- one result per hash -------------------------------------------------------------------------------
-def _concurrency(name: str, event: str, ref: str, sha: str) -> tuple[str, bool]:
-    """(group, cancel the in-progress run?) as GitHub would calculate it. Expressions only use `&&`, `||`, and `==`."""
-    text = re.search(r"^concurrency:\n((?:  .+\n)+)", _workflow(name), re.M)[1]
-    values = {"github.event_name": event, "github.ref": ref, "github.sha": sha}
-
-    def expand(raw: str) -> str:
-        def one(m):
-            expr = m[1]
-            for k, v in values.items():
-                expr = expr.replace(k, repr(v))
-            return str(eval(expr.replace("&&", " and ").replace("||", " or "), {"__builtins__": {}}))  # noqa: S307
-        return re.sub(r"\$\{\{(.+?)\}\}", one, raw)
-
-    group = expand(re.search(r"group: (.+)", text)[1])
-    cancel = re.search(r"cancel-in-progress: (.+)", text)
-    return group, bool(cancel) and expand(cancel[1]).strip().lower() == "true"
-
-
-@pytest.mark.parametrize("name", ["ci.yml", "windows.yml"])
-def test_every_push_on_main_gets_its_own_result(name):
-    """Even without `cancel-in-progress`, GitHub keeps only ONE pending run per group. The middle run was canceled."""
-    groups = {_concurrency(name, "push", "refs/heads/main", sha)[0] for sha in ("a1", "b2", "c3")}
-    assert len(groups) == 3
-
-
-def test_manual_windows_runs_do_not_cancel_each_other():
-    groups = {_concurrency("windows.yml", "workflow_dispatch", "refs/heads/x", sha)[0] for sha in ("a1", "b2", "c3")}
-    assert len(groups) == 3
+def test_lint_caches_dependencies_and_checks_ruff_before_the_overlay():
+    steps = _steps(_jobs()["lint"])
+    assert [step[0] for step in steps] == [
+        "uses: actions/checkout@v4",
+        "uses: actions/setup-python@v5",
+        "run: pip install -r requirements-dev.txt",
+        "run: ruff check .",
+        "uses: actions/setup-node@v4",
+        "run: npm ci",
+        "run: npm run format:check",
+        "run: npm run lint",
+        "run: npm test",
+        "run: npm run build",
+    ]
+    assert steps[1][2:] == [
+        '          python-version: "3.12"',
+        "          cache: pip",
+        "          cache-dependency-path: requirements-dev.txt",
+    ]
+    assert steps[4][2:] == [
+        "          node-version: 22",
+        "          cache: npm",
+        "          cache-dependency-path: overlay/package-lock.json",
+    ]
+    assert all("        working-directory: overlay" in step for step in steps[5:])
+    assert '          HUSKY: "0"' in steps[5]
 
 
-@pytest.mark.parametrize("name", ["ci.yml", "windows.yml"])
-def test_new_push_on_a_pull_request_cancels_the_old_one(name):
-    """Private repository minutes: in a PR, only the latest hash matters."""
-    runs = {_concurrency(name, "pull_request", "refs/pull/1/merge", sha) for sha in ("a1", "b2")}
-    assert len(runs) == 1 and runs.pop()[1] is True
+def test_pytest_runs_all_three_shards_without_cancelling_on_a_failure():
+    job = _jobs()["pytest"]
+    assert job.splitlines()[1:6] == [
+        "    timeout-minutes: 25",
+        "    strategy:",
+        "      fail-fast: false",
+        "      matrix:",
+        '        shard: ["1/3", "2/3", "3/3"]',
+    ]
+    steps = _steps(job)
+    assert [step[0] for step in steps] == [
+        "uses: actions/checkout@v4",
+        "uses: actions/setup-python@v5",
+        "run: pip install -r requirements.txt -r requirements-feed.txt",
+        'run: python -m pytest -m "not timing" -rs --durations=15',
+    ]
+    assert steps[1][2:] == [
+        '          python-version: "3.12"',
+        "          cache: pip",
+        "          cache-dependency-path: |",
+        "            requirements.txt",
+        "            requirements-feed.txt",
+    ]
+    assert steps[-1][1:] == [
+        "        env:",
+        "          TRUEDIV_SHARD: ${{ matrix.shard }}",
+    ]
 
 
-# --- minutes --------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("name", sorted(p.name for p in WORKFLOWS.glob("*.yml")))
-def test_every_job_has_a_short_timeout(name):
-    """Without `timeout-minutes`, a hung test consumes 360 private repository minutes (twice that on Windows)."""
-    jobs = _blocks(_workflow(name), "jobs")
-    assert jobs
-    for job, body in jobs.items():
-        limit = re.search(r"^    timeout-minutes: (\d+)\b", body, re.M)
-        assert limit and int(limit[1]) <= 15, job
-
-
-# --- overlay tests --------------------------------------------------------------------------------------
 def test_every_overlay_test_file_is_in_the_npm_test_list():
     """The `npm test` command lists files individually. A `tools/*_test.mjs` outside that line was silently ignored."""
     script = json.loads((ROOT / "overlay/package.json").read_text(encoding="utf-8"))["scripts"]["test"]

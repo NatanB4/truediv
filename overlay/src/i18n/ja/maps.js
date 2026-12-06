@@ -214,6 +214,13 @@ export default {
   'dashboard.maps.review.got': '了解',
   'dashboard.maps.review.mapBeforeReviewFeatureBaselineCannot': 'このマップは確認機能の追加前のものです。基準は変更できません。',
   'dashboard.maps.review.reviewProfit': '利益を確認する',
+  'dashboard.maps.review.itemQuantity': '×{quantity}',
+  'dashboard.maps.review.moreItems': '残り{count}件を表示',
+  'dashboard.maps.review.priceRange': '{low}–{high} Div/個',
+  'dashboard.maps.review.priceRangeHelpLabel': '価格範囲の単位',
+  'dashboard.maps.review.priceRangeHelp': 'Div/個は、アイテム1個あたりの価格を神のオーブで表したものです。',
+  'dashboard.maps.review.showFewerItems': '表示件数を減らす',
+  'dashboard.maps.review.uncertainPrice': '価格が不確か',
   'dashboard.maps.review.wantHelpReaderRecognizeItemSending':
     'このアイテムの認識精度の向上に協力しませんか？ ラベル付き切り抜きの送信は任意で、「設定 › プライバシー」にあります。',
   'dashboard.maps.showingMostRecentMapsProfitDiv':

@@ -3,11 +3,12 @@ import { t } from '../i18n/index.js';
 
 import { computed, onMounted, ref, watch } from 'vue';
 import { CheckCircleIcon, ExclamationTriangleIcon, QuestionMarkCircleIcon } from '@heroicons/vue/16/solid';
-import { LEVEL_TEXT, reasonLines, shownFirmPercent } from '../confidence.js';
+import { LEVEL_TEXT, reasonText, shownFirmPercent } from '../confidence.js';
 import { checkLevel, checkNote, checkTitle } from './runCheck.js';
 import BasePicker from './BasePicker.vue';
 import UnknownCells from './UnknownCells.vue';
 import ReadingReport from '../components/ReadingReport.vue';
+import RunWarningItems from './RunWarningItems.vue';
 
 // "Review profit" for the selected map: why the number is estimated or incomplete, the
 // unread items (with their crops), and the loot baseline. Hidden when there is nothing to review.
@@ -21,20 +22,23 @@ const emit = defineEmits(['command', 'need-catalog']);
 
 const TIP_KEY = 'truediv.labelUploadTipSeen';
 const key = computed(() => ({ started_at: props.run.started_at, seed: props.run.seed }));
-const mine = computed(() => props.check?.started_at === props.run.started_at && props.check?.seed === props.run.seed);
-const cells = computed(() => (mine.value ? props.check.cells : []));
+const mine = computed(() => props.check && props.check.started_at === props.run.started_at && props.check.seed === props.run.seed);
+const cells = computed(() => (mine.value ? (props.check.cells ?? []) : []));
 // The baseline only appears when missing, stale, or picked manually.
-const entries = computed(() => (mine.value ? props.check.entries.filter((e) => e.manual || e.kind !== 'fresh') : []));
+const entries = computed(() => (mine.value ? (props.check.entries ?? []).filter((e) => e.manual || e.kind !== 'fresh') : []));
 const confidence = computed(() => props.run.confidence);
 const level = computed(() => checkLevel(props.run));
 const title = computed(() => checkTitle(props.run));
 const note = computed(() => checkNote(props.run));
 const visible = computed(() => level.value !== 'firm' || confidence.value?.manual_base || cells.value.length > 0);
-const lines = computed(() => reasonLines(confidence.value));
-const share = computed(() => shownFirmPercent(confidence.value));
-const oldMap = computed(
-  () => mine.value && !props.check.entries.length && confidence.value?.reasons.some((r) => r.code === 'no_base' || r.code === 'stale_base'),
+const reasons = computed(() =>
+  (confidence.value?.reasons ?? []).map((reason) => ({
+    ...reason,
+    items: reason.items ?? (mine.value ? props.check.warning_items?.[reason.code] : undefined),
+  })),
 );
+const share = computed(() => shownFirmPercent(confidence.value));
+const oldMap = computed(() => mine.value && !props.check.entries?.length && reasons.value.some((r) => r.code === 'no_base' || r.code === 'stale_base'));
 const tipSeen = ref(localStorage.getItem(TIP_KEY) === '1');
 const showTip = computed(
   () => mine.value && !props.check.label_upload && !tipSeen.value && cells.value.some((c) => c.status === 'labeled' && !c.consumption_side),
@@ -68,9 +72,13 @@ const TONE = { firm: 'text-emerald-300', approx: 'text-amber-200', unknown: 'tex
       </span>
     </header>
     <div class="px-4 py-3 flex flex-col gap-3">
-      <ul v-if="lines.length" class="flex flex-col gap-1" :aria-label="LEVEL_TEXT[level]">
-        <li v-for="line in lines" :key="line" class="flex items-start gap-2 text-[12px] leading-snug text-slate-300">
-          <span class="mt-[7px] w-1 h-1 rounded-full bg-amber-300/80 shrink-0" aria-hidden="true"></span>{{ line }}
+      <ul v-if="reasons.length" class="flex flex-col gap-1" :aria-label="LEVEL_TEXT[level]">
+        <li v-for="reason in reasons" :key="reason.code" class="flex items-start gap-2 text-[12px] leading-snug text-slate-300">
+          <span class="mt-[7px] w-1 h-1 rounded-full bg-amber-300/80 shrink-0" aria-hidden="true"></span>
+          <div class="min-w-0 flex-1">
+            {{ reasonText(reason) }}
+            <RunWarningItems v-if="reason.items?.length" :key="`${run.started_at}|${run.seed}|${reason.code}`" :items="reason.items" />
+          </div>
         </li>
       </ul>
       <p v-else-if="note" class="text-[12px] text-slate-300">{{ note }}</p>

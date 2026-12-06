@@ -2,7 +2,6 @@
 
 import ctypes
 from datetime import datetime
-from functools import partial
 import os
 from pathlib import Path
 import sqlite3
@@ -120,7 +119,7 @@ def test_proof_of_writing_never_undoes_what_is_open(tmp_path):
     opened.db.close()
 
 
-def _deny(path, how):
+def _deny(path, how, deny_windows_file_creation):
     """Deny writes to the database file or file creation in its folder. Return the action that restores access."""
     if how == "file":
         mode = path.stat().st_mode
@@ -131,16 +130,15 @@ def _deny(path, how):
         mode = folder.stat().st_mode
         folder.chmod(0o555)
         return lambda: folder.chmod(mode)
-    user = os.environ["USERNAME"]
-    run = partial(subprocess.run, capture_output=True, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
-    run(["icacls", str(folder), "/deny", f"{user}:(WD,AD)"])  # only in this folder: the backup folder still allows writes
-    return lambda: run(["icacls", str(folder), "/remove:d", user])
+    return deny_windows_file_creation(folder)  # The backup folder still allows writes.
 
 
 @pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="o root grava mesmo sem permissão")
 @pytest.mark.parametrize("write", ["migration", "repair"])
 @pytest.mark.parametrize("how", ["file", "folder"])
-def test_db_that_cannot_be_written_makes_no_copy_however_many_attempts(tmp_path, monkeypatch, how, write):
+def test_db_that_cannot_be_written_makes_no_copy_however_many_attempts(
+    tmp_path, monkeypatch, deny_windows_file_creation, how, write,
+):
     """Read-only database or folder denying file creation: `BEGIN EXCLUSIVE` succeeds, so only writing proves access."""
     home = tmp_path / "home"
     home.mkdir()
@@ -155,7 +153,7 @@ def test_db_that_cannot_be_written_makes_no_copy_however_many_attempts(tmp_path,
                        missing_segments, cost_json) VALUES ('2026-01-01', 1, 'x', 1, 0, 1, 1, '{}', 0, '{"total": Infinity}')""")
     raw.close()
     before, modified = _files(db), db.stat().st_mtime_ns
-    undo = _deny(db, how)
+    undo = _deny(db, how, deny_windows_file_creation)
     try:
         for _ in range(12):
             with pytest.raises(sqlite3.OperationalError) as caught:

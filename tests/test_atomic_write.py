@@ -2,7 +2,6 @@
 import ast
 import contextlib
 import errno
-import getpass
 import os
 from pathlib import Path
 import re
@@ -77,15 +76,12 @@ def test_denied_folder_fails_at_the_first_try(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="ACL do Windows")
-def test_folder_without_permission_returns_the_error_soon(tmp_path):
+def test_folder_without_permission_returns_the_error_soon(tmp_path, deny_windows_file_creation):
     """Use a real ACL that denies file creation. Run in a thread so a hang only fails this test."""
     folder = tmp_path / "negada"
     folder.mkdir()
     (folder / "a.png").write_bytes(b"bom")
-    user, result = getpass.getuser(), []
-
-    def acl(*args):
-        subprocess.run(["icacls", str(folder), *args], check=True, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    result = []
 
     def write():
         for name in ("a.png", "novo.png"):
@@ -94,13 +90,14 @@ def test_folder_without_permission_returns_the_error_soon(tmp_path):
                 result.append("gravou")
             except OSError as error:
                 result.append(type(error).__name__)
-    acl("/deny", f"{user}:(WD,AD)")
+    restore = deny_windows_file_creation(folder)
     try:
         thread = Thread(target=write, daemon=True)
         thread.start()
-        thread.join(30)
+        thread.join(5)
     finally:
-        acl("/remove:d", user)
+        restore()
+    assert not thread.is_alive(), "write_atomic hung with file creation denied"
     assert result == ["PermissionError"] * 2
     assert [p.name for p in folder.iterdir()] == ["a.png"] and (folder / "a.png").read_bytes() == b"bom"
 

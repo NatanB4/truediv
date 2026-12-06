@@ -213,6 +213,13 @@ export default {
   'dashboard.maps.review.got': 'Got it',
   'dashboard.maps.review.mapBeforeReviewFeatureBaselineCannot': 'This map is from before the review feature. Its baseline cannot be changed.',
   'dashboard.maps.review.reviewProfit': 'Review profit',
+  'dashboard.maps.review.itemQuantity': '×{quantity}',
+  'dashboard.maps.review.moreItems': 'Show {count} more items',
+  'dashboard.maps.review.priceRange': '{low}–{high} Div/unit',
+  'dashboard.maps.review.priceRangeHelpLabel': 'Price range unit',
+  'dashboard.maps.review.priceRangeHelp': 'Div/unit means the price per item in Divine Orbs.',
+  'dashboard.maps.review.showFewerItems': 'Show fewer items',
+  'dashboard.maps.review.uncertainPrice': 'Uncertain price',
   'dashboard.maps.review.wantHelpReaderRecognizeItemSending':
     'Want to help the reader recognize this item? Sending the labeled crop is optional and is available in Settings › Privacy.',
   'dashboard.maps.showingMostRecentMapsProfitDiv':

@@ -162,7 +162,13 @@ def test_cost_of_a_league_without_quotes_is_marked_instead_of_zero_or_one_to_one
     payload = engine._with_quality(engine.payloads.run(run, 0.0, True))
     assert payload["cost_unpriced"] == 2 and payload["cost"]["lines"][0]["unpriced"] is True
     assert payload["confidence"]["level"] == "approx"
-    assert payload["confidence"]["reasons"] == [{"code": "cost_unpriced", "count": 2}]
+    assert payload["confidence"]["reasons"] == [{
+        "code": "cost_unpriced", "count": 2,
+        "items": [
+            {"id": "chaos", "name": "Chaos Orb", "quantity": 4},
+            {"id": None, "name": "Waystone T15", "quantity": 1},
+        ],
+    }]
     assert confidence([], cost_unpriced=0)["level"] == "firm"
 
 

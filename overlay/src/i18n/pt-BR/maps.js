@@ -213,6 +213,13 @@ export default {
   'dashboard.maps.review.got': 'Entendi',
   'dashboard.maps.review.mapBeforeReviewFeatureBaselineCannot': 'Este mapa é de antes da conferência: a base dele não pode ser trocada.',
   'dashboard.maps.review.reviewProfit': 'Conferir o lucro',
+  'dashboard.maps.review.itemQuantity': '×{quantity}',
+  'dashboard.maps.review.moreItems': 'Mostrar mais {count} itens',
+  'dashboard.maps.review.priceRange': '{low}–{high} Div/un',
+  'dashboard.maps.review.priceRangeHelpLabel': 'Unidade da faixa de preço',
+  'dashboard.maps.review.priceRangeHelp': 'Div/un significa Orbe Divino por unidade.',
+  'dashboard.maps.review.showFewerItems': 'Mostrar menos itens',
+  'dashboard.maps.review.uncertainPrice': 'Preço incerto',
   'dashboard.maps.review.wantHelpReaderRecognizeItemSending':
     'Quer ajudar o leitor a reconhecer esse item? O envio do recorte rotulado é opcional e fica em Configurações › Privacidade.',
   'dashboard.maps.showingMostRecentMapsProfitDiv':

@@ -44,9 +44,9 @@ export const legend = () => [
   [t('common.confidence.afterNumber'), t('common.confidence.incompleteProfitSomeValueCannotBe')],
 ];
 
-export function reasonLines(confidence) {
-  return (confidence?.reasons || []).map(({ code, count }) => (REASONS[code] ? REASONS[code](count) : code));
-}
+export const reasonText = ({ code, count }) => (REASONS[code] ? REASONS[code](count) : code);
+
+export const reasonLines = (confidence) => (confidence?.reasons || []).map(reasonText);
 
 // A sentence for title/aria: level, firm portion, and reasons.
 export function confidenceTitle(confidence) {

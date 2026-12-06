@@ -326,7 +326,10 @@ def test_confidence_marks_what_expired_instead_of_calling_it_firm(tmp_path, cloc
     loot = {"divine": book.stamp("divine", 2, 1.0, 1.0, "ninja"), "chaos": book.stamp("chaos", 9, 0.0, 0.0, "ninja")}
     seal = confidence(Payloads(catalog).items(loot))
     assert seal["level"] == "approx" and seal["loot_divine"] == 2.0
-    assert seal["reasons"] == [{"code": "unpriced", "count": 1}]
+    assert seal["reasons"] == [{
+        "code": "unpriced", "count": 1,
+        "items": [{"id": "chaos", "name": "Chaos", "quantity": 9}],
+    }]
 
 
 def test_reading_time_has_no_hidden_zero_price(tmp_path, clock):
