@@ -11,6 +11,7 @@ import { createClickGuard, createPending } from '../overlay/src/dashboard/clickG
 import { dialogStack, handFocus, tabStops, trapTarget, useBackdrop } from '../overlay/src/dashboard/dialog.js';
 import { popUndo, pushUndo, UNDO_KEEP } from '../overlay/src/dashboard/undoQueue.js';
 import './dashboard_action_locks.mjs'; // locks until response and Undo (runs here so the package.json test list stays unchanged)
+import './map_drops_sort_cases.mjs';
 import { DB_PROBLEM_EXIT, engineStatusStep, restartLeft } from '../overlay/src/engineHealth.js';
 import {
   SECTIONS,

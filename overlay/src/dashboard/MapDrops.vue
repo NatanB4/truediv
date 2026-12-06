@@ -58,13 +58,40 @@ const SORTS = [
   },
 ];
 const sort = ref('value_per_map');
-const items = computed(() => [...(map.value?.items || [])].sort((a, b) => b[sort.value] - a[sort.value] || b.value_per_map - a.value_per_map));
+const showShares = computed(() => map.value?.loot_per_map > 0);
+// Keep the current sort while a new map table is loading.
+watch(
+  () => map.value && showShares.value,
+  (visible) => {
+    if (visible === false && sort.value === 'share') sort.value = 'value_per_map';
+  },
+);
+
+function metric(item, key) {
+  const value = item[key];
+  return Number.isFinite(value) && (key === 'frequency' || hasQuotedUnits(item)) ? value : null;
+}
+
+function descending(a, b) {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  return b === null ? -1 : b - a;
+}
+
+const items = computed(() => {
+  const key = sort.value;
+  return [...(map.value?.items || [])].sort((a, b) => {
+    const left = metric(a, key);
+    const right = metric(b, key);
+    return descending(left, right) || (left === null ? 0 : descending(metric(a, 'value_per_map'), metric(b, 'value_per_map')));
+  });
+});
 const pct = (ratio) => {
+  if (!Number.isFinite(ratio)) return UNKNOWN;
   const value = ratio * 100;
   return value > 0 && value < 1 ? '<1%' : `${Math.round(value)}%`;
 };
-const maxShare = computed(() => Math.max(0.0001, ...items.value.map((item) => item.share)));
-const showShares = computed(() => map.value?.loot_per_map > 0);
+const maxShare = computed(() => items.value.reduce((max, item) => Math.max(max, metric(item, 'share') ?? 0), 0.0001));
 const columns = computed(() => [
   SORTS[1],
   { key: 'avg_quantity', label: t('dashboard.maps.drops.appears2') },
@@ -83,7 +110,7 @@ function hasQuotedUnits(entry, value = entry.value_per_map) {
 
 function dropValue(entry, value = entry.value_per_map) {
   if (entry.quantity === 0) return div(0);
-  if (!hasQuotedUnits(entry, value)) return UNKNOWN;
+  if (!Number.isFinite(value) || !hasQuotedUnits(entry, value)) return UNKNOWN;
   return `${hasUnpriced(entry) ? APPROXIMATE : ''}${div(value)}`;
 }
 
@@ -204,7 +231,7 @@ const levelsText = (levels) =>
       </div>
 
       <div v-else class="flex-1 min-h-0 overflow-auto">
-        <div :class="showShares ? 'min-w-[600px]' : 'min-w-[530px]'" role="table" :aria-label="t('dashboard.maps.drops.drops', { area_name: map.area_name })">
+        <div :class="showShares ? 'min-w-[642px]' : 'min-w-[530px]'" role="table" :aria-label="t('dashboard.maps.drops.drops', { area_name: map.area_name })">
           <div :class="[rowLayout, 'sticky top-0 z-10 h-9 px-4 label bg-card border-b border-white/[0.06]']" role="row">
             <span role="columnheader">{{ t('dashboard.costProfiles.item') }}</span>
             <template v-for="column in columns" :key="column.key">
@@ -217,14 +244,15 @@ const levelsText = (levels) =>
               >
                 <button
                   :class="[
-                    'flex items-center gap-1 h-7 -mx-1 px-1 rounded uppercase tracking-[0.08em] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-gold/60',
+                    'flex min-w-0 items-center gap-1 h-7 -mx-1 px-1 rounded uppercase whitespace-normal leading-tight tracking-[0.08em] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-gold/60',
+                    column.key === 'frequency' ? 'text-left' : 'text-right',
                     sort === column.key ? 'text-slate-100' : 'text-slate-300 hover:text-slate-200',
                   ]"
                   :title="t('dashboard.maps.drops.sort', { value1: column.label.toLowerCase() })"
                   @click="sort = column.key"
                 >
                   {{ column.label }}
-                  <ChevronDownIcon :class="['w-3.5 h-3.5', sort !== column.key && 'opacity-0']" aria-hidden="true" />
+                  <ChevronDownIcon :class="['w-3.5 h-3.5 shrink-0', sort !== column.key && 'opacity-0']" aria-hidden="true" />
                 </button>
               </span>
             </template>
@@ -248,7 +276,11 @@ const levelsText = (levels) =>
             </span>
             <span role="cell" class="flex items-center gap-3 min-w-0">
               <span class="relative flex-1 h-1.5 rounded-full bg-white/[0.06]" aria-hidden="true">
-                <span class="absolute inset-y-0 left-0 rounded-full bg-[#338ced]" :style="{ width: `${Math.max(2, item.frequency * 100).toFixed(1)}%` }"></span>
+                <span
+                  v-if="Number.isFinite(item.frequency)"
+                  class="absolute inset-y-0 left-0 rounded-full bg-[#338ced]"
+                  :style="{ width: `${Math.max(2, item.frequency * 100).toFixed(1)}%` }"
+                ></span>
               </span>
               <span class="w-[74px] shrink-0 text-right">
                 <span class="font-mono text-[12px] tabular-nums text-slate-100">{{ pct(item.frequency) }}</span>
@@ -260,7 +292,7 @@ const levelsText = (levels) =>
             >
             <span role="cell" class="text-right font-mono text-[13px] tabular-nums text-slate-100">{{ dropValue(item) }}</span>
             <span v-if="showShares" role="cell" class="flex items-center justify-end gap-2">
-              <template v-if="hasQuotedUnits(item)">
+              <template v-if="metric(item, 'share') !== null">
                 <span class="relative w-12 h-1.5 rounded-full bg-white/[0.06]" aria-hidden="true">
                   <span
                     class="absolute inset-y-0 right-0 rounded-full bg-emerald-400/70"

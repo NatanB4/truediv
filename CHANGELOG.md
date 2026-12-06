@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.8
+
+- Nos Drops de Mapas, itens sem cotação ficam no fim ao ordenar por “Valor por mapa” ou “Fatia do loot”. Em “Aparece em”, itens sem frequência ficam no fim. Em ambos os casos, esses itens mantêm a ordem original. “Outros itens (menos de 3 aparições)” fica sempre após os itens individuais. / In Maps → Drops, unpriced items sort to the bottom by “Value per map” or “Share of loot”. With “Appears in”, items with no known frequency sort to the bottom. In each case, those items keep their original order. “Other items (fewer than 3 appearances)” always follows the individual items.
+- Se você ordenar por “Fatia do loot” e mudar para um mapa ou período em que essa coluna desaparece por falta de loot cotado, a lista volta a usar “Valor por mapa”. / If you sort by “Share of loot” and switch to a map or period where that column disappears because there is no priced loot, sorting returns to “Value per map”.
+- Em janelas estreitas, os títulos das colunas de Drops passam para a linha seguinte sem se sobrepor. / In narrow windows, Drops column headings wrap onto the next line without overlapping.
+
 ## v1.1.7
 
 - Na revisão de Mapas, os avisos listam os itens com preço incerto (variação acima de ±15%), os itens sem cotação, os únicos sem nome e os itens de custo sem cotação. A lista mostra a quantidade afetada e, quando disponível, a faixa de preço por unidade. Depois dos cinco primeiros itens, “Mostrar mais N itens” revela os demais. Mapas antigos sem esses detalhes continuam mostrando só a contagem. / Map reviews now list items with uncertain prices (a price range wider than ±15%), unpriced items, unnamed uniques, and unpriced map cost items. Each entry shows the affected quantity and, when available, the price range per item. After the first five items, “Show N more items” reveals the rest. Older maps with no saved details still show just the count.
