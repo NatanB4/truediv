@@ -612,6 +612,9 @@ class InventoryReader:
             exalted = False
             if self.catalog.get("exalted") is not None:
                 item, score = self._match_cell(brighten(cell_bgr) if dimmed else cell_bgr)
+                if score < self.config.unstacked_min_confidence:
+                    # A weak color match can miss the Exalted art under its counter.
+                    item, score = self._match_cell(cell_bgr, linear=True, dimmed_tier=dimmed)
                 exalted = item is not None and item.name == "Exalted Orb" and score >= self.config.unstacked_min_confidence
         key = pixel_key(cell_bgr, "pilha", exalted)
         cached = self._cell_cache.get(key, _CACHE_MISS)
@@ -654,7 +657,8 @@ class InventoryReader:
         if raw.confirmed and raw.count >= 10 and raw.score >= STRONG_COUNTER:
             return self._confirm_long_counter(cell, raw.count)
         verified = partial(read, counter_check="verified")
-        count = corroborate_restored_counter(cell, verified, allow_soft_original=True)
+        ink = counter_crops(cell, verified)
+        count = corroborate_restored_counter(cell, verified, allow_soft_original=True, ink=ink)
         if count is not None:
             return self._confirm_long_counter(cell, count)
         # A dim counter can be invisible in the raw view. Require both full restored views
@@ -667,7 +671,8 @@ class InventoryReader:
         count = agreed_counter(restored, original=original, require_corroboration=True)
         if count is not None:
             return self._confirm_long_counter(cell, count)
-        return 1 if raw.score == 0 and not any(view.score for view in restored) else None
+        # An isolated but uncorroborated glyph is still evidence of a possible stack.
+        return 1 if raw.score == 0 and not any(ink) and not any(view.score for view in restored) else None
 
     def _read_stack(
         self, cell_bgr: np.ndarray, *, retry: bool, corroborate_dimmed: bool = False, min_score: float = 0.0,

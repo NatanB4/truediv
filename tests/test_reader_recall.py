@@ -152,3 +152,47 @@ def test_split_bar_in_waystone_numeral_leaves_tier_pending(money):
     cell[38:51, 45] = (4, 4, 4)
     hit = reader.read(region(cell))
     assert reader.is_money_hit(hit) and hit.level_pending
+
+
+@pytest.mark.parametrize(("occlusion", "filename", "right"), [
+    pytest.param("right", "b7cd06b32d_EndgameMap11.png", 50, id="t11-right"),
+    pytest.param("upper", "6af952e7183e70799771d8cbda4359e97cdb3d5cb8576db1be78cd2c9af1a558.png", 47,
+                 id="t11-upper"),
+])
+def test_waystone_with_partial_shading_does_not_confirm_wrong_tier(money, occlusion, filename, right):
+    name = "Waystone (Tier 11)"
+    art = next((art for art in money.arts if art.name == name and art.path.name == filename), None)
+    if art is None:
+        pytest.skip("The offline cache lacks this Waystone artwork")
+    cell = draw(art, width=47)
+    write_level(cell, "XI", intensity=195, right=right)
+    shaded = cell[:, 44:] if occlusion == "right" else cell[:34]
+    gain, offset = (0.45, 9) if occlusion == "right" else (0.55, 11)
+    shaded[:] = shaded * gain + offset
+    hit = money.read(region(cell))
+    assert money.is_money_hit(hit)
+    assert hit.level_pending or hit.art.name == name
+
+
+@pytest.mark.parametrize(("top", "dimmed"), [
+    pytest.param(7, False, id="ex20-fallback-lit-7"),
+    pytest.param(9, False, id="ex20-fallback-lit-9"),
+    pytest.param(9, True, id="ex20-fallback-dim-9"),
+])
+def test_exalted_stack_next_to_art_in_fallback(currency, money, top, dimmed):
+    name = "Exalted Orb"
+    cell = draw(money.by_name[name], width=47)
+    write_stack(cell, "20", top=top, cap_height=10)
+    if dimmed:
+        cell = (cell * 0.36 + [20, 3, 3]).astype(np.uint8)
+    check_money(money, cell, name)
+    assert currency.read_quantity(cell) in (20, None)
+
+
+def test_dim_exalted_99_with_art_next_to_counter_in_fallback(currency, money):
+    name = "Exalted Orb"
+    cell = draw(money.by_name[name], width=47)
+    write_stack(cell, "99", top=9, cap_height=10, intensity=200)
+    cell = (cell * 0.36 + [20, 3, 3]).astype(np.uint8)
+    check_money(money, cell, name)
+    assert currency.read_quantity(cell) in (99, None)

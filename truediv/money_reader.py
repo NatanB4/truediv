@@ -486,7 +486,7 @@ class MoneyReader:
         return MoneyHit(art, hit.score, hit.other, hit.gem) if art is not hit.art else hit
 
     def _waystone_tier(self, art: Art, score: float, region: np.ndarray, cell: np.ndarray) -> Art:
-        """The numeral breaks ties between similar artwork. Without a numeral, only a tie between tiers requires review."""
+        """Let the numeral break artwork ties. A reliable numeral in conflict with the artwork leaves the tier pending."""
         level = read_level(cell, dimmed=True, intact=True)
         current = int(WAYSTONE.match(art.name).group(1))
         if level is None:
@@ -496,6 +496,8 @@ class MoneyReader:
         elif level != current and level in self.waystone_idx:
             if self._fine(region, self.waystone_idx[level]) >= score - WAYSTONE_TIE:
                 return self.by_name.get(f"Waystone (Tier {level})", art)
+            if read_level(cell, dimmed=True, strict=True, intact=True) == level:
+                return replace(art, name=WAYSTONE_LEVEL_PENDING, item_id=None)
         return art
 
     def _main_tie(self, region: np.ndarray, winner: str, rival: str) -> bool:
