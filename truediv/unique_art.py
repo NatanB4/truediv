@@ -84,6 +84,7 @@ class UniqueArt:
         self._fill_margin: dict[Footprint, float] = {}  # Covered: margin from the filled view.
         self._tooltip: np.ndarray | None = None
         self._tooltip_u8: np.ndarray | None = None
+        self._tooltip_boxes: np.ndarray | None = None
         # Across captures (pixel_cache): CNN features, NCC shortlist, and second evidence,
         # cached by fingerprints of exactly the pixels each depends on.
         self._feature_cache = PixelLRU(FEATURE_CACHE_SIZE)
@@ -112,7 +113,7 @@ class UniqueArt:
     def _for(self, grid: np.ndarray) -> None:
         if self._grid is not grid:
             self._grid, self._ranked, self._margin, self._scored, self._first = grid, {}, {}, {}, {}
-            self._ensemble, self._tooltip, self._tooltip_u8, self._filled = {}, None, None, {}
+            self._ensemble, self._tooltip, self._tooltip_u8, self._tooltip_boxes, self._filled = {}, None, None, None, {}
             self._fill_margin = {}
 
     def shortlists(self, grid: np.ndarray, found: list[Footprint], embedder=None) -> list[list[int]]:
@@ -323,10 +324,16 @@ class UniqueArt:
             self._tooltip_u8 = self._tooltip.astype(np.uint8)
         return self._tooltip_u8
 
-    @staticmethod
-    def _occlusion(grid: np.ndarray) -> np.ndarray:
+    def tooltip_boxes(self, grid: np.ndarray) -> np.ndarray:
+        """Confirmed shortcut panels. Text detection can include aligned Roman numerals."""
+        self._for(grid)
+        if self._tooltip_boxes is None:
+            self._tooltip_boxes = tooltip_mask(grid)
+        return self._tooltip_boxes
+
+    def _occlusion(self, grid: np.ndarray) -> np.ndarray:
         """Overlays on items excluded from NCC: tooltip boxes and text lines."""
-        return tooltip_mask(grid) | text_mask(grid)
+        return self.tooltip_boxes(grid) | text_mask(grid)
 
     def _ensemble_lists(self, grid, f, ranked, region, scored):
         """Rules that use the ensemble shortlist (tooltip, sockets, and cascade)."""

@@ -192,7 +192,7 @@ def _stub_reader(first, second, probe):
 
     reader._read_lit_cell = lit
     reader._match_ranked = lambda cell, **kw: (calls.append("probe"), probe)[1]
-    reader.read_quantity = lambda cell: 7
+    reader.read_quantity = lambda cell, **_: 7
     return reader, calls
 
 
@@ -210,7 +210,7 @@ def test_confident_normal_reading_of_a_dimmed_cell_is_not_read_again():
     """Keep a confident identity without re-reading the icon. Its count still needs corroboration."""
     vaal, other = _item("Vaal Orb"), _item("Chaos Orb")
     reader, calls = _stub_reader((vaal, 0.93, 20), (other, 0.99, 1), (other, 0.99, []))
-    reader.read_quantity = lambda cell: 20
+    reader.read_quantity = lambda cell, **_: 20
     assert reader._read_occupied_cell(_dimmed_art(), False) == (vaal, 0.93, 20)
     assert calls == ["lit"]
 
@@ -222,7 +222,7 @@ def test_weak_normal_reading_of_a_dimmed_cell_gives_way_to_a_better_bright_readi
     assert reader._read_occupied_cell(_dimmed_art(), False) == (whetstone, 0.933, 7)
     # bright cell confirms the weak read: keep the first without a full read
     reader, calls = _stub_reader((infuser, 0.84, 3), (infuser, 0.95, 1), (infuser, 0.95, []))
-    reader.read_quantity = lambda cell: 3
+    reader.read_quantity = lambda cell, **_: 3
     assert reader._read_occupied_cell(_dimmed_art(), False) == (infuser, 0.84, 3)
     assert calls == ["lit", "probe"]
 

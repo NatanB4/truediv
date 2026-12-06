@@ -75,12 +75,17 @@ def _agrees(digit: int, match: DigitMatch) -> bool:
 
 def corroborate_counter(cell: np.ndarray, count: int | None,
                         read: Callable[[np.ndarray], tuple[int, bool, float]], *,
-                        crowded: bool = False, require_corroboration: bool = False) -> int | None:
+                        crowded: bool = False, require_corroboration: bool = False,
+                        original_score: float = 0.0) -> int | None:
     """Count only glyphs supported in the top-left stack band."""
     short, wide = counter_crops(cell, read)
     if count in (None, 1) and short and wide and short.count == wide.count == 1 and (short.confirmed or wide.confirmed):
         return 1
     proposed = agreed_counter((short, wide), original=count, require_corroboration=require_corroboration)
+    if proposed is None and original_score >= STRONG_COUNTER:
+        strong = {ink.count for ink in (short, wide) if ink and (ink.confirmed or ink.score >= STRONG_COUNTER)}
+        if strong == {count}:
+            return count
     if crowded or proposed is not None or any(ink and ink.confirmed and ink.count != count for ink in (short, wide)):
         return proposed
     if count == 1 and any(ink is not None and ink.count >= 10 for ink in (short, wide)):
