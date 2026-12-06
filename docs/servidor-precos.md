@@ -28,8 +28,9 @@ O endpoint por liga aplica as faixas de preço antes de publicar as primeiras
 moedas validadas. Se já houver moedas com cotações válidas, publica a próxima
 atualização ao fim da coleta. Uma resposta com `status: "partial"` inclui
 `pending_categories` com as categorias ainda pendentes. Categorias opcionais
-podem retornar vazias ou só com metadados. Um snapshot completo tem
-`status: "ok"` e exige cotações válidas de moeda e de pelo menos um único.
+podem retornar vazias ou só com metadados. Se todas as linhas com preço de uma
+categoria falharem na validação do item, ela fica pendente. Um snapshot completo
+tem `status: "ok"` e exige cotações válidas de moeda e de pelo menos um único.
 Cotações de ciclos anteriores conservam suas datas em `categories`.
 Quando todas as categorias respondem e ainda não há cotações válidas, o
 endpoint retorna HTTP 200 com `league`, `status: "waiting_for_data"`,

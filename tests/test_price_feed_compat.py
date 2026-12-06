@@ -94,6 +94,39 @@ def test_healthy_refresh_matches_main_before_and_after_collection(tmp_path, monk
         assert ids <= catalog.keys()
 
 
+def test_healthy_refresh_with_one_invalid_item_matches_the_clean_refresh(tmp_path, monkeypatch):
+    class MixedMarket(HealthyMarket):
+        include_invalid = False
+
+        def fetch(self, route, **params):
+            data, fetched = super().fetch(route, **params)
+            if self.refreshing and params["type"] == "UniqueArmours":
+                data["lines"] = [
+                    {"itemId": f"armour-{n}", "name": f"Armour {n}", "primaryValue": n}
+                    for n in range(1, 9)
+                ]
+                if self.include_invalid:
+                    data["lines"].insert(2, {"itemId": "nameless-armour", "primaryValue": 9})
+            return data, fetched
+
+    def published(include_invalid):
+        directory = tmp_path / str(include_invalid)
+        source = MixedMarket(lambda: None, metadata_only=None)
+        monkeypatch.setattr(quote_age, "now", lambda: datetime.fromisoformat(source.fetched))
+        price_feed.refresh(source, LEAGUE, directory, exchange=exchange)
+        source.fetched = "2026-11-24T13:00:00+00:00"
+        source.refreshing = True
+        source.include_invalid = include_invalid
+        price_feed.refresh(source, LEAGUE, directory, exchange=exchange)
+        app = application(directory)
+        status, named = snapshot_of(app, LEAGUE)
+        assert status == "200 OK" and named["status"] == "ok"
+        assert named["categories"]["UniqueArmours"] == {"fetched_at": source.fetched, "quotes": 8}
+        return request(app, "/prices.json"), named
+
+    assert published(include_invalid=True) == published(include_invalid=False)
+
+
 def test_priced_optional_rows_with_a_null_core_stay_unpriced(tmp_path, monkeypatch):
     class MissingRateMarket(LaunchMarket):
         def fetch(self, route, **params):

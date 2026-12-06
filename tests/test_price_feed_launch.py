@@ -58,6 +58,47 @@ def test_legacy_switch_waits_for_the_new_leagues_complete_snapshot(tmp_path):
     assert {"unique:First League", "unique:New League"} <= catalog["items"].keys()
 
 
+@pytest.mark.parametrize("category", ["UniqueArmours", "Runes"])
+def test_legacy_switch_waits_when_all_priced_items_in_a_category_are_invalid(tmp_path, category):
+    class InvalidItemMarket(Market):
+        invalid = False
+
+        def fetch(self, route, **params):
+            if params.get("type") == category:
+                if category == "Runes":
+                    names = ("rune", None if self.invalid else "Rune", 5), ("preview", "Preview Rune", None)
+                    return {**overview(*names), "core": None}, self.fetched
+                priced = {"itemId": "armour", "primaryValue": 5}
+                if not self.invalid:
+                    priced["name"] = "Armour"
+                return {"lines": [priced, {"itemId": "preview", "name": "Preview Armour"}]}, self.fetched
+            return super().fetch(route, **params)
+
+    source = InvalidItemMarket()
+    app = application(tmp_path)
+    refresh(source, "auto", tmp_path)
+    original = request(app, "/prices.json")
+
+    source.active = "New League"
+    source.invalid = True
+    result = refresh(source, "auto", tmp_path)
+
+    status, partial = snapshot_of(app, "New League")
+    assert status == "200 OK"
+    assert partial["status"] == "partial"
+    assert partial["pending_categories"] == [category]
+    unique_prices = sorted(row["value_divine"] for row in partial["quotes"].values()
+                           if row["item_id"] == "unique:New League")
+    assert unique_prices == [2.0, 5.0]
+    assert not result.changed
+    assert request(app, "/prices.json") == original
+
+    source.invalid = False
+    assert refresh(source, "auto", tmp_path).changed
+    assert snapshot_of(app, "New League")[1]["status"] == "ok"
+    assert json.loads(request(app, "/prices.json")[2])["league"] == "New League"
+
+
 def test_currency_is_served_while_the_first_unique_request_is_still_pending(tmp_path):
     app = application(tmp_path)
 
