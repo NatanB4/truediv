@@ -180,12 +180,12 @@ def test_waystone_art_without_numeral_leaves_the_tier_pending(tmp_path, monkeypa
     reader = MoneyReader([Art(f"Waystone (Tier {tier})", True, "Waystone", icon) for tier in (2, 3)])
     region = cv2.copyMakeBorder(cv2.resize(cv2.imread(str(icon)), (reader.size, reader.size)),
                                 2, 2, 2, 2, cv2.BORDER_REPLICATE)
-    monkeypatch.setattr(money_reader, "read_level", lambda cell, *, dimmed=False: None)
+    monkeypatch.setattr(money_reader, "read_level", lambda cell, **_: None)
     hit = reader.read(region)
     assert reader.is_money_hit(hit)
     assert hit.art.name == "Waystone, nível a confirmar"
     assert hit.art.item_id is None
-    monkeypatch.setattr(money_reader, "read_level", lambda cell, *, dimmed=False: 2)
+    monkeypatch.setattr(money_reader, "read_level", lambda cell, **_: 2)
     assert reader.read(region).art.name == "Waystone (Tier 2)"
 
 
@@ -199,7 +199,7 @@ def test_waystone_second_chance_needs_tier_numeral_and_beating_non_money(tmp_pat
     region = cv2.copyMakeBorder(cv2.resize(cv2.imread(str(art)), (reader.size, reader.size)), 2, 2, 2, 2,
                                 cv2.BORDER_REPLICATE)
     miss = MoneyHit(reader.arts[0], 0.30, 0.20, -1.0)
-    monkeypatch.setattr(money_reader, "read_level", lambda cell, *, dimmed=False: 11)
+    monkeypatch.setattr(money_reader, "read_level", lambda cell, **_: 11)
     got = reader._waystone_second_chance(miss, region, region[2:-2, 2:-2])
     assert got.art.name == "Waystone (Tier 11)" and reader.is_money_hit(got)
     monkeypatch.setattr(reader, "_fine_best", lambda *_: (0.52, 0))
@@ -207,9 +207,9 @@ def test_waystone_second_chance_needs_tier_numeral_and_beating_non_money(tmp_pat
     assert got.score == 0.52 and reader.is_money_hit(got)
     near_tie = MoneyHit(reader.arts[0], 0.50, 0.49, -1.0)
     assert reader._waystone_second_chance(near_tie, region, region[2:-2, 2:-2]) is near_tie
-    monkeypatch.setattr(money_reader, "read_level", lambda cell, *, dimmed=False: 3)  # tier without artwork
+    monkeypatch.setattr(money_reader, "read_level", lambda cell, **_: 3)  # tier without artwork
     assert reader._waystone_second_chance(miss, region, region[2:-2, 2:-2]) is miss
-    monkeypatch.setattr(money_reader, "read_level", lambda cell, *, dimmed=False: 11)
+    monkeypatch.setattr(money_reader, "read_level", lambda cell, **_: 11)
     gem = MoneyHit(reader.arts[0], 0.30, 0.999, -1.0)  # non-monetary artwork matches better: exclude it
     assert reader._waystone_second_chance(gem, region, region[2:-2, 2:-2]) is gem
 

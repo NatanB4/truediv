@@ -1,13 +1,14 @@
 """Recall regressions rendered from the offline catalog, without captured inventory cells."""
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 
-from test_catalog_confusions import region, write_level, write_stack
+from test_catalog_confusions import highlight, region, write_level, write_stack
 from truediv.base_catalog import BaseCatalog
 from truediv.catalog import LocalCatalog
 from truediv.extra_arts import ExtraArtCatalog
@@ -76,6 +77,13 @@ def test_dim_invitation_keeps_its_identity(money):
     check_money(money, draw(money.by_name[name], gain=0.36), name)
 
 
+def test_partly_covered_dim_invitation_stays_pending(money):
+    cell = draw(money.by_name["Kulemak's Invitation"], gain=0.24)
+    cell[:, :10] = (10, 10, 10)
+    hit = money.read(region(cell))
+    assert hit is not None and hit.identity_pending
+
+
 def test_twilight_key_emblem_survives_text_above_its_art(money):
     name = "Twilight Reliquary Key"
     cell = draw(money.by_name[name])
@@ -85,7 +93,7 @@ def test_twilight_key_emblem_survives_text_above_its_art(money):
 
 
 @pytest.mark.parametrize("number", [8, 80, 88])
-def test_exalted_stack_with_a_wide_eight(cache, money, number):
+def test_ambiguous_wide_exalted_counter_needs_ocr_support(cache, money, number):
     def glyph(x, base):
         cv2.rectangle(cell, (x, 8), (x + 7, 17), (235,) * 3, 1)
         if base == "8":
@@ -96,7 +104,51 @@ def test_exalted_stack_with_a_wide_eight(cache, money, number):
         glyph(3 + idx * 10, digit)
     item, _, quantity = InventoryReader(LocalCatalog(cache))._read_occupied_cell(cell, False)
     assert item is not None and item.name == "Exalted Orb"
-    if number == 8:
-        assert quantity == number
-    else:
-        assert quantity is None or 1 <= quantity <= number
+    assert quantity in (None, 1)
+
+
+@pytest.fixture(scope="module")
+def currency(cache):
+    return InventoryReader(LocalCatalog(cache))
+
+
+def test_overlaid_letter_does_not_create_an_exalted_stack(currency, money):
+    cell = draw(money.by_name["Exalted Orb"])
+    write_stack(cell, "1")
+    cell[5:19, 2:12] = (29, 1, 1)
+    # A block B with two enclosed holes, as in text drawn over the count.
+    cell[8:18, 3] = (235,) * 3
+    for y in (8, 13, 17):
+        cell[y, 3:10] = (235,) * 3
+    cell[9:13, 10] = cell[14:17, 10] = (235,) * 3
+    item, _, quantity = currency._read_occupied_cell(cell, False)
+    assert item is not None and item.name == "Exalted Orb"
+    assert quantity in (None, 1)
+
+
+@pytest.mark.parametrize("count", [1, 2, 8, 10, 13, 20, 22, 29, 30, 40, 70, 92, 99])
+@pytest.mark.parametrize("lighting", ["lit", "dimmed", "highlighted"])
+def test_exalted_clean_stack_never_overcounts(currency, money, count, lighting):
+    layouts = [(5, 9, 200), (7, 10, 220), (7, 11, 200), (8, 12, 235), (3, 13, 255),
+               (6, 13, 150), (9, 8, 235), (4, 11, 255)]
+    for top, height, intensity in layouts:
+        cell = draw(money.by_name["Exalted Orb"])
+        write_stack(cell, str(count), intensity=intensity, top=top, cap_height=height)
+        if lighting == "dimmed":
+            cell = np.clip(cell * 0.36 + [20, 3, 3], 0, 255).astype(np.uint8)
+        elif lighting == "highlighted":
+            cell = highlight(cell)
+        item, _, quantity = currency._read_occupied_cell(cell, False)
+        assert item is not None and item.name == "Exalted Orb"
+        for route, read in [("catalog", quantity), ("fallback", currency.read_quantity(cell))]:
+            assert read is None or 1 <= read <= count, (route, top, height, intensity, read)
+
+
+def test_split_bar_in_waystone_numeral_leaves_tier_pending(money):
+    art = money.by_name["Waystone (Tier 11)"]
+    reader = MoneyReader([art, replace(art, name="Waystone (Tier 12)", item_id="exchange:waystone-12")])
+    cell = draw(art)
+    write_level(cell, "XI")
+    cell[38:51, 45] = (4, 4, 4)
+    hit = reader.read(region(cell))
+    assert reader.is_money_hit(hit) and hit.level_pending

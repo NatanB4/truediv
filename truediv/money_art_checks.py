@@ -96,10 +96,20 @@ class ArtChecks:
     def invitation_confirmed(self, region: np.ndarray, score: float) -> bool:
         if score < 0.73:
             return False
-        support, splinter = (max((self._band_score(region, self.invitation_centers[k])
-                                  for k in self.reader._money_by_name.get(name, ())), default=-1.0)
-                             for name in (INVITATION, SPLINTER))
+        support = self._fragment_score(region, INVITATION)
+        splinter = self._fragment_score(region, SPLINTER)
         return support >= max(0.88, splinter + 0.15)
+
+    def splinter_confirmed(self, region: np.ndarray) -> bool:
+        if INVITATION not in self.reader.by_name or SPLINTER not in self.reader.by_name:
+            return True
+        invitation = self._fragment_score(region, INVITATION)
+        support = self._fragment_score(region, SPLINTER)
+        return support >= max(0.78, invitation + 0.08)
+
+    def _fragment_score(self, region: np.ndarray, name: str) -> float:
+        return max((self._band_score(region, self.invitation_centers[k])
+                    for k in self.reader._money_by_name.get(name, ())), default=-1.0)
 
     def waystone_top(self, region: np.ndarray, row: int) -> float:
         return self._band_score(region, self.waystone_tops[row]) if row in self.waystone_tops else -1.0

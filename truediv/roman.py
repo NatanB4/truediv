@@ -111,11 +111,12 @@ def _with_crumbs(labels: np.ndarray, stats: np.ndarray, i: int, chosen: list[int
 
 
 def read_level(cell: np.ndarray, *, dimmed: bool = False, strict: bool = False,
-               lower_band: bool = False) -> int | None:
+               lower_band: bool = False, intact: bool = False) -> int | None:
     """cell: 1x1 cell (BGR, ~52 px). Returns a number from 1–20, or None without a reliable reading. `dimmed`: cell
     dimmed by the search filter (dimmed.py), read as is with _white's relative threshold.
     `strict`: require right-corner alignment and an entire valid numeral.
-    `lower_band`: retry a bottom-aligned numeral whose strokes touched the art above it."""
+    `lower_band`: retry a bottom-aligned numeral whose strokes touched the art above it.
+    `intact`: reject fragments of a single I and require the complete numeral."""
 
     h, w = cell.shape[:2]
     if h > MAX_CELL:  # 4K cell downscaled to the scale at which pixel cutoffs were measured.
@@ -131,7 +132,7 @@ def read_level(cell: np.ndarray, *, dimmed: bool = False, strict: bool = False,
     cutoff = 150 if top >= 190 else max(40, round(0.72 * top))
     neutral = spread <= (45 if top >= 190 else 25)
     white = neutral & (light >= cutoff)
-    level, right = _read_mask(white, h, w, strict)
+    level, right = _read_mask(white, h, w, strict, intact)
     if not strict:
         return level
     # A shifted numeral can sit on the light gem art. Separate its white
@@ -141,15 +142,15 @@ def read_level(cell: np.ndarray, *, dimmed: bool = False, strict: bool = False,
     clean = neutral & (light >= clean_cutoff)
     if np.array_equal(white, clean):
         return level
-    cleaner, _ = _read_mask(clean, h, w, strict)
+    cleaner, _ = _read_mask(clean, h, w, strict, intact)
     if level is None and cleaner is not None:
         # Recover a numeral from bright art only if it is stable at two cutoffs.
         stripped = neutral & (light >= max(cutoff + 3, round(0.82 * top)))
-        level, _ = _read_mask(stripped, h, w, strict)
+        level, _ = _read_mask(stripped, h, w, strict, intact)
     return level if level == cleaner else None
 
 
-def _read_mask(white: np.ndarray, h: int, w: int, strict: bool) -> tuple[int | None, int]:
+def _read_mask(white: np.ndarray, h: int, w: int, strict: bool, intact: bool = False) -> tuple[int | None, int]:
     mask = _slab(white, h)
     if mask is None:
         return None, 0
@@ -175,12 +176,22 @@ def _read_mask(white: np.ndarray, h: int, w: int, strict: bool) -> tuple[int | N
     if right < (0.80 - 8 / 52 if strict else 0.6) * w:
         return None, right
     glyph_h = max(stats[i, cv2.CC_STAT_HEIGHT] for i in chosen)
+    if intact:
+        # A line covering the middle of one I leaves two close bars. Their
+        # combined span still fits inside a single glyph at this height.
+        for right_id, left_id in zip(chosen, chosen[1:]):
+            rx, _, rw, _, _ = stats[right_id]
+            lx, _, lw, _, _ = stats[left_id]
+            if 0 <= rx - lx - lw <= 1 and rx + rw - lx <= max(3, round(0.42 * glyph_h)):
+                return None, right
     parts = [g for i in reversed(chosen) for g in _split(_with_crumbs(labels, stats, i, chosen), glyph_h)]
     text = "".join(_glyph(g, strict=strict) for g in parts)
     if strict:
         # X can have a detached foot. Use the taller bottom band when the
         # tighter band does not yield a complete numeral.
         return _BY_TEXT.get(text) or _BY_TEXT.get("".join(_glyph(g) for g in parts)), right
+    if intact:
+        return _BY_TEXT.get(text), right
     # Art highlight joined on the left. Keep the longest suffix forming a valid numeral.
     for k in range(len(text)):
         if text[k:] in _BY_TEXT:

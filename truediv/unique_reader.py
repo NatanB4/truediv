@@ -161,7 +161,9 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                 job = (fused_ready or {}).get(piece.footprint)
                 fused = job.result() if job is not None else self.art.fused(grid, piece.footprint)
                 unique = fused is None or fused > FUSED_MIN or (piece.score >= STRONG_UNIQUE and fused > FUSED_FLOOR)
-            if not unique and hit is not None and self.money.waystone_idx and not self.money.is_money_hit(hit):
+            if not unique and hit is not None and self.money.waystone_idx and (
+                hit.art.kind == "Waystone" or not self.money.is_money_hit(hit)
+            ):
                 f = piece.footprint
                 hit = self.money.read_covered_waystone(
                     hit, cell_region(grid, f.row, f.col),
