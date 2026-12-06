@@ -149,6 +149,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         if need:
             hits.update(zip(need, self._money_many(grid, [pieces[i].footprint for i in need])))
         out = []
+        tooltip_boxes = None
         for i, piece in enumerate(pieces):
             hit = hits.get(i)
             if hit is not None and hit.identity_pending:
@@ -161,12 +162,22 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                 job = (fused_ready or {}).get(piece.footprint)
                 fused = job.result() if job is not None else self.art.fused(grid, piece.footprint)
                 unique = fused is None or fused > FUSED_MIN or (piece.score >= STRONG_UNIQUE and fused > FUSED_FLOOR)
-            if not unique and hit is not None and self.money.waystone_idx and not self.money.is_money_hit(hit):
+            if not unique and hit is not None and self.money.waystone_idx:
                 f = piece.footprint
-                hit = self.money.read_covered_waystone(
-                    hit, cell_region(grid, f.row, f.col),
-                    lambda f=f: cell_region(self.art.occlusion_mask(grid), f.row, f.col),
-                )
+                if not self.money.is_money_hit(hit):
+                    hit = self.money.read_covered_waystone(
+                        hit, cell_region(grid, f.row, f.col),
+                        lambda f=f: cell_region(self.art.occlusion_mask(grid), f.row, f.col),
+                    )
+                elif hit.art.kind == "Waystone" and not hit.level_pending:
+                    if tooltip_boxes is None:
+                        mask = self.art.tooltip_boxes(grid)
+                        tooltip_boxes = mask.astype(np.uint8) if mask.any() else False
+                    if tooltip_boxes is not False:
+                        hit = self.money.read_covered_waystone(
+                            hit, cell_region(grid, f.row, f.col),
+                            lambda f=f: cell_region(tooltip_boxes, f.row, f.col),
+                        )
             out.append((piece, unique, hit))
         return out
 

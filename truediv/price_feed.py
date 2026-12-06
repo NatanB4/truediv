@@ -283,7 +283,7 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
             found = exchange_rates(data) if is_exchange else None
             conversion = found if is_exchange else rates
             factor = conversion[0] if conversion else None
-            new_items, new_quotes = market_rows(data, category, factor, fetched)
+            new_items, new_quotes, all_priced_items_invalid = market_rows(data, category, factor, fetched)
         except _ERRORS as error:
             _LOG.warning("Categoria %s indisponível (%s)", category.name, type(error).__name__)
             errors[category.name] = error
@@ -291,6 +291,9 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
         if found and rates is None:
             rates, rate_fetched_at = found, fetched
         items.update(new_items)
+        if all_priced_items_invalid:
+            pending[category.name] = None
+            continue
         quotes.update(new_quotes)
         if not any(_usable_market_quote(row, now) for row in new_quotes.values()):
             if not is_currency:

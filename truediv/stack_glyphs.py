@@ -22,6 +22,12 @@ if TYPE_CHECKING:
     from truediv.vision import VisionConfig
 
 
+def _gray_and_spread(corner: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    blue, green, red = cv2.split(corner)
+    spread = cv2.subtract(cv2.max(cv2.max(blue, green), red), cv2.min(cv2.min(blue, green), red))
+    return cv2.cvtColor(corner, cv2.COLOR_BGR2GRAY), spread
+
+
 class CornerPlanes:
     """Corner grayscale and saturation, computed once and cropped for each _read_stack threshold attempt
     (previously each attempt recomputed both within its own crop). These are per-pixel operations, so a crop from the
@@ -36,8 +42,7 @@ class CornerPlanes:
             ch, cw = self.cell.shape[:2]  # Compute the largest corner that any attempt needs at once (up to 0.5 x 0.95).
             h, w = max(roi_h, round(ch * 0.5)), max(roi_w, round(cw * 0.95))
             corner = np.ascontiguousarray(self.cell[:h, :w])
-            self.gray = cv2.cvtColor(corner, cv2.COLOR_BGR2GRAY)
-            self.sat = corner.max(axis=2).astype(np.int16) - corner.min(axis=2).astype(np.int16)
+            self.gray, self.sat = _gray_and_spread(corner)
         return self.gray[:roi_h, :roi_w], self.sat[:roi_h, :roi_w]
 
 
@@ -174,12 +179,11 @@ def _extract_glyphs(
     roi_w = max(4, round(w * (config.stack_roi_width_frac if width_fraction is None else width_fraction)))
     if planes is None:
         roi_bgr = np.ascontiguousarray(cell_bgr[:roi_h, :roi_w])
-        roi_gray = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2GRAY)
-        roi_sat = roi_bgr.max(axis=2).astype(np.int16) - roi_bgr.min(axis=2).astype(np.int16)
+        roi_gray, roi_sat = _gray_and_spread(roi_bgr)
     else:
         roi_gray, roi_sat = planes.get(roi_h, roi_w)
     cutoff = config.digit_threshold if threshold is None else threshold
-    binary = ((roi_gray >= cutoff) & (roi_sat <= config.digit_max_saturation)).astype(np.uint8) * 255
+    binary = ((roi_gray >= cutoff) & (roi_sat <= config.digit_max_saturation)).astype(np.uint8)
 
     num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
     if labels[0].any():  # External text attached to the number along the top edge (_cut_top_overlay).

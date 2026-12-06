@@ -30,7 +30,7 @@ from .cell_cover import KEY_SCORE_MAX, flat_cell, overlay_only, tinted_cell
 from .contracts import WAYSTONE_LEVEL_PENDING
 from .image_file import read_image
 from .level_families import is_uncut_gem, level_of
-from .money_art_checks import GEM_ART_MIN, RIVALS, SPLINTER, ArtChecks, requires_identity_review
+from .money_art_checks import GEM_ART_MIN, INVITATION, RIVALS, SPLINTER, ArtChecks, requires_identity_review
 from .money_mask import FLAT_SPREAD, visible_scores
 from .money_variants import SAME_ART, TwinTieBreaker, VariantResolver, base_name, outline_thumb_rgba, thumb_rgba
 from . import quote_age
@@ -264,6 +264,11 @@ def cell_region(grid: np.ndarray, row: int, col: int) -> np.ndarray:
     return big[y0:y0 + round(ch) + 2 * PAD, x0:x0 + round(cw) + 2 * PAD]
 
 
+def _covered_tier(mask: np.ndarray) -> bool:
+    h, w = mask.shape[:2]
+    return bool(mask[round(h * 0.69):, round(w * 0.30):].any())
+
+
 class MoneyReader:
     def __init__(self, arts: list[Art], cell: float = 52.5, refine: bool = True) -> None:
         self.size = round(47 * SCALE * cell / 52.5)
@@ -272,6 +277,7 @@ class MoneyReader:
         thumbs: dict[str, np.ndarray] = {}
         checked_images: dict[str, np.ndarray] = {}
         gem_images: dict[Path, np.ndarray] = {}
+        retry_images: dict[int, np.ndarray] = {}
         cm = corner_mask(COARSE, COARSE)
         fine_mask = corner_mask(self.size, self.size)
         for a in arts:
@@ -287,6 +293,9 @@ class MoneyReader:
                 checked_images.setdefault(a.name, resized)
             if refine and a.money and is_uncut_gem(a.name):
                 gem_images.setdefault(a.path, resized)
+            if refine and a.money and (a.kind == "Waystone" or a.name in (INVITATION, SPLINTER)
+                                       or a.name.endswith(("Reliquary Key", " Shard"))):
+                retry_images[len(self.arts)] = resized
             t = resized.astype(np.float32)
             # Fine NCC: full template flattened, centered, and normalized within the mask.
             m3 = np.repeat(((t[:, :, 3] > 160) & fine_mask)[:, :, None], 3, axis=2).ravel()
@@ -321,7 +330,7 @@ class MoneyReader:
                 self._money_by_name.setdefault(a.name, []).append(k)
         money = [a for a in self.arts if a.money]
         self.by_name = {a.name: a for a in reversed(money)}  # The first one (official) wins.
-        self.art_checks = ArtChecks(self, checked_images, fine_mask, gem_images) if refine else None
+        self.art_checks = ArtChecks(self, checked_images, fine_mask, gem_images, retry_images) if refine else None
         self.variants = VariantResolver([(a.name, a.path) for a in money], thumbs) if refine else None
         self.twins = TwinTieBreaker(money, thumbs) if refine else None
         self.waystone_idx: dict[int, list[int]] = {}
@@ -351,7 +360,7 @@ class MoneyReader:
             out[i] = hit
         family = self.variants.family if self.variants else {}
         dim = [i for i in art
-               if (out[i] is None or not out[i].identity_pending)
+               if (out[i] is None or not (out[i].identity_pending or out[i].art.name == WAYSTONE_LEVEL_PENDING))
                and (not self.is_money_hit(out[i]) or out[i].level_pending or out[i].art.name in family)
                and is_dimmed(cells[i])]
         if dim:
@@ -399,15 +408,14 @@ class MoneyReader:
         return MoneyHit(art, hit.score, hit.other, hit.gem) if art is not hit.art else hit
 
     def _prefer_bright(self, first: MoneyHit | None, bright: MoneyHit | None) -> MoneyHit | None:
-        if first is not None and first.identity_pending:
+        if first is not None and (first.identity_pending or first.art.name == WAYSTONE_LEVEL_PENDING):
             return first
         if bright is not None and bright.identity_pending:
             return bright
         if not self.is_money_hit(bright):
             return first
-        if self.is_money_hit(first) and first.art.kind == bright.art.kind == "Waystone":
-            if first.level_pending != bright.level_pending:
-                return bright if first.level_pending else first
+        if self.is_money_hit(first) and first.art.kind == bright.art.kind == "Waystone" and bright.level_pending:
+            return first
         if not self.is_money_hit(first) or bright.score > first.score:
             return bright
         family = self.variants.family.get(first.art.name, {}) if self.variants else {}
@@ -437,7 +445,13 @@ class MoneyReader:
             money = max((v, k) for k, v in scores.items() if self.is_money[k])
             other = max((v for k, v in scores.items() if not self.is_money[k]), default=-1.0)
             gem = max((v for k, v in scores.items() if self.is_gem[k]), default=-1.0)
-            out.append(self._refine(MoneyHit(self.arts[money[1]], money[0], other, gem), region))
+            hit = MoneyHit(self.arts[money[1]], money[0], other, gem)
+            if self.art_checks and not self.is_money_hit(hit):
+                recovered = self.art_checks.retry_unread(region, c, hit)
+                if recovered:
+                    out.append(replace(hit, art=recovered[0], score=recovered[1]))
+                    continue
+            out.append(self._refine(hit, region))
         return out
 
     def _refine(self, hit: MoneyHit, region: np.ndarray) -> MoneyHit:
@@ -449,7 +463,10 @@ class MoneyReader:
         if self.art_checks and hit.art.name == SPLINTER:
             invitation = self.art_checks.invitation(region, hit.score, hit.other)
             if invitation:
-                return replace(hit, art=invitation[0], score=invitation[1], identity_pending=True)
+                confirmed = self.art_checks.invitation_confirmed(region, invitation[1])
+                return replace(hit, art=invitation[0], score=invitation[1], identity_pending=not confirmed)
+            if self.is_money_hit(hit) and not self.art_checks.splinter_confirmed(region):
+                return replace(hit, identity_pending=True)
         if not self.is_money_hit(hit):
             return self._waystone_second_chance(hit, region, cell)
         correction = self.art_checks.rival(region, hit.art.name) if hit.art.name in RIVALS and self.art_checks else None
@@ -469,16 +486,18 @@ class MoneyReader:
         return MoneyHit(art, hit.score, hit.other, hit.gem) if art is not hit.art else hit
 
     def _waystone_tier(self, art: Art, score: float, region: np.ndarray, cell: np.ndarray) -> Art:
-        """The numeral breaks ties between similar artwork. Without a numeral, only a tie between tiers requires review."""
-        level = read_level(cell, dimmed=True)
+        """Let the numeral break artwork ties. A reliable numeral in conflict with the artwork leaves the tier pending."""
+        level = read_level(cell, dimmed=True, intact=True)
         current = int(WAYSTONE.match(art.name).group(1))
         if level is None:
             rivals = [i for tier, indices in self.waystone_idx.items() if tier != current for i in indices]
-            if rivals and self._fine(region, rivals) > score - WAYSTONE_TIE:
+            if read_level(cell, dimmed=True) is not None or (rivals and self._fine(region, rivals) > score - WAYSTONE_TIE):
                 return replace(art, name=WAYSTONE_LEVEL_PENDING, item_id=None)
         elif level != current and level in self.waystone_idx:
             if self._fine(region, self.waystone_idx[level]) >= score - WAYSTONE_TIE:
                 return self.by_name.get(f"Waystone (Tier {level})", art)
+            if read_level(cell, dimmed=True, strict=True, intact=True) == level:
+                return replace(art, name=WAYSTONE_LEVEL_PENDING, item_id=None)
         return art
 
     def _main_tie(self, region: np.ndarray, winner: str, rival: str) -> bool:
@@ -497,20 +516,44 @@ class MoneyReader:
         non-currency art (gems with numerals score 0.8–0.9)."""
         if not self.waystone_idx:
             return hit
-        level = read_level(cell, dimmed=True)
-        if not level or level not in self.waystone_idx:
+        level = read_level(cell, dimmed=True, intact=True)
+        checked = self._match_waystone(hit, region, cell, level)
+        if self.is_money_hit(checked) or not self.art_checks:
+            return checked
+        if hit.art.kind != "Waystone" or hit.score < 0.40:
+            return hit
+        lower = read_level(cell, dimmed=True, strict=True, lower_band=True, intact=True)
+        match = WAYSTONE.fullmatch(hit.art.name)
+        if lower == level or not match or lower != int(match.group(1)):
+            return hit
+        return self._match_waystone(hit, region, cell, lower, lower_band=True)
+
+    def _match_waystone(self, hit: MoneyHit, region: np.ndarray, cell: np.ndarray, level: int | None,
+                        *, lower_band: bool = False) -> MoneyHit:
+        if level not in self.waystone_idx:
             return hit
         score, k = self._fine_best(region, self.waystone_idx[level])
         tier_hit = MoneyHit(self.arts[k], score, hit.other, hit.gem, tier_checked=True)
+        if self.art_checks and 0.40 <= score < WAYSTONE_MIN and score >= max(hit.score, hit.other + 0.08):
+            top = self.art_checks.waystone_top(region, k)
+            if top >= max(0.62, hit.other + MONEY_EQUIPMENT_LEAD) and (
+                lower_band or read_level(cell, dimmed=True, strict=True, intact=True) == level
+            ):
+                tier_hit = replace(tier_hit, score=top)
         return tier_hit if self.is_money_hit(tier_hit) else hit
 
     def read_covered_waystone(self, hit: MoneyHit, region: np.ndarray,
                               occlusion: Callable[[], np.ndarray]) -> MoneyHit:
         """Rereads a partially covered waystone, retaining the minimum score and lead over other art."""
-        if hit.identity_pending:
+        if hit.identity_pending or hit.level_pending:
             return hit
         cell = region[PAD:-PAD, PAD:-PAD]
-        level = read_level(cell)
+        if hit.art.kind == "Waystone" and self.is_money_hit(hit):
+            covered = occlusion()[PAD:-PAD, PAD:-PAD]
+            if _covered_tier(covered):
+                return replace(hit, art=replace(hit.art, name=WAYSTONE_LEVEL_PENDING, item_id=None))
+            return hit
+        level = read_level(cell, intact=True)
         rows = self.waystone_idx.get(level)
         if not rows or not tinted_cell(cell):
             return hit
@@ -521,7 +564,7 @@ class MoneyReader:
         covered = blocked[PAD:-PAD, PAD:-PAD]
         if not TOOLTIP_COVER[0] <= covered.mean() <= TOOLTIP_COVER[1]:
             return hit
-        if read_level(np.where(covered[:, :, None], 0, cell)) != level:
+        if _covered_tier(covered) or read_level(np.where(covered[:, :, None], 0, cell), intact=True) != level:
             return hit
         scores = visible_scores(region, blocked, self.size, self.fine_t, self.fine_m)
         winner = rows[int(np.argmax(scores[rows]))]

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.10
+
+- Se o número estiver parcialmente coberto, escurecido ou realçado e não der para ler a quantidade com segurança, o TrueDiv marca a célula para revisão. Assim, o TrueDiv não chuta um número. / If a stack count is partly hidden, dimmed or highlighted and TrueDiv can’t read it with confidence, it flags the cell for review. TrueDiv doesn’t guess a number.
+- O TrueDiv reconhece com mais frequência o nível das Pedras-guia e os itens que aparecem só em parte. Se houver dúvida sobre o nível ou o item, a célula fica para revisão. / TrueDiv recognizes Waystone tiers and partly covered items more often. If the tier or item is unclear, it flags the cell for review.
+- O leitor confunde menos o Convite de Kulemak com o Fragmento de Esh quando os ícones estão escurecidos ou parcialmente cobertos. / The reader is less likely to confuse Kulemak’s Invitation with Splinter of Esh when their icons are dimmed or partly covered.
+- Uma categoria só fica pronta quando tem preços válidos. Assim, o TrueDiv evita trocar cedo demais para a lista de preços da nova liga. / A category is ready only when it has valid prices. This keeps TrueDiv from switching to the new league’s price list too early.
+
 ## v1.1.9
 
 - Novos mapas usam apenas preços da nova liga. O TrueDiv registra quantos itens você consumiu para abrir cada mapa, mesmo enquanto eles estão sem preço. Novas sessões deixam de registrar a liga encerrada. / New maps use only the new league’s prices. TrueDiv still records how many items you used to run each map while those items are unpriced. New sessions no longer record the league that ended.

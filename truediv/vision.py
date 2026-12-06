@@ -7,6 +7,7 @@ from collections import OrderedDict, deque
 import threading
 import traceback
 from dataclasses import dataclass
+from functools import partial
 from hashlib import sha256
 import json
 import logging
@@ -24,13 +25,18 @@ from truediv.contracts import (
 )
 from truediv.currency_twins import TwinResolver
 from truediv.digits import DEFAULT_EXEMPLARS, DigitClassifier
-from truediv.dimmed import DIM_RECHECK_BELOW, DIM_STACKED_MIN, brighten, dimmed_stack, is_dimmed, numeral, prefer_dimmed
+from truediv.dimmed import (
+    DIM_RECHECK_BELOW, DIM_STACKED_MIN, brighten, corroborate_restored_counter, is_dimmed, numeral, prefer_dimmed,
+    recover_counter,
+)
 from truediv.icon_matching import IconDetails
 from truediv.level_families import LEVEL, is_uncut_gem, level_of, pick
 from truediv.pixel_cache import PixelLRU, pixel_key
 from truediv.roman import read_level
 from truediv.stack_choice import extend_reading
-from truediv.stack_counter import RECHECK_ART, corroborate_counter, counter_digits_agree
+from truediv.stack_counter import (
+    RECHECK_ART, STRONG_COUNTER, CounterReading, agreed_counter, corroborate_counter, counter_crops, counter_digits_agree,
+)
 from truediv.stack_glyphs import (
     CornerPlanes,
     Glyph,
@@ -589,7 +595,7 @@ class InventoryReader:
                 return False
         return True
 
-    def read_quantity(self, cell_bgr: np.ndarray) -> int | None:
+    def read_quantity(self, cell_bgr: np.ndarray, *, exalted: bool | None = None) -> int | None:
         """Quantity for a cell already recognized by another reader (e.g. MoneyReader).
 
         Reads only the top-left corner, with all threshold attempts. The icon was already confirmed,
@@ -598,24 +604,81 @@ class InventoryReader:
         """
         if not self._complete_ocr:
             return None
-        key = pixel_key(cell_bgr, "pilha")
+        dimmed = is_dimmed(cell_bgr)
+        if exalted is None:
+            known = self._cell_cache.get(pixel_key(cell_bgr, "pilha", True), _CACHE_MISS)
+            if known is not _CACHE_MISS:
+                return known
+            exalted = False
+            if self.catalog.get("exalted") is not None:
+                item, score = self._match_cell(brighten(cell_bgr) if dimmed else cell_bgr)
+                if score < self.config.unstacked_min_confidence:
+                    # A weak color match can miss the Exalted art under its counter.
+                    item, score = self._match_cell(cell_bgr, linear=True, dimmed_tier=dimmed)
+                exalted = item is not None and item.name == "Exalted Orb" and score >= self.config.unstacked_min_confidence
+        key = pixel_key(cell_bgr, "pilha", exalted)
         cached = self._cell_cache.get(key, _CACHE_MISS)
         if cached is _CACHE_MISS:
             min_score = self.config.quantity_min_score
-            if is_dimmed(cell_bgr):  # Item dimmed by the search filter (dimmed.py): best of the three readings.
-                cached = dimmed_stack(cell_bgr, lambda img, max_digits=None: self._read_stack(
-                    img, retry=True, min_score=min_score, max_digits=max_digits, scored=True))
+            if dimmed:
+                raw = CounterReading(*self._read_stack(
+                    cell_bgr, retry=True, min_score=min_score, scored=True, counter_check="dimmed",
+                ))
+                cached = self._dimmed_quantity(cell_bgr, raw, corroborate=exalted)
             else:
-                reading = self._read_stack(cell_bgr, retry=True, min_score=min_score, scored=True)
+                reading = self._read_stack(cell_bgr, retry=True, min_score=min_score, scored=True,
+                                           counter_check="crowded" if exalted else None)
                 cached = self._confirmed_quantity(cell_bgr, *reading, try_wide=True)
+                if cached == 1 and not reading[2]:
+                    short, wide = counter_crops(cell_bgr, lambda ink: self._read_stack(
+                        ink, retry=True, min_score=min_score, scored=True, counter_check="verified" if exalted else "isolated",
+                    ), require_strong_first=True)
+                    if short and wide and wide.confirmed and short.count == wide.count and wide.score >= STRONG_COUNTER:
+                        cached = short.count
+                if exalted:
+                    cached = self._confirm_long_counter(cell_bgr, cached)
             self._cell_cache.put(key, cached)
         return cached
+
+    def _confirm_long_counter(self, cell: np.ndarray, count: int | None) -> int | None:
+        """Artwork joined to a counter can split a digit into several plausible glyphs."""
+        if count is None or count < 100:
+            return count
+        read = partial(self._read_stack, retry=True, min_score=self.config.quantity_min_score,
+                       scored=True, counter_check="verified")
+        return corroborate_restored_counter(cell, read)
+
+    def _dimmed_quantity(self, cell: np.ndarray, raw: CounterReading, *, corroborate: bool = False) -> int | None:
+        if not self._complete_ocr:
+            return None
+        read = partial(self._read_stack, retry=True, min_score=self.config.quantity_min_score, scored=True)
+        if not corroborate:
+            return recover_counter(cell, raw, read)
+        if raw.confirmed and raw.count >= 10 and raw.score >= STRONG_COUNTER:
+            return self._confirm_long_counter(cell, raw.count)
+        verified = partial(read, counter_check="verified")
+        ink = counter_crops(cell, verified)
+        count = corroborate_restored_counter(cell, verified, allow_soft_original=True, ink=ink)
+        if count is not None:
+            return self._confirm_long_counter(cell, count)
+        # A dim counter can be invisible in the raw view. Require both full restored views
+        # to agree on every digit, or one strong complete view to agree with the raw read.
+        restored = [CounterReading(*verified(brighten(cell, neutral=neutral))) for neutral in (False, True)]
+        original = raw.count if raw.confirmed else None
+        if original is not None:
+            # One restoration can drop the last digit. It cannot veto two complete readings.
+            restored = [view for view in restored if view.count == original or not str(original).startswith(str(view.count))]
+        count = agreed_counter(restored, original=original, require_corroboration=True)
+        if count is not None:
+            return self._confirm_long_counter(cell, count)
+        # An isolated but uncorroborated glyph is still evidence of a possible stack.
+        return 1 if raw.score == 0 and not any(ink) and not any(view.score for view in restored) else None
 
     def _read_stack(
         self, cell_bgr: np.ndarray, *, retry: bool, corroborate_dimmed: bool = False, min_score: float = 0.0,
         max_digits: int | None = None, scored: bool = False, narrow: bool = False,
-        counter_check: Literal["crowded", "isolated"] | None = None,
-    ) -> tuple[int, bool] | tuple[int, bool, float]:
+        counter_check: Literal["crowded", "dimmed", "isolated", "verified", "wide"] | None = None,
+    ) -> tuple[int | None, bool] | tuple[int | None, bool, float]:
         """`max_digits`: exclude readings with more digits and take the best that fits.
         `scored`: also returns the chosen reading's score. `narrow`: a wide glyph that fails to match is
         compared again at reduced width."""
@@ -680,15 +743,25 @@ class InventoryReader:
             supported = self._stack_shape_confirms(quantity, best_glyphs, cache)
         # A lone glyph isolated only by the highest adaptive threshold may be icon art.
         stack_read = supported and (not corroborate_dimmed or quantity in corroborated)
-        if counter_check and stack_read and quantity >= 10 and not counter_digits_agree(
-            quantity, best_glyphs, cache, cell_bgr.shape[0], crowded_only=counter_check == "crowded",
+        if counter_check == "wide" and stack_read:
+            stack_read = self._wide_stack_agrees(cell_bgr, quantity, best_score)
+        elif counter_check == "dimmed":
+            # Only a complete, validated counter can bypass the restored views.
+            if stack_read and quantity >= 10 and best_score >= STRONG_COUNTER:
+                stack_read = counter_digits_agree(quantity, best_glyphs, cache, cell_bgr.shape[0])
+        elif counter_check and stack_read and (
+            quantity >= 10 or best_score >= STRONG_COUNTER or (counter_check != "isolated" and quantity > 1)
         ):
-            if counter_check == "isolated":
-                stack_read = False
-            else:
-                quantity = corroborate_counter(cell_bgr, quantity, lambda ink: self._read_stack(
-                    ink, retry=True, min_score=min_score, scored=True, counter_check="isolated",
-                ), crowded=True)
+            valid = counter_digits_agree(quantity, best_glyphs, cache, cell_bgr.shape[0])
+            if counter_check in ("isolated", "verified"):
+                stack_read = valid
+            elif not valid or best_score < min_score:
+                corrected = corroborate_counter(cell_bgr, quantity, lambda ink: self._read_stack(
+                    ink, retry=True, min_score=min_score, scored=True, counter_check="verified",
+                ), crowded=True, require_corroboration=True, original_score=best_score)
+                if corrected is None:
+                    return (None, False, best_score) if scored else (None, False)
+                quantity = corrected
         return (quantity, stack_read, best_score) if scored else (quantity, stack_read)
 
     def _stack_shape_confirms(self, quantity: int, glyphs: list[Glyph], cache: dict) -> bool:
@@ -781,15 +854,15 @@ class InventoryReader:
         quality = weakest + 0.075 * min(len(digits) - 1, 3) - segmentation_penalty - misalignment - stroke_penalty - dropped
         return quantity, quality
 
-    def _confirmed_quantity(self, cell_bgr: np.ndarray, quantity: int, stack_read: bool, score: float,
+    def _confirmed_quantity(self, cell_bgr: np.ndarray, quantity: int | None, stack_read: bool, score: float,
                             *, try_wide: bool) -> int | None:
         """Resolves the stack for confirmed art, with a second chance for wide fonts."""
-        if not self._complete_ocr:
+        if quantity is None or not self._complete_ocr:
             return None
         min_score = self.config.quantity_min_score
         if try_wide and (not stack_read or quantity == 1 and score < min_score) and self._has_wide_glyph(cell_bgr):
             wide, wide_read, wide_score = self._read_stack(
-                cell_bgr, retry=True, min_score=min_score, narrow=True, scored=True,
+                cell_bgr, retry=True, min_score=min_score, narrow=True, scored=True, counter_check="wide",
             )
             if wide_read:
                 return wide
@@ -809,22 +882,43 @@ class InventoryReader:
         wide = _WIDE_GLYPH * self._digit_mean_width / self._digit_mean_height
         return any(blob.pixels.shape[1] >= wide * blob.pixels.shape[0] for blob in blobs)
 
+    def _wide_stack_agrees(self, cell: np.ndarray, quantity: int, score: float) -> bool:
+        """Recheck complete glyphs, since the retry's shorter crop can clip a wide digit."""
+        glyphs, _, _ = _extract_glyphs(cell, self.config)
+        matches = {(g.pixels.shape, g.pixels.tobytes()): self._match_digit(g.pixels) for g in glyphs}
+        agreement = False
+
+        def verify_width(pixels):
+            nonlocal agreement
+            readings = list(self._wide_matches(pixels, self.config.digit_min_confidence))
+            if len(readings) >= 2 and len({reading[0] for reading in readings}) == 1:
+                agreement = True
+                return readings[0]
+            return next((r for r in readings if min(r[1], r[3]) >= STRONG_COUNTER), None)
+
+        return counter_digits_agree(quantity, glyphs, matches, cell.shape[0], narrow=verify_width) and (
+            agreement or score >= STRONG_COUNTER
+        )
+
     def _narrowed_match(self, pixels: np.ndarray, floor: float) -> DigitMatch | None:
         """Matches a wide glyph at reduced widths (_WIDE_GLYPH_SQUEEZE). Uses the first factor where the template and
         kNN agree on the digit with their minimum agreement scores and the template passes the threshold.
         None if the glyph is not wide or no factor qualifies."""
+        return next(self._wide_matches(pixels, floor), None)
+
+    def _wide_matches(self, pixels: np.ndarray, floor: float):
         height, width = pixels.shape[:2]
         if not self._digit_mean_width or not self._digit_mean_height:
             return None
         if width < _WIDE_GLYPH * self._digit_mean_width * height / self._digit_mean_height:
             return None
-        for factor in _WIDE_GLYPH_SQUEEZE:
-            narrow = cv2.resize(pixels, (max(2, round(width * factor)), height), interpolation=cv2.INTER_AREA)
+        widths = dict.fromkeys(max(2, round(width * factor)) for factor in _WIDE_GLYPH_SQUEEZE)
+        for target in widths:
+            narrow = cv2.resize(pixels, (target, height), interpolation=cv2.INTER_AREA)
             match = self._match_digit(narrow)
             template, correlation, neighbor, similarity = match
             if template == neighbor and correlation >= floor and similarity >= _AGREE_MIN_SIMILARITY:
-                return match
-        return None
+                yield match
 
     def _match_digit(self, pixels: np.ndarray) -> DigitMatch:
         """Glyph digit (template + kNN). Pure function of pixels, memoized in a small LRU."""
@@ -853,7 +947,8 @@ class InventoryReader:
         centered = windows - windows.mean(axis=1, keepdims=True)
         norms = np.linalg.norm(centered, axis=1)
         approx = ((centered @ matrix.T) / np.where(norms > 1e-12, norms, np.inf)[:, None]).max(axis=0)
-        near = [d for d, v in zip(digits, approx) if v >= approx.max() - _DIGIT_RANK_SLACK]
+        cutoff = approx.max() - _DIGIT_RANK_SLACK
+        near = [d for d, v in zip(digits, approx) if v >= cutoff]
         correlation, digit = max(
             (float(cv2.matchTemplate(canvas, self._digit_templates[d], cv2.TM_CCOEFF_NORMED).max()), d)
             for d in near
@@ -986,11 +1081,15 @@ class InventoryReader:
 
     def _read_occupied_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
         item, score, count = self._read_cell_art_and_stack(cell, multicell)
-        if (item is not None and item.name in RECHECK_ART
-                and (count is None or count == 1 or is_dimmed(cell))):
-            count = corroborate_counter(cell, count, lambda ink: self._read_stack(
-                ink, retry=True, min_score=self.config.quantity_min_score, scored=True, counter_check="isolated",
-            ))
+        if item is not None and item.name in RECHECK_ART and count in (None, 1) and not is_dimmed(cell):
+            exalted = item.name == "Exalted Orb"
+            isolated = partial(self._read_stack, retry=True, min_score=self.config.quantity_min_score,
+                               scored=True, counter_check="verified" if exalted else "isolated")
+            count = corroborate_counter(cell, count, isolated, require_corroboration=exalted)
+            if count is None and exalted:
+                count = corroborate_restored_counter(cell, isolated)
+        if item is not None and item.name == "Exalted Orb":
+            count = self._confirm_long_counter(cell, count)
         return item, score, count
 
     def _read_cell_art_and_stack(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
@@ -1025,7 +1124,7 @@ class InventoryReader:
             return (None, first[1], first[2] or 1) if item is not None else first
         if item is not None and not family and matched.id == item.id:
             return first  # Same reading, with the stack that was already read.
-        return matched, confidence, self.read_quantity(cell)
+        return matched, confidence, self.read_quantity(cell, exalted=matched.name == "Exalted Orb")
 
     def _read_lit_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
         matched, confidence, quantity, ranked = self._accept_cell(cell, multicell)
@@ -1047,10 +1146,12 @@ class InventoryReader:
             return None, 0.0, 1, []
         minimum = self.config.unstacked_min_confidence
         recover_dimmed = dark and not multicell and (matched is None or confidence < minimum)
+        dimmed = dark and is_dimmed(cell)
         quantity, stack_read, stack_score = self._read_stack(
             cell, retry=matched is not None or dark, corroborate_dimmed=recover_dimmed,
             min_score=self.config.quantity_min_score, scored=True,
-            counter_check="crowded" if matched is not None and matched.name == "Exalted Orb" else None,
+            counter_check="dimmed" if dimmed else
+            "crowded" if matched is not None and matched.name == "Exalted Orb" else None,
         )
         stack_confirms_icon = stack_read and stack_score > self.config.quantity_min_score
         if recover_dimmed:
@@ -1080,8 +1181,14 @@ class InventoryReader:
                 return None, confidence, quantity if stack_read else 1, []
         if matched is None:
             return None, confidence, quantity if stack_read else 1, []
-        return matched, confidence, self._confirmed_quantity(cell, quantity, stack_read, stack_score,
-                                                              try_wide=not dark), ranked
+        if dimmed:
+            exalted = matched.name == "Exalted Orb"
+            count = self._dimmed_quantity(cell, CounterReading(quantity, stack_read, stack_score),
+                                          corroborate=exalted)
+            self._cell_cache.put(pixel_key(cell, "pilha", exalted), count)
+        else:
+            count = self._confirmed_quantity(cell, quantity, stack_read, stack_score, try_wide=not dark)
+        return matched, confidence, count, ranked
 
     def _cell_failed(self, row: int, col: int, error: Exception) -> None:
         """A cell that raised an unexpected error becomes unread. The type and traceback go to the module

@@ -116,35 +116,47 @@ def _volume_in_divine(volume: object, factor: float) -> float | None:
         return None
 
 
-def market_rows(data: dict, category: Category, factor: float | None, fetched: str) -> tuple[dict, dict]:
-    """Keep valid catalog entries even before a price exists. Reject individual bad quotes."""
+def market_rows(data: dict, category: Category, factor: float | None, fetched: str) -> tuple[dict, dict, bool]:
+    """Return catalog entries, quotes, and whether every priced row failed item validation."""
     unique = category.route == STASH_ROUTE
     id_field = "itemId" if unique else "id"
     lines = data["lines"]
     rows = lines if unique else data["items"]
     if not isinstance(lines, list) or not isinstance(rows, list) or quote_age.parse(fetched) is None:
         raise ValueError("Invalid market overview")
-    items = {}
-    for row in rows:
-        item = _item(row, category, id_field)
-        if item is not None:
-            items[item["id"]] = item
+    items: dict[str, dict] = {}
+    if not unique:
+        for row in rows:
+            item = _item(row, category, id_field)
+            if item is not None:
+                items[item["id"]] = item
     quotes: dict[str, dict] = {}
-    if factor is not None:
-        rejected = 0
-        for line in lines:
-            if isinstance(line, dict):
-                listed_price = line.get("primaryValue")
-                if listed_price is None or (isinstance(listed_price, float) and not isfinite(listed_price)):
-                    continue
-            item_id = line.get(id_field) if isinstance(line, dict) else None
+    has_priced_rows = has_valid_priced_item = False
+    rejected = 0
+    for line in lines:
+        if not isinstance(line, dict):
+            rejected += 1
+            continue
+        if unique:
+            item = _item(line, category, id_field)
+            if item is not None:
+                items[item["id"]] = item
+        else:
+            item_id = line.get(id_field)
             item = items.get(f"{category.prefix}:{item_id}") if isinstance(item_id, str) else None
-            quote = _quote(line, item, unique, factor, fetched) if item else None
-            if quote is not None:
-                key, value = quote
-                quotes[key] = value
-            else:
-                rejected += 1
-        if rejected:
-            _LOG.warning("Categoria %s: %s cotações descartadas", category.name, rejected)
-    return items, quotes
+        listed_price = line.get("primaryValue")
+        if listed_price is None or (isinstance(listed_price, float) and not isfinite(listed_price)):
+            continue
+        has_priced_rows = True
+        has_valid_priced_item = has_valid_priced_item or item is not None
+        if factor is None:
+            continue
+        quote = _quote(line, item, unique, factor, fetched) if item is not None else None
+        if quote is None:
+            rejected += 1
+        else:
+            key, value = quote
+            quotes[key] = value
+    if rejected and factor is not None:
+        _LOG.warning("Categoria %s: %s cotações descartadas", category.name, rejected)
+    return items, quotes, has_priced_rows and not has_valid_priced_item
