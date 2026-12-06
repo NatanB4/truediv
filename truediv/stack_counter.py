@@ -6,11 +6,14 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
+import cv2
 import numpy as np
+
+from .stack_glyphs import _extract_glyphs
 
 if TYPE_CHECKING:
     from .stack_glyphs import Glyph
-    from .vision import DigitMatch
+    from .vision import DigitMatch, VisionConfig
 
 RECHECK_ART = frozenset({
     "Chaos Orb", "Exalted Orb", "Vaal Orb", "Scroll of Wisdom", "Orb of Annulment",
@@ -73,6 +76,36 @@ def _agrees(digit: int, match: DigitMatch) -> bool:
         return True
     # At high capture resolutions the local exemplars can be decisive even when the template is soft.
     return neighbor == digit and similarity >= 0.90 and similarity - correlation >= 0.20
+
+
+def closed_eight(cell: np.ndarray, config: VisionConfig) -> int | None:
+    """A wide eight can match zero when OCR loses its thin middle stroke."""
+    h, w = cell.shape[:2]
+    y, x = round(h * 0.4), round(w * 0.45)
+    corner = cell[:y, :x]
+    ink = np.zeros_like(cell)
+    ink[:y, :x] = np.where(np.ptp(corner, axis=2) <= 35, corner.min(axis=2), 0)[:, :, None]
+    first = None
+    for cutoff in (config.digit_threshold - 40, config.digit_threshold - 20):
+        glyphs, _, _ = _extract_glyphs(ink, config, threshold=cutoff)
+        if len(glyphs) != 1:
+            return None
+        glyph = glyphs[0]
+        h, w = glyph.mask.shape
+        if glyph.right == x or not (0.13 <= h / cell.shape[0] <= 0.23 and 0.60 <= w / h <= 1.0):
+            return None
+        inverse = np.pad(~glyph.mask, 1, constant_values=True).astype(np.uint8)
+        n, labels, stats, centers = cv2.connectedComponentsWithStats(inverse, connectivity=4)
+        holes = [i for i in range(1, n) if i != labels[0, 0] and stats[i, cv2.CC_STAT_AREA] >= 3]
+        if len(holes) != 2:
+            return None
+        upper, lower = sorted(centers[holes], key=lambda center: center[1])
+        if lower[1] - upper[1] < h * 0.30 or abs(lower[0] - upper[0]) > w * 0.25:
+            return None
+        if first is not None and (abs(first.x - glyph.x) > 1 or abs(first.y - glyph.y) > 1):
+            return None
+        first = glyph
+    return 8
 
 
 def corroborate_counter(cell: np.ndarray, count: int | None,

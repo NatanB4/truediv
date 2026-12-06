@@ -217,3 +217,16 @@ def dimmed_stack(cell: np.ndarray, read, validate, *, isolate=None, raw: Counter
         if not any(view.score > 0 for view in readings) and not any(ink):
             return 1
     return agreed
+
+
+def corroborate_restored_counter(cell: np.ndarray, read) -> int | None:
+    """Confirm a complete counter obscured by art in the unisolated views."""
+    ink = counter_crops(cell, read)
+    count = agreed_counter(ink)
+    if count is None or count < 10:
+        return None
+    for neutral in (False, True):
+        views = counter_crops(brighten(cell, neutral=neutral), read)
+        if not all(view and view.count == count and view.confirmed and view.score >= STRONG_COUNTER for view in views):
+            return None
+    return count

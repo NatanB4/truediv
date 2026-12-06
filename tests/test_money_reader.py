@@ -15,7 +15,8 @@ def test_art_veto_cannot_confirm_the_suggested_item(tmp_path, initial, suggested
     first = Art(initial, True, "Currency", tmp_path / "initial.png")
     rival = Art(suggested, True, "Currency", tmp_path / "suggested.png")
     reader = MoneyReader([])
-    reader.art_checks = SimpleNamespace(invitation=lambda *_: (rival, 0.9), rival=lambda *_: (rival, 0.9))
+    reader.art_checks = SimpleNamespace(invitation=lambda *_: (rival, 0.9), invitation_confirmed=lambda *_: False,
+                                        rival=lambda *_: (rival, 0.9))
     region = np.zeros((56, 56, 3), np.uint8)
     veto = reader._refine(MoneyHit(first, 0.8, 0.3), region)
     assert veto.identity_pending and veto.art == rival

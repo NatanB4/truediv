@@ -25,14 +25,17 @@ from truediv.contracts import (
 )
 from truediv.currency_twins import TwinResolver
 from truediv.digits import DEFAULT_EXEMPLARS, DigitClassifier
-from truediv.dimmed import DIM_RECHECK_BELOW, DIM_STACKED_MIN, brighten, is_dimmed, numeral, prefer_dimmed, recover_counter
+from truediv.dimmed import (
+    DIM_RECHECK_BELOW, DIM_STACKED_MIN, brighten, corroborate_restored_counter, is_dimmed, numeral, prefer_dimmed,
+    recover_counter,
+)
 from truediv.icon_matching import IconDetails
 from truediv.level_families import LEVEL, is_uncut_gem, level_of, pick
 from truediv.pixel_cache import PixelLRU, pixel_key
 from truediv.roman import read_level
 from truediv.stack_choice import extend_reading
 from truediv.stack_counter import (
-    RECHECK_ART, STRONG_COUNTER, CounterReading, corroborate_counter, counter_crops, counter_digits_agree,
+    RECHECK_ART, STRONG_COUNTER, CounterReading, closed_eight, corroborate_counter, counter_crops, counter_digits_agree,
 )
 from truediv.stack_glyphs import (
     CornerPlanes,
@@ -1034,10 +1037,17 @@ class InventoryReader:
 
     def _read_occupied_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
         item, score, count = self._read_cell_art_and_stack(cell, multicell)
-        if item is not None and item.name in RECHECK_ART and count in (None, 1) and not is_dimmed(cell):
-            count = corroborate_counter(cell, count, lambda ink: self._read_stack(
-                ink, retry=True, min_score=self.config.quantity_min_score, scored=True, counter_check="isolated",
-            ))
+        if item is not None and item.name in RECHECK_ART and count in (None, 1):
+            dimmed = is_dimmed(cell)
+            isolated = partial(self._read_stack, retry=True, min_score=self.config.quantity_min_score,
+                               scored=True, counter_check="isolated")
+            if not dimmed:
+                count = corroborate_counter(cell, count, isolated)
+            if item.name == "Exalted Orb" and self._complete_ocr:
+                if dimmed and count is None:
+                    count = corroborate_restored_counter(cell, isolated)
+                elif not dimmed and count in (None, 1) and score >= _STRONG_CORRELATION:
+                    count = closed_eight(cell, self.config) or count
         return item, score, count
 
     def _read_cell_art_and_stack(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:

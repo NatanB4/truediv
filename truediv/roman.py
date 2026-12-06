@@ -110,16 +110,18 @@ def _with_crumbs(labels: np.ndarray, stats: np.ndarray, i: int, chosen: list[int
     return glyph | (crumbs & box)
 
 
-def read_level(cell: np.ndarray, *, dimmed: bool = False, strict: bool = False) -> int | None:
+def read_level(cell: np.ndarray, *, dimmed: bool = False, strict: bool = False,
+               lower_band: bool = False) -> int | None:
     """cell: 1x1 cell (BGR, ~52 px). Returns a number from 1–20, or None without a reliable reading. `dimmed`: cell
     dimmed by the search filter (dimmed.py), read as is with _white's relative threshold.
-    `strict`: gem levels require right-corner alignment and an entire valid numeral."""
+    `strict`: require right-corner alignment and an entire valid numeral.
+    `lower_band`: retry a bottom-aligned numeral whose strokes touched the art above it."""
 
     h, w = cell.shape[:2]
     if h > MAX_CELL:  # 4K cell downscaled to the scale at which pixel cutoffs were measured.
         cell = cv2.resize(cell, (max(1, round(w * REF_CELL / h)), REF_CELL), interpolation=cv2.INTER_AREA)
         h, w = cell.shape[:2]
-    y0 = round(h * 0.5)
+    y0 = round(h * (0.70 if lower_band else 0.50))
     band = cell[y0:, :]
     light = band.min(axis=2)
     spread = np.ptp(band.astype(np.int16), axis=2)
