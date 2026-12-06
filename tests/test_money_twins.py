@@ -129,6 +129,34 @@ def test_confirm_many_uses_only_catalog_reads_and_caches_by_pixels(tmp_path):
     assert twins.confirm_many(grid, items, cache)[(2, 3)].art.name == "Outside Omen"
 
 
+@pytest.mark.parametrize(("original", "candidate"), [
+    ("Omen of Sinistral Annulment", "Omen of Dextral Alchemy"),
+    ("Preserved Rib", "Gnawed Rib"),
+])
+def test_ncc_fallback_with_a_guarded_identity_only_suggests_a_name(tmp_path, original, candidate):
+    own = Art(original, True, "Ritual", tmp_path / "original.png")
+    rival = Art(candidate, True, "Ritual", tmp_path / "candidate.png")
+    twins = OutsideTwins.__new__(OutsideTwins)
+    twins.reader = SimpleNamespace(arts=[own, rival], art_checks=None, fine_scores=lambda *_: np.array([0.7, 0.9]))
+    twins.rows, twins.outside = {original: [0], candidate: [1]}, {original: [candidate]}
+    hit = twins.confirm(np.full((56, 56, 3), 200, np.uint8), original)
+    assert hit is not None and hit.identity_pending and hit.art == rival
+
+
+@pytest.mark.parametrize("rival_veto", [False, True])
+def test_guarded_tentative_match_stays_pending_with_or_without_a_rival_veto(tmp_path, rival_veto):
+    top = Art("Glacial Rune", True, "Runes", tmp_path / "top.png")
+    tentative = Art("Lesser Inspiration Rune", True, "Runes", tmp_path / "tentative.png")
+    suggestion = Art("Inspiration Rune", True, "Runes", tmp_path / "suggestion.png")
+    twins = OutsideTwins.__new__(OutsideTwins)
+    checks = SimpleNamespace(rival=lambda *_: (suggestion, 0.73) if rival_veto else None)
+    twins.reader = SimpleNamespace(arts=[top, tentative], art_checks=checks, fine_scores=lambda *_: np.array([0.7, 0.9]))
+    twins.rows, twins.outside = {top.name: [0], tentative.name: [1]}, {top.name: [tentative.name]}
+    hit = twins.confirm(np.full((56, 56, 3), 200, np.uint8), top.name)
+    assert hit is not None and hit.identity_pending
+    assert hit.art == (suggestion if rival_veto else tentative)
+
+
 def test_colour_confirms_a_twin_that_wins_by_a_small_lead(tmp_path, monkeypatch):
     """In the measurement sample, Essence of Enhancement was read as Flames. The twin won fine NCC by 0.03–0.04 (below
     LEAD). With the cell's color close to its icon and far from the read icon, the smaller margin (COLOR_LEAD) suffices."""
@@ -145,6 +173,7 @@ def test_colour_confirms_a_twin_that_wins_by_a_small_lead(tmp_path, monkeypatch)
     twins.reader = SimpleNamespace(arts=arts, fine_scores=lambda region, ks: np.array([scores[k] for k in ks]))
     twins.rows, twins.outside = {names[0]: [0], names[1]: [1]}, {names[0]: [names[1]]}
     twins._colors, twins._corner = {}, np.ones((48, 48), bool)
+    twins._coarse_confirms = lambda *_: False  # Isolate the color evidence from the coarse art check.
     red = cell_region(_grid_with(_icon(_texture(1), RED), 2, 3), 2, 3)
     purple = cell_region(_grid_with(_icon(_texture(1), PURPLE), 2, 3), 2, 3)
     scores.update({0: 0.90, 1: 0.90 + (COLOR_LEAD + LEAD) / 2})
@@ -153,7 +182,8 @@ def test_colour_confirms_a_twin_that_wins_by_a_small_lead(tmp_path, monkeypatch)
     monkeypatch.setattr("truediv.money_twins.is_dimmed", lambda cell: True)  # dimmed by the search filter
     assert twins.confirm(red, names[0]) is None  # dimmed cell: brightened color does not decide
     scores[1] = 0.90 + LEAD + 0.01
-    assert twins.confirm(red, names[0]).art.name == names[1]  # full lead (LEAD), as before
+    hit = twins.confirm(red, names[0])
+    assert hit is not None and hit.art.name == names[1] and hit.identity_pending
     monkeypatch.setattr("truediv.money_twins.is_dimmed", lambda cell: False)
     scores[1] = 0.90 + (COLOR_LEAD + LEAD) / 2
     liquid = [replace(a, name=n) for a, n in zip(arts, ("Liquid Inside", "Liquid Outside"))]

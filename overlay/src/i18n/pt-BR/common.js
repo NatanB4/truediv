@@ -36,6 +36,7 @@ export default {
   'common.confidence.moreThanHalfLootUnpricedMap': 'Mais da metade do loot sem cotação: o lucro do mapa não se sabe',
   'common.confidence.profitCountedOtherFiguresMayChange': '{value1}: o lucro conta, os outros números podem mudar',
   'common.confidence.rangeAbove': '{value1} (faixa acima de ±15%)',
+  'common.confidence.rangeUnknown': '{value1} (faixa de preço indisponível)',
   'common.confidence.theirValueWasnTCounted': '{value1}: o valor deles não entrou',
   'common.confidence.validCaptureMissingBeforeMapReturn': 'Faltou uma leitura válida antes do mapa ou na volta. O loot dessa entrada ficou de fora',
   'common.confidence.tooltipPartialReturn': 'O loot de uma entrada é parcial: um tooltip do jogo cobriu células na volta do mapa e elas não foram conferidas',

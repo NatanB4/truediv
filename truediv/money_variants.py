@@ -4,7 +4,7 @@
   "(Level N)") and the SAME art (same hash or 32x32 NCC >= SAME_ART). Examples: Regal Orb /
   Greater Regal Orb / Perfect Regal Orb, and Uncut Skill Gem (Level 1..20). Determine the member from
   the corner numeral (roman.read_level): "(Level N)" = N, Greater = II, Perfect = III.
-  Without a reliable reading, keep the predicted member. Normal waystones have distinct art per tier, so are excluded here.
+  Uncut gems without a reliable numeral stay pending. Normal waystones have distinct art per tier, so are excluded here.
 - TwinTieBreaker: the reader's NCC hides the corners (stack count, uses, tier), but the corner emblem
   distinguishes reliquary key icons. Between twin icons (32x32 NCC
   >= TWIN), compare again without masking corners. Replace only with a clear lead.
@@ -80,7 +80,7 @@ def _normalized_thumb(channel: np.ndarray) -> np.ndarray:
 
 
 class VariantResolver:
-    # Quote for a name (div), wired by UniqueReader. In families varying only by "(Level N)" (Uncut gems, Flux), with no
+    # Quote for a name (div), wired by UniqueReader. In families such as Flux, with no
     # readable Roman numeral or a level absent from the family, use the cheapest member (level_families). Without
     # a quote provider (measurements), use the lowest level as before.
     price: Callable[[str], float | None] | None = None
@@ -145,6 +145,14 @@ class VariantResolver:
         if self.price is None:
             return members[min(members)] if level is None else name
         return cheapest(members, self.price)
+
+    def uncut_level(self, name: str, cell: np.ndarray) -> str | None:
+        """A gem level must come from the visible numeral because its art is shared."""
+        level = read_level(cell, dimmed=True, strict=True)
+        members = self.family.get(name)
+        if members:
+            return members.get(level)
+        return name if level is not None and level == numeral_of(name) else None
 
 
 class TwinTieBreaker:

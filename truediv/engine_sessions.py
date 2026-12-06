@@ -106,7 +106,7 @@ class SessionsMixin:
     def _league_now(self) -> str | None:
         """Current league, to save with the starting session (when `Engine` includes league support)."""
         desk = getattr(self, "league", None)
-        return desk.choice.id if desk is not None else None
+        return desk.active_id if desk is not None else None
 
     def _reset_passive(self) -> None:
         """Clears the passive reader cache so the same grid can become a baseline in a new or switched session."""

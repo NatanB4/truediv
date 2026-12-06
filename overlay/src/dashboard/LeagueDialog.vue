@@ -8,7 +8,7 @@ import { computed, ref, useId } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
 import LocalizedText from '../components/LocalizedText.vue';
 import { number, quoteTime } from '../format.js';
-import { leagueOptions } from '../league.js';
+import { activeLeagueId, leagueOptions } from '../league.js';
 import { useDialog, useBackdrop } from './dialog.js';
 
 const props = defineProps({
@@ -27,7 +27,7 @@ useDialog(panel, { close: () => emit('close') });
 const options = computed(() => leagueOptions(props.league));
 const chosen = ref(props.league.id ?? null);
 const includeSession = ref(true);
-const current = computed(() => props.league.id ?? null);
+const current = computed(() => activeLeagueId(props.league));
 const changing = computed(() => chosen.value != null && chosen.value !== current.value);
 const selectedOption = computed(() => options.value.find((option) => option.id === chosen.value));
 const chosenName = computed(() => selectedOption.value?.name || '');
@@ -43,7 +43,9 @@ const consequences = computed(() => {
 const submitText = computed(() => {
   if (!selectedOption.value) return t('common.confirm');
   if (changing.value && current.value != null) return t('dashboard.leagueDialog.switch', { chosenName: chosenName.value });
-  return props.league.confirmed ? t('dashboard.leagueDialog.leagueAlreadyUse') : t('dashboard.leagueDialog.confirmLeague', { chosenName: chosenName.value });
+  return current.value && props.league.confirmed
+    ? t('dashboard.leagueDialog.leagueAlreadyUse')
+    : t('dashboard.leagueDialog.confirmLeague', { chosenName: chosenName.value });
 });
 const quotesText = (option) => {
   if (!option.listed) return t('dashboard.leagueDialog.serverList');

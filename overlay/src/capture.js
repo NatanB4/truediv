@@ -78,6 +78,9 @@ export const REASONS = {
   get return_unproven() {
     return [t('overlay.capture.returnItemsUnconfirmed'), t('overlay.capture.keepInventoryStillReturningMap')];
   },
+  get unclassified_transition() {
+    return [t('overlay.capture.returnPassedThroughUnclassifiedArea'), ''];
+  },
   get mouse_over_items() {
     return [t('overlay.capture.tooltipCoveredCells'), t('overlay.capture.leaveInventoryStillSMoveMouse')];
   },
@@ -229,6 +232,15 @@ export function captureView(capture, { stale = false } = {}) {
     };
   }
   if (capture.phase === 'pending') {
+    if (capture.reason === 'unclassified_transition') {
+      const { what } = reasonOf(capture);
+      return {
+        tone: 'warn',
+        text: t('overlay.capture.capturePending', { what }),
+        short: t('overlay.capture.unclassifiedArea'),
+        detail: t('overlay.capture.unclassifiedAreaPendingDetail'),
+      };
+    }
     if (capture.reason) {
       const { what, todo } = reasonOf(capture);
       return {
@@ -298,7 +310,7 @@ export function captureView(capture, { stale = false } = {}) {
       };
     }
     // New baseline, but the previous return was omitted (no baseline or unverified): warn while still showing the baseline.
-    const previous = ['no_base', 'base_lost_on_restart', 'return_mismatch', 'return_unproven'].includes(capture.reason);
+    const previous = ['no_base', 'base_lost_on_restart', 'return_mismatch', 'return_unproven', 'unclassified_transition'].includes(capture.reason);
     if (previous) {
       const { what } = reasonOf(capture);
       return {

@@ -214,7 +214,7 @@ function priceRows(live, health, now) {
   const offline = Boolean(health.offline);
   // state.league (W7): { id, name, confirmed, ... }. Without it (engine predating W7), use the feed league.
   const chosen = live?.league;
-  const league = chosen?.name || chosen?.id || prices?.league;
+  const league = chosen?.retired ? null : chosen?.name || chosen?.id || prices?.league;
   const unconfirmed = Boolean(chosen && league && chosen.confirmed === false);
   const rows = [
     {
@@ -254,7 +254,9 @@ function priceRows(live, health, now) {
       ok: age === null ? false : !old,
       detail: entry.at
         ? date(entry.at, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
-        : t('engineUi.health.priceYet'),
+        : prices?.updates?.ninja === 'awaiting_snapshot'
+          ? t('overlay.prices.awaitingSnapshot')
+          : t('engineUi.health.priceYet'),
       action:
         old && !offline
           ? { kind: 'refresh-prices', label: t('engineUi.health.updatePrices') }

@@ -146,6 +146,7 @@ export default {
   'engine.loot.restored': "{name} was restored to this map's loot.",
   'engine.loot.target_invalid': 'Invalid map or item.',
   'engine.price.already_downloading': 'Prices are already downloading.',
+  'engine.price.awaiting_snapshot': 'This league is waiting for its first price snapshot.',
   'engine.price.clock_ahead': 'The prices are dated later than the PC clock. Items have no price and are excluded from the total until the next update.',
   'engine.price.cooldown': 'Wait {wait} before updating again.',
   'engine.price.disabled': 'Price updates are disabled on this installation.',

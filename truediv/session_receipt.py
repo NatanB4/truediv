@@ -38,7 +38,8 @@ _REASONS = {
     "stale_base": "Base antiga",
     "consumption_pending": "quantidade do consumo a confirmar",
     "league_unconfirmed": "liga não confirmada", "unpriced": "sem cotação", "cost_unpriced": "custo sem cotação",
-    "wide_range": "preço incerto", "dismissed": "aviso descartado", "unnamed_unique": "único sem nome",
+    "wide_range": "preço incerto", "range_unknown": "sem faixa de preço", "dismissed": "aviso descartado",
+    "unnamed_unique": "único sem nome",
     "mostly_unpriced": "mais da metade do loot sem cotação", "damaged": "campo gravado ilegível",
 }
 NO_LEAGUE = "não registrada"  # Map from before league recording.

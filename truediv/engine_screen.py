@@ -207,7 +207,7 @@ class ScreenMixin:
     def _empty_fields(self, now: datetime) -> dict:
         """Database-only values as in an empty database, so the first state is complete even while the database is locked."""
         started = self.tracker.session_started
-        league = self.league.choice.id
+        league = self.league.active_id
         return {"profiles": [], "active_profile": None, "map_stock": None, "confidence": None,
                 "notices": {"open": 0, "items": []},
                 "session_info": {"id": self.session_id, "name": "", "open_mode": "ask", "open_recent": 0},
@@ -262,6 +262,10 @@ class ScreenMixin:
         if location is Location.OTHER and is_map(tracker.area or ""):
             return capture_view.capture_state("map", tracker.since or now, reason=capture_view.NO_BASE)
         if tracker.pending:
+            if tracker.unclassified_transition is not None:
+                at, _ = tracker.unclassified_transition
+                return capture_view.capture_state("pending", at, return_pending=True,
+                                                  reason=capture_view.UNCLASSIFIED_TRANSITION)
             if capture.get("return_pending") or capture.get("reason") in capture_view.TOOLTIP_REASONS:
                 return capture
             return capture_view.capture_state("pending", tracker.since or now, return_pending=True)

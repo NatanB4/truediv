@@ -61,7 +61,7 @@ def unknown_cells(frame: np.ndarray, result: SnapshotResult,
             continue
         quantity = None if item.quantity is None else max(1, int(item.quantity))
         cells.append(UnknownCell(item.row, item.col, quantity, crop.copy(), _thumb(crop), waystone,
-                                 item.pending_item_id, item.name if item.pending_item_id else None))
+                                 item.pending_item_id, item.name if item.pending_item_id else item.suggested_name))
     return cells
 
 

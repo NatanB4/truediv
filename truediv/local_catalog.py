@@ -24,6 +24,7 @@ class _CachedQuote:
     exalted: float
     at: datetime | None
     updated_at: str | None  # Date as it appears in the file.
+    bounds: tuple[float, float, str] | None = None
 
 
 class LocalCatalog(Catalog):
@@ -89,6 +90,10 @@ class LocalCatalog(Catalog):
         quote = self._quotes.get(item_id)
         return (quote.value, quote.updated_at) if quote is not None else (None, None)
 
+    def quote_range(self, item_id: str) -> tuple[float, float, str] | None:
+        quote = self._quotes.get(item_id)
+        return quote.bounds if quote is not None else None
+
     def _moment(self) -> datetime | None:
         """Current time. None if the cache date itself is ahead of the clock, so no age can be checked."""
         current = quote_age.now()
@@ -131,4 +136,7 @@ def _cached_quote(row: dict, snapshot: PriceSnapshot) -> _CachedQuote:
     exalted = row.get("value_exalted", value * snapshot.exalted_per_divine)
     usable = (isinstance(exalted, (int, float)) and not isinstance(exalted, bool)
               and 0 <= exalted <= quote_age.MAX_UNIT_DIVINE * quote_age.MAX_RATE)
-    return _CachedQuote(value, float(exalted) if usable else 0.0, at, updated_at if at is not None else None)
+    low, high = (quote_age.price(row.get(key)) for key in ("low_divine", "high_divine"))
+    source = row.get("range_source")
+    bounds = (low, high, source) if low is not None and high is not None and low <= value <= high and isinstance(source, str) else None
+    return _CachedQuote(value, float(exalted) if usable else 0.0, at, updated_at if at is not None else None, bounds)

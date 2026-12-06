@@ -22,6 +22,7 @@ class ItemQuote:
     source: str  # quotes.SOURCE_*
     quoted_at: str | None = None
     feed_key: str | None = field(default=None, compare=False)  # Key of the snapshot row that supplied the value.
+    bounds: tuple[float, float, str] | None = None
 
 
 NO_QUOTE = ItemQuote(None, SOURCE_NONE)
@@ -79,23 +80,26 @@ class FeedCatalog:
     - `get()` and `items()` return the value **frozen** at catalog open, league switch, or snapshot arrival, used
       by image reading for tie-breaking. It does not change with the clock and is never added to sums."""
 
-    def __init__(self, local: LocalCatalog, league: object = OF_THE_CATALOG) -> None:
+    def __init__(self, local: LocalCatalog, league: object = OF_THE_CATALOG, *, suspended: bool = False) -> None:
         self._local: PriceSnapshot = getattr(local, "stored_snapshot", local.snapshot)()  # As stored on disk.
         self._local_at = quote_age.parse(self._local.fetched_at)
         self._base = {item.id: item for item in local.items()}  # With the value frozen at opening.
         tie = getattr(local, "tie_price", None)
         self._base_tie = {item.id: tie(item.id) if tie else item.value_divine for item in self._base.values()}
         last = getattr(local, "last_quote", None)
+        bounds = getattr(local, "quote_range", lambda _: None)
         self._cached: dict[str, _Known] = {}  # The cached catalog's most recent quote.
         for item in self._base.values():
             at = self._local.fetched_at if item.value_divine else None
             value, at = last(item.id) if last else (item.value_divine, at)
-            self._cached[item.id] = _Known(ItemQuote(value, SOURCE_CATALOG, at), quote_age.parse(at))
-        self.use_league(self._local.league if league is OF_THE_CATALOG else league)
+            self._cached[item.id] = _Known(ItemQuote(value, SOURCE_CATALOG, at, bounds=bounds(item.id)), quote_age.parse(at))
+        self._complete_leagues = {self._local.league} if league is OF_THE_CATALOG else set()
+        self.use_league(self._local.league if league is OF_THE_CATALOG else league, suspended=suspended)
 
-    def use_league(self, league: str | None) -> None:
+    def use_league(self, league: str | None, *, suspended: bool = False) -> None:
         """Activates `league` without its feed snapshot yet. Use only the cached catalog if it belongs to that
         league. Without a league (None), no quote exists except for the Divine, the unit of account."""
+        self.suspended = suspended  # Reject reader values without provenance after a league was retired.
         self._same_league = bool(league) and league == self._local.league
         self._snapshot = self._local if self._same_league else PriceSnapshot(league or "", "", 0.0, "")
         self._feed_at: datetime | None = None  # Timestamp of the active feed snapshot. None if absent.
@@ -104,6 +108,7 @@ class FeedCatalog:
         self._rejected: set[str] = set()
         self._others: dict[str, datetime] = {}  # Outside the currency catalog (uniques, tablets), use the latest date.
         self.categories: list[dict] = []  # Quote dates by category in the active snapshot.
+        self.pending_categories: tuple[str, ...] = ()
         self._freeze({}, self._same_league or not league, self._local.exalted_per_divine)
 
     def _freeze(self, fresh: dict[str, float], from_cache: bool, rate: float) -> None:
@@ -112,7 +117,7 @@ class FeedCatalog:
         self._items: dict[str, CatalogItem] = {}
         self._tie_prices: dict[str, float] = {}
         for item in self._base.values():
-            cached = self._base_tie[item.id] if from_cache and item.id not in self._rejected else None
+            cached = self._base_tie[item.id] if from_cache and self._can_use_local(item.id) else None
             value = fresh.get(item.id, cached)
             if item.id in quote_age.UNIT_IDS:
                 value = 1.0
@@ -121,20 +126,29 @@ class FeedCatalog:
             unit = 0.0 if value is None else value
             self._items[item.id] = replace(item, value_divine=unit, value_exalted=unit * rate)
 
+    @property
+    def launch_pricing(self) -> bool:
+        league = self._snapshot.league
+        return bool(league and (self.pending_categories or league not in self._complete_leagues))
+
     def apply(self, payload: dict) -> None:
         feed: dict[str, _Known] = {}
         others: dict[str, datetime] = {}
+        self.pending_categories = tuple(payload.get("pending_categories", ()))
         for feed_key, row in payload["quotes"].items():
             key, value, at = row["item_id"], quote_age.price(row["value_divine"]), quote_age.parse(row["fetched_at"])
             if value is None or at is None or row.get("corrupted"):
                 continue
             item_id = key.removeprefix("exchange:")
-            if item_id == key or item_id not in self._base:
+            item = self._base.get(item_id) if item_id != key else None
+            if item is None:
                 others[key] = max(at, others.get(key, at))
-            elif item_id not in feed or at >= feed[item_id].at:
+            elif item.category not in self.pending_categories and (item_id not in feed or at >= feed[item_id].at):
                 source = SOURCE_MANUAL if row.get("source") == SOURCE_MANUAL else SOURCE_NINJA
                 feed[item_id] = _Known(ItemQuote(value, source, row["fetched_at"], feed_key), at)
         self._same_league = payload["league"] == self._local.league
+        if payload.get("status", "ok") == "ok":
+            self._complete_leagues.add(payload["league"])
         self._feed, self._others, self._feed_at = feed, others, quote_age.parse(payload["fetched_at"])
         self._feed_rate_at = _rate_date(payload, self._feed_at)
         self._rejected = {key.removeprefix("exchange:") for key in payload.get(REJECTED_QUOTE_IDS, ())
@@ -164,9 +178,12 @@ class FeedCatalog:
         """Stored quotes for an item in order of priority (feed, cached catalog), with the time
         used to measure each quote's age."""
         found = [(self._feed[item_id], moment)] if item_id in self._feed else []
-        if self._same_league and item_id not in self._rejected:
+        if self._same_league and self._can_use_local(item_id):
             found.append((self._cached[item_id], self._cache_moment(moment)))
         return found
+
+    def _can_use_local(self, item_id: str) -> bool:
+        return item_id not in self._rejected and self._base[item_id].category not in self.pending_categories
 
     def _quote(self, item_id: str, moment: datetime | None) -> ItemQuote:
         found = next((known.quote for known, at in self._sources(item_id, moment)

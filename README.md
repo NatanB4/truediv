@@ -112,18 +112,22 @@ Get the installer from the [latest release](https://github.com/NatanB4/truediv/r
 
 1. TrueDiv copies the catalog and the reader models to the data folder. This may take a few seconds.
 2. It looks for `Client.txt`. If it cannot find it, the dashboard shows how to pick the file.
-3. **Confirm your league.** Each league is its own economy; until you confirm, profit is not shown as firm.
+3. **Confirm your league.** Each league is its own economy; until you confirm, profit is not shown as firm. If the server removes your league from a non-empty list,
+   new maps have no valid league until you choose one. Closed maps retain their original prices and league.
 4. If you want to deduct entry costs, set up a strategy.
 5. In the Hideout, open the inventory with **the mouse away from the items** and **the search box empty**. That reading is
    the **baseline**.
 6. Run the map, return to the Hideout and open the inventory again. Loot is the return minus the baseline.
 
+If you enter an unclassified area during a map, TrueDiv shows a pending return and leaves loot for that entry incomplete.
+The next inventory reading in a recognized Hideout serves only as the baseline for the next entry.
+
 ## What firm, `~` and `?` mean
 
 | Mark on profit | Meaning |
 |---|---|
-| no mark | **Firm:** what was counted was read and has a firm price (quote with a range within ±15%, or with no known range). A map in progress may still change |
-| `~` before the number | **Estimated:** part of the value is an estimate or was left out. E.g. item without a price, unnamed unique, price with a wide range, unconfirmed league, a warning you dismissed |
+| no mark | **Firm:** what was counted was read and has a firm price (for example, a fixed price or a quote with a range within ±15%). A map in progress may still change |
+| `~` before the number | **Estimated:** part of the value is an estimate or was left out. E.g. item without a price, unnamed unique, price with a wide range, launch quote without a known range while the league has partial prices or is waiting for its first complete snapshot, unconfirmed league, a warning you dismissed |
 | `?` after the number | **Incomplete:** some value is missing and cannot be estimated. E.g. unread item, inventory not read before the map or on return |
 
 On the provisional Div/h, `~` is 5 to 10 minutes of map time, and `—` means too little time.

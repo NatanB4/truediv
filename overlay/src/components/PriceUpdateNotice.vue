@@ -14,7 +14,7 @@ const notices = computed(() => {
   }
 
   const sources = source === 'community' ? ['ninja', 'community'] : ['ninja'];
-  return sources.flatMap((key) => {
+  const updates = sources.flatMap((key) => {
     const status = prices.updates[key];
     if (!status && !prices.refreshing) return [];
     const at = prices[`${key}_at`];
@@ -25,6 +25,10 @@ const notices = computed(() => {
     const stamp = Number.isFinite(Date.parse(oldest)) ? quoteTime(oldest) : '';
     const period = oldest === at ? t('overlay.prices.at') : t('overlay.prices.since');
     const saved = at && stamp ? t('overlay.prices.prices', { period, stamp }) : at ? t('overlay.prices.savedPricesDate') : t('overlay.prices.savedPrices');
+    if (status === 'awaiting_snapshot' && !prices.refreshing) {
+      const waiting = t('overlay.prices.awaitingSnapshot');
+      return [at ? `${waiting} · ${label}${saved}` : waiting];
+    }
     if (status === 'pending') {
       const waiting = location === 'map' || location === 'loading' ? t('overlay.prices.applyAfterLeavingMap') : t('overlay.prices.waitingApply');
       return [`${label}${at ? t('overlay.prices.newPrices', { saved }) : t('overlay.prices.pricesDownloaded')} ${waiting}`];
@@ -35,6 +39,7 @@ const notices = computed(() => {
     if (status === 'failed') return [t('overlay.prices.tryingUpdate', { label, saved })];
     return [];
   });
+  return prices.pending_categories?.length ? [t('overlay.prices.partialSnapshot'), ...updates] : updates;
 });
 </script>
 

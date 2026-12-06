@@ -27,16 +27,7 @@ MAX_CELL = 80
 REF_CELL = 70
 
 
-def _white(band: np.ndarray) -> np.ndarray:
-    light = band.min(axis=2).astype(np.int16)
-    spread = np.ptp(band.astype(np.int16), axis=2)
-    neutral = spread <= 45
-    top = int(light[neutral].max(initial=0))
-    cutoff = 150 if top >= 190 else max(40, round(0.72 * top))  # Dim cell: use a relative threshold.
-    return (light >= cutoff) & (spread <= (45 if top >= 190 else 25))
-
-
-def _glyph(mask: np.ndarray) -> str:
+def _glyph(mask: np.ndarray, *, strict: bool = False) -> str:
     cols = np.flatnonzero(mask.any(axis=0))
     mask = mask[:, cols[0]:cols[-1] + 1]
     rows = np.flatnonzero(mask.any(axis=1))
@@ -45,7 +36,9 @@ def _glyph(mask: np.ndarray) -> str:
     if w <= max(2, 0.42 * h):
         return "I"
     # V narrows at the bottom, so its base lacks white at both ends. X has white at both.
-    bottom = sub[-max(1, h // 4):].any(axis=0)
+    # A V is still wide above its tip. Use the last rows for gem levels, where
+    # a wider V was mistaken for X in XIV.
+    bottom = sub[-max(1, h // (6 if strict else 4)):].any(axis=0)
     third = max(1, w // 3)
     return "X" if bottom[:third].any() and bottom[-third:].any() else "V"
 
@@ -117,9 +110,10 @@ def _with_crumbs(labels: np.ndarray, stats: np.ndarray, i: int, chosen: list[int
     return glyph | (crumbs & box)
 
 
-def read_level(cell: np.ndarray, *, dimmed: bool = False) -> int | None:
+def read_level(cell: np.ndarray, *, dimmed: bool = False, strict: bool = False) -> int | None:
     """cell: 1x1 cell (BGR, ~52 px). Returns a number from 1–20, or None without a reliable reading. `dimmed`: cell
-    dimmed by the search filter (dimmed.py), read as is with _white's relative threshold."""
+    dimmed by the search filter (dimmed.py), read as is with _white's relative threshold.
+    `strict`: gem levels require right-corner alignment and an entire valid numeral."""
 
     h, w = cell.shape[:2]
     if h > MAX_CELL:  # 4K cell downscaled to the scale at which pixel cutoffs were measured.
@@ -128,16 +122,40 @@ def read_level(cell: np.ndarray, *, dimmed: bool = False) -> int | None:
     y0 = round(h * 0.5)
     band = cell[y0:, :]
     light = band.min(axis=2)
-    if not dimmed and int(light[np.ptp(band.astype(np.int16), axis=2) <= 45].max(initial=0)) < 190:
-        return None  # Dim cell: the numeral is blurred, so the caller uses the lowest price.
-    mask = _slab(_white(band), h)
-    if mask is None:
+    spread = np.ptp(band.astype(np.int16), axis=2)
+    top = int(light[spread <= 45].max(initial=0))
+    if not dimmed and top < 190:
         return None
+    cutoff = 150 if top >= 190 else max(40, round(0.72 * top))
+    neutral = spread <= (45 if top >= 190 else 25)
+    white = neutral & (light >= cutoff)
+    level, right = _read_mask(white, h, w, strict)
+    if not strict:
+        return level
+    # A shifted numeral can sit on the light gem art. Separate its white
+    # strokes using a stronger cutoff there. Near the edge retain the soft
+    # strokes that make up most of some downscaled numerals.
+    clean_cutoff = max(cutoff + 3, round(0.85 * top)) if right < 0.80 * w else cutoff + 3
+    clean = neutral & (light >= clean_cutoff)
+    if np.array_equal(white, clean):
+        return level
+    cleaner, _ = _read_mask(clean, h, w, strict)
+    if level is None and cleaner is not None:
+        # Recover a numeral from bright art only if it is stable at two cutoffs.
+        stripped = neutral & (light >= max(cutoff + 3, round(0.82 * top)))
+        level, _ = _read_mask(stripped, h, w, strict)
+    return level if level == cleaner else None
+
+
+def _read_mask(white: np.ndarray, h: int, w: int, strict: bool) -> tuple[int | None, int]:
+    mask = _slab(white, h)
+    if mask is None:
+        return None, 0
     n, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
     # Glyphs are tall components (the numeral occupies ~1/3 of the cell). Drop noise and art highlights.
     comps = [i for i in range(1, n) if stats[i, cv2.CC_STAT_HEIGHT] >= 0.14 * h]
     if not comps:
-        return None
+        return None, 0
     tallest = max(stats[i, cv2.CC_STAT_HEIGHT] for i in comps)
     comps = [i for i in comps if stats[i, cv2.CC_STAT_HEIGHT] >= 0.7 * tallest]
     comps.sort(key=lambda i: -(stats[i, cv2.CC_STAT_LEFT] + stats[i, cv2.CC_STAT_WIDTH]))
@@ -150,13 +168,19 @@ def read_level(cell: np.ndarray, *, dimmed: bool = False) -> int | None:
             break
         chosen.append(i)
         left = stats[i, cv2.CC_STAT_LEFT]
-    if not chosen or stats[chosen[0], cv2.CC_STAT_LEFT] + stats[chosen[0], cv2.CC_STAT_WIDTH] < 0.6 * w:
-        return None  # The numeral is flush with the right edge.
+    right = int(stats[chosen[0], cv2.CC_STAT_LEFT] + stats[chosen[0], cv2.CC_STAT_WIDTH])
+    # The corner anchor can move eight pixels in a 52-pixel inventory cell.
+    if right < (0.80 - 8 / 52 if strict else 0.6) * w:
+        return None, right
     glyph_h = max(stats[i, cv2.CC_STAT_HEIGHT] for i in chosen)
     parts = [g for i in reversed(chosen) for g in _split(_with_crumbs(labels, stats, i, chosen), glyph_h)]
-    text = "".join(_glyph(g) for g in parts)
+    text = "".join(_glyph(g, strict=strict) for g in parts)
+    if strict:
+        # X can have a detached foot. Use the taller bottom band when the
+        # tighter band does not yield a complete numeral.
+        return _BY_TEXT.get(text) or _BY_TEXT.get("".join(_glyph(g) for g in parts)), right
     # Art highlight joined on the left. Keep the longest suffix forming a valid numeral.
     for k in range(len(text)):
         if text[k:] in _BY_TEXT:
-            return _BY_TEXT[text[k:]]
-    return None
+            return _BY_TEXT[text[k:]], right
+    return None, right

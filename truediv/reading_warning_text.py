@@ -232,6 +232,11 @@ CONFIDENCE_WARNINGS = {
             '{n} 個の価格が不確かなアイテム（価格幅が ±15% を超えています）',
         ),
     },
+    "range_unknown": {
+        "en": ('{n} item without a price range', '{n} items without a price range'),
+        "pt-BR": ('{n} item sem faixa de preço', '{n} itens sem faixa de preço'),
+        "ja": ('価格帯が不明なアイテム {n} 個', '価格帯が不明なアイテム {n} 個'),
+    },
     "dismissed": {
         "en": (
             '{n} dismissed notice by you',

@@ -1,0 +1,130 @@
+{
+  "after": {
+    "categories": {
+      "Currency": {
+        "fetched_at": "2026-11-24T13:00:00+00:00",
+        "quotes": 2
+      },
+      "UniqueAccessories": {
+        "fetched_at": "2026-11-24T13:00:00+00:00",
+        "quotes": 2
+      }
+    },
+    "exalted_per_divine": 100.0,
+    "fetched_at": "2026-11-24T13:00:00+00:00",
+    "league": "Conquerors of Wraeclast",
+    "quotes": {
+      "[\"exchange:chaos\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T13:00:00+00:00",
+        "high_divine": 0.0315,
+        "item_id": "exchange:chaos",
+        "listing_count": null,
+        "low_divine": 0.015,
+        "range_source": "ggg_exchange",
+        "value_divine": 0.03,
+        "variant": null
+      },
+      "[\"exchange:exalted\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T13:00:00+00:00",
+        "high_divine": 0.021,
+        "item_id": "exchange:exalted",
+        "listing_count": null,
+        "low_divine": 0.01,
+        "range_source": "ggg_exchange",
+        "value_divine": 0.02,
+        "variant": null
+      },
+      "[\"unique:amulet\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T13:00:00+00:00",
+        "high_divine": 6.6000000000000005,
+        "item_id": "unique:amulet",
+        "listing_count": 25,
+        "low_divine": 5.4,
+        "range_source": "ninja_confidence",
+        "value_divine": 6.0,
+        "variant": null
+      },
+      "[\"unique:ring\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T13:00:00+00:00",
+        "high_divine": 3.3000000000000003,
+        "item_id": "unique:ring",
+        "listing_count": 25,
+        "low_divine": 2.7,
+        "range_source": "ninja_confidence",
+        "value_divine": 3.0,
+        "variant": null
+      }
+    },
+    "rate_fetched_at": "2026-11-24T13:00:00+00:00",
+    "schema_version": 1,
+    "source": "poe.ninja"
+  },
+  "before": {
+    "categories": {
+      "Currency": {
+        "fetched_at": "2026-11-24T12:00:00+00:00",
+        "quotes": 2
+      },
+      "UniqueAccessories": {
+        "fetched_at": "2026-11-24T12:00:00+00:00",
+        "quotes": 2
+      }
+    },
+    "exalted_per_divine": 100.0,
+    "fetched_at": "2026-11-24T12:00:00+00:00",
+    "league": "Conquerors of Wraeclast",
+    "quotes": {
+      "[\"exchange:chaos\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T12:00:00+00:00",
+        "high_divine": 0.026,
+        "item_id": "exchange:chaos",
+        "listing_count": null,
+        "low_divine": 0.015,
+        "range_source": "ggg_exchange",
+        "value_divine": 0.02,
+        "variant": null
+      },
+      "[\"exchange:exalted\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T12:00:00+00:00",
+        "high_divine": 0.013,
+        "item_id": "exchange:exalted",
+        "listing_count": null,
+        "low_divine": 0.007,
+        "range_source": "ggg_exchange",
+        "value_divine": 0.01,
+        "variant": null
+      },
+      "[\"unique:amulet\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T12:00:00+00:00",
+        "high_divine": 5.5,
+        "item_id": "unique:amulet",
+        "listing_count": 25,
+        "low_divine": 4.5,
+        "range_source": "ninja_confidence",
+        "value_divine": 5.0,
+        "variant": null
+      },
+      "[\"unique:ring\", null, false]": {
+        "corrupted": false,
+        "fetched_at": "2026-11-24T12:00:00+00:00",
+        "high_divine": 2.2,
+        "item_id": "unique:ring",
+        "listing_count": 25,
+        "low_divine": 1.8,
+        "range_source": "ninja_confidence",
+        "value_divine": 2.0,
+        "variant": null
+      }
+    },
+    "rate_fetched_at": "2026-11-24T12:00:00+00:00",
+    "schema_version": 1,
+    "source": "poe.ninja"
+  }
+}

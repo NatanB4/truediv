@@ -87,9 +87,14 @@ def split(pieces: list[Piece], coins: SnapshotResult, hits: dict[tuple[int, int]
     occupied = {(i.row, i.col): i for i in coins.items}
     accepted = {rc: i for rc, i in occupied.items() if confident_coin(i)}
     # `trusted`: out-of-catalog twins already confirmed by money_twins (its rule applies, as in the normal path).
-    money = {rc: h for rc, h in hits.items() if rc not in accepted and is_money_hit(h)
-             and (rc in trusted or (h.score >= MONEY_MIN and h.score - h.other >= MONEY_LEAD)
-                  or (rc in loose and h.score - h.other >= MONEY_LEAD))}
+    money = {rc: h for rc, h in hits.items() if rc not in accepted and h is not None
+             and (h.identity_pending or (is_money_hit(h) and (
+                 rc in trusted or (h.score >= MONEY_MIN and h.score - h.other >= MONEY_LEAD)
+                 or (rc in loose and h.score - h.other >= MONEY_LEAD))))}
+    for rc in money.keys() & occupied.keys():
+        original, hit = occupied[rc], money[rc]
+        if original.art_read and original.name != hit.art.name and rc not in trusted:
+            money[rc] = replace(hit, identity_pending=True)
     out, ready, unread = [], {}, {}
     for p in pieces:
         cells = footprint_cells(p.footprint) if is_candidate(p) else []

@@ -219,8 +219,7 @@ export default {
     'Os preços em uso são de {name}. É a liga em que você joga? Até confirmar, o lucro dos mapas fica marcado como estimativa.',
   'dashboard.league.recordedLeague': 'Liga não registrada',
   'dashboard.league.recordedLeague2': 'liga não registrada',
-  'dashboard.league.removedPriceServerListDidLeague':
-    '{name} saiu da lista do servidor de cotações (a liga acabou?): os preços dela não são mais atualizados. Escolha a liga em que você joga agora.',
+  'dashboard.league.removedPriceServerListDidLeague': '{name} saiu da lista do servidor de cotações. Novos mapas ficam sem liga válida até você escolher uma.',
   'dashboard.league.removedPriceServerListLeagueEnded': '{name} saiu da lista do servidor de cotações (liga encerrada?). Clique para escolher outra.',
   'dashboard.league.sAnotherLeague': 'É outra liga',
   'dashboard.league.sessionMapsSoTotalsCombineDifferent': 'Esta sessão tem mapas de {value1}: os totais dela somam economias diferentes.',

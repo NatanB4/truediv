@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "areas": {
+    "G_Endgame_Town": "town",
+    "Abyss_Hub": "other",
+    "Abyss_Intro": "other",
+    "Abyss_Pinnacle": "other"
+  },
+  "prefixes": {
+    "map": ["Map"],
+    "hideout": ["Hideout", "PlayerSanctuary"],
+    "subarea": ["Abyss_Depths", "Abyss_Boss", "Delirium_HungerBoss", "IncursionHub", "IncursionTemple"]
+  },
+  "campaign_pattern": "(?:G|P)[0-9]+_",
+  "town_pattern": "(?i:(?:G|P)[0-9]+_Town|Delirium_Act[0-9]+Town)"
+}

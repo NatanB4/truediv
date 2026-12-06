@@ -11,6 +11,7 @@ export const noLeague = () => t('dashboard.league.recordedLeague');
 export const UNKNOWN = 'unknown';
 export const CURRENT = 'current';
 
+export const activeLeagueId = (league) => (league?.retired ? null : (league?.id ?? null));
 export const leagueLabel = (league) => league || noLeague();
 const nameOf = (league) => league?.name || league?.id || '';
 
@@ -21,15 +22,15 @@ export function leagueChip(league) {
   if (!name) {
     return { text: t('dashboard.league.chooseLeague'), tone: 'warn', title: t('dashboard.league.leagueUseItemsPricesUntilChoose') };
   }
+  if (league.retired || league.listed === false) {
+    return { text: name, tone: 'warn', title: t('dashboard.league.removedPriceServerListLeagueEnded', { name }) };
+  }
   if (!league.confirmed) {
     return {
       text: t('dashboard.league.confirm', { name }),
       tone: 'warn',
       title: t('dashboard.league.pricesButHavenTConfirmedPlay', { name }),
     };
-  }
-  if (league.listed === false) {
-    return { text: name, tone: 'warn', title: t('dashboard.league.removedPriceServerListLeagueEnded', { name }) };
   }
   return { text: name, tone: 'ok', title: t('dashboard.league.currentLeagueClickSwitch', { name }) };
 }
@@ -42,7 +43,7 @@ export function leagueWarnings(league) {
   const warnings = [];
   if (!name) {
     warnings.push({ kind: 'missing', text: t('dashboard.league.leagueUseSoItemsPricesChoose'), action: t('dashboard.league.chooseLeague') });
-  } else if (league.listed === false) {
+  } else if (league.retired || league.listed === false) {
     warnings.push({
       kind: 'unlisted',
       text: t('dashboard.league.removedPriceServerListDidLeague', { name }),

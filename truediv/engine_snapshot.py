@@ -35,7 +35,8 @@ class SnapshotMixin(ReadingRecordsMixin):
         at = datetime.now().astimezone()
         tracker = self.tracker
         pending = tracker.pending
-        evidence = self._return_evidence() if frame is not None else None
+        unclassified = tracker.unclassified_transition is not None
+        evidence = self._return_evidence() if frame is not None and not unclassified else None
         had_base = tracker.entry_base_at is not None
         missing_base = status.BASE_LOST_ON_RESTART if tracker.entry_resumed else status.NO_BASE
         unproven = pending and not tracker.return_provable and had_base
@@ -53,7 +54,7 @@ class SnapshotMixin(ReadingRecordsMixin):
                 visible_loot = tracker.credit_visible_return(inventory, pieces, quality.unreadable, unique_spots(pieces))
                 if capture is not None and capture.outcome is Outcome.CAPTURED:
                     self._return_unproven("close_unread")
-        elif parts is not None and pending and quality.complete and (not parts.tooltip or tracker.return_provable):
+        elif parts is not None and pending and not unclassified and quality.complete and (not parts.tooltip or tracker.return_provable):
             image = return_view.return_image(*parts)
             view, lost = return_view.confirm(image, result, items, others, inventory)
             view_pieces = return_view.view_pieces(image, return_view.pieces(*parts[1:4]), pieces)
@@ -74,7 +75,9 @@ class SnapshotMixin(ReadingRecordsMixin):
             quality, unique_reader_off=bool(self.unique_reader_error))
         if not quality.complete and visible_credited:
             reason = status.TOOLTIP_PARTIAL
-        if back is not None and loot is None:
+        if unclassified and quality.complete and not tracker.pending:
+            reason = status.TOOLTIP_PARTIAL if visible_credited else status.UNCLASSIFIED_TRANSITION
+        elif back is not None and loot is None:
             if visible_credited:
                 reason = status.TOOLTIP_PARTIAL
             elif not had_base:

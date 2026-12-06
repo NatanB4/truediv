@@ -138,6 +138,11 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         `ready`: completed currency readings (by rectangle), such as those from the parallel thread.
         `fused_ready`: second evidence already launched in parallel (futures by rectangle)."""
         ready = ready or {}
+        pending = [footprint for footprint, hit in ready.items() if hit is not None and hit.identity_pending]
+        if pending:
+            protected = {rc for f in pending for rc in split_pieces.footprint_cells(f)}
+            pieces = [p for p in pieces if protected.isdisjoint(split_pieces.footprint_cells(p.footprint))]
+            pieces.extend(Piece(f, (), -1.0) for f in pending)
         hits = {i: ready[p.footprint] for i, p in enumerate(pieces) if p.footprint in ready}
         need = [i for i, piece in enumerate(pieces) if self.money is not None and i not in hits
                 and piece.footprint.width * piece.footprint.height == 1]
@@ -146,6 +151,9 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         out = []
         for i, piece in enumerate(pieces):
             hit = hits.get(i)
+            if hit is not None and hit.identity_pending:
+                out.append((piece, False, hit))
+                continue
             vetoed = hit is not None and (hit.score >= piece.score  # Currency art explains the crop.
                                           or (hit.gem >= GEM_VETO and hit.gem > piece.score))  # Gem.
             unique = piece.verdict is Verdict.UNIQUE and not vetoed
@@ -217,7 +225,8 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         try:
             result = self._read_coins_split(read_coins, [(f.row, f.col) for f in singles])
             weak = weak_reads_at_cuts(result.items, logits, split_pieces.COIN_MIN)
-            if weak:  # Weak match next to a color cut (cell_tint.py). Run the 1x1 tests.
+            rejected = {(i.row, i.col): i.name for i in result.items if (i.row, i.col) in weak}
+            if rejected:  # Weak match next to a color cut (cell_tint.py). Run the 1x1 tests.
                 result = _without(result, weak)
             # Gem veto on currency catalog readings, in parallel.
             # In the same task, confirm out-of-catalog twins with MoneyReader (money_twins).
@@ -238,15 +247,15 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                 self.art.shortlists(grid, rest)
         finally:
             job.result()
-        vetoed, confirmed = vetoes.result() if vetoes is not None else (set(), {})
-        # Confirmed out-of-catalog twin: remove the cell from currency catalog results and keep MoneyReader's reading.
+        gem_vetoed, confirmed = vetoes.result() if vetoes is not None else (set(), {})
+        # Catalog refinements supersede the currency result. Vetoes remain pending or unknown.
         twin_hits = {f: confirmed[(f.row, f.col)] for f in singles
-                     if (f.row, f.col) in confirmed and (f.row, f.col) not in vetoed}
-        vetoed = vetoed | {(f.row, f.col) for f in twin_hits}
-        if vetoed:  # Gem read as currency: remove it from currency results and run the 1x1 tests.
-            result = _without(result, vetoed)
-            coins = coins - vetoed
-            rest = rest + [f for f in singles if (f.row, f.col) in vetoed]
+                     if (f.row, f.col) in confirmed and (f.row, f.col) not in gem_vetoed}
+        superseded = gem_vetoed | {(f.row, f.col) for f in twin_hits}
+        if superseded:
+            result = _without(result, superseded)
+            coins = coins - superseded
+            rest = rest + [f for f in singles if (f.row, f.col) in superseded]
         bonus = {}
         if cands:
             scores = self._union_scores(grid, cands, rest)
@@ -284,12 +293,18 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
             fresh = [rc for rc in fresh if rc not in leftover]
             if fresh:
                 more = read_coins(fresh)
+                fresh_vetoes = {rc: hit for rc, hit in self._replaced_reads(grid, more.items).items()
+                                if hit.identity_pending}
+                if fresh_vetoes:
+                    more = _without(more, set(fresh_vetoes))
+                    twin_hits.update({Footprint(c, r, 1, 1): hit for (r, c), hit in fresh_vetoes.items()})
                 result = _merged(result, more)
                 coins = coins | {(i.row, i.col) for i in more.items if i.art_read}
             tested = [f for f in found
                       if not (f.width * f.height == 1 and ((f.row, f.col) in coins or (f.row, f.col) in leftover))]
             pieces = identify(grid, tested, self.art, on_piece)
         ready, quantities, unread = dict(twin_hits), {}, ()
+        identity_vetoes = {f: hit for f, hit in twin_hits.items() if hit.identity_pending}
         if self.money is not None:  # A column of 1x1 currency items joined by segmentation. Reread cell by cell.
             reread_prefetch.settle(prefetch)
             pieces, kept, split_hits = split_pieces.reread(
@@ -298,18 +313,32 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
             result = _merged(result, kept) if kept.items else result
             unread = tuple((Footprint(i.col, i.row, 1, 1), False) for i in kept.items if not i.art_read)
             ready.update(split_hits)
+            identity_vetoes.update({f: hit for f, hit in split_hits.items() if hit.identity_pending})
         for job_money in money:
             hits, counts = job_money.result()
             ready.update(hits)
             quantities.update(counts)
+        ready.update(identity_vetoes)
+        if rejected:
+            self._protect_rejected_reads(grid, ready, rejected)
+        if gem_vetoed:
+            # Rereading a split or merged footprint cannot restore a vetoed currency cell.
+            result = _without(result, gem_vetoed)
+            pieces = [p for p in pieces if gem_vetoed.isdisjoint(split_pieces.footprint_cells(p.footprint))]
+            ready = {f: hit for f, hit in ready.items() if (f.row, f.col) not in gem_vetoed}
+            unread += tuple((Footprint(c, r, 1, 1), False) for r, c in sorted(gem_vetoed))
 
         def quantity(row: int, col: int) -> int | None:  # Stack already read in the parallel thread.
             return quantities[(row, col)] if (row, col) in quantities else read_quantity(row, col)
 
-        inventory = self._inventory(self._decide(grid, pieces, ready, fused_jobs), quantity if read_quantity else None)
+        inventory = self._inventory(self._decide(grid, pieces, ready, fused_jobs), quantity if read_quantity else None,
+                                    rejected=rejected)
         self.last_other_pieces += unread
         if self.last_pending_items:
             pending = {(i.row, i.col): i for i in self.last_pending_items}
+            vetoed_cells = {rc for rc, item in pending.items() if item.suggested_name is not None}
+            if vetoed_cells:
+                result = _without(result, vetoed_cells)
             items = {(i.row, i.col): i for i in result.items}
             new = len(pending.keys() - items.keys())
             result = replace(result, items=list((items | pending).values()),

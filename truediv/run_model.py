@@ -4,11 +4,20 @@ Split out from runs.py, which re-exports `Run` and `ReturnRead` (import from eit
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum
 
 from truediv.consumption_review import QuantityReview
 from truediv.costs import RunCost
 from truediv.loot_diff import counted, merge, value_of
 from truediv.quotes import Inventory
+
+
+class Location(Enum):
+    UNKNOWN = "unknown"
+    LOADING = "loading"
+    MAP = "map"
+    HIDEOUT = "hideout"
+    OTHER = "other"
 
 
 @dataclass

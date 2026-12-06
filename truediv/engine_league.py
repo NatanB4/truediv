@@ -14,7 +14,7 @@ from truediv.messages import MessageText, message_text
 from truediv.engine_catalog import open_local
 from truediv.league import LeagueDesk, LeagueError, label, scope_name
 from truediv.league_return import carry
-from truediv.price_client import FeedCatalog, LeagueIndexClient, PriceFeedClient, legacy_auto_snapshot
+from truediv.price_client import FAILED, FeedCatalog, LeagueIndexClient, PriceFeedClient, legacy_auto_snapshot
 from truediv.quotes import total
 
 LEAGUE_COMMANDS = {"league_set"}
@@ -52,12 +52,15 @@ class LeagueMixin:
         listed = index.cached() if index else None
         if listed:
             self.league.set_available(listed["leagues"], None)
-        league = self.league.choice.id
-        self.catalog = FeedCatalog(local, league)
+            self.league.save_retirement()
+        league = self.league.active_id
+        self.catalog = FeedCatalog(local, league, suspended=self.league.retired)
         self.price_cache = prices
         saved = None
-        if prices and league:
+        if prices:
+            prices.first_snapshot_published = self.league.has_snapshot_after
             prices.set_league(league)
+        if prices and league:
             # No snapshot requested by this league's name yet (first launch after W7). Use what the old automatic
             # mode left if it is for the same league, until the download arrives.
             saved = prices.cached() or prices.accept(old_snapshot())
@@ -66,6 +69,9 @@ class LeagueMixin:
         return saved
 
     def _league_tag(self) -> tuple[str | None, bool]:
+        self._suspend_retired_quotes()
+        if self.league.retired:
+            self.tracker.unprice_pending_consumption()
         before, tag = self.league.open_since, self.league.tag()
         if self.league.open_since != before:  # Changes the flag on maps already displayed, so the list and stats rebuild.
             self.quality._changed()
@@ -74,10 +80,19 @@ class LeagueMixin:
 
     def _league_tick(self) -> None:
         """List of leagues from the server (the `LeagueIndexClient` thread)."""
-        listed = self.league_index.take() if self.league_index else None
+        index = self.league_index
+        listed = index.take() if index else None
         if listed is not None:
-            self.league.set_available(listed["leagues"], _now())
+            self.league.set_available(listed["leagues"], _now(), index.observed_order)
             self.tracker.version += 1
+        self.league.save_retirement()
+        if not self.tracker.waiting:
+            self._suspend_retired_quotes()
+
+    def _suspend_retired_quotes(self) -> None:
+        if self.league.retired and self.catalog.snapshot().league:
+            self.prices.switch(None)
+            self._forget_league_readings()
 
     def _league_command(self, message: dict) -> None:
         try:
@@ -91,9 +106,11 @@ class LeagueMixin:
 
     def _choose_league(self, league: object, include_session: bool) -> MessageText:
         previous = self.league.choice
+        retired = self.league.retired
         choice = self.league.choose(league, _now())
-        if choice.id != previous.id:
-            return self._switch_league(choice.id, previous.id)
+        if retired or choice.id != previous.id:
+            old_economy = None if retired and self.tracker.current and self.tracker.current.league is None else previous.id
+            return self._switch_league(choice.id, old_economy)
         # Confirming the league already in use applies from now on and to the open map.
         confirmed = [run for run in self.tracker.runs
                      if run.league == choice.id and not run.league_confirmed and (include_session or run.ended_at is None)]
@@ -120,9 +137,7 @@ class LeagueMixin:
         if not carried:  # With the return carried over, the partial return's image still serves as its evidence.
             self._return_image = None
         self.prices.switch(league)
-        forget = getattr(self, "_forget_readings", None)  # Test engines without a reader have nothing to forget.
-        if forget is not None:
-            forget()
+        self._forget_league_readings()
         self._persist()
         self._tag_session()
         self.log(f"Liga trocada: {label(previous)} → {league}.", show=False)
@@ -130,10 +145,15 @@ class LeagueMixin:
             return message_text("engine.league.active_mixed", league=league)
         return message_text("engine.league.active", league=league)
 
+    def _forget_league_readings(self) -> None:
+        forget = getattr(self, "_forget_readings", None)  # Test engines without a reader have nothing to forget.
+        if forget is not None:
+            forget()
+
     def _tag_session(self) -> None:
         """An active session with no maps yet uses the current league (at startup and when the player switches leagues).
         Once it has maps, the session keeps the league it started with, and each map stores its own."""
-        league = self.league.choice.id
+        league = self.league.active_id
         if self.session_id is not None and league and not self.tracker.runs:
             self.sessions.set_league(self.session_id, league)
 
@@ -152,7 +172,8 @@ class LeagueMixin:
                       if league and run.league == league and not run.league_confirmed and run.ended_at is not None)
         index = self.league_index
         asked = self.price_feed is None or index is None or index.last_status is not None  # While offline, there is nothing to wait for.
-        return {**self.league.state(), "list": self.league.list_state(asked), "session": self._session_leagues(),
+        failed = index is not None and index.last_status == FAILED
+        return {**self.league.state(), "list": self.league.list_state(asked, failed), "session": self._session_leagues(),
                 "unconfirmed_maps": earlier}
 
     def _stats_state(self, now: datetime) -> dict:

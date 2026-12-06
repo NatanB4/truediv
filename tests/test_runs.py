@@ -1,10 +1,17 @@
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
+from truediv import runs
 from truediv.log_watcher import AreaGenerated, AreaLoaded, Death
 from truediv.runs import Location, RunTracker, Stack
 
 T0 = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 HIDEOUT = ("HideoutRemidusMonastery_", 1)
+
+
+def test_run_tracker_module_stays_within_the_project_size_limit():
+    source = Path(runs.__file__).read_text(encoding="utf-8")
+    assert len(source.splitlines()) <= 400
 
 
 def at(seconds):

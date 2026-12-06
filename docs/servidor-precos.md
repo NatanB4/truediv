@@ -10,18 +10,44 @@ O diretório usa `RAILWAY_VOLUME_MOUNT_PATH` por padrão no Railway. Defina
 lista (até 8), cada uma com o seu snapshot. Nomes separados por vírgula fixam
 as economias coletadas. `TRUEDIV_REFRESH_SECONDS` define o intervalo entre
 coletas, com padrão de 3600 segundos. São cerca de 23 chamadas à fonte por
-liga em cada coleta.
+liga em cada coleta, mais uma por categoria extra configurada. Use
+`TRUEDIV_PRICE_CATEGORIES=exchange:ConquerorRelics` para adicionar uma
+categoria do câmbio. Use `stash:NomeDaCategoria` para a rota de itens do baú.
+Separe as entradas por vírgula, com até 16 categorias adicionais. Os nomes
+começam com uma letra ASCII e têm até 64 letras ASCII ou algarismos.
 
 O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
 com as ligas coletadas (data e quantidade de cotações de cada uma) e
 `/prices.json?league=<id>` com o snapshot de uma liga. O app sempre pede a liga
 pelo nome: quem escolhe é o jogador, na dashboard. O `/prices.json` sem liga
-traz a primeira da lista e fica só para os clientes antigos; ele só troca
-depois de uma coleta válida da nova liga. Os arquivos têm `ETag`. Uma liga sem
-dados (primeiro dia) não impede a coleta das outras. Cotações ausentes em
-coletas posteriores mantêm a data original, e cada snapshot traz `categories`
-com a cotação mais nova de cada categoria, para a categoria que ficou velha
-aparecer no app.
+mantém o último snapshot completo até a primeira liga da lista ter um snapshot
+completo. A resposta desse endpoint mantém o formato dos clientes antigos.
+Os arquivos têm `ETag`.
+
+O endpoint por liga aplica as faixas de preço antes de publicar as primeiras
+moedas validadas. Se já houver moedas com cotações válidas, publica a próxima
+atualização ao fim da coleta. Uma resposta com `status: "partial"` inclui
+`pending_categories` com as categorias ainda pendentes. Categorias opcionais
+podem retornar vazias ou só com metadados. Um snapshot completo tem
+`status: "ok"` e exige cotações válidas de moeda e de pelo menos um único.
+Cotações de ciclos anteriores conservam suas datas em `categories`.
+Quando todas as categorias respondem e ainda não há cotações válidas, o
+endpoint retorna HTTP 200 com `league`, `status: "waiting_for_data"`,
+`pending_categories` e `quotes: {}`. Uma falha que impede confirmar se há
+cotações, sem snapshot salvo, retorna 503. Um nome fora da lista retorna 404.
+
+O catálogo guarda os metadados e o endereço da arte dos novos IDs mesmo
+quando não há preço. A coleta ignora linhas com preço nulo, ausente ou não
+finito e usa as cotações válidas da mesma resposta. Uma categoria de câmbio
+sem taxa mantém os metadados e fica sem novas cotações. Uma falha em uma
+categoria não descarta os dados das demais. Cotações do baú usam a taxa
+validada de Currency ou, se indisponível, a taxa validada de outra categoria
+de câmbio da mesma liga.
+
+**Acompanhamento do leitor.** Incorporar esses IDs ao índice do leitor usando
+os metadados do catálogo, validar a identidade e as dimensões da arte,
+reconstruir o índice determinístico fora de mapas e invalidar o cache de células
+ao ativar a nova versão.
 
 ### Preço comunitário
 

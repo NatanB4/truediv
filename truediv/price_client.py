@@ -2,11 +2,13 @@
 
 from datetime import datetime
 from hashlib import sha256
+from itertools import count
 import json
 import logging
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from threading import Event, Lock, Thread
+from typing import Callable
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 
@@ -23,6 +25,10 @@ _MAX_BYTES = 8 * 1024 * 1024
 _CHECK_SECONDS = 900
 _LEAGUES_RETRY_SECONDS = 60  # Without the league list the player cannot choose a league, so retry without waiting 15 min.
 UPDATED, UNCHANGED, FAILED = "updated", "unchanged", "failed"
+AWAITING_SNAPSHOT = "awaiting_snapshot"
+WAITING_FOR_DATA = "waiting_for_data"
+PARTIAL = "partial"
+_REPLY_ORDER = count(1)  # The price and index threads can receive answers on the same clock tick.
 _LOG = logging.getLogger(__name__)
 
 
@@ -96,9 +102,13 @@ class PolledFeed:
         payload, etag = get_json(self.url, self.max_bytes, etag=self.etag)
         if payload is None:
             return None  # 304: the cache remains valid.
+        observed_order = next(_REPLY_ORDER)
         payload = self._validate(payload)
         save_feed(path, payload, etag)
         self.etag = etag
+        return self._received(payload, observed_order)
+
+    def _received(self, payload: dict, observed_order: int) -> dict:
         return payload
 
     def start(self) -> None:
@@ -113,28 +123,41 @@ class PolledFeed:
         """Seconds until the next loop download."""
         return _CHECK_SECONDS
 
+    def _request_identity(self) -> object:
+        return None
+
+    def _http_status(self, error: HTTPError) -> str:
+        return UNCHANGED if error.code in self.quiet_statuses else FAILED
+
+    def _payload_status(self, payload: dict) -> str:
+        return UPDATED
+
     def fetch(self) -> str:
         """Downloads now and queues the new payload for `take`.
 
-        Returns UPDATED, UNCHANGED (304 or an expected empty response), or FAILED.
+        Returns UPDATED, UNCHANGED (304 or an expected empty response), AWAITING_SNAPSHOT, or FAILED.
         Network failures only go to the log, and the cache remains valid."""
         with self._lock:
+            target = self._request_identity()
             try:
                 payload = self.sync()
             except HTTPError as error:
-                quiet = error.code in self.quiet_statuses
-                _LOG.log(logging.INFO if quiet else logging.WARNING,
+                status = self._http_status(error)
+                _LOG.log(logging.WARNING if status == FAILED else logging.INFO,
                          "%s indisponível (HTTP %s). Mantendo o cache.", self.name, error.code)
-                status = UNCHANGED if quiet else FAILED
             except _ERRORS as error:
                 _LOG.warning("%s indisponível (%s). Mantendo o cache.", self.name, type(error).__name__)
                 status = FAILED
             else:
-                status = UNCHANGED if payload is None else UPDATED
-                if payload is not None:
-                    self.recovery_pending = self.last_status == FAILED or (
+                if target is not self._request_identity():
+                    return UNCHANGED
+                status = UNCHANGED if payload is None else self._payload_status(payload)
+                if status == UPDATED and target is self._request_identity():
+                    self.recovery_pending = self.last_status in (FAILED, AWAITING_SNAPSHOT) or (
                         self.recovery_pending and not self.updates.empty())
                     self.updates.put(payload)
+            if target is not self._request_identity():
+                return UNCHANGED
             self.last_status = status
             return status
 
@@ -185,16 +208,23 @@ class PriceFeedClient(PolledFeed):
         self._items = PriceItemIndex(self.base)
         self._directory = directory
         self._target: tuple[str, str, Path] | None = None
+        self.first_snapshot_published: Callable[[str, int | None], bool] = lambda _league, _since: False
+        self.waiting_order: int | None = None
         if league is not None:
             self.set_league(league)
 
-    def set_league(self, league: str) -> None:
+    def set_league(self, league: str | None) -> None:
         """Changes the requested league. If a download for the previous league still arrives, the consumer discards it."""
-        league = league_name(league)
-        url = self.base + "/prices.json?" + urlencode({"league": league})
-        path = self._directory / ".cache" / f"feed-{sha256(url.encode()).hexdigest()}.json"
-        self._target = (league, url, path)  # One assignment so the download thread reads all three together.
+        target = None
+        if league is not None:
+            league = league_name(league)
+            url = self.base + "/prices.json?" + urlencode({"league": league})
+            path = self._directory / ".cache" / f"feed-{sha256(url.encode()).hexdigest()}.json"
+            target = (league, url, path)
+        self._target = target  # One assignment so the download thread reads all three together.
         self.etag, self.last_status = None, None
+        self.waiting_order = None
+        self.recovery_pending = False
         while self.take() is not None:
             pass
 
@@ -210,6 +240,12 @@ class PriceFeedClient(PolledFeed):
     def path(self) -> Path:
         return self._target[2]
 
+    def _request_identity(self) -> object:
+        return self._target
+
+    def _payload_status(self, payload: dict) -> str:
+        return AWAITING_SNAPSHOT if payload.get("status") == WAITING_FOR_DATA else UPDATED
+
     def cached(self) -> dict | None:
         return super().cached() if self._target else None
 
@@ -222,23 +258,38 @@ class PriceFeedClient(PolledFeed):
             return None
 
     def sync(self) -> dict | None:
-        if self._target is None:
+        target = self._target
+        if target is None:
             return None  # No league selected, so there is nothing to request.
-        league, url, path = self._target  # The league can change mid-download.
+        league, url, path = target  # The league can change mid-download.
         payload, etag = get_json(url, self.max_bytes, etag=self.etag)
         if payload is None:
-            return None  # 304: the cache remains valid.
+            # A matching 304 revalidates the snapshot already loaded from disk. Keep its ranges and quote dates.
+            return None
+        observed_order = next(_REPLY_ORDER)
         payload = self._validate(payload, league, download=True)
+        if payload.get("status") == WAITING_FOR_DATA:
+            if self._target is target:
+                self.waiting_order = observed_order
+            return payload  # Preserve the last usable snapshot and its ETag.
         save_feed(path, payload, etag)
-        if self._target[0] == league:
+        if self._target is target:
             self.etag = etag
         return payload
 
     def _validate(self, payload: dict, wanted: str | None = None, *, download: bool = False) -> dict:
         league = payload["league"]
+        if not isinstance(league, str) or league != (wanted or self.league):
+            raise ValueError("Snapshot incompatível com a liga configurada")
+        status = payload.get("status", "ok")
+        pending = _pending_categories(payload, status)
+        if status == WAITING_FOR_DATA:
+            if not download or payload["quotes"] != {}:
+                raise ValueError("Estado de coleta pendente inválido")
+            return {"league": league, "status": status, "pending_categories": pending, "quotes": {}}
         version = payload["schema_version"]
-        if type(version) is not int or version != 1 or not isinstance(league, str) or league != (wanted or self.league):
-            raise ValueError("Snapshot incompatível com a liga ou versão configurada")
+        if type(version) is not int or version != 1:
+            raise ValueError("Versão de snapshot desconhecida")
         if not isinstance(payload["source"], str):
             raise ValueError("Fonte de preços inválida")
         _date(payload["fetched_at"])
@@ -273,10 +324,23 @@ class PriceFeedClient(PolledFeed):
         if not any(row["item_id"] not in quote_age.UNIT_IDS for row in valid.values()):
             raise ValueError("Snapshot sem cotações válidas fora da Divine")
         clean = {**payload, "quotes": valid}
+        if status == PARTIAL:
+            clean["pending_categories"] = pending
         clean.pop(REJECTED_QUOTE_IDS, None)
         if rejected:
             clean[REJECTED_QUOTE_IDS] = sorted(rejected)
         return clean
+
+
+def _pending_categories(payload: dict, status: object) -> list[str]:
+    pending = payload.get("pending_categories", [])
+    if (status not in ("ok", PARTIAL, WAITING_FOR_DATA) or not isinstance(pending, list) or len(pending) > 100
+            or any(not isinstance(name, str) or not 1 <= len(name) <= 100 or not name.strip() or not name.isprintable()
+                   for name in pending)
+            or (status == "ok" and pending) or (status == PARTIAL and not pending)
+            or (status == WAITING_FOR_DATA and "pending_categories" not in payload)):
+        raise ValueError("Categorias pendentes ou estado do snapshot inválidos")
+    return list(dict.fromkeys(pending))
 
 
 class LeagueIndexClient(PolledFeed):
@@ -294,6 +358,7 @@ class LeagueIndexClient(PolledFeed):
         super().__init__()
         self._url = check_base_url(base_url) + "/leagues.json"
         self._path = directory / ".cache" / f"leagues-{sha256(self._url.encode()).hexdigest()}.json"
+        self.observed_order: int | None = None
 
     @property
     def url(self) -> str:
@@ -302,6 +367,16 @@ class LeagueIndexClient(PolledFeed):
     @property
     def path(self) -> Path:
         return self._path
+
+    def _received(self, payload: dict, observed_order: int) -> dict:
+        # Keep the receipt order with each response. The main loop may process it much later.
+        return {**payload, "_observed_order": observed_order}
+
+    def take(self) -> dict | None:
+        payload = super().take()
+        if payload is not None:
+            self.observed_order = payload.pop("_observed_order", None)
+        return payload
 
     def pause(self) -> float:
         return _LEAGUES_RETRY_SECONDS if self.last_status == FAILED else _CHECK_SECONDS

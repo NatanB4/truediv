@@ -152,6 +152,7 @@ def test_trade_writers_publish_complete_versions_from_distinct_temporaries(tmp_p
     assert len(temporaries) == 2 and list(tmp_path.iterdir()) == [writer_a.path]
 
 
+@pytest.mark.usefixtures("feed_market_clock")
 def test_refresh_publishes_money_arts_and_keeps_them_when_the_source_fails(tmp_path):
     from tests.test_price_feed import Market
     from truediv.price_feed import refresh

@@ -130,12 +130,13 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         league = lambda: self.catalog.snapshot().league  # noqa: E731 - Use the feed's league here too.
         if community:
             community.league = league
-        self.community = community_prices.CommunityDesk(self.store, community, league, self._feed_names(uniques))
+        names = self._feed_names(uniques)
+        self.community = community_prices.CommunityDesk(self.store, community, league, names)
         self.payloads.quote = self.community.pricing.describe
         self.ranges = QuoteRanges()  # Low/mid/high range for each item.
         # Provenance of each stack (price, source, date, rate) comes through `Pricing.reprice`, which every reading already calls.
-        self.book = QuoteBook(self.catalog, self._feed_names(uniques), self.payloads.name, self.ranges.describe,
-                              lambda: self.community.updated_at)
+        self.book = QuoteBook(self.catalog, names, self.payloads.name, self.ranges.describe,
+                              lambda: self.community.updated_at, category=lambda key: self._feed_category(key, uniques))
         self.book.attach(self.community.pricing)
         if saved_prices:
             self.ranges.set_feed(saved_prices)
@@ -152,7 +153,6 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         self.prices = PriceCycle(self.catalog, self.ranges, self.community, price_feed, community, exchange,
                                  self.log, self._update_unique_prices, cache_reader=self.price_cache)
         self.tracker = RunTracker(self._map_cost, self._league_tag)
-        names = self._feed_names(uniques)
         self.history = HistoryCache(self.store, lambda record: self._with_quality(self.payloads.record(record)), lambda: (
             self.prices.version, self.community.mode, self.payloads.revision, len(names()), self.quality.version))
         self.commands: queue.Queue[dict] = queue.Queue()
@@ -163,6 +163,13 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         self._tag_session()
         self._apply_initial_location()
         self.keep_first_state()
+
+    def _feed_category(self, key: str, uniques: UniqueCatalog | None) -> str | None:
+        for catalog in (self.extra_arts, uniques):
+            item = catalog.items.get(key) if catalog is not None else None
+            if item is not None and item.category:
+                return item.category
+        return None
 
     def _feed_names(self, uniques: UniqueCatalog | None) -> Callable[[], dict[str, str]]:
         """Feed ID → name for uniques and extras, mapping app keys to community prices."""
@@ -251,6 +258,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             if self._handle_commands():
                 self._flush_background_logs()  # Include the failure traceback for the last backup before closing.
                 return
+            guard.run("liga", self._league_tick)
             # F8: each return phase is guarded. Unexpected errors go to the log with tracebacks, and the engine continues.
             polled, self._spent_polled = self._spent_polled, self._db_spent
             arrival = guard.run("leitura do Client.txt", self.tail.poll)
@@ -270,7 +278,6 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             guard.run("cópia diária do banco", self._daily_backup, busy or self._return_first())
             for result in guard.run("cotações", lambda: list(self.prices.tick(busy)), default=[]):
                 self.emit(result)
-            guard.run("liga", self._league_tick)
             for result in guard.run("preço comunitário", lambda: list(self.community.drain()), default=[]):
                 self.emit(result)
             guard.run("lista de cópias do banco", self._poll_backup_list)

@@ -1,0 +1,107 @@
+{
+  "base": "f8b01d7",
+  "confidence": {
+    "firm_divine": 1.21,
+    "firm_share": 1.0,
+    "level": "firm",
+    "loot_divine": 1.21,
+    "manual_base": false,
+    "reasons": []
+  },
+  "items": {
+    "chaos": {
+      "high": null,
+      "low": null,
+      "mid": null,
+      "quotes": [
+        {
+          "ninja": null,
+          "quantity": 3,
+          "quoted_at": "2026-11-27T12:00:00+00:00",
+          "rate": 400.0,
+          "source": "ninja",
+          "unit": 0.07
+        }
+      ],
+      "range_source": null,
+      "reason": null,
+      "recorded": true,
+      "source": "ninja",
+      "total": 0.21000000000000002,
+      "unit": 0.07,
+      "unpriced": 0
+    },
+    "junk": {
+      "high": null,
+      "low": null,
+      "mid": null,
+      "quotes": [
+        {
+          "ninja": null,
+          "quantity": 2,
+          "quoted_at": "2026-11-27T12:00:00+00:00",
+          "rate": 400.0,
+          "source": "ninja",
+          "unit": 0.5
+        }
+      ],
+      "range_source": null,
+      "reason": null,
+      "recorded": true,
+      "source": "ninja",
+      "total": 1.0,
+      "unit": 0.5,
+      "unpriced": 0
+    }
+  },
+  "prices": {
+    "categories": [],
+    "community_at": null,
+    "community_cached": true,
+    "community_expired": false,
+    "enabled": true,
+    "league": "Runes of Aldur",
+    "loaded": true,
+    "ninja_at": "2026-11-27T12:00:00+00:00",
+    "ninja_cached": false,
+    "quotes": {
+      "expired": 0,
+      "expired_since": null,
+      "max_age_days": 7,
+      "missing": 0,
+      "newest_at": "2026-11-27T12:00:00+00:00",
+      "rate": "ok",
+      "rate_at": "2026-11-27T12:00:00+00:00",
+      "state": "ok",
+      "total": 2,
+      "unverified": 0,
+      "valid": 2
+    },
+    "refresh_wait": 60,
+    "refreshing": false,
+    "updates": {
+      "community": "disabled",
+      "ninja": null
+    }
+  },
+  "reply": [
+    {
+      "code": "engine.price.unchanged",
+      "deferred": false,
+      "feeds": {
+        "ninja": "unchanged"
+      },
+      "message": "Preços sem mudança desde o último download.",
+      "params": {},
+      "status": "unchanged",
+      "type": "price_refresh"
+    }
+  ],
+  "request": {
+    "code": "engine.price.downloading",
+    "message": "Baixando as cotações...",
+    "params": {},
+    "status": "running",
+    "type": "price_refresh"
+  }
+}

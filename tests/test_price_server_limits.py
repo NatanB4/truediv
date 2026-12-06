@@ -40,7 +40,8 @@ class Server:
         catalog = json.dumps({"items": {"exchange:chaos": {"name": "Chaos Orb"}}})
         snapshot = json.dumps({"league": LEAGUE, "fetched_at": "2026-11-25T00:00:00+00:00", "quotes": {
             "a": {"item_id": "exchange:chaos", "variant": None, "corrupted": False, "value_divine": 10.0}}})
-        for name, text in (("catalog.json", catalog), ("prices.json", snapshot), ("leagues.json", '{"leagues": ["A"]}'),
+        index = json.dumps({"schema_version": 1, "leagues": [{"id": LEAGUE, "name": LEAGUE}]})
+        for name, text in (("catalog.json", catalog), ("prices.json", snapshot), ("leagues.json", index),
                            (f"leagues/{league_key(LEAGUE)}.json", snapshot)):
             (directory / name).write_bytes(text.encode())
         self.labels = label_intake.LabelIntake(directory, SALT, admin_token=TOKEN, disk_usage=lambda _p: (100, 10, 90))

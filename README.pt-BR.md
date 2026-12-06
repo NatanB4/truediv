@@ -110,17 +110,21 @@ Baixe o instalador na [última release](https://github.com/NatanB4/truediv/relea
 
 1. O TrueDiv copia o catálogo e os modelos do leitor para a pasta de dados. Pode levar alguns segundos.
 2. Ele procura o `Client.txt`. Se não achar, a dashboard mostra como escolher o arquivo.
-3. **Confirme a sua liga.** Cada liga é uma economia; sem confirmar, o lucro não sai como firme.
+3. **Confirme a sua liga.** Cada liga é uma economia; sem confirmar, o lucro não sai como firme. Se o servidor retirar a liga de uma lista não vazia,
+   novos mapas ficam sem liga válida até você escolher uma. Mapas fechados conservam os valores e a liga gravados.
 4. Se quiser descontar o custo de entrada, cadastre a estratégia.
 5. No Refúgio, abra o inventário com **o mouse fora dos itens** e **a busca vazia**. Essa leitura é a **base**.
 6. Faça o mapa, volte ao Refúgio e abra o inventário de novo. O loot é a volta menos a base.
+
+Se você entrar em uma área não classificada durante um mapa, o TrueDiv mostra a volta como pendente e o loot daquela entrada fica
+incompleto. A próxima leitura em um Refúgio reconhecido serve apenas como base para a próxima entrada.
 
 ## O que significam firme, `~` e `?`
 
 | Marca no lucro | Significado |
 |---|---|
-| sem marca | **Firme:** o que entrou na conta foi lido e tem preço firme (cotação com faixa de até ±15%, ou sem faixa conhecida). Um mapa em andamento ainda pode mudar |
-| `~` antes do número | **Estimado:** parte do valor é estimativa ou ficou fora da soma. Ex.: item sem preço, único sem nome, preço com faixa larga, liga não confirmada, aviso que você descartou |
+| sem marca | **Firme:** o que entrou na conta foi lido e tem preço firme (por exemplo, preço fixo ou cotação com faixa de até ±15%). Um mapa em andamento ainda pode mudar |
+| `~` antes do número | **Estimado:** parte do valor é estimativa ou ficou fora da soma. Ex.: item sem preço, único sem nome, preço com faixa larga, cotação de lançamento sem faixa conhecida enquanto a liga tem preços parciais ou aguarda a primeira tabela completa, liga não confirmada, aviso que você descartou |
 | `?` depois do número | **Incompleto:** falta valor que não dá para estimar. Ex.: item não lido, inventário não lido antes do mapa ou na volta |
 
 No Div/h provisório, `~` é de 5 a 10 minutos de mapa, e `—` é tempo curto demais.

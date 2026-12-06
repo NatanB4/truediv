@@ -155,16 +155,18 @@ def test_unique_and_single_cell_pieces_are_not_reread():
     assert split_pieces.merged_cells([unique, single]) == []
 
 
-def test_outside_twin_rule_also_applies_to_the_reread_cells(monkeypatch):
+@pytest.mark.parametrize("identity_pending", [False, True])
+def test_outside_twin_rule_also_applies_to_the_reread_cells(identity_pending):
     # cell in the reread piece read by catalog as Dextral Annulment; money_twins confirms Omen of Corruption
     corruption = Art("Omen of Corruption", True, "Ritual", "c.png", "exchange:omen-of-corruption")
     piece = Piece(PIECE, (), -1.0)
     coins = SnapshotResult([_coin(1, 3, "dextral", "Omen of Dextral Annulment", 0.95), _coin(2, 3, "wisdom", "Scroll of Wisdom", 0.96)])
-    twins = lambda items: {(i.row, i.col): MoneyHit(corruption, 0.90, 0.85) for i in items if i.name == "Omen of Dextral Annulment"}
+    hit = MoneyHit(corruption, 0.90, 0.85, identity_pending=identity_pending)
+    twins = lambda items: {(i.row, i.col): hit for i in items if i.name == "Omen of Dextral Annulment"}
     pieces, kept, ready = split_pieces.reread([piece], lambda cells: coins, lambda fs: [None] * len(fs),
                                               _Money({}).is_money_hit, twins)
     assert [i.name for i in kept.items] == ["Scroll of Wisdom"]
-    assert {(f.row, f.col): h.art.name for f, h in ready.items()} == {(1, 3): "Omen of Corruption"}
+    assert {(f.row, f.col): h for f, h in ready.items()} == {(1, 3): hit}
 
 
 def test_only_two_or_three_cell_lines_are_reread():

@@ -11,6 +11,7 @@ import numpy as np
 
 from .contracts import DetectedItem, UNIDENTIFIED_UNIQUE_KEY, UNIDENTIFIED_UNIQUE_NAME, SnapshotResult, UnidentifiedUnique
 from .footprint import Piece, Verdict
+from .money_art_checks import requires_identity_review
 from .money_reader import GEM_VETO, MONEY_EQUIPMENT_LEAD, MONEY_MIN, Art, MoneyHit, cell_region
 from .pixel_cache import pixel_key
 from .runs import Inventory, Stack
@@ -81,12 +82,17 @@ class MoneyCells:
         return self.money_prices.tie(art) if value is None else value
 
     def _replaced_reads(self, grid: np.ndarray, items) -> dict:
-        """Catalog readings replaced with another item: a confirmed out-of-catalog twin (money_twins), or, for other cases,
-        an emotion liquid corrected by color (liquid_color). {(row, column): MoneyHit}."""
+        """Catalog refinements from twin artwork or liquid color, keyed by cell."""
         out = self.twins.confirm_many(grid, items, self._money_cache) if self.twins is not None else {}
         if self.liquids is not None:
             rest = [i for i in items if (i.row, i.col) not in out]
             out.update(self.liquids.confirm_many(grid, rest, self._money_cache))
+        if out:
+            for item in items:
+                rc = item.row, item.col
+                hit = out.get(rc)
+                if hit is not None and not hit.identity_pending and requires_identity_review(item.name, hit.art.name):
+                    out[rc] = replace(hit, identity_pending=True)
         return out
 
     def _gem_vetoes(self, grid: np.ndarray, result: SnapshotResult) -> set[tuple[int, int]]:
@@ -124,8 +130,19 @@ class MoneyCells:
                           if self.money.is_money_hit(hit) and stacks(hit.art)}
         return hits, quantities
 
+    def _protect_rejected_reads(self, grid: np.ndarray, hits: dict[Footprint, MoneyHit | None],
+                                rejected: dict[tuple[int, int], str | None]) -> None:
+        """A different identity from the fallback needs more evidence than a new art match."""
+        for (row, col), name in rejected.items():
+            footprint = Footprint(col, row, 1, 1)
+            hit = hits.get(footprint)
+            if hit is not None and hit.art.name != name and self.money.is_money_hit(hit):
+                twin = self.twins.confirm(cell_region(grid, row, col), name) if self.twins and name else None
+                hits[footprint] = twin if self.money.is_money_hit(twin) else replace(hit, identity_pending=True)
+
     def _inventory(self, decided: list[tuple[Piece, bool, MoneyHit | None]],
-                   read_quantity: Callable[[int, int], int | None] | None = None) -> Inventory:
+                   read_quantity: Callable[[int, int], int | None] | None = None, *,
+                   rejected: dict[tuple[int, int], str | None] | None = None) -> Inventory:
         found: Inventory = {}
         recognized: set[tuple[int, int]] = set()
         others: list[tuple[Footprint, bool]] = []
@@ -135,7 +152,17 @@ class MoneyCells:
         pending: list[DetectedItem] = []
         for piece, unique, hit in decided:
             f = piece.footprint
-            if unique:
+            if hit is not None and hit.identity_pending:
+                pending.append(DetectedItem(f.row, f.col, None, None, None, hit.score, None, None, None,
+                                            suggested_name=hit.art.name))
+                others.append((f, False))
+            elif unique:
+                if rejected and any(f.row <= r < f.row + f.height and f.col <= c < f.col + f.width
+                                    and name != piece.name for (r, c), name in rejected.items()):
+                    pending.append(DetectedItem(f.row, f.col, None, None, None, piece.score, None, None, None,
+                                                suggested_name=piece.name))
+                    others.append((f, False))
+                    continue
                 if piece.named:
                     key, value = PREFIX + piece.name, self.prices.value(piece) or 0.0
                 else:  # Unique without a reliable name. Shown without value so the player can name it (contracts.py).

@@ -523,6 +523,10 @@
     "params": [],
     "pt-BR": "As cotações já estão sendo baixadas."
   },
+  "engine.price.awaiting_snapshot": {
+    "params": [],
+    "pt-BR": "Esta liga ainda aguarda a primeira coleta de cotações."
+  },
   "engine.price.clock_ahead": {
     "params": [],
     "pt-BR": "As cotações estão à frente do relógio do PC: os itens ficam sem cotação, fora da soma, até a próxima atualização."

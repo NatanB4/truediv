@@ -1,7 +1,38 @@
 import cv2
 import numpy as np
+import pytest
+
+from types import SimpleNamespace
 
 from truediv.money_reader import SCALE, Art, MoneyHit, MoneyReader, cell_region, money_arts
+
+
+@pytest.mark.parametrize(("initial", "suggested"), [
+    ("Splinter of Esh", "Kulemak's Invitation"),
+    ("Preserved Rib", "Gnawed Rib"),
+])
+def test_art_veto_cannot_confirm_the_suggested_item(tmp_path, initial, suggested):
+    first = Art(initial, True, "Currency", tmp_path / "initial.png")
+    rival = Art(suggested, True, "Currency", tmp_path / "suggested.png")
+    reader = MoneyReader([])
+    reader.art_checks = SimpleNamespace(invitation=lambda *_: (rival, 0.9), rival=lambda *_: (rival, 0.9))
+    region = np.zeros((56, 56, 3), np.uint8)
+    veto = reader._refine(MoneyHit(first, 0.8, 0.3), region)
+    assert veto.identity_pending and veto.art == rival
+    assert not reader.is_money_hit(veto)
+    assert reader._refine(veto, region) is veto
+    assert reader._prefer_bright(veto, MoneyHit(rival, 0.99, 0.1)) is veto
+    assert reader.read_covered_waystone(veto, region, lambda: pytest.fail("Unexpected occlusion retry")) is veto
+
+
+def test_emblem_fallback_only_suggests_a_guarded_identity(monkeypatch, tmp_path):
+    first = Art("Splinter of Esh", True, "Breach", tmp_path / "initial.png")
+    rival = Art("Kulemak's Invitation", True, "Fragments", tmp_path / "rival.png")
+    reader = MoneyReader([])
+    reader.twins = SimpleNamespace(resolve=lambda *_: rival)
+    monkeypatch.setattr(reader, "_main_tie", lambda *_: True)
+    suggestion = reader._refine(MoneyHit(first, 0.9, 0.3), np.zeros((56, 56, 3), np.uint8))
+    assert suggestion.art == rival and not reader.is_money_hit(suggestion)
 
 
 def _icon(seed):

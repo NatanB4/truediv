@@ -19,7 +19,7 @@ from truediv.carried import Official
 from truediv.community import SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY, Pricing, server_ids
 from truediv.feed_catalog import NO_QUOTE, REJECTED_QUOTE_IDS, UNIT_QUOTE, FeedCatalog, ItemQuote
 from truediv.money_reader import exchange_id
-from truediv.quotes import SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE, Stack, stamped
+from truediv.quotes import SOURCE_CATALOG, SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE, Stack, stamped
 
 _SAME = 1 + 1e-9  # Floating-point tolerance when comparing two prices.
 
@@ -32,17 +32,20 @@ def _same(first: float, second: float) -> bool:
 
 class QuoteBook:
     """`names`: feed ID → name (uniques and extras). `name`: app key → item name.
-    `ranges`: current low/high range (`QuoteRanges.describe`). `community_at`: community price timestamp."""
+    `ranges`: current low/high range (`QuoteRanges.describe`). `community_at`: community price timestamp.
+    `category`: official feed catalog category by ID, including items without a current quote."""
 
     def __init__(self, catalog: FeedCatalog, names: Callable[[], dict[str, str]] = dict,
                  name: Callable[[str], str] = str,
                  ranges: Callable[[str, str, ItemQuote], dict] = lambda key, name, origin: {},
-                 community_at: Callable[[], str | None] = lambda: None) -> None:
+                 community_at: Callable[[], str | None] = lambda: None, *,
+                 category: Callable[[str], str | None] = lambda _: None) -> None:
         self.catalog = catalog
         self.names = names
         self.name = name
         self.ranges = ranges
         self.community_at = community_at
+        self.category = category
         self._rows: dict[str, list[Row]] = {}  # Feed ID → quotes, whether expired or not.
         self._rejected: set[str] = set()
         # App key → quotes. The list and history look them up thousands of times, and finding IDs by name scans
@@ -100,6 +103,21 @@ class QuoteBook:
         moment = self._moment()
         return [row for row in rows if quote_age.counts(row[1], moment)]
 
+    def _pending(self, key: str) -> bool:
+        categories = getattr(self.catalog, "pending_categories", ())
+        if not categories or key in quote_age.UNIT_IDS:
+            return False
+        item = self.catalog.get(key)
+        if item is not None:
+            return item.category in categories
+        category = self.category(key)
+        if category:
+            return category in categories
+        prefix = key.partition(":")[0] + ":"
+        known = {found for item_id in server_ids(key, self._names())
+                 if item_id.startswith(prefix) and (found := self.category(item_id))}
+        return bool(known) and known.issubset(categories)
+
     def origin(self, key: str, unit: float) -> ItemQuote:
         """Quote that supplied the `unit` value the reader returned for item `key` (0 = no price found).
 
@@ -108,11 +126,15 @@ class QuoteBook:
         lowest current quote (the one the reader would use) and cannot come from an expired quote even if it was the original one
         (`Official.own`, which only a carried piece has). The reader only prices from a valid quote for the item or
         another candidate with the same art. Matching one of the item's expired quotes proves nothing."""
+        if self._pending(key):
+            return NO_QUOTE
         known = self.catalog.quote(key)
         if known is not None:  # App catalog currency: the catalog knows where the current value came from.
             return known
         if key in quote_age.UNIT_IDS:  # Divine read from the official catalog (absent from the app catalog) is still worth 1 div.
             return UNIT_QUOTE
+        if getattr(self.catalog, "suspended", False):
+            return NO_QUOTE
         rows = self._known(key)
         if not rows:
             if self._rejected and self._rejected.intersection(self._ids(key, self._names())):
@@ -141,6 +163,8 @@ class QuoteBook:
 
     def current(self, key: str) -> float | None:
         """Current quote for an item (the lowest, as in readers). None if it has no quote."""
+        if self._pending(key):
+            return None
         known = self.catalog.quote(key)
         if known is not None:
             return known.value
@@ -159,10 +183,17 @@ class QuoteBook:
         the pricing mode selected (`community.Pricing.choose`)."""
         origin = self.origin(key, ninja)
         rate = self.catalog.snapshot().exalted_per_divine or None
+        if key in quote_age.UNIT_IDS:
+            return stamped(quantity, 1.0, origin.source, origin.quoted_at, rate)
+        if origin.value is None and self._pending(key):
+            return stamped(quantity, None, SOURCE_NONE, None, rate)
+        band = self._range(key, origin)
+        launch_market_quote = getattr(self.catalog, "launch_pricing", False) and origin.source in (SOURCE_CATALOG, SOURCE_NINJA)
+        range_unknown = True if launch_market_quote and not band else None
         if source in (SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY):
             return stamped(quantity, value, source, self.community_at(), rate, ninja=origin.value,
-                           **self._range(key, origin))
+                           range_unknown=range_unknown, **band)
         if origin.value is None:
             return stamped(quantity, None, SOURCE_NONE, None, rate)
         return stamped(quantity, origin.value, origin.source, origin.quoted_at, rate,
-                       **self._range(key, origin))
+                       range_unknown=range_unknown, **band)

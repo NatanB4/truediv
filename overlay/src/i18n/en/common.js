@@ -36,6 +36,7 @@ export default {
   'common.confidence.moreThanHalfLootUnpricedMap': 'More than half the loot is unpriced: map profit is unknown',
   'common.confidence.profitCountedOtherFiguresMayChange': '{value1}: profit is counted, other figures may change',
   'common.confidence.rangeAbove': '{value1} (range above ±15%)',
+  'common.confidence.rangeUnknown': '{value1} (price range unavailable)',
   'common.confidence.theirValueWasnTCounted': "{value1}: their value wasn't counted",
   'common.confidence.validCaptureMissingBeforeMapReturn': 'A valid capture was missing before the map or on return. Loot for that entry was excluded',
   'common.confidence.tooltipPartialReturn': 'Loot for an entry is partial: a game tooltip covered cells on return from the map and they were not checked',

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import re
 from typing import Callable
 
+from truediv.area_classification import AreaKind, classify_area
 from truediv.contracts import Catalog
 from truediv.costs import RunCost, check_cost, price_now
 from truediv.coverage import RunState, run_state
@@ -27,7 +28,7 @@ def display_area(area: str | None) -> str:
     """'MapIceCave' → 'Ice Cave'; 'HideoutRemidusMonastery_' → 'Hideout'."""
     if not area:
         return ""
-    if area.startswith("Hideout"):
+    if classify_area(area) is AreaKind.HIDEOUT:
         return "Hideout"
     name = area.removeprefix("Map").strip("_")
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)

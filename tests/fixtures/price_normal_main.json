@@ -1,0 +1,275 @@
+{
+  "base": "f8b01d7",
+  "before": {
+    "ninja": {
+      "items": {
+        "chaos": {
+          "unit": 0.07,
+          "total": 0.21000000000000002,
+          "source": "ninja",
+          "unpriced": 0,
+          "low": 0.06300000000000001,
+          "high": 0.07700000000000001,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "junk": {
+          "unit": 0.5,
+          "total": 1.0,
+          "source": "ninja",
+          "unpriced": 0,
+          "low": 0.45,
+          "high": 0.55,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "unique:Fixture Ring": {
+          "unit": null,
+          "total": 0,
+          "source": "none",
+          "unpriced": 1,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": "unpriced"
+        },
+        "exchange:divine": {
+          "unit": 1.0,
+          "total": 1.0,
+          "source": "manual",
+          "unpriced": 0,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": null
+        }
+      },
+      "confidence": {
+        "level": "approx",
+        "firm_share": 1.0,
+        "loot_divine": 2.21,
+        "firm_divine": 2.21,
+        "reasons": [
+          {
+            "code": "unpriced",
+            "count": 1
+          }
+        ],
+        "manual_base": false
+      }
+    },
+    "community": {
+      "items": {
+        "chaos": {
+          "unit": 0.09,
+          "total": 0.27,
+          "source": "community",
+          "unpriced": 0,
+          "low": 0.06300000000000001,
+          "high": 0.07700000000000001,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "junk": {
+          "unit": 0.5,
+          "total": 1.0,
+          "source": "ninja",
+          "unpriced": 0,
+          "low": 0.45,
+          "high": 0.55,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "unique:Fixture Ring": {
+          "unit": 8.0,
+          "total": 8.0,
+          "source": "community_only",
+          "unpriced": 0,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": null
+        },
+        "exchange:divine": {
+          "unit": 1.0,
+          "total": 1.0,
+          "source": "manual",
+          "unpriced": 0,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": null
+        }
+      },
+      "confidence": {
+        "level": "firm",
+        "firm_share": 1.0,
+        "loot_divine": 10.27,
+        "firm_divine": 10.27,
+        "reasons": [],
+        "manual_base": false
+      }
+    }
+  },
+  "after": {
+    "ninja": {
+      "items": {
+        "chaos": {
+          "unit": 0.08,
+          "total": 0.24,
+          "source": "ninja",
+          "unpriced": 0,
+          "low": 0.07200000000000001,
+          "high": 0.08800000000000001,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "junk": {
+          "unit": 0.45,
+          "total": 0.9,
+          "source": "ninja",
+          "unpriced": 0,
+          "low": 0.405,
+          "high": 0.49500000000000005,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "unique:Fixture Ring": {
+          "unit": null,
+          "total": 0,
+          "source": "none",
+          "unpriced": 1,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": "unpriced"
+        },
+        "exchange:divine": {
+          "unit": 1.0,
+          "total": 1.0,
+          "source": "manual",
+          "unpriced": 0,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": null
+        }
+      },
+      "confidence": {
+        "level": "approx",
+        "firm_share": 1.0,
+        "loot_divine": 2.14,
+        "firm_divine": 2.14,
+        "reasons": [
+          {
+            "code": "unpriced",
+            "count": 1
+          }
+        ],
+        "manual_base": false
+      }
+    },
+    "community": {
+      "items": {
+        "chaos": {
+          "unit": 0.09,
+          "total": 0.27,
+          "source": "community",
+          "unpriced": 0,
+          "low": 0.07200000000000001,
+          "high": 0.08800000000000001,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "junk": {
+          "unit": 0.45,
+          "total": 0.9,
+          "source": "ninja",
+          "unpriced": 0,
+          "low": 0.405,
+          "high": 0.49500000000000005,
+          "range_source": "ninja_confidence",
+          "reason": null
+        },
+        "unique:Fixture Ring": {
+          "unit": 8.0,
+          "total": 8.0,
+          "source": "community_only",
+          "unpriced": 0,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": null
+        },
+        "exchange:divine": {
+          "unit": 1.0,
+          "total": 1.0,
+          "source": "manual",
+          "unpriced": 0,
+          "low": null,
+          "high": null,
+          "range_source": null,
+          "reason": null
+        }
+      },
+      "confidence": {
+        "level": "firm",
+        "firm_share": 1.0,
+        "loot_divine": 10.17,
+        "firm_divine": 10.17,
+        "reasons": [],
+        "manual_base": false
+      }
+    }
+  },
+  "request": {
+    "type": "price_refresh",
+    "status": "running",
+    "code": "engine.price.downloading",
+    "params": {},
+    "message": "Baixando as cotações..."
+  },
+  "reply": [
+    {
+      "type": "price_refresh",
+      "status": "updated",
+      "code": "engine.price.updated",
+      "params": {},
+      "message": "Preços atualizados.",
+      "feeds": {
+        "ninja": "updated"
+      },
+      "deferred": false
+    }
+  ],
+  "prices": {
+    "quotes": {
+      "state": "ok",
+      "total": 2,
+      "valid": 2,
+      "expired": 0,
+      "missing": 0,
+      "unverified": 0,
+      "expired_since": null,
+      "newest_at": "2026-11-27T12:00:00+00:00",
+      "max_age_days": 7,
+      "rate": "ok",
+      "rate_at": "2026-11-27T12:00:00+00:00"
+    },
+    "community_expired": false,
+    "league": "Runes of Aldur",
+    "loaded": true,
+    "categories": [],
+    "ninja_at": "2026-11-27T12:00:00+00:00",
+    "ninja_cached": false,
+    "community_at": null,
+    "community_cached": true,
+    "updates": {
+      "ninja": null,
+      "community": "disabled"
+    },
+    "enabled": true,
+    "refreshing": false,
+    "refresh_wait": 60
+  }
+}

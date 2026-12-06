@@ -70,6 +70,9 @@ class QuoteRanges:
             return no_range(None)
         ratio = self._ratios.get(origin.feed_key) if origin.feed_key is not None else None
         found, source = None, None
+        if origin.bounds is not None:
+            low, high, source = origin.bounds
+            found = (low, high)
         if ratio is not None:
             low, high, source = ratio
             found = (value * low, value * high)

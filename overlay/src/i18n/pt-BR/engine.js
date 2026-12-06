@@ -145,6 +145,7 @@ export default {
   'engine.loot.restored': '{name} voltou ao loot deste mapa.',
   'engine.loot.target_invalid': 'Mapa ou item inválido.',
   'engine.price.already_downloading': 'As cotações já estão sendo baixadas.',
+  'engine.price.awaiting_snapshot': 'Esta liga ainda aguarda a primeira coleta de cotações.',
   'engine.price.clock_ahead': 'As cotações estão à frente do relógio do PC: os itens ficam sem cotação, fora da soma, até a próxima atualização.',
   'engine.price.cooldown': 'Aguarde {wait} s para atualizar de novo.',
   'engine.price.disabled': 'Atualização de preços desligada nesta instalação.',

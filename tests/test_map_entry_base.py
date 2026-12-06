@@ -139,3 +139,45 @@ def test_first_map_without_a_base_warns_immediately_and_the_return_is_the_next_b
         assert not state["capture"].get("base_lost")
         assert engine.tracker.last_inventory_fresh
         assert engine.tracker.current.missing_segments == 1 and not engine.tracker.current.loot
+
+
+def test_after_unclassified_area_the_passive_read_is_only_the_next_baseline(tmp_path):
+    client = tmp_path / "Client.txt"
+    now = datetime.now().astimezone()
+    append_area(client, now - timedelta(minutes=4), IN_HIDEOUT)
+    messages = []
+    engine = Engine(client, tmp_path / "cache", tmp_path / "live", tmp_path / "runs.db", messages.append, offline=True)
+    with closing(engine.store):
+        before = {"divine": Stack(2, 1.0), "chaos": Stack(4, 0.1)}
+        after = {"divine": Stack(5, 1.0), "chaos": Stack(4, 0.1)}
+        base_at = now - timedelta(minutes=3)
+        base_id = engine.quality.add_read(base_at, "passiva", engine.session_id, before)
+        engine.tracker.snapshot(before, base_at, ref=base_id)
+        detour = ['Generating level 79 area "EndgameCitadelOnFire" with seed 8',
+                  "[SCENE] Set Source [Citadel]", "[LOADING SCREEN] (Citadel) Duration = 1 seconds"]
+        for minutes_ago, lines in ((2, IN_MAP), (1, detour), (0, IN_HIDEOUT)):
+            append_area(client, now - timedelta(minutes=minutes_ago), lines)
+            assert engine.tail.poll() is None
+            engine._feed_log()
+        run = engine.tracker.current
+        assert run is not None and engine.tracker.pending
+        engine._snapshot(SnapshotResult(), "passiva", after, 1.0, frame=B, quality=Assessment(Quality.COMPLETE))
+
+        key = (run.started_at.isoformat(), run.seed)
+        with pytest.raises(ValueError) as error:
+            engine._q_run_base_set({"started_at": key[0], "seed": key[1], "entry": 1, "read_id": base_id})
+        assert error.value.args[0].fields["code"] == "engine.quality.entry_read_missing"
+        assert engine.quality.entries(key) == []
+        assert engine.quality.run_state(key) == ({}, 1, [])
+        assert messages[-1]["current"]["state"] == "partial"
+        assert messages[-1]["capture"]["reason"] == "unclassified_transition"
+
+        read_id = engine.tracker._last_ref
+        _, inventory = engine.quality.read_inventory(read_id)
+        assert {item: stack.quantity for item, stack in inventory.items()} == {"divine": 5, "chaos": 4}
+        assert engine.tracker.last_inventory_fresh
+        next_map = [IN_MAP[0].replace("240446755", "9"), *IN_MAP[1:]]
+        append_area(client, now, next_map)
+        assert engine.tail.poll() is None
+        engine._feed_log()
+        assert engine.tracker.entry_base_ref == read_id

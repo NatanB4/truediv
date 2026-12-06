@@ -221,8 +221,7 @@ export default {
     'Prices come from {name}. Is this the league you play in? Until you confirm, map profits are marked as estimates.',
   'dashboard.league.recordedLeague': 'No recorded league',
   'dashboard.league.recordedLeague2': 'no recorded league',
-  'dashboard.league.removedPriceServerListDidLeague':
-    '{name} was removed from the price server list (did the league end?). Its prices no longer update. Select the league you play in now.',
+  'dashboard.league.removedPriceServerListDidLeague': '{name} was removed from the price server list. New maps have no valid league until you choose one.',
   'dashboard.league.removedPriceServerListLeagueEnded': '{name} was removed from the price server list (league ended?). Click to choose another.',
   'dashboard.league.sAnotherLeague': "It's another league",
   'dashboard.league.sessionMapsSoTotalsCombineDifferent': 'This session has maps from {value1}, so its totals combine different economies.',

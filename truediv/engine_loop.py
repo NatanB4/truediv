@@ -163,11 +163,15 @@ class LoopMixin:
             except Exception as error:  # noqa: BLE001 - Logged with the stack trace. The baseline is no longer valid.
                 self._engine_guard.report("leitura ao sair do Hideout", error)
                 self.tracker.inventory_moved()
+        previous_transition = self.tracker.unclassified_transition
         try:
             self.tracker.feed(event)
         except Exception as error:  # noqa: BLE001 - Log the stack trace and put the tracker in a safe state.
             self._engine_guard.report(f"evento do Client.txt ({type(event).__name__})", error)
             self.tracker.lost_track()
+        transition = self.tracker.unclassified_transition
+        if transition is not None and transition is not previous_transition:
+            self.log(f"Unclassified transition in Client.txt: {transition[1]}", show=False)
         self._track_base("other_area" if self.tracker.location is Location.OTHER else "map_exit")
 
     def _queue_maps(self, runs: list) -> None:

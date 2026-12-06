@@ -154,6 +154,7 @@ def published(directory):
     return {q["item_id"]: q for q in json.loads((directory / "prices.json").read_bytes())["quotes"].values()}
 
 
+@pytest.mark.usefixtures("feed_market_clock")
 def test_server_publishes_confidence_and_exchange_ranges(tmp_path):
     hours = {h: [market(EXALTED_ID, DIVINE_ID, 0.008, 0.013, 10)] for h in hour_ids()}
     exchange = CurrencyExchange(tmp_path, FakeGet(hours), lambda: NOW)
@@ -170,6 +171,7 @@ def test_server_publishes_confidence_and_exchange_ranges(tmp_path):
     assert status["currency_exchange"]["hours_cached"] == 6
 
 
+@pytest.mark.usefixtures("feed_market_clock")
 def test_server_without_exchange_still_publishes(tmp_path):
     exchange = CurrencyExchange(tmp_path, FakeGet({}, URLError("blocked")), lambda: NOW)
     refresh(Market(), "auto", tmp_path, exchange=exchange)

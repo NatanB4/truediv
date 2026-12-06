@@ -73,6 +73,7 @@ class DetectedItem:
     value_divine_total: float | None
     value_exalted_total: float | None
     pending_item_id: str | None = None  # Art identified, quantity still pending.
+    suggested_name: str | None = None  # An unconfirmed identity offered for review.
 
     @property
     def art_read(self) -> bool:

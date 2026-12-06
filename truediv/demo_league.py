@@ -77,7 +77,7 @@ class DemoLeague:
         available = [{"id": name, "name": name, "fetched_at": self.quoted_at} for name in dict.fromkeys((self.id, OTHER_LEAGUE))]
         earlier = sum(1 for run in runs if run.league == self.id and not run.league_confirmed and run.ended_at)
         return {"id": self.id, "name": self.id, "confirmed": self.chosen_at is not None,
-                "chosen_by": "player" if self.chosen_at else None, "chosen_at": self.chosen_at, "listed": True,
+                "chosen_by": "player" if self.chosen_at else None, "chosen_at": self.chosen_at, "listed": True, "retired": False,
                 "available": available, "available_at": self.quoted_at, "unconfirmed_maps": earlier,
                 "list": LIST_OK, "can_confirm": self.chosen_at is None,
                 "session": [{"league": league, "maps": maps} for league, maps in counts.items()]}

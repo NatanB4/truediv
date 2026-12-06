@@ -13,7 +13,7 @@ Phases of `state.capture`:
 - `failed`: return capture failed (see `reason`).
 - `waiting`: the return is waiting for the game to regain focus (`reason` = `game_unfocused`), without a keypress
   or time limit. Ends in capture, a passive read, or `failed` (`left_hideout`, `game_closed`).
-- `pending`: partial read. The entry (or baseline) is waiting for a complete Hideout reading.
+- `pending`: partial read or unclassified transition. The entry (or baseline) is waiting for a complete Hideout reading.
 
 `items`, `gained`, and `uncertain` are counts. `at` and `base_at` are ISO timestamps in UTC.
 `return_pending` indicates whether a map return is awaiting a reading when the state changes.
@@ -37,6 +37,7 @@ RETURN_MISMATCH = "return_mismatch"  # Partial return the passive reader did not
 # The entry had a baseline, but the late reading cannot prove the return. The inventory changed, passed through
 # another area, or was visible without a complete reading after arrival. Leave it unread without inventing loot.
 RETURN_UNPROVEN = "return_unproven"
+UNCLASSIFIED_TRANSITION = "unclassified_transition"
 BLANK_CELLS = "blank_cells"  # Partial read: occupied cell without art.
 UNREAD_ITEMS = "unread_items"  # Partial read: a potentially valuable item remained unread.
 UNIQUE_READER_OFF = "unique_reader_off"  # Partial read: the unique-item model did not open at startup.

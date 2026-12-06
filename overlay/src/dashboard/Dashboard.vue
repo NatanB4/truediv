@@ -25,7 +25,7 @@ import { ALL_SESSIONS, useSessions } from './sessions.js';
 import { jackpotMoments } from './stats.js';
 import { useMapDrops } from './mapDrops.js';
 import { useLeagueView } from './leagueView.js';
-import { leagueWarnings } from '../league.js';
+import { activeLeagueId, leagueWarnings } from '../league.js';
 import { mergeLoot } from '../quotes.js';
 import { useSettings } from '../settings.js';
 import DashboardHeader from './DashboardHeader.vue';
@@ -292,7 +292,7 @@ connect({ engine, locks, unreadable, sessions, drops, replies, live, uiSettings,
         v-if="view !== 'maps' && live.league"
         :buckets="sessions.leagues.value"
         :shown="sessions.shownLeague.value"
-        :in-use="live.league.id ?? null"
+        :in-use="activeLeagueId(live.league)"
         @select="sessions.league.value = $event"
       />
       <StatsView v-if="view === 'stats'" :period="period" />

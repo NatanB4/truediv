@@ -15,7 +15,8 @@ from urllib.parse import parse_qs
 from . import app_version, community_prices, label_intake, net_guard
 from .currency_exchange import CurrencyExchange
 from .extra_catalog import fetch_repoe_uniques, load_extras, repoe_uniques
-from .price_feed import PoeNinja, _ERRORS, _read, league_key, refresh
+from .price_feed import PoeNinja, _ERRORS, _read, league_key, refresh, valid_league
+from .price_market import category_plan
 from .trade_static import TradeStatic
 
 _REPOE_SECONDS = 24 * 3600  # Game data changes per patch. One query per day is enough.
@@ -32,6 +33,19 @@ SERVER_OPTIONS = {"threads": 4, "channel_timeout": 30, "clear_untrusted_proxy_he
                   "max_request_body_size": MAX_REQUEST_BODY, "max_request_header_size": MAX_REQUEST_HEADER}
 
 _LOG = logging.getLogger(__name__)
+
+
+def _listed_league(directory: Path, league: str) -> dict | None:
+    index = _read(directory / "leagues.json", {})
+    return next((row for row in index.get("leagues", [])
+                 if isinstance(row, dict) and row.get("id") == league), None)
+
+
+def _waiting_body(row: dict) -> bytes:
+    return json.dumps({
+        "league": row["id"], "status": "waiting_for_data",
+        "pending_categories": row["pending_categories"], "quotes": {},
+    }, ensure_ascii=False).encode()
 
 
 def application(directory: Path, diagnostics: Callable[[], dict] | None = None, community: Callable | None = None,
@@ -60,23 +74,37 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
             start_response("200 OK", [("Content-Type", "application/json; charset=utf-8"),
                                       ("Cache-Control", "no-store"), ("Content-Length", str(len(body)))])
             return [body] if method == "GET" else []
-        # `/leagues.json`: leagues with snapshots, so the player can choose theirs in the app.
         if path not in {"/catalog.json", "/prices.json", "/leagues.json"}:
             start_response("404 Not Found", [])
             return [b""]
 
         target = directory / path[1:]
-        league = parse_qs(environ.get("QUERY_STRING", "")).get("league", [None])[0]
-        if path == "/prices.json" and league:
-            target = directory / "leagues" / f"{league_key(league)}.json"
+        leagues = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True).get("league", [])
+        row = None
+        if path == "/prices.json" and leagues:
+            if len(leagues) == 1 and valid_league(leagues[0]):
+                row = _listed_league(directory, leagues[0])
+            if row is None:
+                start_response("404 Not Found", [("Cache-Control", "no-store")])
+                return [b""]
+            target = directory / "leagues" / f"{league_key(row['id'])}.json"
+        cache_control = "public, max-age=300"
         try:
             payload = target.read_bytes()
         except FileNotFoundError:
-            status = "404 Not Found" if league else "503 Service Unavailable"
-            start_response(status, [("Cache-Control", "no-store")])
-            return [b""]
+            cache_control = "no-store"
+            if row is None or row.get("status") != "waiting_for_data":
+                start_response("503 Service Unavailable", [("Cache-Control", cache_control)])
+                return [b""]
+            payload = _waiting_body(row)
+        else:
+            if row is not None and row.get("status") not in {"ok", "partial"}:
+                snapshot = json.loads(payload)
+                if "status" not in snapshot or snapshot["status"] == "ready":
+                    # Files on a Railway volume can predate this response contract.
+                    payload = json.dumps({**snapshot, "status": "ok"}, ensure_ascii=False).encode()
         etag = '"' + sha256(payload).hexdigest() + '"'
-        headers = [("ETag", etag), ("Cache-Control", "public, max-age=300")]
+        headers = [("ETag", etag), ("Cache-Control", cache_control)]
         if environ.get("HTTP_IF_NONE_MATCH") == etag:
             start_response("304 Not Modified", headers)
             return []
@@ -122,6 +150,11 @@ def main() -> None:
     raw_directory = os.environ.get("TRUEDIV_DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH") or ".cache/prices"
     directory = Path(raw_directory)
     selection = os.environ.get("TRUEDIV_LEAGUE", "auto").strip()
+    extra_categories = os.environ.get("TRUEDIV_PRICE_CATEGORIES", "")
+    try:
+        category_plan(extra_categories)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     user_agent = os.environ.get("TRUEDIV_USER_AGENT", "").strip() or app_version.USER_AGENT
     interval = int(os.environ.get("TRUEDIV_REFRESH_SECONDS", "3600"))
     port = int(os.environ.get("PORT", "8080"))
@@ -147,7 +180,8 @@ def main() -> None:
             started = monotonic()
             _LOG.info("Coleta iniciada | seleção=%s", selection)
             try:
-                result = refresh(source, selection, directory, extras(), trade, exchange)
+                result = refresh(source, selection, directory, extras(), trade, exchange,
+                                 extra_categories=extra_categories)
                 if result.previous_league and result.previous_league != result.league:
                     _LOG.info("Liga alterada | anterior=%s | atual=%s", result.previous_league, result.league)
                 _LOG.info(

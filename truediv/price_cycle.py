@@ -13,7 +13,7 @@ from typing import Callable
 
 from truediv.messages import MessageText, message_text
 from truediv.community import MODE_COMMUNITY, CommunityDesk, CommunityPriceClient
-from truediv.price_client import FAILED, UNCHANGED, UPDATED, FeedCatalog, PolledFeed, PriceFeedClient
+from truediv.price_client import AWAITING_SNAPSHOT, FAILED, UNCHANGED, UPDATED, FeedCatalog, PolledFeed, PriceFeedClient
 from truediv.quote_ranges import ExchangeFeed, QuoteRanges
 
 _LOG = logging.getLogger(__name__)
@@ -84,7 +84,9 @@ def _message(status: str, text: MessageText) -> dict:
 def outcome(statuses: dict[str, str], deferred: bool, has_quotes: bool) -> dict:
     """Final message for a manual request: updated, unchanged (304), or failed."""
     failed = [name for name, status in statuses.items() if status == FAILED]
-    if UPDATED in statuses.values():
+    if statuses.get("ninja") == AWAITING_SNAPSHOT:
+        text, status = message_text("engine.price.awaiting_snapshot"), AWAITING_SNAPSHOT
+    elif UPDATED in statuses.values():
         if failed:
             feeds = ",".join(failed)
             text = (message_text("engine.price.updated_deferred_partial", feeds=feeds) if deferred
@@ -131,7 +133,7 @@ class PriceCycle:
         if self.price_feed and not in_map:
             prices = self.price_feed.take()
             # A download for another league, requested before the player switched leagues, is never applied.
-            if prices is not None and prices["league"] == self.price_feed.league:
+            if prices is not None and prices["league"] == self.catalog.snapshot().league:
                 self.use(prices)
                 self.log(message_text("engine.price.railway_updated", league=prices['league']))
         if not in_map and self.community.refresh():
@@ -145,6 +147,9 @@ class PriceCycle:
         results = []
         for statuses in self.manual.drain():
             self.manual.running = False
+            if not self.catalog.snapshot().league:
+                results.append(_message("error", message_text("engine.price.league_required")))
+                continue
             active_at = self.community.updated_at if self.community.mode == MODE_COMMUNITY else self.catalog.snapshot().fetched_at
             results.append(outcome(statuses, in_map, bool(active_at)))
         return results
@@ -156,12 +161,12 @@ class PriceCycle:
         self.on_prices(prices)
         self.version += 1
 
-    def switch(self, league: str) -> None:
+    def switch(self, league: str | None) -> None:
         """The player switched leagues, so nothing from the previous league remains valid. Use a cached snapshot for the new league
         if present, and start downloading immediately. Apply what arrives via `tick` outside maps."""
         if self.cache_reader:
             self.cache_reader.set_league(league)
-        self.catalog.use_league(league)
+        self.catalog.use_league(league, suspended=league is None)
         empty = {"league": league, "quotes": {}}
         self.ranges.set_feed(empty)
         self.on_prices(empty)
@@ -170,7 +175,7 @@ class PriceCycle:
             self.use(cached)
         self.community.reload()
         self.version += 1
-        feeds = list(self.manual.feeds.values())
+        feeds = list(self.manual.feeds.values()) if league is not None else []
         if feeds:
             self.manual.spawn(lambda: [feed.fetch() for feed in feeds])
 
@@ -207,18 +212,23 @@ class PriceCycle:
         snapshot = self.catalog.snapshot()
         ninja_at = snapshot.fetched_at or None
         community_at = self.community.updated_at
+        ninja_status = _update_status(self.price_feed, snapshot.league, ninja_at)
+        if (ninja_status == AWAITING_SNAPSHOT
+                and self.price_feed.first_snapshot_published(snapshot.league, self.price_feed.waiting_order)):
+            ninja_status = None if ninja_at else "loading"
         return {
             "quotes": self.catalog.validity(),
             "community_expired": self.community.pricing.expired,
             "league": snapshot.league,
             "loaded": bool(snapshot.fetched_at),
             "categories": self.catalog.categories,
+            **({"pending_categories": list(self.catalog.pending_categories)} if self.catalog.pending_categories else {}),
             "ninja_at": ninja_at,
             "ninja_cached": _from_cache(self.price_feed),
             "community_at": community_at,
             "community_cached": _from_cache(self.community_client),
             "updates": {
-                "ninja": _update_status(self.price_feed, snapshot.league, ninja_at),
+                "ninja": ninja_status,
                 "community": _update_status(self.community_client, snapshot.league, community_at),
             },
             "enabled": bool(self.manual.feeds),
@@ -236,8 +246,8 @@ def _update_status(feed: PolledFeed | None, league: str, at: str | None) -> str 
     show_pending = not at or status == FAILED or feed.recovery_pending
     if show_pending and not feed.updates.empty():
         return "pending"
-    if status == FAILED:
-        return FAILED
+    if status in (FAILED, AWAITING_SNAPSHOT):
+        return status
     if status is None and not at:
         return "loading"
     return None
@@ -245,4 +255,4 @@ def _update_status(feed: PolledFeed | None, league: str, at: str | None) -> str 
 
 def _from_cache(feed: PolledFeed | None) -> bool:
     """Without a successful download this session, the active data came from the cache."""
-    return feed is None or feed.last_status in (None, FAILED)
+    return feed is None or feed.last_status in (None, FAILED, AWAITING_SNAPSHOT)

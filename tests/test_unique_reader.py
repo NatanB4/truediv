@@ -140,6 +140,45 @@ def test_cells_that_are_not_unique_go_to_the_money_reader(monkeypatch, tmp_path)
     assert ring  # (non-monetary artwork only appears as "other" in the reader)
 
 
+def test_identity_veto_keeps_a_suggestion_without_an_inventory_entry(monkeypatch, tmp_path):
+    from truediv.contracts import SnapshotResult
+    from truediv.money_reader import Art, MoneyHit, MoneyReader
+    from truediv.unknown_cells import unknown_cells
+
+    suggestion = Art("Kulemak's Invitation", True, "Fragments", tmp_path / "invitation.png", "exchange:invitation")
+    hit = MoneyHit(suggestion, 0.9, 0.3, identity_pending=True)
+    money = MoneyReader([])
+    grid = np.full((262, 630, 3), 30, np.uint8)
+    f = Footprint(0, 0, 1, 1)
+    merged = Piece(Footprint(0, 0, 2, 1), ("Headhunter",), 0.99)
+    reader = _reader(monkeypatch, [], money=money)
+    decided = reader._decide(grid, [merged], {f: hit})
+    assert not money.is_money_hit(hit)
+    assert reader._inventory(decided) == {}
+    assert not reader.last_recognized_cells and not reader.last_value_items
+    (item,) = reader.last_pending_items
+    assert (item.item_id, item.pending_item_id, item.quantity, item.value_divine_total) == (None, None, None, None)
+    (cell,) = unknown_cells(grid, SnapshotResult(items=[item]))
+    assert cell.pending_item_id is None and cell.name == suggestion.name
+
+
+@pytest.mark.parametrize("fallback", ["twins", "liquids"])
+def test_catalog_fallback_cannot_restore_a_guarded_identity(fallback, tmp_path):
+    from types import SimpleNamespace
+
+    from truediv.contracts import DetectedItem
+    from truediv.money_reader import Art, MoneyHit
+    from truediv.unique_money import MoneyCells
+
+    suggestion = Art("Omen of Dextral Coronation", True, "Ritual", tmp_path / "omen.png")
+    item = DetectedItem(0, 0, "annulment", "Omen of Sinistral Annulment", 7, 0.9, 1.0, 7.0, 700.0)
+    reader = MoneyCells()
+    reader._money_cache = PixelLRU(16)
+    setattr(reader, fallback, SimpleNamespace(confirm_many=lambda *_: {(0, 0): MoneyHit(suggestion, 0.97, 0.75)}))
+    hit = reader._replaced_reads(np.zeros((262, 630, 3), np.uint8), [item])[0, 0]
+    assert hit.identity_pending and hit.art == suggestion
+
+
 def test_equipment_looking_cells_still_reach_the_money_reader(monkeypatch, tmp_path):
     """Lineage gems: the head does not know the artwork and the margin is negative, but they are valuable."""
     from truediv.money_reader import Art, MoneyHit
@@ -314,11 +353,13 @@ def test_money_only_items_get_the_stack_read_at_the_original_resolution(monkeypa
     assert found == {"money:Some Splinter": Stack(4, 0.0)}  # 2 + 2
 
 
-def test_gem_beating_a_coin_read_moves_the_cell_out_of_the_coins(monkeypatch):
+@pytest.mark.parametrize("offer_fallback", [False, True])
+def test_gem_beating_a_coin_read_moves_the_cell_out_of_the_coins(monkeypatch, tmp_path, offer_fallback):
     from concurrent.futures import ThreadPoolExecutor
 
     from truediv import segmenter
     from truediv.contracts import DetectedItem, SnapshotResult
+    from truediv.money_reader import Art, MoneyHit
 
     pieces = [Footprint(0, 0, 1, 1), Footprint(1, 0, 1, 1)]
     monkeypatch.setattr(unique_reader, "solve", lambda busy, logits, bonus=None: list(pieces))
@@ -343,15 +384,18 @@ def test_gem_beating_a_coin_read_moves_the_cell_out_of_the_coins(monkeypatch):
     reader = object.__new__(UniqueReader)
     reader.divider, reader.art, reader._parallel_embedder = _Divider(), _ScanArt(), None
     reader.money = _GemMoney([])
-    reader.money.read_many = lambda regions: [None] * len(regions)
+    replacement = MoneyHit(Art("Some Other Rune", True, "Runes", tmp_path / "rune.png"), 0.95, 0.60)
+    reader.money.read_many = lambda regions: [replacement if offer_fallback else None] * len(regions)
     reader._money_cache = PixelLRU(64)
+    reader._money_arts, reader.money_prices = {}, MoneyPrices({})
     reader._pool = ThreadPoolExecutor(max_workers=2)
     coins = [DetectedItem(0, 0, "some-rune", "Some Rune", 1, 1.0, 0.5, 0.5, 50.0),
              DetectedItem(0, 1, "divine", "Divine Orb", 2, 1.0, 1.0, 2.0, 200.0)]
-    result, _ = reader.scan(np.zeros((262, 630, 3), np.uint8),
+    result, extras = reader.scan(np.zeros((262, 630, 3), np.uint8),
                             lambda cells: SnapshotResult(coins, 0, 0, 2.5, 250.0, 1.0))
     assert [(i.row, i.col, i.item_id) for i in result.items] == [(0, 0, None), (0, 1, "divine")]
     assert result.total_divine == 2.0 and result.unrecognized_cells == 1
+    assert extras == {}
     assert tested == [Footprint(0, 0, 1, 1)]  # vetoed cell goes through 1x1 checks
 
 

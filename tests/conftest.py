@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 import functools
 import hashlib
 import json
@@ -65,3 +66,11 @@ def simulated_game_process():
 def package_version():
     manifest = Path(__file__).resolve().parents[1] / "overlay" / "package.json"
     return json.loads(manifest.read_text(encoding="utf-8"))["version"]
+
+
+@pytest.fixture
+def feed_market_clock(monkeypatch):
+    """Use the same November 2026 clock as the synthetic market overviews."""
+    from truediv import quote_age
+
+    monkeypatch.setattr(quote_age, "now", lambda: datetime(2026, 11, 27, 12, tzinfo=UTC))

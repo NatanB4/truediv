@@ -85,7 +85,7 @@ const groups = computed(() => distribution(props.items));
 const hover = ref(null);
 const pct = (share) => (writable(share) ? percent(share, 1) : '—');
 const anyCommunity = computed(() => props.items.some(isCommunity));
-const uncertain = (item) => props.selected && item.reason === 'wide_range';
+const uncertain = (item) => props.selected && ['wide_range', 'range_unknown'].includes(item.reason);
 // Unpriced items are excluded from the total (they do not count as 0). The list says how many.
 const unpricedNote = computed(() => {
   const unnamedCount = props.items.filter(unnamed).reduce((sum, item) => sum + item.quantity, 0);

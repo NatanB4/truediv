@@ -39,8 +39,9 @@ FIRM_SPREAD = 0.15  # Firm price: range within ±15% of the value used.
 # Reason a stack's price is not firm (same codes as `confidence.Reason`).
 REASON_UNPRICED = "unpriced"
 REASON_WIDE_RANGE = "wide_range"
+REASON_RANGE_UNKNOWN = "range_unknown"
 _KEYS = (("quantity", "q"), ("unit", "u"), ("source", "s"), ("quoted_at", "t"), ("rate", "r"),
-         ("low", "lo"), ("high", "hi"), ("range_source", "rs"), ("ninja", "n"))
+         ("low", "lo"), ("high", "hi"), ("range_source", "rs"), ("ninja", "n"), ("range_unknown", "ru"))
 _TOLERANCE = 1e-9
 
 
@@ -55,6 +56,7 @@ class Lot:
     high: float | None = None
     range_source: str | None = None
     ninja: float | None = None  # poe.ninja value at the time, when another price (community) was used.
+    range_unknown: bool | None = None  # New fallback quote without bounds. Older lots keep their original confidence.
 
     @property
     def mid(self) -> float | None:
@@ -77,6 +79,8 @@ class Lot:
         for name in ("quoted_at", "range_source"):
             if values[name] is not None and not isinstance(values[name], str):
                 raise ValueError("texto inválido no lote de procedência")
+        if values["range_unknown"] is not None and not isinstance(values["range_unknown"], bool):
+            raise ValueError("confiança inválida no lote de procedência")
         return cls(**values)
 
 
@@ -318,6 +322,8 @@ def describe(stack: Stack) -> dict:
         reason = REASON_UNPRICED
     elif low is not None and mid and (high - low) / 2 > FIRM_SPREAD * mid:
         reason = REASON_WIDE_RANGE
+    elif any(lot.range_unknown for lot in known):
+        reason = REASON_RANGE_UNKNOWN
     return {
         "unit": unit,
         "total": stack.value,

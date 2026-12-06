@@ -8,7 +8,7 @@ Levels:
   map, unrecognized cells still visible, or more than half the loot without a price: `mostly_unpriced`).
 
 A firm price is an item with a quote and a range within ±15% of the value used (the Sprint 4
-range). An item with no known range still counts as firm if quoted. The quote and range are
+range). Launch quotes without a known range are estimated during a partial or first collection. The quote and range are
 the ones saved with the stack when read (truediv/quotes.py), so an old map's badge
 does not change when today's quotes change. An unquoted item stays out of the sum rather than counting as 0, and is counted here.
 """
@@ -17,7 +17,7 @@ from enum import StrEnum
 from math import isfinite
 
 from truediv.contracts import UNIDENTIFIED_UNIQUE_KEY
-from truediv.quotes import FIRM_SPREAD, REASON_UNPRICED, REASON_WIDE_RANGE, Inventory, describe
+from truediv.quotes import FIRM_SPREAD, REASON_RANGE_UNKNOWN, REASON_UNPRICED, REASON_WIDE_RANGE, Inventory, describe
 
 # G3 (user decision, 30/11/2026): if MORE than this share of loot lacks prices, map profit is "?". Up to and
 # including that share, it is "~". The share is by loot row (one per item) because unpriced loot has no value to sum.
@@ -50,6 +50,7 @@ class Reason(StrEnum):
     UNNAMED_UNIQUE = "unnamed_unique"  # Unconfirmed unique stays out of the sum until the player chooses its name.
     COST_UNPRICED = "cost_unpriced"  # A cost item has no quote, so the cost is understated.
     WIDE_RANGE = REASON_WIDE_RANGE  # Quote with a range wider than ±15%.
+    RANGE_UNKNOWN = REASON_RANGE_UNKNOWN
     DISMISSED = "dismissed"  # Notice dismissed by the player ("does not count").
 
 

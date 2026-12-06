@@ -92,3 +92,13 @@ class TwinResolver:
             if _ncc(cell, self._templates[other][mask]) - _ncc(cell, self._templates[winner][mask]) >= _MIN_LEAD:
                 winner = other
         return winner
+
+    def supports(self, cell_bgr: np.ndarray, original: int, candidate: int, minimum: float) -> bool:
+        """Compare the pixels that distinguish a proposed replacement from the original."""
+        mask = self._diff_mask(original, candidate)
+        patch = self._aligned(cell_bgr, candidate)
+        if mask is None or patch is None:
+            return False
+        pixels = patch[mask]
+        opposing, support = (_ncc(pixels, self._templates[i][mask]) for i in (original, candidate))
+        return support >= max(minimum, opposing + _MIN_LEAD)

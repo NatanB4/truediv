@@ -33,6 +33,14 @@ def test_reads_plain_numerals():
     assert read_level(_cell(3)) == 3
 
 
+def test_strict_read_withholds_a_valid_numeral_when_the_masks_disagree():
+    cell = np.roll(_cell(1), -8, axis=1)
+    # A pale highlight joins the ink and looks like the left side of a V.
+    cell[TOP:BOTTOM - 2, 34:37] = 180
+    assert read_level(cell) == 5
+    assert read_level(cell, strict=True) is None
+
+
 def test_bright_art_touching_the_numeral_does_not_change_the_level():
     # previously: artwork plus glyph formed the tallest component, so real glyphs failed the height filter
     # (no read) or the attached glyph became V/X (wrong level)

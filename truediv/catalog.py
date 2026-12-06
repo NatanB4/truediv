@@ -22,6 +22,7 @@ from .app_version import USER_AGENT
 from .atomic_file import write_atomic as _atomic_write
 from .contracts import PriceSnapshot
 from .local_catalog import CATALOG_FILE as _CATALOG_FILE, NO_QUOTE_DATE, LocalCatalog
+from .price_range import SOURCE_CONFIDENCE, base_width, confidence_range, UNKNOWN_WIDTH, volatility
 
 __all__ = ["DEFAULT_TYPES", "LocalCatalog", "update_catalog"]
 
@@ -135,13 +136,26 @@ def _cache_icon(path: Path, image: str | None) -> bool:
     return True
 
 
-def _parse_prices(overview: dict) -> dict[str, float]:
+def _parse_prices(overview: dict) -> dict[str, tuple[float, dict]]:
     if not isinstance(overview["items"], list) or not isinstance(overview["lines"], list):
         raise ValueError("Formato de catálogo inválido")
-    return {
-        line["id"]: _number(line["primaryValue"])
-        for line in overview["lines"]
-    }
+    return {line["id"]: (_number(line["primaryValue"]), line) for line in overview["lines"]}
+
+
+def _market_range(line: dict, value: float, divine_per_primary: float) -> dict:
+    raw_volume = line.get("volumePrimaryValue")
+    try:
+        volume = raw_volume * divine_per_primary if type(raw_volume) in (int, float) else None
+    except OverflowError:
+        volume = None
+    history = line.get("sparkline")
+    try:
+        if base_width(volume_divine=volume) == UNKNOWN_WIDTH and not volatility(history):
+            return {}
+        bounds = confidence_range(value, volume_divine=volume, sparkline=history)
+    except OverflowError:
+        return {}
+    return {"low_divine": bounds[0], "high_divine": bounds[1], "range_source": SOURCE_CONFIDENCE} if bounds else {}
 
 
 def _cache_item(
@@ -266,12 +280,13 @@ def _update_catalog(league: str, cache_dir: str | Path, types: Iterable[str]) ->
                     raise ValueError("ID de item inválido")
                 if item_id in updated or item_id not in prices or item_id in _NON_STACKABLE_IDS:
                     continue
-                value_divine = _number(prices[item_id] * divine_per_primary)
+                primary_value, line = prices[item_id]
+                value_divine = _number(primary_value * divine_per_primary)
                 item = _cache_item(
                     directory, row, value_divine, exalted_per_divine, previous.get(item_id, {})
                 )
                 if item is not None:
-                    updated[item_id] = item
+                    updated[item_id] = {**item, **_market_range(line, value_divine, divine_per_primary)}
             except _UPDATE_ERRORS as error:
                 _LOGGER.warning("Item %r ignorado no tipo %s (%s)", item_id, item_type, error)
         counts[item_type] = len(updated) - initial_count

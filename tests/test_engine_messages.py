@@ -71,7 +71,7 @@ def test_engine_codes_and_literal_calls_match_catalog():
             code = node.args[0].value
             assert code in MESSAGES, f"{path}:{node.lineno}"
             assert {kw.arg for kw in node.keywords} == set(parameters(code)), f"{path}:{node.lineno}"
-    assert used == set(MESSAGES) == set(LEGACY) | {"engine.data.previews_unavailable"}
+    assert used == set(MESSAGES) == set(LEGACY) | {"engine.data.previews_unavailable", "engine.price.awaiting_snapshot"}
 
 
 @pytest.mark.parametrize("code", sorted(LEGACY))

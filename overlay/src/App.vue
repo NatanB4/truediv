@@ -141,7 +141,7 @@ function revealLoot(result) {
   revelationKey.value += 1;
   profitReveal.value = { value: state.current?.profit_divine ?? 0, pulse: false };
   // Copy: Div/h is frozen at its previous value until the count-up ends.
-  rateSnapshot.value = { run: state.current && { ...state.current }, session: { ...state.session } };
+  rateSnapshot.value = { run: state.current && { ...state.current }, session: { ...state.session }, sessionLeagues: state.league?.session ?? [] };
 }
 
 function settleProfit(pulse) {
@@ -318,6 +318,7 @@ watch(showReadingReport, syncLayout);
         :capture="state.capture"
         :run="shownRun"
         :session="state.session"
+        :session-leagues="state.league?.session"
         :icon="state.divine_icon"
         :strategy="strategy"
         :profit-reveal="profitReveal"

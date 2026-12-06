@@ -118,7 +118,13 @@ export function useEngineReplies(api) {
       dataInfo.readingPreviewsPending = message.reading_previews_pending ?? dataInfo.readingPreviewsPending;
       const updates = message.prices?.updates;
       const feeds = priceResult.value?.feeds;
-      if (updates && feeds && Object.entries(feeds).some(([name, status]) => status === 'failed' && updates[name] === null)) {
+      if (
+        updates &&
+        feeds &&
+        Object.entries(feeds).some(([name, status]) =>
+          status === 'awaiting_snapshot' ? updates[name] !== status : status === 'failed' && updates[name] === null,
+        )
+      ) {
         priceResult.value = null;
       }
       return false;

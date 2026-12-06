@@ -149,6 +149,7 @@ export default {
   'engine.loot.restored': '{name} をこのマップの戦利品に戻しました。',
   'engine.loot.target_invalid': 'マップまたはアイテムが無効です。',
   'engine.price.already_downloading': '価格はすでにダウンロード中です。',
+  'engine.price.awaiting_snapshot': 'このリーグは最初の価格データを待っています。',
   'engine.price.clock_ahead': '価格の日時が PC の時計より先です。次の更新まで、アイテムは価格なしとなり、合計から除外されます。',
   'engine.price.cooldown': '{wait}待ってから再更新してください。',
   'engine.price.disabled': 'この環境では価格の更新が無効です。',

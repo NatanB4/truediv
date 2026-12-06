@@ -13,6 +13,7 @@ from pathlib import Path
 import time
 from typing import Callable
 
+from truediv.area_classification import AreaKind, classify_area, is_town as is_town
 from truediv.log_clock import LogClock
 from truediv.log_phrases import death_name
 
@@ -26,29 +27,15 @@ _LOADED = re.compile(r'\[LOADING SCREEN\] \((.+)\) Duration = (\d+(?:\.\d+)?) se
 
 
 def is_map(area: str) -> bool:
-    return area.startswith("Map")
+    return classify_area(area) is AreaKind.MAP
 
 
 def is_hideout(area: str) -> bool:
-    return area.startswith("Hideout")
-
-
-def is_town(area: str) -> bool:
-    """Town (G1_town, G_Endgame_Town, P1_Town, Delirium_Act1Town, and so on): has a stash and a vendor."""
-    return "town" in area.lower()
-
-
-# Areas opened from inside a map that return to it (same map and seed), limited to names observed in
-# real Client.txt logs in this context (2025-04 to 2026-11): Abyss_Depths1-3 and Abyss_Boss1-2 (Abyss),
-# Delirium_HungerBoss (Delirium), IncursionHub, IncursionHubEndgame, IncursionTemple, and IncursionTemplePresent
-# (Incursion). A name outside the list works as before (another area, so the return cannot be proven). Fail closed so purchases
-# or stash items never count as loot. Abyss_Hub, Abyss_Intro, and Abyss_Pinnacle occur in the log, but not after a
-# map, so leave them out.
-SUBAREA_PREFIXES = ("Abyss_Depths", "Abyss_Boss", "Delirium_HungerBoss", "IncursionHub", "IncursionTemple")
+    return classify_area(area) is AreaKind.HIDEOUT
 
 
 def is_subarea(area: str) -> bool:
-    return area.startswith(SUBAREA_PREFIXES) and not (is_town(area) or is_map(area) or is_hideout(area))
+    return classify_area(area) is AreaKind.SUBAREA
 
 
 def stays_inside(instance: tuple[str, int] | None, area: str, seed: int) -> bool:

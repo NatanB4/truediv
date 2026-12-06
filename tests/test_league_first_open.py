@@ -174,9 +174,9 @@ def test_confirming_a_league_that_ended_keeps_the_mark(tmp_path, server):
     assert (state["id"], state["listed"], state["can_confirm"]) == (ALDUR, False, False)
     [error] = engine.send(cmd="league_set", league=ALDUR, include_session=True)
     assert error["type"] == "error" and "lista" in error["message"]
-    assert engine.league.tag() == (ALDUR, False) and engine.store.setting("league_chosen_by") is None
+    assert engine.league.tag() == (None, False) and engine.store.setting("league_chosen_by") is None
     engine.play(1, {"chaos": 1}, {"chaos": 3})
-    assert engine.rows("league, league_confirmed") == [(ALDUR, 0)]
+    assert engine.rows("league, league_confirmed") == [(None, 0)]
 
 
 @pytest.mark.parametrize("message", [{}, {"league": None}, {"league": ""}, {"league": True}, {"league": [ALDUR]},

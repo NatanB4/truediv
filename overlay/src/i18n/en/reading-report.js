@@ -38,5 +38,6 @@ export default {
   'readingReport.confidence.unnamed_unique': 'Unconfirmed unique',
   'readingReport.confidence.cost_unpriced': 'Unpriced cost',
   'readingReport.confidence.wide_range': 'Wide price range',
+  'readingReport.confidence.range_unknown': 'Price range unavailable',
   'readingReport.confidence.dismissed': 'Dismissed',
 };

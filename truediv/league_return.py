@@ -16,7 +16,7 @@ from truediv.quotes import SOURCE_NONE, Inventory, stamped
 # The next entry's baseline and the consumption reference are left behind because they are grids from before selection.
 _RETURN = ("_awaiting_return", "_return_clean", "_entry_baseline", "_entry_baseline_ref", "entry_base_at",
            "_entry_spots", "_entry_pieces", "_entry_pending_quantities", "_partial_loot", "_entered_at",
-           "last_failure", "since", "_heading", "clock_shift")
+           "last_failure", "unclassified_transition", "since", "_heading", "clock_shift")
 
 
 def carry(old, new) -> None:

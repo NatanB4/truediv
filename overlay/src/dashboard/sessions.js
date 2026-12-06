@@ -3,7 +3,7 @@ import { date } from '../format.js';
 // Player sessions on the dashboard (distinct from cost strategies/profiles).
 // The view shows the selected session: active by default, another session, or all ('all').
 import { computed, ref, watch } from 'vue';
-import { CURRENT, UNKNOWN } from '../league.js';
+import { activeLeagueId, CURRENT, UNKNOWN } from '../league.js';
 
 export const ALL_SESSIONS = 'all';
 
@@ -21,9 +21,10 @@ export function useSessions(api, live) {
   // without a recorded league. This is a UI filter and does not change the league in use. Medians never combine leagues.
   const league = ref(CURRENT);
   // Name sent with the request: resolve the league in use here so the response can be checked.
+  const activeLeague = computed(() => activeLeagueId(live.league));
   const leagueAsked = computed(() => {
     if (league.value !== CURRENT) return league.value;
-    return live.league ? (live.league.id ?? UNKNOWN) : null; // null: engine predating W7
+    return live.league ? (activeLeague.value ?? UNKNOWN) : null; // null: engine predating W7
   });
   const fromState = computed(() => isActive.value && league.value === CURRENT);
 
@@ -55,13 +56,10 @@ export function useSessions(api, live) {
   watch(league, requestStats);
   watch(() => (live.current?.active === true ? `${live.current.started_at}|${live.current.seed}` : null), requestStats);
   // The league in use changed: show its stats.
-  watch(
-    () => live.league?.id,
-    () => {
-      league.value = CURRENT;
-      requestStats();
-    },
-  );
+  watch(activeLeague, () => {
+    league.value = CURRENT;
+    requestStats();
+  });
   watch(activeId, refresh);
 
   const others = computed(() => list.value.filter((s) => s.id !== activeId.value));

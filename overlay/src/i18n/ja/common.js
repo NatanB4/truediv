@@ -36,6 +36,7 @@ export default {
   'common.confidence.moreThanHalfLootUnpricedMap': '戦利品の過半数に価格がないため、マップの利益は不明です',
   'common.confidence.profitCountedOtherFiguresMayChange': '{value1}：利益は集計されますが、ほかの数値は変わる場合があります',
   'common.confidence.rangeAbove': '{value1}（価格幅が ±15% を超えています）',
+  'common.confidence.rangeUnknown': '{value1}（価格帯の情報がありません）',
   'common.confidence.theirValueWasnTCounted': '{value1}：価値は集計に含まれませんでした',
   'common.confidence.validCaptureMissingBeforeMapReturn': '入場前または帰還時に有効な読み取りがありませんでした。その入場の戦利品は除外されました',
   'common.confidence.tooltipPartialReturn': '帰還時にゲーム内のツールチップでセルが隠れ、確認できなかったため、その入場の戦利品は一部のみです',

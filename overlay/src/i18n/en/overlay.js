@@ -146,6 +146,10 @@ export default {
   'overlay.capture.capturedOpenInventory': 'Not captured · open your inventory',
   'overlay.capture.captureIncomplete': 'the capture was incomplete',
   'overlay.capture.capturePending': 'Capture pending: {what}',
+  'overlay.capture.unclassifiedArea': 'Unclassified area',
+  'overlay.capture.returnPassedThroughUnclassifiedArea': 'the return passed through an unclassified area',
+  'overlay.capture.unclassifiedAreaPendingDetail':
+    'An unclassified area interrupted the map. Loot for this entry stays incomplete. In a recognized Hideout, open your inventory to set the baseline for the next map.',
   'overlay.capture.capturePendingLootRemainsIncompleteUntil':
     'Capture pending: {what}. Loot remains incomplete until a full capture in the Hideout. What to do: {todo}.',
   'overlay.capture.capturePendingWhatDo': 'Capture pending: {what}. What to do: {todo}.',
@@ -291,6 +295,8 @@ export default {
   'overlay.prices.savedPrices': 'No saved prices',
   'overlay.prices.savedPricesDate': 'Saved prices have no date',
   'overlay.prices.savedPricesLeagueListUnavailable': 'No saved prices · league list unavailable',
+  'overlay.prices.awaitingSnapshot': 'This league is waiting for its first price snapshot.',
+  'overlay.prices.partialSnapshot': 'Some item categories are still waiting for prices.',
   'overlay.prices.since': 'since',
   'overlay.prices.tryingUpdate': '{label}{saved} · trying to update…',
   'overlay.prices.updatesOff': '{label}{saved} · updates off',
@@ -322,6 +328,7 @@ export default {
   'overlay.stats.divHCurrentMap': 'Div/h for the current map',
   'overlay.stats.session': 'Session:',
   'overlay.stats.sessionDivHMaps': 'Session Div/h in maps',
+  'overlay.stats.sessionLeagues': 'Session maps span {leagues}',
   'overlay.capture.previousBaselineUnavailableAfterRestart': 'the baseline was unavailable after TrueDiv restarted',
   'overlay.capture.baseUnavailableAfterRestart': 'Baseline unavailable after restart',
 };

@@ -1,0 +1,12 @@
+{
+  "http_status": 200,
+  "body": {
+    "league": "Conquerors of Wraeclast",
+    "status": "waiting_for_data",
+    "pending_categories": [
+      "Currency",
+      "UniqueAccessories"
+    ],
+    "quotes": {}
+  }
+}

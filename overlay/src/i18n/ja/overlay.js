@@ -146,6 +146,10 @@ export default {
   'overlay.capture.capturedOpenInventory': '未読み取り · インベントリを開く',
   'overlay.capture.captureIncomplete': '読み取りが不完全でした',
   'overlay.capture.capturePending': '読み取り待ち：{what}',
+  'overlay.capture.unclassifiedArea': '未分類のエリア',
+  'overlay.capture.returnPassedThroughUnclassifiedArea': '帰還時に未分類のエリアを通りました',
+  'overlay.capture.unclassifiedAreaPendingDetail':
+    '未分類のエリアへの移動でマップが中断されました。今回の戦利品の記録は不完全です。認識済みの隠れ家でインベントリを開くと、次のマップの基準を設定できます。',
   'overlay.capture.capturePendingLootRemainsIncompleteUntil': '読み取り待ち：{what}。隠れ家で完全に読み取るまで戦利品は不完全です。対処方法：{todo}。',
   'overlay.capture.capturePendingWhatDo': '読み取り待ち：{what}。対処方法：{todo}。',
   'overlay.capture.capturingInventoryAfterReturningMap': 'マップ帰還後のインベントリを読み取っています。',
@@ -289,6 +293,8 @@ export default {
   'overlay.prices.savedPrices': '保存済みの価格なし',
   'overlay.prices.savedPricesDate': '保存済みの価格に日時がありません',
   'overlay.prices.savedPricesLeagueListUnavailable': '保存済みの価格なし · リーグ一覧を利用できません',
+  'overlay.prices.awaitingSnapshot': 'このリーグは最初の価格データを待っています。',
+  'overlay.prices.partialSnapshot': '一部のアイテムカテゴリは価格データを待っています。',
   'overlay.prices.since': '以降',
   'overlay.prices.tryingUpdate': '{label}{saved} · 更新を試行中…',
   'overlay.prices.updatesOff': '{label}{saved} · 更新オフ',
@@ -320,6 +326,7 @@ export default {
   'overlay.stats.divHCurrentMap': '現在のマップの Div/h',
   'overlay.stats.session': 'セッション：',
   'overlay.stats.sessionDivHMaps': 'セッションのマップ内 Div/h',
+  'overlay.stats.sessionLeagues': 'セッション内のマップのリーグは {leagues} です',
   'overlay.capture.previousBaselineUnavailableAfterRestart': 'TrueDiv の再起動後に基準を利用できなかったためです',
   'overlay.capture.baseUnavailableAfterRestart': '再起動後は基準データを利用できません',
 };

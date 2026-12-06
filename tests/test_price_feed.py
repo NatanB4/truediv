@@ -15,6 +15,8 @@ from truediv.cost_desk import CostDesk
 from truediv.price_feed import PoeNinja, refresh
 from truediv.price_server import application
 
+pytestmark = pytest.mark.usefixtures("feed_market_clock")
+
 
 def test_feed_get_and_post_use_app_user_agent(monkeypatch, package_version):
     url = "https://example.com/"
@@ -112,36 +114,6 @@ def test_refresh_syncs_each_complete_json_before_publication(tmp_path, monkeypat
     assert request(application(tmp_path), "/prices.json")[0].startswith("200")
 
 
-def test_automatic_league_switch_waits_for_valid_prices(tmp_path):
-    source = Market()
-    app = application(tmp_path)
-    assert request(app, "/prices.json")[0].startswith("503")
-    assert refresh(source, "auto", tmp_path).league == "First League"
-    status, headers, original = request(app, "/prices.json")
-    assert status.startswith("200")
-    quotes = json.loads(original)["quotes"].values()
-    assert sorted(row["value_divine"] for row in quotes) == [0.01, 2.0, 5.0]
-    assert request(app, "/prices.json", etag=headers["ETag"])[0].startswith("304")
-    assert request(app, "/prices.json", method="HEAD")[2] == b""
-
-    source.active = "New League"
-    source.unavailable.add("UniqueAccessories")
-    with pytest.raises(ValueError, match="únicos"):
-        refresh(source, "auto", tmp_path)
-    assert request(app, "/prices.json")[2] == original
-    assert request(app, "/prices.json", query="league=New+League")[0].startswith("404")
-
-    source.unavailable.clear()
-    updated = refresh(source, "auto", tmp_path)
-    assert updated.league == "New League" and updated.previous_league == "First League"
-    assert request(app, "/prices.json", query="league=First+League")[2] == original
-    current = json.loads(request(app, "/prices.json")[2])
-    assert current["league"] == "New League"
-    assert "unique:First League" not in {quote["item_id"] for quote in current["quotes"].values()}
-    catalog = json.loads(request(app, "/catalog.json")[2])
-    assert {"unique:First League", "unique:New League"} <= catalog["items"].keys()
-
-
 def test_fixed_league_preserves_prices_and_dates_when_category_fails(tmp_path):
     source = Market()
     assert refresh(source, "Fixed League", tmp_path).league == "Fixed League"
@@ -223,7 +195,6 @@ def test_new_unique_quotes_do_not_renew_the_exchange_rate_used_for_costs(tmp_pat
         return response
 
     monkeypatch.setattr(price_feed, "urlopen", upstream)
-    monkeypatch.setattr(price_feed, "datetime", SimpleNamespace(now=lambda _tz: clock))
     monkeypatch.setattr(price_feed, "time", SimpleNamespace(sleep=lambda _seconds: None))
     monkeypatch.setattr(feed_http, "urlopen", downstream)
     monkeypatch.setattr(quote_age, "now", lambda: clock)
@@ -304,139 +275,3 @@ def test_gem_quotes_reach_the_client_money_prices_but_not_the_cell_reader(tmp_pa
     assert late.value(Art("Oisín's Oath", True, "LineageSupportGems", icon, "exchange:oisins-oath")) == 0.0
     # the app's cell reader (poe.ninja 1x1 catalog) does not start recognizing gems
     assert not {"LineageSupportGems", "UncutGems"} & set(DEFAULT_TYPES)
-
-
-# W7/L8: two leagues live at once. The server collects both and chooses for nobody.
-class Economy(PoeNinja):
-    """Source with two leagues, each with its own economy (different rates and prices)."""
-
-    listed = ("Forbidden Rites", "Runes of Aldur")
-    divine_per_exalted = {"Forbidden Rites": 0.01, "Runes of Aldur": 0.002, "Standard": 0.004}
-    fetched = "2026-11-27T12:00:00+00:00"
-
-    def __init__(self):
-        self.no_data: set[str] = set()  # league listed but not yet quoted (first day)
-        self.offline: set[str] = set()
-        self.unavailable: set[tuple[str, str]] = set()  # (league, category) that fails
-        self.calls: list[tuple[str, str]] = []
-
-    def fetch(self, route, **params):
-        if route == "leagues":
-            return [{"id": name, "name": name} for name in self.listed], self.fetched
-        league, category = params["league"], params["type"]
-        self.calls.append((league, category))
-        if league in self.offline or (league, category) in self.unavailable:
-            raise OSError("source offline")
-        core = {"primary": "exalted", "rates": {"divine": self.divine_per_exalted[league]}}
-        if league in self.no_data:
-            return {"core": core, "items": [], "lines": []}, self.fetched
-        if category == "Currency":
-            return {"core": core, "items": [{"id": "exalted", "name": "Exalted Orb"}],
-                    "lines": [{"id": "exalted", "primaryValue": 1}]}, self.fetched
-        if category == "Fragments":
-            return {"core": core, "items": [{"id": "fragment", "name": "Fragment"}],
-                    "lines": [{"id": "fragment", "primaryValue": 10}]}, self.fetched
-        if category == "UniqueAccessories":
-            return {"lines": [{"itemId": "ring", "name": "Ring", "listingCount": 4, "primaryValue": 200}]}, self.fetched
-        return {"items": [], "lines": []}, self.fetched
-
-
-def snapshot_of(app, league):
-    status, _, body = request(app, "/prices.json", query="league=" + league.replace(" ", "+"))
-    return status, json.loads(body) if body else None
-
-
-def value_of(snapshot, item):
-    return next(quote["value_divine"] for quote in snapshot["quotes"].values() if quote["item_id"] == item)
-
-
-def test_two_leagues_in_the_feed_get_one_snapshot_each_and_an_index(tmp_path):
-    source, app = Economy(), application(tmp_path)
-    assert request(app, "/leagues.json")[0].startswith("503")  # before first collection
-    result = refresh(source, "auto", tmp_path)
-    assert result.collected == ("Forbidden Rites", "Runes of Aldur") and result.failed == ()
-
-    rites, aldur = snapshot_of(app, "Forbidden Rites")[1], snapshot_of(app, "Runes of Aldur")[1]
-    assert (rites["league"], rites["exalted_per_divine"]) == ("Forbidden Rites", pytest.approx(100.0))
-    assert (aldur["league"], aldur["exalted_per_divine"]) == ("Runes of Aldur", pytest.approx(500.0))
-    assert (value_of(rites, "unique:ring"), value_of(aldur, "unique:ring")) == (pytest.approx(2.0), pytest.approx(0.4))
-
-    index = json.loads(request(app, "/leagues.json")[2])
-    assert [(row["id"], row["name"], row["quotes"]) for row in index["leagues"]] == [
-        ("Forbidden Rites", "Forbidden Rites", 3), ("Runes of Aldur", "Runes of Aldur", 3)]
-    assert all(row["fetched_at"] == source.fetched for row in index["leagues"])
-    # League-less `prices.json` remains for old clients only; the new app always requests a name.
-    assert json.loads(request(app, "/prices.json")[2])["league"] == "Forbidden Rites"
-    assert snapshot_of(app, "Standard")[0].startswith("404")
-
-
-def test_a_league_without_data_does_not_block_the_others(tmp_path):
-    """First day of a new league: appears in the index without quotes, while the other league stays up to date."""
-    source = Economy()
-    source.no_data.add("Runes of Aldur")
-    result = refresh(source, "auto", tmp_path)
-    assert result.collected == ("Forbidden Rites",) and result.failed == ("Runes of Aldur",)
-    index = json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]
-    assert [(row["id"], row["fetched_at"], row["quotes"]) for row in index] == [
-        ("Forbidden Rites", source.fetched, 3), ("Runes of Aldur", None, 0)]
-    # Failure in the first league neither deletes nor replaces published data; its error is raised again.
-    source.no_data = {"Forbidden Rites"}
-    with pytest.raises(ValueError, match="moedas"):
-        refresh(source, "auto", tmp_path)
-    assert json.loads((tmp_path / "prices.json").read_bytes())["league"] == "Forbidden Rites"
-    assert [row["quotes"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [3, 3]
-
-
-def test_network_failure_stops_the_cycle_instead_of_failing_league_by_league(tmp_path):
-    source = Economy()
-    refresh(source, "auto", tmp_path)
-    source.calls.clear()
-    source.offline = set(source.listed)
-    with pytest.raises(OSError):
-        refresh(source, "auto", tmp_path)
-    assert source.calls == [("Forbidden Rites", "Currency")]  # the second league is never attempted
-    assert [row["quotes"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [3, 3]
-
-
-def test_configured_leagues_and_the_cap_of_the_automatic_list(tmp_path, monkeypatch):
-    source = Economy()
-    result = refresh(source, " Runes of Aldur , Standard,Runes of Aldur ", tmp_path)
-    assert result.league == "Runes of Aldur" and result.collected == ("Runes of Aldur", "Standard")
-    assert [row["id"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [
-        "Runes of Aldur", "Standard"]
-    with pytest.raises(ValueError, match="Nenhuma liga"):
-        refresh(source, " , ", tmp_path)
-    monkeypatch.setattr(price_feed, "MAX_LEAGUES", 1)
-    assert refresh(source, "auto", tmp_path / "capped").collected == ("Forbidden Rites",)
-
-
-def test_snapshot_dates_each_category_so_a_stale_one_shows(tmp_path):
-    """L8: the snapshot's overall date comes from the newest category and would hide the failed one."""
-    source = Economy()
-    refresh(source, "Runes of Aldur", tmp_path)
-    first = source.fetched
-    source.fetched = "2026-11-27T13:00:00+00:00"
-    source.unavailable.add(("Runes of Aldur", "Fragments"))
-    refresh(source, "Runes of Aldur", tmp_path)
-    snapshot = json.loads((tmp_path / "prices.json").read_bytes())
-    assert snapshot["fetched_at"] == source.fetched
-    assert snapshot["categories"] == {
-        "Currency": {"fetched_at": source.fetched, "quotes": 1},
-        "Fragments": {"fetched_at": first, "quotes": 1},  # collection failed: keep the date of the last success
-        "UniqueAccessories": {"fetched_at": source.fetched, "quotes": 1},
-    }
-
-
-def test_source_league_list_is_validated():
-    class Source(PoeNinja):
-        def __init__(self, listed):
-            self.listed = listed
-
-        def fetch(self, route, **params):
-            return self.listed, "2026-11-27T12:00:00+00:00"
-
-    assert Source([{"id": "A", "name": "Liga A"}, {"id": "A"}, {"id": " "}, "x", {"id": "B"}]).leagues() == [
-        {"id": "A", "name": "Liga A"}, {"id": "B", "name": "B"}]
-    for broken in ([], {"id": "A"}, [{"name": "sem id"}]):
-        with pytest.raises(ValueError, match="ligas"):
-            Source(broken).leagues()

@@ -12,7 +12,7 @@ import json
 import logging
 from pathlib import Path
 import time
-from typing import TypeAlias
+from typing import Literal, TypeAlias
 
 import cv2
 import numpy as np
@@ -26,10 +26,11 @@ from truediv.currency_twins import TwinResolver
 from truediv.digits import DEFAULT_EXEMPLARS, DigitClassifier
 from truediv.dimmed import DIM_RECHECK_BELOW, DIM_STACKED_MIN, brighten, dimmed_stack, is_dimmed, numeral, prefer_dimmed
 from truediv.icon_matching import IconDetails
-from truediv.level_families import LEVEL, level_of, pick
+from truediv.level_families import LEVEL, is_uncut_gem, level_of, pick
 from truediv.pixel_cache import PixelLRU, pixel_key
 from truediv.roman import read_level
 from truediv.stack_choice import extend_reading
+from truediv.stack_counter import RECHECK_ART, corroborate_counter, counter_digits_agree
 from truediv.stack_glyphs import (
     CornerPlanes,
     Glyph,
@@ -613,6 +614,7 @@ class InventoryReader:
     def _read_stack(
         self, cell_bgr: np.ndarray, *, retry: bool, corroborate_dimmed: bool = False, min_score: float = 0.0,
         max_digits: int | None = None, scored: bool = False, narrow: bool = False,
+        counter_check: Literal["crowded", "isolated"] | None = None,
     ) -> tuple[int, bool] | tuple[int, bool, float]:
         """`max_digits`: exclude readings with more digits and take the best that fits.
         `scored`: also returns the chosen reading's score. `narrow`: a wide glyph that fails to match is
@@ -678,6 +680,15 @@ class InventoryReader:
             supported = self._stack_shape_confirms(quantity, best_glyphs, cache)
         # A lone glyph isolated only by the highest adaptive threshold may be icon art.
         stack_read = supported and (not corroborate_dimmed or quantity in corroborated)
+        if counter_check and stack_read and quantity >= 10 and not counter_digits_agree(
+            quantity, best_glyphs, cache, cell_bgr.shape[0], crowded_only=counter_check == "crowded",
+        ):
+            if counter_check == "isolated":
+                stack_read = False
+            else:
+                quantity = corroborate_counter(cell_bgr, quantity, lambda ink: self._read_stack(
+                    ink, retry=True, min_score=min_score, scored=True, counter_check="isolated",
+                ), crowded=True)
         return (quantity, stack_read, best_score) if scored else (quantity, stack_read)
 
     def _stack_shape_confirms(self, quantity: int, glyphs: list[Glyph], cache: dict) -> bool:
@@ -883,6 +894,8 @@ class InventoryReader:
         if variants is None:
             return self._tmpl_items[index]
         if index in self._level_indices:
+            if is_uncut_gem(self._tmpl_items[index].name):
+                return variants.get(read_level(cell_bgr, dimmed=True, strict=True))
             return self._level_member(variants, read_level(cell_bgr, dimmed=dimmed))
         return variants.get(_read_tier(cell_bgr, dimmed=dimmed))
 
@@ -896,6 +909,8 @@ class InventoryReader:
         """Family member from the Roman numeral in a dimmed cell (dimmed.numeral): level for
         "(Level N)" families, tier (Greater = II, Perfect = III) for the rest."""
         if any(item.id in self._level_ids for item in family.values()):
+            if is_uncut_gem(next(iter(family.values())).name):
+                return family.get(read_level(cell, dimmed=True, strict=True))
             return self._level_member(family, numeral(cell, read_level, lambda c: read_level(c, dimmed=True)))
         return family.get(numeral(cell, _read_tier, lambda c: _read_tier(c, dimmed=True)))
 
@@ -970,6 +985,15 @@ class InventoryReader:
         return self._resolve_tier(best_idx, cell_bgr, dimmed=dimmed_tier), best_score, ranked
 
     def _read_occupied_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
+        item, score, count = self._read_cell_art_and_stack(cell, multicell)
+        if (item is not None and item.name in RECHECK_ART
+                and (count is None or count == 1 or is_dimmed(cell))):
+            count = corroborate_counter(cell, count, lambda ink: self._read_stack(
+                ink, retry=True, min_score=self.config.quantity_min_score, scored=True, counter_check="isolated",
+            ))
+        return item, score, count
+
+    def _read_cell_art_and_stack(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
         first = self._read_lit_cell(cell, multicell)
         item, score = first[:2]
         family = item is None or item.id in self._tier_family
@@ -1026,6 +1050,7 @@ class InventoryReader:
         quantity, stack_read, stack_score = self._read_stack(
             cell, retry=matched is not None or dark, corroborate_dimmed=recover_dimmed,
             min_score=self.config.quantity_min_score, scored=True,
+            counter_check="crowded" if matched is not None and matched.name == "Exalted Orb" else None,
         )
         stack_confirms_icon = stack_read and stack_score > self.config.quantity_min_score
         if recover_dimmed:

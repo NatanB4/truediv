@@ -10,7 +10,12 @@ cabeçalho em janela larga). O TrueDiv nunca escolhe por você:
 - **Quem já usava o app:** continua a liga cujas cotações estavam em uso, marcada como "liga não confirmada", e os
   mapas ficam marcados até você confirmar.
 - **Escolher e confirmar exigem a lista de ligas do servidor** (a da última vez, em disco, serve). Sem ela, ou com a
-  liga fora dela (a liga acabou), o app diz por quê, e a marca fica.
+  liga fora dela, o app explica o estado. Quando uma lista válida com outras ligas deixa de incluir a liga em uso,
+  novos mapas ficam sem liga válida e sem as cotações daquela economia até uma nova escolha. Mapas fechados conservam
+  a liga e os valores gravados. Falha na atualização ou lista vazia não retira a liga em uso.
+- **Primeira coleta pendente:** o servidor indica quando uma liga listada aguarda o primeiro snapshot. Se a coleta for
+  parcial, os itens das categorias pendentes ficam sem cotação e a interface avisa. Falhas de serviço mantêm o aviso
+  de atualização indisponível.
 
 Trocar de liga, ou escolher a primeira, apaga o que o leitor guardava das capturas anteriores: a próxima leitura do
 inventário é refeita com os preços da liga nova.

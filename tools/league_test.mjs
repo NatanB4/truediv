@@ -1,5 +1,6 @@
 // Tests for league text (overlay/src/league.js). Run: node --test tools/league_test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   leagueChip,
@@ -14,9 +15,16 @@ import {
   runLeagueMark,
 } from '../overlay/src/league.js';
 import { startupChecks } from '../overlay/src/engineHealth.js';
+import { renderer } from './render_kit.mjs';
 
 const ALDUR = 'Runes of Aldur';
 const RITES = 'Forbidden Rites';
+const launchViews = () =>
+  (launchViews.draw ??= renderer({
+    Banner: 'dashboard/LeagueBanner.vue',
+    Notice: 'components/PriceUpdateNotice.vue',
+    Stats: 'components/OverlayStats.vue',
+  }));
 const state = (extra) => ({
   id: ALDUR,
   name: ALDUR,
@@ -26,6 +34,43 @@ const state = (extra) => ({
   available: [],
   session: [],
   ...extra,
+});
+
+test('the retired league banner says new maps have no valid league', async () => {
+  const draw = await launchViews();
+  const warning = await draw('Banner', { league: state({ listed: false, retired: true }) }, 'en');
+  assert.match(warning.text, /New maps have no valid league/);
+});
+
+test('the price notice distinguishes the first snapshot from service failure', async () => {
+  const draw = await launchViews();
+  const show = async (ninja) =>
+    (await draw('Notice', { live: { league: state(), prices: { enabled: true, updates: { ninja } } } }, 'en')).text;
+  assert.match(await show('awaiting_snapshot'), /waiting for its first price snapshot/);
+  assert.match(await show('failed'), /update unavailable/);
+});
+
+test('the overlay marks partial prices even when the last refresh failed', async () => {
+  const draw = await launchViews();
+  const { body } = JSON.parse(readFileSync(new URL('../tests/fixtures/price_contract/partial.json', import.meta.url), 'utf8'));
+  const prices = { enabled: true, updates: { ninja: 'failed' }, pending_categories: body.pending_categories };
+  const live = { league: state({ id: body.league }), prices };
+  assert.match((await draw('Notice', { live }, 'en')).text, /Some item categories are still waiting for prices/);
+  assert.match((await draw('Notice', { live }, 'en')).text, /update unavailable/);
+});
+
+test('the expanded overlay identifies the leagues combined in its session rate', async () => {
+  const draw = await launchViews();
+  const session = { runs: 2, rate_divine: 51, rate_map_seconds: 1200, rate_level: 'firm' };
+  const first = { league: ALDUR, maps: 1 };
+  const second = { league: RITES, maps: 1 };
+  const mixed = { session, extended: true, sessionLeagues: [first, second] };
+  const { text } = await draw('Stats', mixed, 'en');
+  assert.match(text, /\+153 div\/h/);
+  assert.match(text, /Runes of Aldur.*Forbidden Rites/);
+  for (const props of [{ ...mixed, sessionLeagues: [{ ...first, maps: 2 }] }, { ...mixed, extended: false }]) {
+    assert.doesNotMatch((await draw('Stats', props, 'en')).text, /Runes of Aldur|Forbidden Rites/);
+  }
 });
 
 test('o chip nunca esconde uma liga sem confirmação', () => {

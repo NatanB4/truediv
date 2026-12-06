@@ -28,6 +28,7 @@ const CONFIDENCE = {
   unnamed_unique: 'readingReport.confidence.unnamed_unique',
   cost_unpriced: 'readingReport.confidence.cost_unpriced',
   wide_range: 'readingReport.confidence.wide_range',
+  range_unknown: 'readingReport.confidence.range_unknown',
   dismissed: 'readingReport.confidence.dismissed',
 };
 

@@ -23,6 +23,23 @@ test('volta esperando o foco do jogo: em andamento, com o que fazer', () => {
   assert.match(view.detail, /Nenhuma tecla/);
 });
 
+test('an unclassified transition explains why the map is pending in each language', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, expected] of [
+    ['pt-BR', 'Área não classificada'],
+    ['en', 'Unclassified area'],
+    ['ja', '未分類のエリア'],
+  ]) {
+    setLanguage(locale);
+    const capture = { phase: 'pending', reason: 'unclassified_transition', return_pending: true };
+    const view = captureView(capture);
+    assert.equal(view.short, expected);
+    assert.notEqual(view.detail, view.text);
+    assert.equal(view.action, undefined);
+    assert.equal(captureAlert(capture), true);
+  }
+});
+
 test('the first reading after a resumed map explains the missing baseline in each language', (context) => {
   context.after(() => setLanguage('pt-BR'));
   for (const [locale, expected] of [

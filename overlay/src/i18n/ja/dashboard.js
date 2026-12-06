@@ -219,7 +219,7 @@ export default {
   'dashboard.league.recordedLeague': 'リーグ未記録',
   'dashboard.league.recordedLeague2': 'リーグ未記録',
   'dashboard.league.removedPriceServerListDidLeague':
-    '{name} は価格サーバーの一覧から削除されました（リーグが終了した可能性があります）。このリーグの価格は更新されません。現在プレイしているリーグを選んでください。',
+    '{name} は価格サーバーの一覧から削除されました。リーグを選ぶまで、新しいマップには有効なリーグがありません。',
   'dashboard.league.removedPriceServerListLeagueEnded':
     '{name} は価格サーバーの一覧から削除されました（リーグが終了した可能性があります）。クリックして別のリーグを選んでください。',
   'dashboard.league.sAnotherLeague': '別のリーグです',

@@ -7,6 +7,7 @@ import { captureAlert } from '../capture.js';
 import { costOnly, coverageNote, mapRate } from '../coverage.js';
 import { useCountUp } from '../effects.js';
 import { lootTip, staleBaseline, perTime, staleText } from '../format.js';
+import { leagueLabel, listText, mixKind } from '../league.js';
 import { ENTRY_ONLY, mapRateText, markedRate } from '../rates.js';
 import CaptureStatus from './CaptureStatus.vue';
 import HeroProfit from './HeroProfit.vue';
@@ -14,6 +15,7 @@ import HeroProfit from './HeroProfit.vue';
 const props = defineProps({
   run: { type: Object, default: null },
   session: { type: Object, required: true },
+  sessionLeagues: { type: Array, default: () => [] },
   strategy: { type: Object, default: null },
   profitReveal: { type: Object, default: null },
   rateSnapshot: { type: Object, default: null },
@@ -29,6 +31,12 @@ defineEmits(['dismiss-tip']);
 
 const rateRun = computed(() => (props.rateSnapshot ? props.rateSnapshot.run : props.run));
 const rateSession = computed(() => props.rateSnapshot?.session ?? props.session);
+const sessionLeagueNote = computed(() => {
+  const leagues = (props.rateSnapshot?.sessionLeagues ?? props.sessionLeagues).map(({ league }) => league);
+  const kind = mixKind(leagues);
+  if (kind === 'mixed') return t('overlay.stats.sessionLeagues', { leagues: listText([...new Set(leagues)].map(leagueLabel)) });
+  return kind === 'legacy' ? t('dashboard.league.includesMapsRecordedLeague') : '';
+});
 const pending = computed(() => costOnly(props.run));
 const runRateValue = computed(() => (rateRun.value && !pending.value ? mapRate(rateRun.value).value : null));
 const sessionRateValue = computed(() => perTime(rateSession.value.rate_divine, rateSession.value.rate_map_seconds));
@@ -92,6 +100,7 @@ const rateClass = computed(() =>
           <template v-if="session.runs">{{ t('common.count.maps', { count: session.runs }) }}</template>
           <template v-else>–</template><span v-if="coverage" class="text-amber-300" :title="coverage.title" role="img" :aria-label="coverage.title">*</span>
         </span>
+        <span v-if="sessionLeagueNote" class="basis-full text-amber-200">{{ sessionLeagueNote }}</span>
       </div>
     </div>
 

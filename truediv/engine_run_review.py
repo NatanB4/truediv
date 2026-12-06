@@ -87,6 +87,8 @@ class RunReviewMixin(LateReadsMixin):
                     quantity = base_quantities[read_id].get(cell["suggested_id"])
                     if quantity is not None:
                         row["before_quantity"] = quantity
+            elif cell["suggested_name"] and cell["status"] == CellStatus.PENDING:
+                row["name"] = cell["suggested_name"]
             if cell["status"] == CellStatus.LABELED:
                 item = self.payloads.items({cell["item_id"]: cell_label_stack(cell)})[0]
                 row["label"] = {k: item[k] for k in ("id", "name", "icon", "quantity", "total")}

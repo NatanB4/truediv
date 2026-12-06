@@ -32,6 +32,7 @@ from truediv.store import ANY_LEAGUE, RunStore
 SETTING = "league"  # Current league.
 SETTING_BY = "league_chosen_by"  # Who selected it. Missing = in use without confirmation.
 SETTING_AT = "league_chosen_at"
+SETTING_RETIRED = "league_retired"
 _OPEN_SLACK = timedelta(days=1)  # The map uses its Client.txt timestamp, which can be much earlier than when the engine sees it (PC suspended).
 BY_PLAYER = "player"
 BY_ENV = "env"
@@ -75,6 +76,7 @@ class LeagueDesk:
         self.store = store
         self.available: list[dict] = []  # Leagues with quotes on the server: {id, name, fetched_at}.
         self.available_at: str | None = None
+        self._index_order: int | None = None
         self.open_since = _instant(store.setting(SETTING_OPEN_SINCE))
         self._open_saved = self.open_since is not None
         store.db.level.open_since = lambda: self.open_since  # Rate level (run_level.py) follows the same flag as the badge.
@@ -93,15 +95,22 @@ class LeagueDesk:
                 if saved:
                     store.set_setting(SETTING, saved)
             self.choice = Choice(saved)
+        self.retired = self.choice.id is not None and store.setting(SETTING_RETIRED) == self.choice.id
+        self._retirement_saved = self.retired
+
+    @property
+    def active_id(self) -> str | None:
+        return None if self.retired else self.choice.id
 
     def tag(self) -> tuple[str | None, bool]:
         """(current league, confirmed?) to save with the map that starts now."""
-        if self.choice.id is None:
+        league = self.active_id
+        if league is None:
             since = quote_age.now() - _OPEN_SLACK
             if self.open_since is None or since < self.open_since:  # Clock moved backward. Use the earlier time.
                 self.open_since, self._open_saved = since, False
             self._save_open_since()
-        return self.choice.id, self.choice.confirmed
+        return league, league is not None and self.choice.confirmed
 
     def _save_open_since(self) -> None:
         if not self._open_saved:
@@ -117,9 +126,24 @@ class LeagueDesk:
         alongside league recording. The second applies when the timestamp is missing, unreadable, or too early (PC suspended)."""
         return made_without_league(league, started_at, self.open_since, recorded)
 
-    def set_available(self, leagues: list[dict], at: datetime | None) -> None:
+    def set_available(self, leagues: list[dict], at: datetime | None, observed_order: int | None = None) -> None:
         """`at`: when the list arrived from the server on this run. None when it came from the disk cache."""
         self.available, self.available_at = leagues, at.isoformat() if at else None
+        self._index_order = observed_order
+        if self.choice.id and leagues and not self._listed(self.choice.id):
+            self.retired = True
+
+    def save_retirement(self) -> None:
+        if self.retired and not self._retirement_saved:
+            try:
+                self.store.set_setting(SETTING_RETIRED, self.choice.id)
+                self._retirement_saved = True
+            except sqlite3.Error:
+                self.store.db.rollback()  # Quotes stay suspended and the next tick retries the write.
+
+    def has_snapshot_after(self, league: str, since_order: int | None) -> bool:
+        return (since_order is not None and self._index_order is not None and self._index_order > since_order
+                and any(row["id"] == league and row["fetched_at"] is not None for row in self.available))
 
     def choose(self, league: object, at: datetime) -> Choice:
         """Player selection or confirmation. Only leagues on the server's list count, even if the league is already in use.
@@ -127,23 +151,27 @@ class LeagueDesk:
         name = _clean(league)
         if name is None:
             raise LeagueError(message_text("engine.league.choose"))
-        again = name == self.choice.id and self.choice.confirmed  # Already confirmed. Repeating does not change anything.
+        again = name == self.active_id and self.choice.confirmed
         if not again and not self._listed(name):
             raise LeagueError(NOT_LISTED if self.available else NO_LIST)
         choice = Choice(name, BY_PLAYER, at.isoformat())
         rows = ((SETTING, name), (SETTING_BY, BY_PLAYER), (SETTING_AT, choice.chosen_at))
         with self.store.db as db:  # Save first, all or nothing. If the database rejects the write, the current league remains the previous one.
             db.executemany("INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", rows)
+            db.execute("DELETE FROM settings WHERE key = ?", (SETTING_RETIRED,))
         self.choice = choice
+        self.retired = self._retirement_saved = False
         return choice
 
     def _listed(self, league: str | None) -> bool:
         return any(row["id"] == league for row in self.available)
 
-    def list_state(self, asked: bool) -> str:
+    def list_state(self, asked: bool, failed: bool = False) -> str:
         """Where the league list came from. `asked`: the server has been queried (or cannot be queried)."""
         if self.available:
-            return LIST_OK if self.available_at else LIST_CACHED
+            return LIST_OK if self.available_at and not failed else LIST_CACHED
+        if failed:
+            return LIST_UNAVAILABLE
         if self.available_at:
             return LIST_EMPTY
         return LIST_UNAVAILABLE if asked else LIST_WAITING
@@ -153,7 +181,7 @@ class LeagueDesk:
         "unknown" = maps with no recorded league. There is no "all" because medians and averages never combine economies."""
         if value == UNKNOWN:
             return None
-        return _clean(value) or self.choice.id
+        return _clean(value) or self.active_id
 
     def state(self) -> dict:
         """`state.league` (contract with the dashboard and startup check)."""
@@ -165,10 +193,11 @@ class LeagueDesk:
             "confirmed": choice.confirmed,
             "chosen_by": choice.chosen_by,
             "chosen_at": choice.chosen_at,
+            "retired": self.retired,
             # False = current league left the server list (it ended). None = no list available to check.
             "listed": (choice.id in names) if self.available else None,
             # The current league has not been confirmed yet and can be confirmed (it is on the server list).
-            "can_confirm": choice.id is not None and not choice.confirmed and self._listed(choice.id),
+            "can_confirm": self.active_id is not None and not choice.confirmed and self._listed(choice.id),
             "available": self.available,
             "available_at": self.available_at,
         }

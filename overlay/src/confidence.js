@@ -21,6 +21,7 @@ export const REASONS = {
   unnamed_unique: (n) => t('common.confidence.excludedTotalUntilSelectName', { value1: plural(n, t('common.unnamedUnique'), t('common.unnamedUniques')) }),
   cost_unpriced: (n) => t('common.confidence.costUnderstated', { value1: plural(n, t('common.unpricedCostItem'), t('common.unpricedCostItems')) }),
   wide_range: (n) => t('common.confidence.rangeAbove', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
+  range_unknown: (n) => t('common.confidence.rangeUnknown', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
   dismissed: (n) => t('common.confidence.byYou', { value1: plural(n, t('common.dismissedNotice'), t('common.dismissedNotices')) }),
 };
 

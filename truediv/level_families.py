@@ -6,7 +6,8 @@ from the Roman numeral in the corner (`roman.read_level`):
 - Read level present in the family: use that member.
 - Read level absent from the family: the currency catalog reader returns none (leave the cell to the currency reader, which has
   levels from the official catalog). In that reader, which already has all levels, use the rule below.
-- No reliable reading: cheapest member with a quote. If no quotes exist, or on a tie, use the lowest level.
+- No reliable reading: Uncut gems stay pending. For other families, use the cheapest member with a quote.
+  If no quotes exist, or on a tie, use the lowest level.
 """
 import re
 from collections.abc import Callable
@@ -14,6 +15,11 @@ from typing import TypeVar
 
 T = TypeVar("T")
 LEVEL = re.compile(r"\s*\(Level (\d+)\)$")
+UNCUT_GEMS = frozenset({"Uncut Skill Gem", "Uncut Support Gem", "Uncut Spirit Gem"})
+
+
+def is_uncut_gem(name: str) -> bool:
+    return LEVEL.sub("", name) in UNCUT_GEMS
 
 
 def level_of(name: str) -> int | None:

@@ -69,6 +69,11 @@ const RULE = {
     text: '1 item com preço incerto (faixa acima de ±15%)',
     legend: 'preço incerto',
   },
+  range_unknown: {
+    level: 'approx',
+    text: '1 item com preço incerto (faixa de preço indisponível)',
+    legend: 'preço incerto',
+  },
   dismissed: { level: 'approx', text: '1 aviso dispensado por você' },
 };
 const LEVELS = ['firm', 'approx', 'unknown'];

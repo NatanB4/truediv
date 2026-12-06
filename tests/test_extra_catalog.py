@@ -42,6 +42,7 @@ def test_repoe_importer_only_adds_names_the_catalog_does_not_have():
     assert "%20" in rows[0]["icon"] and rows[0]["source"] == "repoe"
 
 
+@pytest.mark.usefixtures("feed_market_clock")
 def test_feed_merges_extras_without_overriding_poe_ninja_and_drops_stale_repoe(tmp_path):
     market = Market()
     ninja_name = market.active  # the only unique the test poe.ninja quotes

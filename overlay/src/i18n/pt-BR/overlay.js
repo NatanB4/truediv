@@ -143,6 +143,10 @@ export default {
   'overlay.capture.capturedOpenInventory': 'Não lida · abra o inventário',
   'overlay.capture.captureIncomplete': 'a leitura veio incompleta',
   'overlay.capture.capturePending': 'Leitura pendente: {what}',
+  'overlay.capture.unclassifiedArea': 'Área não classificada',
+  'overlay.capture.returnPassedThroughUnclassifiedArea': 'a volta passou por uma área não classificada',
+  'overlay.capture.unclassifiedAreaPendingDetail':
+    'Uma área não classificada interrompeu o mapa. O loot desta entrada fica incompleto. Em um Refúgio reconhecido, abra o inventário para preparar a base do próximo mapa.',
   'overlay.capture.capturePendingLootRemainsIncompleteUntil':
     'Leitura pendente: {what}. O loot fica incompleto até uma leitura completa no Refúgio. O que fazer: {todo}.',
   'overlay.capture.capturePendingWhatDo': 'Leitura pendente: {what}. O que fazer: {todo}.',
@@ -283,6 +287,8 @@ export default {
   'overlay.prices.savedPrices': 'Sem cotações salvas',
   'overlay.prices.savedPricesDate': 'Cotações salvas sem data',
   'overlay.prices.savedPricesLeagueListUnavailable': 'Sem cotações salvas · lista de ligas indisponível',
+  'overlay.prices.awaitingSnapshot': 'Esta liga ainda aguarda a primeira coleta de cotações.',
+  'overlay.prices.partialSnapshot': 'Algumas categorias de itens ainda aguardam cotações.',
   'overlay.prices.since': 'desde',
   'overlay.prices.tryingUpdate': '{label}{saved} · tentando atualizar…',
   'overlay.prices.updatesOff': '{label}{saved} · atualização desligada',
@@ -314,6 +320,7 @@ export default {
   'overlay.stats.divHCurrentMap': 'Div/h do mapa atual',
   'overlay.stats.session': 'Sessão:',
   'overlay.stats.sessionDivHMaps': 'Div/h em mapa da sessão',
+  'overlay.stats.sessionLeagues': 'Mapas da sessão em {leagues}',
   'overlay.capture.previousBaselineUnavailableAfterRestart': 'a base ficou indisponível após reiniciar o TrueDiv',
   'overlay.capture.baseUnavailableAfterRestart': 'Base indisponível após reiniciar',
 };

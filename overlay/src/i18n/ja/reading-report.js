@@ -38,5 +38,6 @@ export default {
   'readingReport.confidence.unnamed_unique': '名前未確定のユニークアイテム',
   'readingReport.confidence.cost_unpriced': '価格不明の費用',
   'readingReport.confidence.wide_range': '価格の幅が大きい',
+  'readingReport.confidence.range_unknown': '価格帯の情報なし',
   'readingReport.confidence.dismissed': '非表示にした通知',
 };
