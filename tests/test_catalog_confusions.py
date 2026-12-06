@@ -242,6 +242,33 @@ def test_highlighted_chaos_does_not_confirm_a_partial_stack(currency_reader, art
     assert item is not None and item.name == "Chaos Orb" and count in (None, 16)
 
 
+def test_highlighted_crowded_exalted_count_stays_pending(currency_reader, arts):
+    cell = render(arts["Exalted Orb"])
+    write_stack(cell, "99", intensity=200, top=7, cap_height=10)
+    frame = np.zeros((262, 630, 3), np.uint8)
+    frame[:52, :52] = highlight(cell)
+    (item,) = currency_reader.read_positions(frame, GridRect(0, 0, 630, 262), [(0, 0)]).items
+    assert item.name == "Exalted Orb" and item.quantity is None and item.pending_item_id == "exalted"
+
+
+@pytest.mark.parametrize(("name", "top"), [("Exalted Orb", 7), ("Chaos Orb", 5), ("Divine Orb", 3)])
+@pytest.mark.parametrize("highlighted", [False, True])
+@pytest.mark.parametrize("height", [9, 10, 11])
+@pytest.mark.parametrize("expected", [40, 99])
+def test_dimmed_stack_render_never_overcounts(currency_reader, arts, name, top, highlighted, height, expected):
+    cell = render(arts[name])
+    write_stack(cell, str(expected), intensity=200, top=top, cap_height=height)
+    if highlighted:
+        cell = highlight(cell)
+    cell = (cell * .36 + np.array([20, 3, 3])).astype(np.uint8)
+    count = currency_reader.read_quantity(cell)
+    item, _, catalog_count = currency_reader._read_occupied_cell(cell, False)
+    assert count is None or 1 <= count <= expected
+    if item is not None:
+        assert item.name == name
+        assert catalog_count is None or 1 <= catalog_count <= expected
+
+
 def test_uncut_spirit_gem_requires_level_evidence(arts):
     low, high = (arts[f"Uncut Spirit Gem (Level {level})"] for level in (4, 17))
     assert low.path == high.path

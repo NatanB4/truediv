@@ -177,3 +177,12 @@ def test_wide_font_reread_is_skipped_without_a_wide_glyph_in_the_corner(monkeypa
     assert calls == []  # neither reran the read
     assert reader._confirmed_quantity(_bold_cell("49"), 1, False, 0.0, try_wide=True) == 49
     assert len(calls) == 1 and calls[0].get("narrow") is True
+
+
+def test_single_tentative_wide_read_stays_pending(monkeypatch):
+    from itertools import islice
+
+    reader = InventoryReader(FakeCatalog([]))
+    wide_matches = reader._wide_matches
+    monkeypatch.setattr(reader, "_wide_matches", lambda pixels, floor: islice(wide_matches(pixels, floor), 1))
+    assert reader.read_quantity(_bold_cell("8")) is None

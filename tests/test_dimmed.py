@@ -120,31 +120,31 @@ def test_dimmed_stack_reads_the_three_versions_and_caps_the_neutral_one():
         calls.append((img, max_digits))
         return 1, False, 0.0
 
-    assert dimmed_stack(cell, read) == 1
+    assert dimmed_stack(cell, read, lambda *_: False) == 1
     assert np.array_equal(calls[0][0], cell)
     assert np.array_equal(calls[1][0], brighten(cell)) and np.array_equal(calls[2][0], brighten(cell, neutral=True))
     assert [m for _, m in calls] == [None, None, 2]  # the neutral view reads at most 2 digits ("30" read as 311)
 
 
-def test_dimmed_stack_keeps_the_reading_with_the_best_score():
+def test_dimmed_stack_requires_agreement_or_a_validated_strong_read():
     cell = _dim(_numeral_cell(1))
 
-    def reader(normal, colour, neutral):
+    def read(normal, colour, neutral, *, validated=False):
         it = iter((normal, colour, neutral))
-        return lambda img, max_digits=None: next(it)
+        return dimmed_stack(cell, lambda *_: next(it), lambda *_: validated)
 
-    # measurement sample: dark cell merges 0 with artwork (29), color view loses 0 (2), neutral view reads 20
-    assert dimmed_stack(cell, reader((29, True, 0.667), (2, True, 0.874), (20, True, 0.901))) == 20
+    # Three plausible but different quantities cannot corroborate one another.
+    assert read((44, True, 0.78), (911, True, 0.95), (49, True, 0.88), validated=True) is None
     # Armourer's Scrap in the measurement sample: the stem of "1" thickens at the dark cell's low cutoff and becomes 4
-    assert dimmed_stack(cell, reader((4, True, 0.745), (1, True, 0.78), (1, True, 0.782))) == 1
-    # keep the correct, stronger normal read
-    assert dimmed_stack(cell, reader((40, True, 0.95), (4, True, 0.80), (1, False, 0.0))) == 40
-    # a read below the minimum score does not count
-    assert dimmed_stack(cell, reader((1, False, 0.0), (30, True, 0.868), (311, False, 0.0))) == 30
-    assert dimmed_stack(cell, reader((7, False, 0.610), (1, False, 0.0), (1, False, 0.0))) is None
+    assert read((4, True, 0.745), (1, True, 0.78), (1, True, 0.782)) == 1
+    assert read((40, True, 0.95), (4, True, 0.80), (1, False, 0.0), validated=True) is None
+    assert read((1, False, 0.0), (30, True, 0.94), (311, False, 0.0), validated=True) == 30
+    assert read((1, False, 0.0), (30, True, 0.94), (311, False, 0.0)) is None
+    assert read((1, False, 0.0), (30, True, 0.82), (311, False, 0.0), validated=True) is None
+    assert read((7, False, 0.610), (1, False, 0.0), (1, False, 0.0)) is None
     # A single brightened version with "1" may have preserved only the digit's stem.
-    assert dimmed_stack(cell, reader((4, False, 0.62), (1, False, 0.0), (1, True, 0.70))) is None
-    assert dimmed_stack(cell, reader((4, False, 0.62), (1, True, 0.71), (1, True, 0.70))) == 1
+    assert read((4, False, 0.62), (1, False, 0.0), (1, True, 0.70)) is None
+    assert read((4, False, 0.62), (1, True, 0.71), (1, True, 0.70)) == 1
 
 
 def test_outside_twin_is_confirmed_on_the_brightened_dimmed_cell(tmp_path):
@@ -207,10 +207,10 @@ def _dimmed_art():
 
 
 def test_confident_normal_reading_of_a_dimmed_cell_is_not_read_again():
-    """Keep an out-of-family read scoring >= DIM_RECHECK_BELOW and its stack (r2 reread every dimmed
-    cell: Vaal Orb 20 became 2, costing ~25 ms on dimmed screenshots)."""
+    """Keep a confident identity without re-reading the icon. Its count still needs corroboration."""
     vaal, other = _item("Vaal Orb"), _item("Chaos Orb")
     reader, calls = _stub_reader((vaal, 0.93, 20), (other, 0.99, 1), (other, 0.99, []))
+    reader.read_quantity = lambda cell: 20
     assert reader._read_occupied_cell(_dimmed_art(), False) == (vaal, 0.93, 20)
     assert calls == ["lit"]
 
@@ -222,6 +222,7 @@ def test_weak_normal_reading_of_a_dimmed_cell_gives_way_to_a_better_bright_readi
     assert reader._read_occupied_cell(_dimmed_art(), False) == (whetstone, 0.933, 7)
     # bright cell confirms the weak read: keep the first without a full read
     reader, calls = _stub_reader((infuser, 0.84, 3), (infuser, 0.95, 1), (infuser, 0.95, []))
+    reader.read_quantity = lambda cell: 3
     assert reader._read_occupied_cell(_dimmed_art(), False) == (infuser, 0.84, 3)
     assert calls == ["lit", "probe"]
 

@@ -37,6 +37,8 @@ Threshold basis: 68 currency cells labeled as dimmed.
 import cv2
 import numpy as np
 
+from .stack_counter import STRONG_COUNTER, CounterReading, agreed_counter, counter_crops
+
 DIM_MAX = 140  # p99 of the brightest channel in the center. Above this, the cell is not dimmed.
 _BRIGHT_FRACTION = 0.01  # The p99 above: more than 1% of pixels exceed DIM_MAX.
 MIN_STD = 8.0  # Standard deviation of the most varied center channel. Below this, the cell is plain (no art).
@@ -159,26 +161,59 @@ def numeral(cell: np.ndarray, read, read_dim=None) -> int | None:
     return max((v for v in levels if v), default=None)
 
 
-def dimmed_stack(cell: np.ndarray, read) -> int | None:
-    """Dimmed item stack: highest-scoring reading from the original cell, the color-restored version,
-    and the neutral-white version (`read(img, max_digits) -> (quantity, read, score)`).
+def recover_counter(cell: np.ndarray, raw: CounterReading, read) -> int | None:
+    # A lone digit in a dimmed crop may be the visible part of a longer counter.
+    if raw.confirmed and raw.score >= STRONG_COUNTER and raw.count >= 10:
+        return raw.count
 
-    Each version fails differently. In the dark cell, the low cutoff thickens the stem of a "1" with the art
-    (Armourer's Scrap "1" read as 4) or merges a 0 with it ("20" read as 29). In the color version, per-channel background subtraction
-    yellows the number and removes the 0 ("20" read as 2). The neutral version can read a stroke from stretched art as an extra digit
-    ("30" read as 311), so it reads at most 2 digits. The right reading has the highest score. Of the 182 labeled
-    dimmed cells (measurement samples), this rule gets 178 right, one more than the previous rule (normal reading
-    first, brightened ones only for confirmation), without missing any that the previous rule got right.
-    Returns None if it found only weak readings, or 1 if it found no counter."""
-    readings = [read(cell, None), read(brighten(cell), None), read(brighten(cell, neutral=True), 2)]
-    found = [(score, quantity) for quantity, ok, score in readings if ok]
-    if not found:
-        return None if any(score > 0 for _, _, score in readings) else 1
-    quantity = max(found, key=lambda r: r[0])[1]
-    original, readable, score = readings[0]
-    if quantity == 1 and original > 1 and not readable and score > 0:
-        # Brightening can preserve just one stroke of the counter. Require agreement when
-        # the original cell returned another number with low confidence.
-        if sum(q == 1 for _, q in found) == 1:
-            return None
-    return quantity
+    def validate(img, max_digits, expected):
+        count, supported, score = read(img, max_digits=max_digits, counter_check="isolated")
+        return supported and count == expected and score >= STRONG_COUNTER
+
+    return dimmed_stack(
+        cell, lambda img, max_digits: read(img, max_digits=max_digits), validate, raw=raw,
+        isolate=lambda img: counter_crops(img, lambda ink: read(ink, counter_check="isolated")),
+    )
+
+
+def dimmed_stack(cell: np.ndarray, read, validate, *, isolate=None, raw: CounterReading | None = None) -> int | None:
+    """Corroborate the count across the raw, color-restored and neutral views."""
+    views = ((cell, None), (brighten(cell), None), (brighten(cell, neutral=True), 2))
+    raw = CounterReading(*read(*views[0])) if raw is None else raw
+    readings = [raw, *(CounterReading(*read(img, limit)) for img, limit in views[1:])]
+    original_count = raw.count if raw.confirmed else None
+    agreed = agreed_counter(readings, original=original_count, validate=lambda i: validate(*views[i], readings[i].count))
+    colour, neutral = readings[1:]
+    if not raw.confirmed and colour.confirmed and neutral.confirmed and max(colour.score, neutral.score) < 0.70:
+        # Both restorations can amplify the same weak artwork stroke.
+        agreed = None
+    if not isolate or agreed == raw.count and raw.confirmed and any(view.confirmed for view in readings[1:]):
+        return agreed if any(ink.score > 0 for ink in readings) else 1
+    ink = isolate(cell)
+    original = agreed_counter(ink, original=original_count)
+    if original is not None and (
+        not any(view.confirmed for view in readings)
+        or original == raw.count and raw.confirmed and raw.score >= STRONG_COUNTER and validate(*views[0], original)
+        or all(not view.confirmed or view.count == original or str(original).startswith(str(view.count))
+               for view in readings)
+    ):
+        # The restored views can drop strokes which remain in the original counter.
+        return original
+    if agreed == raw.count and any(view and view.confirmed and view.count != raw.count for view in ink):
+        return None
+    if agreed is None:
+        plausible = {view.count for view in readings if view.confirmed}
+        for count in plausible:
+            if all(str(count).startswith(str(other)) for other in plausible) and any(
+                view and view.count == count and view.score >= (0.55 if count == 1 else STRONG_COUNTER)
+                and (original_count in (None, count) or view.confirmed)
+                for view in ink
+            ):
+                return count
+        if raw.count > 1 and raw.score >= 0.60 and all(
+            view and view.count == raw.count and view.score >= 0.75 for view in ink
+        ):
+            return raw.count
+        if not any(view.score > 0 for view in readings) and not any(ink):
+            return 1
+    return agreed
