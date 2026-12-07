@@ -17,6 +17,7 @@ from . import quote_age
 from .atomic_file import write_atomic as _atomic_write
 from .price_market import EXCHANGE_ROUTE, Category, category_plan, exchange_rates, market_rows
 from .price_range import SOURCE_EXCHANGE, ExchangeRange, widen
+from .run_check import sound_unit
 
 _ROOT = "https://poe.ninja/poe2/api/economy"
 _ERRORS = (OSError, IncompleteRead, ValueError, KeyError, TypeError, OverflowError, RecursionError)
@@ -130,6 +131,9 @@ def _widen_currencies(quotes: dict, items: dict, ranges: dict[str, ExchangeRange
             low, high, source = widen(price["value_divine"], confidence, found)
             if source == SOURCE_EXCHANGE:
                 price.update(low_divine=low, high_divine=high, range_source=source)
+                price.pop("volume_divine", None)
+                if sound_unit(found.volume_divine):
+                    price["volume_divine"] = found.volume_divine
 
 
 @dataclass(frozen=True)
@@ -228,7 +232,10 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
     changed = False
     if snapshot["status"] == "ok":
         # The unnamed route keeps the wire format and league of the last complete snapshot.
-        changed = _write(current_path, {key: value for key, value in snapshot.items() if key != "status"})
+        legacy = {key: value for key, value in snapshot.items() if key != "status"}
+        legacy["quotes"] = {key: {field: value for field, value in row.items() if field != "volume_divine"}
+                            for key, row in snapshot["quotes"].items()}
+        changed = _write(current_path, legacy)
     return RefreshResult(primary, previous_league, len(snapshot["quotes"]), item_count, snapshot["fetched_at"],
                          changed, tuple(snapshots), tuple(errors))
 

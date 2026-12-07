@@ -23,7 +23,7 @@ import json
 from truediv.run_check import IN_PERIOD, LEAGUE, READABLE, as_text, drop_row
 from truediv.coverage import CLOSED_CONFIRMED_SQL
 from truediv.payloads import display_area
-from truediv.quotes import attach
+from truediv.quotes import UNCERTAIN_PRICE_REASONS, attach, lot_confidence
 from truediv.runs import Stack, counted
 from truediv.store import ANY_LEAGUE, RunStore, league_filter
 
@@ -33,7 +33,7 @@ COMMAND = "map_drops"
 
 def _rows(store: RunStore, since: str | None, session_id: int | None, league: object = ANY_LEAGUE) -> list[tuple]:
     return store.db.execute(
-        f"""SELECT area, loot_json, excluded_json, area_level, quotes_json FROM runs
+        f"""SELECT area, loot_json, excluded_json, area_level, quotes_json, {LEAGUE} FROM runs
            WHERE {CLOSED_CONFIRMED_SQL}
              AND {IN_PERIOD} AND (? IS NULL OR session_id = ?)
              AND (? OR {LEAGUE} IS ?)""",
@@ -41,7 +41,11 @@ def _rows(store: RunStore, since: str | None, session_id: int | None, league: ob
     ).fetchall()
 
 
-def aggregate(rows: list[tuple]) -> list[dict]:
+def _price_warnings(reasons: set[str]) -> dict:
+    return {"price_reasons": [reason for reason in UNCERTAIN_PRICE_REASONS if reason in reasons]} if reasons else {}
+
+
+def aggregate(rows: list[tuple], *, reliable=None) -> list[dict]:
     """Per map: maps, average loot, and items (without names or icons, which `Payloads` fills in)."""
     maps: dict[str, dict] = {}
     for area, loot_json, excluded_json, *rest in rows:
@@ -50,16 +54,19 @@ def aggregate(rows: list[tuple]) -> list[dict]:
         if rest and rest[0] is not None:
             entry["levels"].add(rest[0])
         loot = attach(counted(json.loads(loot_json), json.loads(excluded_json)), rest[1] if len(rest) > 1 else None)
+        run_league = rest[2] if len(rest) > 2 else None
         unpriced_run = False
         for key, stack in loot.items():
             quantity, unit, unpriced = stack.quantity, stack.value_divine_unit, stack.unpriced
             value = stack.value
             item = entry["items"].setdefault(
-                key, {"appearances": 0, "quantity": 0, "value": 0.0, "unit": unit, "unpriced": 0})
+                key, {"appearances": 0, "quantity": 0, "value": 0.0, "unit": unit, "unpriced": 0, "price_reasons": set()})
             item["appearances"] += 1
             item["quantity"] += quantity
             item["value"] += value
             item["unpriced"] += unpriced
+            _, reasons = lot_confidence(stack, reliable(run_league, key) if reliable is not None else None)
+            item["price_reasons"].update(reasons)
             entry["loot"] += value
             unpriced_run |= unpriced > 0
         entry["unpriced_runs"] += unpriced_run
@@ -70,38 +77,44 @@ def aggregate(rows: list[tuple]) -> list[dict]:
         quantity = unpriced = 0
         other_value = 0.0
         other_quantity = other_unpriced = 0
+        all_reasons, other_reasons = set(), set()
         for key, item in entry["items"].items():
             quantity += item["quantity"]
             unpriced += item["unpriced"]
+            all_reasons.update(item["price_reasons"])
             if item["appearances"] < MIN_APPEARANCES:
                 other_value += item["value"]
                 other_quantity += item["quantity"]
                 other_unpriced += item["unpriced"]
+                other_reasons.update(item["price_reasons"])
                 continue
             items.append({
                 "id": key, "appearances": item["appearances"], "frequency": item["appearances"] / runs,
                 "avg_quantity": item["quantity"] / item["appearances"], "value_per_map": item["value"] / runs,
                 "share": item["value"] / loot if loot > 0 else 0.0, "unit": item["unit"],
                 "quantity": item["quantity"], "unpriced": item["unpriced"],
+                **_price_warnings(item["price_reasons"]),
             })
         items.sort(key=lambda row: -row["value_per_map"])
         result.append({
             "area": area, "area_name": display_area(area), "runs": runs, "loot_per_map": loot / runs,
             "levels": sorted(entry["levels"]), "unpriced_runs": entry["unpriced_runs"],
             "quantity": quantity, "unpriced": unpriced,
+            **_price_warnings(all_reasons),
             "items": items, "others": {
                 "value_per_map": other_value / runs, "share": other_value / loot if loot > 0 else 0.0,
                 "quantity": other_quantity, "unpriced": other_unpriced,
+                **_price_warnings(other_reasons),
             },
         })
     return sorted(result, key=lambda row: (-row["runs"], row["area_name"]))
 
 
 def map_drops(store: RunStore, describe, since: str | None, session_id: int | None,
-              league: object = ANY_LEAGUE) -> list[dict]:
+              league: object = ANY_LEAGUE, *, reliable=None) -> list[dict]:
     """`describe(inventory)` = `Payloads.items`: name, icon, and category for each item.
     `league`: only maps from that league, since values from different leagues are not summed."""
-    maps = aggregate([drop_row(*row) for row in _rows(store, since, session_id, league)])
+    maps = aggregate([drop_row(*row) for row in _rows(store, since, session_id, league)], reliable=reliable)
     for entry in maps:
         named = {row["id"]: row for row in describe({item["id"]: Stack(1, item["unit"]) for item in entry["items"]})}
         for item in entry["items"]:

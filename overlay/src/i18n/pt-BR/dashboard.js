@@ -173,7 +173,7 @@ export default {
   'dashboard.itemDetail.lootDiv': '{quantity} no loot = {value2} div',
   'dashboard.itemDetail.lootExcludedTotalPriceDoesMean': '{quantity} no loot, fora da soma: sem cotação não é o mesmo que valer 0.',
   'dashboard.itemDetail.low': 'baixa {value1}',
-  'dashboard.itemDetail.mid': 'média {value1}',
+  'dashboard.itemDetail.mid': 'referência {value1}',
   'dashboard.itemDetail.moreQuotesOtherMaps': 'e mais {value1} cotações de outros mapas.',
   'dashboard.itemDetail.openMapMapsTabClickChoose': 'Abra o mapa na aba Mapas e clique em "Escolher" no card dele: o valor do único entra no lucro.',
   'dashboard.itemDetail.price': 'sem cotação',

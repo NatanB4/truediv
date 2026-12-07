@@ -9,7 +9,7 @@ export function votesText(votes) {
   return t('prices.votes', { count: Number(votes) || 0 });
 }
 
-// Where the low/mid/high range came from (the middle is always poe.ninja).
+// Origin of the band around the reference quote.
 export const RANGE_SOURCE_TEXT = {
   get ggg_exchange() {
     return t('prices.gggCurrencyExchangeRange');
@@ -20,5 +20,5 @@ export const RANGE_SOURCE_TEXT = {
 };
 
 export function hasRange(item) {
-  return item?.low != null && item?.mid != null && item?.high != null;
+  return item?.low != null && item?.mid != null && item?.high != null && item.low <= item.high;
 }

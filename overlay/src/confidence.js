@@ -20,8 +20,10 @@ export const REASONS = {
   unpriced: (n) => t('common.confidence.excludedTotalWorth', { value1: plural(n, t('common.unpricedItem'), t('common.unpricedItems')) }),
   unnamed_unique: (n) => t('common.confidence.excludedTotalUntilSelectName', { value1: plural(n, t('common.unnamedUnique'), t('common.unnamedUniques')) }),
   cost_unpriced: (n) => t('common.confidence.costUnderstated', { value1: plural(n, t('common.unpricedCostItem'), t('common.unpricedCostItems')) }),
-  wide_range: (n) => t('common.confidence.rangeAbove', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
+  wide_range: (n) => t('common.confidence.wideRange', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
   range_unknown: (n) => t('common.confidence.rangeUnknown', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
+  outside_range: (n) => t('common.confidence.outsideRange', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
+  low_volume: (n) => t('common.confidence.lowVolume', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
   dismissed: (n) => t('common.confidence.byYou', { value1: plural(n, t('common.dismissedNotice'), t('common.dismissedNotices')) }),
 };
 

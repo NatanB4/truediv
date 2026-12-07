@@ -22,7 +22,7 @@ export default {
   'readingReport.openError': 'Não foi possível abrir o relato da leitura. Você pode tentar de novo.',
   'readingReport.cancel': 'Cancelar',
   'readingReport.confirm': 'Salvar e abrir o GitHub',
-  'readingReport.confidence.firm': 'Lucro confirmado',
+  'readingReport.confidence.firm': 'Lucro firme',
   'readingReport.confidence.approx': 'Lucro estimado',
   'readingReport.confidence.unknown': 'Lucro incompleto',
   'readingReport.confidence.unreadable': 'Mapa ilegível',
@@ -39,5 +39,7 @@ export default {
   'readingReport.confidence.cost_unpriced': 'Custo sem preço',
   'readingReport.confidence.wide_range': 'Faixa de preço ampla',
   'readingReport.confidence.range_unknown': 'Faixa de preço indisponível',
+  'readingReport.confidence.outside_range': 'Preço fora da faixa da cotação',
+  'readingReport.confidence.low_volume': 'Pouca atividade no mercado ou dados de liquidez inválidos',
   'readingReport.confidence.dismissed': 'Aviso dispensado',
 };

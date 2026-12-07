@@ -113,8 +113,20 @@ export function recordTitle(item, format) {
   return lines.join('\n');
 }
 
-const sameQuote = (a, b) => a.unit === b.unit && a.source === b.source && a.quoted_at === b.quoted_at && a.rate === b.rate && a.ninja === b.ninja;
-export const hasUncertainPrice = (item) => item.reason === 'wide_range' || item.reason === 'range_unknown';
+const sameQuote = (a, b) =>
+  a.unit === b.unit && a.source === b.source && a.quoted_at === b.quoted_at && a.rate === b.rate && a.ninja === b.ninja && a.firm === b.firm;
+const PRICE_WARNING_LABELS = {
+  wide_range: () => t('readingReport.confidence.wide_range'),
+  range_unknown: () => t('readingReport.confidence.range_unknown'),
+  outside_range: () => t('readingReport.confidence.outside_range'),
+  low_volume: () => t('readingReport.confidence.low_volume'),
+};
+const priceWarnings = (item) => (item.price_reasons ?? [item.reason]).filter((reason) => Object.hasOwn(PRICE_WARNING_LABELS, reason));
+export const hasUncertainPrice = (item) => priceWarnings(item).length > 0;
+export const priceWarningText = (item) =>
+  priceWarnings(item)
+    .map((reason) => PRICE_WARNING_LABELS[reason]())
+    .join('\n');
 
 // Sum loot lines across maps by item (period view), without revaluing anything:
 // each part keeps its own map's quote, and the share from old maps is "unrecorded".
@@ -136,6 +148,7 @@ export function mergeLoot(runs) {
           high: null,
           range_source: null,
           reason: null,
+          price_reasons: new Set(),
           price_reliability: new Map(),
         };
         merged.set(item.id, entry);
@@ -143,13 +156,23 @@ export function mergeLoot(runs) {
       entry.quantity += item.quantity;
       entry.total += item.total;
       entry.unpriced += unpricedCount(item);
-      if (hasUncertainPrice(item) && !entry.reason) entry.reason = item.reason;
+      for (const reason of priceWarnings(item)) entry.price_reasons.add(reason);
       for (const action of item.price_reliability || []) {
         entry.price_reliability.set(JSON.stringify([action.league, action.source, action.unit]), action);
       }
       const lots = item.recorded
         ? item.quotes
-        : [{ quantity: item.quantity, unit: item.unit ?? null, source: 'unrecorded', quoted_at: null, rate: null, ninja: null }];
+        : [
+            {
+              quantity: item.quantity,
+              unit: item.unit ?? null,
+              source: 'unrecorded',
+              quoted_at: null,
+              rate: null,
+              ninja: null,
+              firm: item.unit > 0 && item.reason == null && !hasUncertainPrice(item),
+            },
+          ];
       for (const lot of lots || []) {
         const same = entry.quotes.find((other) => sameQuote(other, lot));
         if (same) same.quantity += lot.quantity;
@@ -161,11 +184,16 @@ export function mergeLoot(runs) {
     const priced = entry.quantity - entry.unpriced;
     const sources = new Set(entry.quotes.map((lot) => lot.source));
     entry.unit = priced > 0 ? entry.total / priced : null;
+    entry.firm_divine = entry.quotes.reduce((total, lot) => {
+      const firm = lot.firm ?? (lot.source === 'unrecorded' && lot.unit > 0);
+      return firm === true && Number.isFinite(lot.unit) ? total + lot.quantity * lot.unit : total;
+    }, 0);
     entry.recorded = !sources.has('unrecorded') || sources.size > 1;
     entry.source = sources.size === 1 ? [...sources][0] : 'mixed';
     if (entry.source === 'unrecorded') [entry.source, entry.quotes] = [null, []];
     entry.price_reliability = [...entry.price_reliability.values()];
-    if (entry.unpriced > 0) entry.reason = 'unpriced';
+    entry.price_reasons = [...entry.price_reasons];
+    entry.reason = entry.unpriced > 0 ? 'unpriced' : (entry.price_reasons[0] ?? null);
   }
   return [...merged.values()].sort((a, b) => b.total - a.total);
 }

@@ -9,6 +9,7 @@ from typing import NamedTuple
 from . import quote_age
 from .catalog import DEFAULT_TYPES, _exchange_rates, _number
 from .price_range import SOURCE_CONFIDENCE, confidence_range
+from .run_check import sound_unit
 
 EXCHANGE_ROUTE = "exchange/current/overview"
 STASH_ROUTE = "stash/current/item/overview"
@@ -91,7 +92,7 @@ def _quote(line: dict, item: dict, unique: bool, factor: float, fetched: str) ->
         return None
     corrupted = bool(line.get("corrupted")) if unique else False
     listing_count = line.get("listingCount") if unique else None
-    if type(listing_count) is not int or listing_count < 0:
+    if type(listing_count) is not int or not sound_unit(listing_count):
         listing_count = None
     volume = _volume_in_divine(line.get("volumePrimaryValue"), factor) if not unique else None
     band = None
@@ -105,13 +106,15 @@ def _quote(line: dict, item: dict, unique: bool, factor: float, fetched: str) ->
     return key, {
         "item_id": item["id"], "variant": variant, "corrupted": corrupted,
         "value_divine": price, "listing_count": listing_count, "fetched_at": fetched,
+        **({"volume_divine": volume} if volume is not None else {}),
         **({"low_divine": band[0], "high_divine": band[1], "range_source": SOURCE_CONFIDENCE} if band else {}),
     }
 
 
 def _volume_in_divine(volume: object, factor: float) -> float | None:
     try:
-        return _number(_number(volume) * factor)
+        traded = _number(volume) * factor
+        return traded if sound_unit(traded) else None
     except (ValueError, OverflowError):
         return None
 

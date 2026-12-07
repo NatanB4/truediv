@@ -134,7 +134,7 @@ def test_payload_rows_expose_used_value_and_source():
     assert row["unit"] == 0.12 and row["total"] == pytest.approx(1.2)
     assert (row["source"], row["ninja_divine"], row["community_divine"], row["votes"]) == ("community", 0.1, 0.12, 12)
     assert row["quotes"] == [{"quantity": 10, "unit": 0.12, "source": "community", "quoted_at": at, "rate": 400.0,
-                              "ninja": 0.1}]
+                              "ninja": 0.1, "firm": True}]
     # Stack predating provenance tracking: its source is not inferred from today's pricing mode.
     old = payloads.items({"chaos": Stack(10, 0.2)})[0]
     assert (old["source"], old["recorded"], old["unit"]) == (None, False, 0.2)

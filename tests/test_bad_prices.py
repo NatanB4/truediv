@@ -15,7 +15,7 @@ from test_engine_resilience import _engine
 from test_run_check import valid
 from test_run_damage import ask
 from truediv.footprint import UniquePrices
-from truediv.quotes import Lot, Stack, attach, stack_from_json, usable_unit
+from truediv.quotes import Lot, Stack, attach, describe, stack_from_json, usable_unit
 
 BAD = ["Infinity", "-Infinity", "NaN", "1e400", "true", "false", '"5"', "null", "1" + "0" * 400]
 IDS = ["inf", "-inf", "nan", "1e400", "true", "false", "texto", "null", "inteiro enorme"]
@@ -83,14 +83,25 @@ def test_quantity_that_is_not_a_number_is_refused(bad):
         stack_from_json(json.loads(f"[{bad}, 1.0]"))
 
 
+def check_corrupt_lot(field, raw):
+    restored = attach({"divine": (10, 2.0)}, raw)["divine"]
+    if field in ("low", "high"):
+        item = describe(restored)
+        assert (item["recorded"], item["total"], item["reason"]) == (True, 20.0, "range_unknown")
+        assert item["low"] is None and item["high"] is None
+        assert finite(item)
+    else:
+        assert restored == Stack(10, 2.0)
+
+
 @pytest.mark.parametrize("field", ["unit", "rate", "low", "high", "ninja"])
 @pytest.mark.parametrize("bad", [b for b in BAD if b != "null"], ids=[i for i in IDS if i != "null"])
-def test_bad_number_in_a_lot_drops_the_lots_and_never_breaks_the_reading(field, bad):
+def test_bad_number_in_a_lot_never_breaks_the_reading(field, bad):
     good = Lot(10, 2.0, "ninja", None, 3.0, 1.0, 4.0, "x", 5.0).to_json()
     [key] = [k for k, v in good.items() if v == {"unit": 2.0, "rate": 3.0, "low": 1.0, "high": 4.0, "ninja": 5.0}[field]]
     assert attach({"divine": (10, 2.0)}, json.dumps({"divine": [good]}))["divine"].lots, "controle"
     raw = json.dumps({"divine": [good | {key: json.loads(bad)}]})
-    assert attach({"divine": (10, 2.0)}, raw) == {"divine": Stack(10, 2.0)}
+    check_corrupt_lot(field, raw)
 
 
 @bad_prices
@@ -193,7 +204,7 @@ def test_value_of_a_base_that_reads_is_the_stored_one(world):
 
 
 @pytest.mark.parametrize("field", ["unit", "rate", "low", "high", "ninja"])
-def test_negative_number_in_a_lot_drops_the_lots(field):
+def test_negative_number_in_a_lot_never_breaks_the_reading(field):
     good = Lot(10, 2.0, "ninja", None, 3.0, 1.0, 4.0, "x", 5.0).to_json()
     [key] = [k for k, v in good.items() if v == {"unit": 2.0, "rate": 3.0, "low": 1.0, "high": 4.0, "ninja": 5.0}[field]]
-    assert attach({"divine": (10, 2.0)}, json.dumps({"divine": [good | {key: -1.0}]})) == {"divine": Stack(10, 2.0)}
+    check_corrupt_lot(field, json.dumps({"divine": [good | {key: -1.0}]}))

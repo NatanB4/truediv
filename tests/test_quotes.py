@@ -147,8 +147,8 @@ def test_describe_explains_the_value_with_what_was_recorded():
     assert (row["unit"], row["total"], row["source"], row["recorded"]) == (0.07, pytest.approx(0.7), "ninja", True)
     assert (row["low"], row["mid"], row["high"], row["range_source"]) == (0.063, 0.07, 0.077, "ninja_confidence")
     assert row["reason"] is None and row["quotes"] == [
-        {"quantity": 10, "unit": 0.07, "source": "ninja", "quoted_at": AT_1, "rate": 400.0, "ninja": None}]
-    wide = describe(stamped(1, 1.0, SOURCE_NINJA, AT_1, 400.0, low=0.5, high=1.5, range_source="ninja_confidence"))
+        {"quantity": 10, "unit": 0.07, "source": "ninja", "quoted_at": AT_1, "rate": 400.0, "ninja": None, "firm": True}]
+    wide = describe(stamped(1, 1.0, SOURCE_NINJA, AT_1, 400.0, low=0.3, high=1.7, range_source="ninja_confidence"))
     assert wide["reason"] == "wide_range"
     # community: range around the poe.ninja value from that time
     community = describe(stamped(10, 0.012, "community", AT_2, 400.0, ninja=0.01, low=0.009, high=0.011))

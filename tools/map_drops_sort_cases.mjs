@@ -68,6 +68,17 @@ async function drops(t, maps) {
 const other = 'Outros itens (menos de 3 aparições)';
 const total = 'Loot por mapa';
 
+test('Drops marks an uncertain value and exposes every price reason', async (t) => {
+  const reasons = ['outside_range', 'low_volume', 'range_unknown', 'wide_range'];
+  const page = await drops(t, [map('Map A', [item('Mixed', { value_per_map: 2, price_reasons: reasons })])]);
+  assert.match(page.valueOf('Mixed'), /^~/);
+  const warning = page.find((el) => el.props.role === 'cell' && el.props.title?.includes('Pouca atividade no mercado'));
+  assert.ok(warning);
+  for (const label of ['Preço fora da faixa da cotação', 'Faixa de preço indisponível', 'Faixa de preço ampla']) {
+    assert.ok(warning.props.title.includes(label));
+  }
+});
+
 test('Drops ranks known values first, including zero, and keeps unpriced items in their original order', async (t) => {
   const page = await drops(t, [
     map('Map A', [

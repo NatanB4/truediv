@@ -7,17 +7,19 @@ Levels:
 - `unknown` ("?"): value is missing and cannot be estimated (inventory unread before the
   map, unrecognized cells still visible, or more than half the loot without a price: `mostly_unpriced`).
 
-A firm price is an item with a quote and a range within ±15% of the value used (the Sprint 4
-range). Launch quotes without a known range are estimated during a partial or first collection. The quote and range are
-the ones saved with the stack when read (truediv/quotes.py). A local confirmation can clear the warning for a
-specific price until a different quote arrives. An unquoted item stays out of the sum rather than counting as 0.
+Price confidence uses the saved lots, with width limits specific to the quoted band source. Missing market bands,
+prices outside their band, unusually wide bands and low observed liquidity make a quote uncertain. A local
+confirmation can clear the warning for that price until a different quote arrives. Unquoted items stay out of the sum.
 """
 
 from enum import StrEnum
 from math import isfinite
 
 from truediv.contracts import UNIDENTIFIED_UNIQUE_KEY
-from truediv.quotes import FIRM_SPREAD, REASON_RANGE_UNKNOWN, REASON_UNPRICED, REASON_WIDE_RANGE, Inventory, describe
+from truediv.quotes import (
+    REASON_LOW_VOLUME, REASON_OUTSIDE_RANGE, REASON_RANGE_UNKNOWN, REASON_UNPRICED, REASON_WIDE_RANGE,
+    SOURCE_UNRECORDED, Inventory, Lot, describe, price_reason,
+)
 
 # G3 (user decision, 30/11/2026): if MORE than this share of loot lacks prices, map profit is "?". Up to and
 # including that share, it is "~". The share is by loot row (one per item) because unpriced loot has no value to sum.
@@ -49,8 +51,10 @@ class Reason(StrEnum):
     UNPRICED = REASON_UNPRICED  # Item with no quote stays out of the sum instead of counting as 0.
     UNNAMED_UNIQUE = "unnamed_unique"  # Unconfirmed unique stays out of the sum until the player chooses its name.
     COST_UNPRICED = "cost_unpriced"  # A cost item has no quote, so the cost is understated.
-    WIDE_RANGE = REASON_WIDE_RANGE  # Quote with a range wider than ±15%.
+    WIDE_RANGE = REASON_WIDE_RANGE
     RANGE_UNKNOWN = REASON_RANGE_UNKNOWN
+    OUTSIDE_RANGE = REASON_OUTSIDE_RANGE
+    LOW_VOLUME = REASON_LOW_VOLUME
     DISMISSED = "dismissed"  # Notice dismissed by the player ("does not count").
 
 
@@ -60,14 +64,14 @@ _UNKNOWN = {Reason.UNKNOWN_CELLS, Reason.NO_BASE, Reason.TOOLTIP_PARTIAL, Reason
 
 def item_firmness(item: dict) -> Reason | None:
     """None if the item price is firm, otherwise the reason."""
+    if _unpriced(item):
+        return Reason.UNPRICED
     if "reason" in item:  # `Payloads.items` row. The reason already came from the data saved with the stack.
         return Reason(item["reason"]) if item["reason"] else None
-    if not item.get("unit"):
-        return Reason.UNPRICED
-    low, high, mid = item.get("low"), item.get("high"), item.get("mid") or item.get("unit")
-    if low is None or high is None or not mid:
-        return None
-    return Reason.WIDE_RANGE if (high - low) / 2 > FIRM_SPREAD * mid else None
+    reason = price_reason(Lot(1, item["unit"], SOURCE_UNRECORDED, low=item.get("low"), high=item.get("high"),
+                              ninja=item.get("mid"), range_source=item.get("range_source"),
+                              range_unknown=item.get("range_unknown")))
+    return Reason(reason) if reason else None
 
 
 def _unpriced(item: dict) -> bool:
@@ -108,12 +112,10 @@ def _warning_item(item: dict, reason: Reason) -> dict | None:
     row = {"id": item_id, "name": name}
     if quantity is not None and quantity > 0:
         row["quantity"] = quantity
-    if reason == Reason.WIDE_RANGE:
+    if reason in (Reason.WIDE_RANGE, Reason.OUTSIDE_RANGE):
         low, high = item.get("low"), item.get("high")
-        mid = item.get("mid") or item.get("unit")
-        if ("quantity" not in row or low is None or high is None or not mid
-                or not (isfinite(low) and isfinite(high) and 0 <= low <= high)
-                or (high - low) / 2 <= FIRM_SPREAD * mid):
+        if ("quantity" not in row or low is None or high is None
+                or not (isfinite(low) and isfinite(high) and 0 <= low <= high)):
             return None
         row.update(low=low, high=high)
     return row
@@ -136,17 +138,25 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
     affected: dict[Reason, list[dict]] = {}
     total = firm = 0.0
     for item in items:
+        if not item.get("quantity", 1):
+            continue
         value = float(item.get("total") or 0.0)
         total += value
         if item.get("id") == UNIDENTIFIED_UNIQUE_KEY:  # Count each piece separately from items without quotes.
             reason, count = Reason.UNNAMED_UNIQUE, int(item.get("quantity") or 1)
         else:
             reason, count = item_firmness(item), 1
-        if reason is None:
-            firm += value
-        else:
-            counts[reason] = counts.get(reason, 0) + count
-            affected.setdefault(reason, []).append(item)
+            firm += item.get("firm_divine", value if reason is None else 0.0)
+        reasons = {reason} if reason else set()
+        if reason != Reason.UNNAMED_UNIQUE:
+            reasons.update(Reason(code) for code in item.get("price_reasons", ()))
+        for found in reasons:
+            counts[found] = counts.get(found, 0) + count
+            rows = affected.setdefault(found, [])
+            if found == Reason.OUTSIDE_RANGE and item.get("outside_range_lots"):
+                rows.extend({**item, **lot} for lot in item["outside_range_lots"])
+            else:
+                rows.append(item)
     for reason, count in ((Reason.UNKNOWN_CELLS, pending), (Reason.NO_BASE, max(0, missing - tooltip_partial)),
                           (Reason.TOOLTIP_PARTIAL, tooltip_partial),
                           (Reason.CONSUMPTION_PENDING, int(consumption_pending)),

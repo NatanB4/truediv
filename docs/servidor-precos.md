@@ -24,6 +24,14 @@ mantém o último snapshot completo até a primeira liga da lista ter um snapsho
 completo. A resposta desse endpoint mantém o formato dos clientes antigos.
 Os arquivos têm `ETag`.
 
+As cotações incluem `listing_count` quando há contagem de anúncios. No snapshot
+por liga, `volume_divine` mede o volume informado pelo poe.ninja em Orbes Divinos.
+Quando a faixa vem da GGG, o campo usa o total negociado nas últimas horas
+consultadas no Currency Exchange. O app avalia a baixa liquidez com os dados
+disponíveis e grava esses dados com o lote. Volume medido de zero conta como
+baixa liquidez. Volume ausente é ignorado nesse cálculo. Um servidor antigo
+continua compatível e precisa ser atualizado para enviar o volume ao app.
+
 O endpoint por liga aplica as faixas de preço antes de publicar as primeiras
 moedas validadas. Se já houver moedas com cotações válidas, publica a próxima
 atualização ao fim da coleta. Uma resposta com `status: "partial"` inclui

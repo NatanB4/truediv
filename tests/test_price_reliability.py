@@ -1,3 +1,4 @@
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime
 import sqlite3
@@ -106,6 +107,28 @@ def test_unpriced_item_cannot_be_confirmed_even_with_a_forged_zero(tmp_path):
         store.close()
 
 
+def test_confirmation_overrides_only_the_matching_quote_after_recalibration(tmp_path):
+    store = RunStore(tmp_path / "runs.db")
+    try:
+        run = Run(1, "MapA", 7, datetime(2026, 1, 1, tzinfo=UTC), league="A", league_confirmed=True)
+        normal = stamped(1, 1.0, "ninja", low=0.5, high=1.5, range_source="ggg_exchange")
+        outside = stamped(1, 2.0, "ninja", low=2.01, high=2.05, range_source="ggg_exchange")
+        run.loot = {"first": normal, "second": outside}
+        market = {("A", key): stack.lots[0] for key, stack in run.loot.items()}
+        desk = Desk(store, market, run)
+        desk.action("price_confirm", "first", 1)
+        assert desk.messages[-1]["type"] == "error"
+        desk.action("price_confirm", "second", 2)
+        assert desk.messages[-1]["type"] == "price_reliability"
+        assert confidence(desk.payloads.run(run, 0, False)["loot"])["firm_share"] == 1
+        market["A", "second"] = replace(outside.lots[0], unit=2.05)
+        desk.payloads.price_reliability.observe("A")
+        rows = desk.payloads.run(run, 0, False)["loot"]
+        assert {item["id"]: item["reason"] for item in rows} == {"first": None, "second": "outside_range"}
+    finally:
+        store.close()
+
+
 def test_confirming_one_lot_does_not_hide_a_small_uncertain_lot_or_another_item():
     wide = stamped(30, 2, "ninja", low=0, high=4)
     smaller = stamped(1, 4, "ninja", low=1, high=7)
@@ -151,6 +174,44 @@ def test_older_map_and_period_confidence_are_recomputed_after_removal(tmp_path, 
         assert older.payload(desk.payloads.items)["loot"][0]["reason"] == "range_unknown"
     finally:
         store.close()
+
+
+def test_older_period_loot_keeps_all_price_reasons_for_one_item(tmp_path):
+    with closing(RunStore(tmp_path / "runs.db")) as store:
+        when = datetime(2026, 1, 1, tzinfo=UTC)
+        lots = [
+            stamped(1, 2, "ninja", low=1.8, high=1.9),
+            stamped(1, 3, "ninja", low=2.9, high=3.1, volume_divine=0),
+            stamped(1, 4, "ninja", range_unknown=True),
+            stamped(1, 5, "ninja", low=2, high=8),
+        ]
+        for seed, stack in enumerate(lots, 1):
+            run = Run(seed, "MapA", seed, when, when, loot={"first": stack}, league="A", league_confirmed=True)
+            store.save(run)
+        desk = Desk(store, {}, run)
+        older = OlderMaps(desk.payloads.record)
+        older.show(store.history_rows(), desk._confidence_marks())
+        [row] = older.payload(desk.payloads.items)["loot"]
+        assert set(row["price_reasons"]) == {"outside_range", "low_volume", "range_unknown", "wide_range"}
+
+
+def test_older_loot_recomputes_firm_value_before_averaging(tmp_path):
+    with closing(RunStore(tmp_path / "runs.db")) as store:
+        when = datetime(2026, 1, 1, tzinfo=UTC)
+        mixed = combined(stamped(1, 1, "ninja", range_unknown=True), stamped(1, None, "none"))
+        run = Run(1, "MapA", 1, when, when, loot={"first": mixed}, league="A", league_confirmed=True)
+        store.save(run)
+        desk = Desk(store, {("A", "first"): 1}, run)
+        older = OlderMaps(desk.payloads.record)
+        older.show(store.history_rows(), desk._confidence_marks())
+        [row] = older.payload(desk.payloads.items)["loot"]
+        assert (row["total"], row["unpriced"], row["firm_divine"]) == (1, 1, 0)
+        assert row["price_reasons"] == ["range_unknown"]
+
+        desk.action("price_confirm", "first", 1)
+        older.show(store.history_rows(), desk._confidence_marks())
+        [row] = older.payload(desk.payloads.items)["loot"]
+        assert (row["total"], row["unpriced"], row["firm_divine"]) == (1, 1, 1)
 
 
 def test_historical_amount_and_forged_source_cannot_confirm_current_quote(tmp_path):

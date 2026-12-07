@@ -10,7 +10,7 @@ from history_world import World, freeze
 from test_engine_resilience import _engine
 from test_run_check import BLOB, NOT_UTF8, poison, two_sessions
 from truediv.map_drops import left_out, map_drops
-from truediv.quotes import Stack
+from truediv.quotes import Stack, stamped
 from truediv.runs import Run
 from truediv.store import ANY_LEAGUE, RunStore
 
@@ -34,6 +34,28 @@ def save(store: RunStore, seed: int, at: datetime, missing: int = 0, closed: boo
 
 def table(store: RunStore, since: str | None, league: object) -> int:
     return sum(row["runs"] for row in map_drops(store, lambda inventory: [], since, None, league))
+
+
+def test_drops_rows_and_others_keep_the_price_reasons(store):
+    lots = [
+        stamped(1, 2, "ninja", low=1.8, high=1.9),
+        stamped(1, 3, "ninja", low=2.9, high=3.1, volume_divine=0),
+        stamped(1, 4, "ninja", range_unknown=True),
+        stamped(1, 5, "ninja", low=2, high=8),
+    ]
+    for seed, stack in enumerate(lots, 1):
+        at = SINCE + timedelta(minutes=seed)
+        loot = {"chaos": stack, **({"rare": stack} if seed == 1 else {})}
+        store.save(Run(seed, "MapPit", seed, at, at + timedelta(minutes=5), loot=loot, league=LEAGUE), 1)
+    [found] = map_drops(store, lambda inventory: [], None, None, LEAGUE)
+    [row] = found["items"]
+    assert row["id"] == "chaos"
+    assert set(row["price_reasons"]) == {"outside_range", "low_volume", "range_unknown", "wide_range"}
+    assert found["others"]["price_reasons"] == ["outside_range"]
+    [trusted] = map_drops(store, lambda inventory: [], None, None, LEAGUE,
+                          reliable=lambda league, key: ("ninja", 2) if (league, key) == (LEAGUE, "chaos") else None)
+    assert set(trusted["items"][0]["price_reasons"]) == {"low_volume", "range_unknown", "wide_range"}
+    assert trusted["others"]["price_reasons"] == ["outside_range"]
 
 
 def changed(store: RunStore, column: str, value) -> None:

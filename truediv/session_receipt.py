@@ -38,7 +38,9 @@ _REASONS = {
     "stale_base": "Base antiga",
     "consumption_pending": "quantidade do consumo a confirmar",
     "league_unconfirmed": "liga não confirmada", "unpriced": "sem cotação", "cost_unpriced": "custo sem cotação",
-    "wide_range": "preço incerto", "range_unknown": "sem faixa de preço", "dismissed": "aviso descartado",
+    "wide_range": "faixa de preço muito ampla", "range_unknown": "sem faixa de preço", "dismissed": "aviso descartado",
+    "outside_range": "preço fora da faixa da cotação",
+    "low_volume": "pouca atividade no mercado ou dados de liquidez inválidos",
     "unnamed_unique": "único sem nome",
     "mostly_unpriced": "mais da metade do loot sem cotação", "damaged": "campo gravado ilegível",
 }
@@ -108,8 +110,11 @@ def receipt(meta: dict, runs: list[dict], others: list[dict], totals: dict, lost
         "rate_real_seconds": totals["rate_real_seconds"],
         "best_map": best and {"name": best["name"], "profit_divine": best["profit_divine"],
                               "started_at": best["started_at"], "confidence": best.get("confidence")},
-        "top_drop": top and {**{k: top[0][k] for k in ("id", "name", "icon", "quantity", "total") if k in top[0]},
-                             "map": top[1]["name"]},
+        "top_drop": top and {
+            **{k: top[0][k] for k in ("id", "name", "icon", "quantity", "total", "unit", "unpriced", "reason", "price_reasons")
+               if k in top[0]},
+            "map": top[1]["name"],
+        },
         "confidence": combine(seals, totals["unreadable"], lost_cells) if seals or totals["unreadable"] or lost_cells else None,
         # Leagues of the session's maps (`league` None means unrecorded) and how many items lacked a quote,
         # so were excluded from loot and profit above.

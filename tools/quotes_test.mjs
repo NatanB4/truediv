@@ -51,6 +51,38 @@ const row = (id, quantity, unit, extra = {}) => ({
   ...extra,
 });
 
+test('merged loot sums firm lots even when identical quotes have different firmness', () => {
+  const first = row('chaos', 2, 1, { firm_divine: 1, quotes: [lot(1, 1, { firm: true }), lot(1, 1, { firm: false })] });
+  const second = row('chaos', 5, 1, {
+    firm_divine: 4,
+    total: 4,
+    unpriced: 1,
+    quotes: [lot(2, 1, { firm: true }), lot(2, 1, { source: 'unrecorded' }), lot(1, null, { source: 'none', firm: false })],
+  });
+  for (const rows of [[first, second], [second, first]]) {
+    const [merged] = mergeLoot(rows.map((item) => ({ loot: [item] })));
+    assert.equal(merged.firm_divine, 5);
+    assert.equal(merged.total, 6);
+    assert.deepEqual(
+      merged.quotes.filter((quote) => quote.firm).map((quote) => quote.quantity),
+      [3],
+    );
+  }
+});
+
+test('merged loot counts positive legacy prices toward the historical firm share', () => {
+  const legacy = row('chaos', 2, 1, { recorded: false, quotes: [] });
+  const current = row('chaos', 3, 1, {
+    total: 2,
+    unpriced: 1,
+    quotes: [lot(1, 1, { firm: true }), lot(1, 1, { firm: false }), lot(1, null, { source: 'none', firm: false })],
+  });
+  const [merged] = mergeLoot([{ loot: [legacy] }, { loot: [current] }]);
+  assert.equal(merged.total, 4);
+  assert.equal(merged.firm_divine / merged.total, 0.75);
+  assert.equal(merged.unpriced, 1);
+});
+
 test('sem cotação nunca aparece como 0', () => {
   const missing = row('rune', 3, null);
   assert.equal(isUnpriced(missing), true);

@@ -93,7 +93,6 @@ class FeedCatalog:
             at = self._local.fetched_at if item.value_divine else None
             value, at = last(item.id) if last else (item.value_divine, at)
             self._cached[item.id] = _Known(ItemQuote(value, SOURCE_CATALOG, at, bounds=bounds(item.id)), quote_age.parse(at))
-        self._complete_leagues = {self._local.league} if league is OF_THE_CATALOG else set()
         self.use_league(self._local.league if league is OF_THE_CATALOG else league, suspended=suspended)
 
     def use_league(self, league: str | None, *, suspended: bool = False) -> None:
@@ -126,11 +125,6 @@ class FeedCatalog:
             unit = 0.0 if value is None else value
             self._items[item.id] = replace(item, value_divine=unit, value_exalted=unit * rate)
 
-    @property
-    def launch_pricing(self) -> bool:
-        league = self._snapshot.league
-        return bool(league and (self.pending_categories or league not in self._complete_leagues))
-
     def apply(self, payload: dict) -> None:
         feed: dict[str, _Known] = {}
         others: dict[str, datetime] = {}
@@ -147,8 +141,6 @@ class FeedCatalog:
                 source = SOURCE_MANUAL if row.get("source") == SOURCE_MANUAL else SOURCE_NINJA
                 feed[item_id] = _Known(ItemQuote(value, source, row["fetched_at"], feed_key), at)
         self._same_league = payload["league"] == self._local.league
-        if payload.get("status", "ok") == "ok":
-            self._complete_leagues.add(payload["league"])
         self._feed, self._others, self._feed_at = feed, others, quote_age.parse(payload["fetched_at"])
         self._feed_rate_at = _rate_date(payload, self._feed_at)
         self._rejected = {key.removeprefix("exchange:") for key in payload.get(REJECTED_QUOTE_IDS, ())

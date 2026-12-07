@@ -17,7 +17,8 @@
         "fetched_at": "2026-11-24T12:00:00+00:00",
         "low_divine": 0.015,
         "high_divine": 0.026,
-        "range_source": "ggg_exchange"
+        "range_source": "ggg_exchange",
+        "volume_divine": 100
       },
       "[\"exchange:exalted\", null, false]": {
         "item_id": "exchange:exalted",
@@ -28,7 +29,8 @@
         "fetched_at": "2026-11-24T12:00:00+00:00",
         "low_divine": 0.007,
         "high_divine": 0.013,
-        "range_source": "ggg_exchange"
+        "range_source": "ggg_exchange",
+        "volume_divine": 100
       }
     },
     "categories": {

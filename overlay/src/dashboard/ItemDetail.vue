@@ -83,6 +83,7 @@ const MAX_LINES = 6; // A period's total can have many prices. Show the first fe
 const lines = computed(() => quoteLines(props.item, div));
 const rangePos = computed(() => {
   const { low, mid, high } = props.item;
+  if (mid < low || mid > high) return null;
   const span = high - low;
   return span > 0 ? `${(((mid - low) / span) * 100).toFixed(1)}%` : '50%';
 });
@@ -136,7 +137,7 @@ function submit() {
       <div v-if="hasRange(item)" class="mt-2 flex flex-col gap-1">
         <div class="relative h-2 rounded-full bg-white/[0.06]">
           <span class="absolute inset-y-0 left-0 right-0 rounded-full bg-sky-400/40"></span>
-          <span class="absolute -top-1 w-0.5 h-4 -ml-px rounded-full bg-slate-100" :style="{ left: rangePos }"></span>
+          <span v-if="rangePos !== null" class="absolute -top-1 w-0.5 h-4 -ml-px rounded-full bg-slate-100" :style="{ left: rangePos }"></span>
         </div>
         <div class="flex justify-between font-mono text-[11px] text-slate-300 tabular-nums">
           <span>{{ t('dashboard.itemDetail.low', { value1: div(item.low) }) }}</span><span class="text-slate-200">{{

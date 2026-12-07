@@ -9,6 +9,7 @@ import { computed, inject, ref, watch } from 'vue';
 import { ChevronDownIcon } from '@heroicons/vue/16/solid';
 import { prefixOf, suffixOf } from '../confidence.js';
 import { div, number, fixed } from '../format.js';
+import { hasUncertainPrice, priceWarningText } from '../quotes.js';
 import { MIN_APPEARANCES } from './mapDrops.js';
 import { outsideTexts } from './mapDropsOutside.js';
 import { ENGINE_WAIT } from '../engineTexts.js';
@@ -111,7 +112,7 @@ function hasQuotedUnits(entry, value = entry.value_per_map) {
 function dropValue(entry, value = entry.value_per_map) {
   if (entry.quantity === 0) return div(0);
   if (!Number.isFinite(value) || !hasQuotedUnits(entry, value)) return UNKNOWN;
-  return `${hasUnpriced(entry) ? APPROXIMATE : ''}${div(value)}`;
+  return `${hasUnpriced(entry) || hasUncertainPrice(entry) ? APPROXIMATE : ''}${div(value)}`;
 }
 
 const shareNote = computed(() => {
@@ -188,7 +189,9 @@ const levelsText = (levels) =>
             >
           </span>
           <span class="shrink-0 text-right">
-            <span class="block font-mono text-[12px] tabular-nums text-slate-200">{{ dropValue(entry, entry.loot_per_map) }}</span>
+            <span class="block font-mono text-[12px] tabular-nums text-slate-200" :title="priceWarningText(entry) || undefined">{{
+              dropValue(entry, entry.loot_per_map)
+            }}</span>
             <span class="block text-[11px] text-slate-300">{{ t('dashboard.maps.drops.divMap') }}</span>
           </span>
         </button>
@@ -290,7 +293,9 @@ const levelsText = (levels) =>
             <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300"
               >×{{ fixed(item.avg_quantity, item.avg_quantity >= 10 ? 0 : 1) }}</span
             >
-            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-100">{{ dropValue(item) }}</span>
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-100" :title="priceWarningText(item) || undefined">{{
+              dropValue(item)
+            }}</span>
             <span v-if="showShares" role="cell" class="flex items-center justify-end gap-2">
               <template v-if="metric(item, 'share') !== null">
                 <span class="relative w-12 h-1.5 rounded-full bg-white/[0.06]" aria-hidden="true">
@@ -304,18 +309,26 @@ const levelsText = (levels) =>
             </span>
           </div>
 
-          <div v-if="map.others.value_per_map > 0 || map.others.unpriced > 0" :class="[rowLayout, 'h-10 px-4 border-b border-white/[0.04]']" role="row">
+          <div
+            v-if="map.others.value_per_map > 0 || map.others.unpriced > 0 || hasUncertainPrice(map.others)"
+            :class="[rowLayout, 'h-10 px-4 border-b border-white/[0.04]']"
+            role="row"
+          >
             <span role="cell" class="col-span-3 pl-[38px] text-[12px] italic text-slate-300 truncate">{{
               t('dashboard.maps.drops.otherItemsFewerThanAppearances', { MIN_APPEARANCES })
             }}</span>
-            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300">{{ dropValue(map.others) }}</span>
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300" :title="priceWarningText(map.others) || undefined">{{
+              dropValue(map.others)
+            }}</span>
             <span v-if="showShares" role="cell" class="pr-0 text-right font-mono text-[12px] tabular-nums text-slate-300">{{
               hasQuotedUnits(map.others) ? pct(map.others.share) : ''
             }}</span>
           </div>
           <div v-if="items.length" :class="[rowLayout, 'h-10 px-4']" role="row">
             <span role="cell" class="col-span-3 pl-[38px] text-[12px] font-medium text-slate-200">{{ t('dashboard.maps.drops.lootPerMap') }}</span>
-            <span role="cell" class="text-right font-mono text-[12px] font-semibold tabular-nums text-slate-100">{{ dropValue(map, map.loot_per_map) }}</span>
+            <span role="cell" class="text-right font-mono text-[12px] font-semibold tabular-nums text-slate-100" :title="priceWarningText(map) || undefined">{{
+              dropValue(map, map.loot_per_map)
+            }}</span>
             <span v-if="showShares" role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300">100%</span>
           </div>
         </div>

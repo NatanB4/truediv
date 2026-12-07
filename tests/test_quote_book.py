@@ -14,7 +14,7 @@ from truediv.payloads import Payloads
 from truediv.price_client import NO_QUOTE, FeedCatalog, ItemQuote
 from truediv.quote_book import QuoteBook
 from truediv.quote_ranges import QuoteRanges
-from truediv.quotes import Lot, Stack
+from truediv.quotes import Lot, Stack, describe
 from truediv.store import RunStore
 
 
@@ -83,6 +83,15 @@ def book():
     found = QuoteBook(catalog, lambda: NAMES, ranges=ranges.describe, community_at=lambda: EARLIER)
     found.set_feed(payload)
     return found
+
+
+@pytest.mark.parametrize("bounds", [{}, {"low": 0.06}, {"low": float("nan"), "high": 0.08},
+                                    {"low": 0.06, "high": float("inf")}])
+def test_fresh_market_quote_with_missing_or_invalid_band_is_uncertain(book, bounds):
+    book.ranges = lambda *args: bounds
+    stack = book.stamp("chaos", 1, 0.07, 0.07, "ninja")
+    assert describe(stack)["reason"] == "range_unknown"
+    assert stack.lots[0].low is None and stack.lots[0].high is None
 
 
 def test_confirmations_lapse_when_offline_fallback_switches_with_unchanged_counts(book, tmp_path, monkeypatch):
@@ -178,7 +187,7 @@ def test_community_value_records_both_the_used_price_and_the_ninja_one(book):
 def test_local_catalog_value_is_stamped_as_cache_with_its_own_date():
     catalog = FeedCatalog(Local())  # no feed snapshot (offline mode): use the cached catalog
     stack = QuoteBook(catalog).stamp("chaos", 4, 0.13, 0.13, "ninja")
-    assert stack.lots == (Lot(4, 0.13, "catalog", CACHED, 500.0),)
+    assert stack.lots == (Lot(4, 0.13, "catalog", CACHED, 500.0, range_unknown=True),)
     other = FeedCatalog(Local(), "Forbidden Rites")  # different league, no snapshot: nothing is quoted
     gone = QuoteBook(other).stamp("chaos", 4, 0.0, 0.0, "ninja")
     assert gone.unpriced == 4 and gone.lots[0].rate is None
@@ -196,7 +205,7 @@ def test_reprice_stamps_every_reading_and_the_row_shows_what_was_recorded(book):
     rows = {row["id"]: row for row in payloads.items(inventory)}
     assert (rows["chaos"]["unit"], rows["chaos"]["source"], rows["chaos"]["mid"]) == (0.09, "community", 0.07)
     assert rows["chaos"]["quotes"] == [{"quantity": 10, "unit": 0.09, "source": "community", "quoted_at": EARLIER,
-                                        "rate": 400.0, "ninja": 0.07}]
+                                "rate": 400.0, "ninja": 0.07, "firm": False}]
     assert (rows["mirror-shard"]["unit"], rows["mirror-shard"]["unpriced"], rows["mirror-shard"]["total"]) == (None, 1, 0.0)
 
     # Quotes change later. The saved line still explains the value using what was valid at the time.

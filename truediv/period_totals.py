@@ -34,7 +34,7 @@ from truediv.confidence import combine
 from truediv.coverage import Figures
 from truediv.payloads import stacks
 from truediv.quality_store import RunKey
-from truediv.quotes import REASON_RANGE_UNKNOWN, REASON_WIDE_RANGE, SOURCE_UNRECORDED, Inventory, Lot, Stack
+from truediv.quotes import SOURCE_UNRECORDED, UNCERTAIN_PRICE_REASONS, Inventory, Lot, Stack
 from truediv.runs import counted
 from truediv.store import history_record
 from truediv.unreadable_runs import incomplete_history
@@ -67,14 +67,17 @@ class _Map:
     confidence: dict | None
     league: str | None
     loot: Inventory
-    price_warnings: dict[str, str]
+    price_warnings: list[tuple[str, str]]
+    firm_lots: set[tuple[str, int]]
 
 
-def _averaged(by_source: dict[tuple[str, bool, bool], list[tuple[int, float]]]) -> Stack:
-    """(source, quoted?, negative?) → [(quantity, value)] for an item, in a stack with one batch per source. A negative
-    stack (database edited by hand) gets a separate batch because summing it with others could yield quantity 0."""
+_Batch = tuple[str, bool, bool, bool]  # Source, quoted, negative, firm.
+
+
+def _averaged(by_source: dict[_Batch, list[tuple[int, float]]]) -> Stack:
+    """Average each batch separately by source and confidence. Negative batches stay separate to avoid zero quantity."""
     lots = []
-    for (source, priced, _), parts in by_source.items():
+    for (source, priced, _, _), parts in by_source.items():
         quantity = sum(part[0] for part in parts)
         lots.append(Lot(quantity, math.fsum(part[1] for part in parts) / quantity if priced else None, source))
     quantity = sum(lot.quantity for lot in lots)
@@ -92,7 +95,7 @@ class OlderMaps:
         self.build = build  # Database record → payload with `confidence` (same as for the list).
         self._cache: dict[RunKey, tuple[tuple, _Map]] = {}
         self._shown: dict[RunKey, _Map] = {}  # Entries included in the loot sum.
-        self._lots: dict[tuple[str, Lot], int] = {}  # (item, quote) → quantity
+        self._lots: dict[tuple[str, Lot, bool], int] = {}  # (item, quote, firm) → quantity
         self._price_warnings: Counter[tuple[str, str]] = Counter()
 
     def show(self, rows: list[tuple], mark: Callable[[RunKey], object]) -> None:
@@ -115,21 +118,27 @@ class OlderMaps:
             # Same loot as the payload (`Payloads.record`), skipping "not a drop" items and using stored provenance.
             loot = stacks(counted(record["loot"], record["excluded"]), record["quotes"])
             payload = self.build(record)
-            warnings = {item["id"]: item["reason"] for item in payload.get("loot", [])
-                        if item.get("reason") in (REASON_WIDE_RANGE, REASON_RANGE_UNKNOWN)}
-            found = _Map(payload.get("confidence"), record["league"], loot, warnings)
+            items = payload.get("loot", [])
+            warnings = [(item["id"], reason) for item in items
+                        for reason in item.get("price_reasons", (item.get("reason"),))
+                        if reason in UNCERTAIN_PRICE_REASONS]
+            # The payload describes the same saved lots in order and includes active confirmations.
+            firm_lots = {(item["id"], index) for item in items for index, quote in enumerate(item["quotes"]) if quote["firm"]}
+            found = _Map(payload.get("confidence"), record["league"], loot, warnings, firm_lots)
             cached = self._cache[key] = (signature, found)
         return cached[1]
 
     def _count(self, shown: _Map, sign: int) -> None:
-        for warning in shown.price_warnings.items():
+        for warning in shown.price_warnings:
             self._price_warnings[warning] += sign
             if not self._price_warnings[warning]:
                 del self._price_warnings[warning]
         for item, stack in shown.loot.items():
             # Stack predating provenance: one "unrecorded" batch in which 0 means unquoted (as in quotes.py).
-            for lot in stack.lots or (Lot(stack.quantity, stack.value_divine_unit or None, SOURCE_UNRECORDED),):
-                key = (item, replace(lot, quantity=1))
+            lots = stack.lots or (Lot(stack.quantity, stack.value_divine_unit or None, SOURCE_UNRECORDED),)
+            legacy_firm = not stack.lots and stack.value_divine_unit > 0
+            for index, lot in enumerate(lots):
+                key = (item, replace(lot, quantity=1), legacy_firm or (item, index) in shown.firm_lots)
                 left = self._lots.get(key, 0) + sign * lot.quantity
                 if left:
                     self._lots[key] = left
@@ -140,19 +149,24 @@ class OlderMaps:
         return [shown.confidence for key, shown in self._shown.items() if key != skip]
 
     def payload(self, items: Callable[[Inventory], list[dict]]) -> dict:
-        """`items` = `Payloads.items`. One row per item, with a batch per price source. Quantity, total, and
+        """`items` = `Payloads.items`. One row per item, with batches by price source and confidence. Quantity, total, and
         unquoted units come from the maps. Each batch's unit value is their average (`average`). A batch per quote,
         as on a single map, would mean thousands (every hour of play has one) in every engine response."""
-        sums: dict[str, dict[tuple[str, bool, bool], list[tuple[int, float]]]] = {}
-        for (item, lot), quantity in self._lots.items():
-            by_source = sums.setdefault(item, {}).setdefault((lot.source, lot.unit is not None, quantity < 0), [])
+        sums: dict[str, dict[_Batch, list[tuple[int, float]]]] = {}
+        for (item, lot, firm), quantity in self._lots.items():
+            by_source = sums.setdefault(item, {}).setdefault((lot.source, lot.unit is not None, quantity < 0, firm), [])
             by_source.append((quantity, quantity * (lot.unit or 0.0)))
         loot = items({item: _averaged(by_source) for item, by_source in sums.items()})
         for row in loot:
-            row["quotes"] = [{**lot, "average": True} for lot in row["quotes"]]
-            if row["reason"] is None:
-                row["reason"] = next((reason for reason in (REASON_WIDE_RANGE, REASON_RANGE_UNKNOWN)
-                                      if self._price_warnings[row["id"], reason]), None)
+            batches = sums[row["id"]]
+            row["quotes"] = [{**lot, "average": True, "firm": firm}
+                             for (_, _, _, firm), lot in zip(batches, row["quotes"], strict=True)]
+            row["firm_divine"] = math.fsum(value for (_, _, _, firm), parts in batches.items() if firm for _, value in parts)
+            reasons = [reason for reason in UNCERTAIN_PRICE_REASONS if self._price_warnings[row["id"], reason]]
+            if reasons:
+                row["price_reasons"] = reasons
+                if row["reason"] is None:
+                    row["reason"] = reasons[0]
         leagues: dict[str | None, int] = {}
         for shown in self._shown.values():
             leagues[shown.league] = leagues.get(shown.league, 0) + 1

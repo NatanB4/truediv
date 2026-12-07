@@ -309,7 +309,9 @@ class CommandsMixin(PeriodTotalsMixin):
         scope = self._scope(session)
         wanted = self._league_scope(league)
         start, run = since.isoformat() if since else None, self.tracker.current
-        maps = map_drops.map_drops(self.store, self.payloads.items, start, scope, wanted)
+        reliability = self.payloads.price_reliability
+        maps = map_drops.map_drops(self.store, self.payloads.items, start, scope, wanted,
+                                  reliable=reliability.confirmed if reliability is not None else None)
         # `outside`: how many maps were left out of the table and why. An empty table does not say "no closed maps".
         outside = map_drops.left_out(self.store, start, scope, wanted,
                                      (run.started_at.isoformat(), run.seed) if run else None)

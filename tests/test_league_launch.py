@@ -53,7 +53,8 @@ def test_removed_league_suspends_new_maps_and_keeps_closed_maps(tmp_path, monkey
     engine.tracker.close_session(engine.clock)
     engine._persist()
     [closed] = engine.send(cmd="history", range="all", session=engine.session_id)[0]["runs"]
-    assert closed["league"] == ALDUR and closed["confidence"]["level"] == "firm"
+    assert closed["league"] == ALDUR and closed["confidence"]["level"] == "approx"
+    assert {row["reason"] for row in closed["loot"]} == {"range_unknown"}
     assert closed["loot_divine"] == pytest.approx(2.2)
 
     def outage(req, timeout):
@@ -130,7 +131,7 @@ def test_local_book_keeps_market_range_and_marks_unverified_prices(tmp_path, mon
 
     book.catalog.apply({**payload, "status": "ok"})
     for key, unit in {"junk": 0.6, "unique:fallback": 0.4}.items():
-        assert describe(book.stamp(key, 2, unit, unit, "ninja"))["reason"] is None
+        assert describe(book.stamp(key, 2, unit, unit, "ninja"))["reason"] == "range_unknown"
 
 
 @pytest.mark.parametrize(("mode", "listed_at", "expected"), [
@@ -213,7 +214,7 @@ def test_new_session_stores_no_league_until_the_player_chooses(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("legacy", [False, True])
-def test_saved_complete_snapshot_keeps_unranged_quotes_firm(tmp_path, monkeypatch, legacy):
+def test_saved_complete_snapshot_keeps_unranged_market_quotes_uncertain(tmp_path, monkeypatch, legacy):
     serve(monkeypatch)
     engine = LeagueEngine(tmp_path)
     if legacy:
@@ -237,8 +238,10 @@ def test_saved_complete_snapshot_keeps_unranged_quotes_firm(tmp_path, monkeypatc
     assert describe(loot["chaos"])["unit"] == 0.07 and describe(loot["exchange:divine"])["unit"] == 1.0
     if not legacy:
         assert describe(loot["junk"])["unit"] == 0.5
-    assert all(describe(stack)["reason"] is None for stack in loot.values())
-    assert map_confidence(loot)["level"] == "firm"
+    assert {key: describe(stack)["reason"] for key, stack in loot.items()} == {
+        key: None if key == "exchange:divine" else "range_unknown" for key in keys
+    }
+    assert map_confidence(loot)["level"] == "approx"
 
 
 CONTRACT = Path(__file__).with_name("fixtures") / "price_contract"
@@ -373,7 +376,7 @@ def test_price_contract_accepts_waiting_partial_and_complete_responses(tmp_path,
     assert engine.prices.status()["pending_categories"] == ["UniqueAccessories"]
     currency = {"chaos": 0.02, "exalted": 0.01}
     partial = {key: engine.book.stamp(key, 2, unit, unit, "ninja") for key, unit in currency.items()}
-    assert all(describe(stack)["reason"] == "wide_range" for stack in partial.values())
+    assert {key: describe(stack)["reason"] for key, stack in partial.items()} == {"chaos": None, "exalted": None}
     read = _read_community_items(engine, at, *((item_id, f"unique:{name}") for item_id, (name, _) in metadata.items()))
     amounts = {key: (describe(stack)["unit"], stack.unpriced) for key, stack in read.items()}
     assert amounts == {"unique:Contract Ring": (None, 2), "unique:Contract Amulet": (None, 2),

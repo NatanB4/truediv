@@ -315,9 +315,12 @@ def test_each_map_and_the_session_record_the_league_and_whether_it_was_confirmed
     first, second, _ = [engine._with_quality(engine.payloads.run(run, 0.0, False)) for run in engine.tracker.runs]
     assert (first["league"], first["league_confirmed"]) == (ALDUR, False)
     # Profit in an unconfirmed league does not show as firm: prices could belong to another economy.
-    assert [r["code"] for r in first["confidence"]["reasons"]] == ["league_unconfirmed"]
-    assert first["confidence"]["level"] == "approx" and second["confidence"]["level"] == "firm"
-    assert engine._runs_confidence(engine.tracker.runs)["reasons"] == [{"code": "league_unconfirmed", "count": 1}]
+    assert [r["code"] for r in first["confidence"]["reasons"]] == ["league_unconfirmed", "range_unknown"]
+    assert [r["code"] for r in second["confidence"]["reasons"]] == ["range_unknown"]
+    assert first["confidence"]["level"] == second["confidence"]["level"] == "approx"
+    assert engine._runs_confidence(engine.tracker.runs)["reasons"] == [
+        {"code": "league_unconfirmed", "count": 1}, {"code": "range_unknown", "count": 3},
+    ]
 
 
 def test_confirming_covers_the_open_map_and_only_on_request_the_earlier_ones(tmp_path, server):

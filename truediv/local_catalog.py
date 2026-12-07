@@ -138,5 +138,5 @@ def _cached_quote(row: dict, snapshot: PriceSnapshot) -> _CachedQuote:
               and 0 <= exalted <= quote_age.MAX_UNIT_DIVINE * quote_age.MAX_RATE)
     low, high = (quote_age.price(row.get(key)) for key in ("low_divine", "high_divine"))
     source = row.get("range_source")
-    bounds = (low, high, source) if low is not None and high is not None and low <= value <= high and isinstance(source, str) else None
+    bounds = (low, high, source) if low is not None and high is not None and isinstance(source, str) else None
     return _CachedQuote(value, float(exalted) if usable else 0.0, at, updated_at if at is not None else None, bounds)

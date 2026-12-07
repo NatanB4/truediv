@@ -103,7 +103,7 @@ function focused() {
       @select="emit('select', $event)"
       @range="range = $event"
     />
-    <div class="min-h-0 min-w-0 flex flex-col gap-4 sm:overflow-y-auto">
+    <div class="min-h-0 min-w-0 flex flex-col gap-4 sm:overflow-y-auto sm:px-px sm:py-2 sm:scroll-py-2 sm:scroll-fade">
       <RunCheck
         v-if="history.selectedRun.value"
         :run="history.selectedRun.value"

@@ -17,6 +17,13 @@ from truediv.price_server import application
 MAIN_FLOW = Path(__file__).with_name("fixtures") / "price_feed_main_f8b01d7.json"
 
 
+def named_with_liquidity(legacy):
+    # The synthetic exchange reports 100 Div for each of its two bands.
+    quotes = {key: {**row, "volume_divine": 100} if row.get("range_source") == "ggg_exchange" else row
+              for key, row in legacy["quotes"].items()}
+    return {**legacy, "status": "ok", "quotes": quotes}
+
+
 class HealthyMarket(LaunchMarket):
     def __init__(self, observe, *, metadata_only):
         super().__init__()
@@ -79,8 +86,8 @@ def test_healthy_refresh_matches_main_before_and_after_collection(tmp_path, monk
 
     [(legacy, named)] = during
     assert legacy == original
-    assert json.loads(named[2]) == {**expected["before"], "status": "ok"}
-    assert json.loads(request(app, url, query=query)[2]) == {**expected["after"], "status": "ok"}
+    assert json.loads(named[2]) == named_with_liquidity(expected["before"])
+    assert json.loads(request(app, url, query=query)[2]) == named_with_liquidity(expected["after"])
     if metadata_only:
         catalog = json.loads(request(app, "/catalog.json")[2])["items"]
         if metadata_only == "all-null-core":
@@ -195,7 +202,7 @@ def test_optional_markets_preserve_main_currency_and_unique_prices(tmp_path, mon
     core_market = {**legacy, "quotes": {key: row for key, row in legacy["quotes"].items() if key in expected["quotes"]},
                    "categories": {key: row for key, row in legacy["categories"].items() if key in expected["categories"]}}
     assert core_market == expected
-    assert snapshot_of(app, LEAGUE)[1] == {**legacy, "status": "ok"}
+    assert snapshot_of(app, LEAGUE)[1] == named_with_liquidity(legacy)
 
     by_id = {quote["item_id"]: quote["value_divine"] for quote in legacy["quotes"].values()}
     optional = {key: value for key, value in by_id.items() if ":matrix-" in key}

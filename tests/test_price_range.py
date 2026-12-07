@@ -164,8 +164,12 @@ def test_server_publishes_confidence_and_exchange_ranges(tmp_path):
     assert exalted["value_divine"] == pytest.approx(0.01)  # the average does not change
     assert (exalted["low_divine"], exalted["high_divine"]) == pytest.approx((0.0075, 0.013))  # ±25% vs GGG
     assert exalted["range_source"] == SOURCE_EXCHANGE
+    assert "volume_divine" not in exalted  # Keep the unnamed price response compatible with 1.1.11.
+    named = json.loads(request(application(tmp_path), "/prices.json", query="league=First+League")[2])
+    assert next(row for row in named["quotes"].values() if row["item_id"] == "exchange:exalted")["volume_divine"] == 60
     unique = next(q for q in quotes.values() if q["item_id"].startswith("unique:"))
     assert unique["range_source"] == SOURCE_CONFIDENCE
+    assert unique["listing_count"] == 4
     assert unique["low_divine"] == pytest.approx(unique["value_divine"] * 0.6)  # < 5 listings: ±40%
     status = json.loads(request(application(tmp_path, dict, exchange=exchange.status), "/status.json")[2])
     assert status["currency_exchange"]["hours_cached"] == 6
@@ -267,6 +271,7 @@ def test_payload_rows_carry_the_range_recorded_with_the_stack_and_profit_uses_us
 
     payload = snapshot()
     payload["quotes"]["a"]["fetched_at"] = at.isoformat()
+    payload["quotes"]["a"]["volume_divine"] = 0.49
     ranges = QuoteRanges()
     ranges.set_feed(payload)
     book = QuoteBook(Catalog(), ranges=ranges.describe)
@@ -277,6 +282,11 @@ def test_payload_rows_carry_the_range_recorded_with_the_stack_and_profit_uses_us
     assert row["total"] == pytest.approx(0.12)  # use the (community) value, rather than the range
     assert (row["low"], row["mid"], row["high"]) == pytest.approx((0.009, 0.01, 0.011))
     assert row["range_source"] == SOURCE_CONFIDENCE
+    assert row["reason"] == "outside_range"
+    restored = book.stamp("exalted", 10, 0.01, 0.01, "ninja")
+    from truediv.quotes import stack_from_json, stack_json
+    restored = stack_from_json(stack_json(restored))
+    assert payloads.items({"exalted": restored})[0]["reason"] == "low_volume"
     # Today's range changes. The row keeps the one saved with the read (L7).
     ranges.set_feed({"league": "First League", "quotes": {}})
     assert payloads.items({"exalted": stack})[0]["low"] == pytest.approx(0.009)

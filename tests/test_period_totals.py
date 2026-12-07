@@ -17,6 +17,7 @@ from truediv import history_cache
 from truediv.confidence import combine
 from truediv.coverage import RunState
 from truediv.quality_store import CellStatus
+from truediv.quotes import stamped
 from truediv.runs import Stack
 from truediv.stats import samples
 from truediv.store import ANY_LEAGUE, HISTORY_LIMIT
@@ -198,6 +199,27 @@ def test_review_case_700_maps_of_one_divine(world):
     assert card(world.send(cmd="session_receipt", session=session)) == screen(message)
     assert csv_sum(world.send(cmd="session_csv", session=session)) == screen(message)
     assert _loot_rows(message) == {"divine": [700, 700.0, 0]}
+
+
+def test_mixed_period_keeps_the_legacy_firm_share(world, monkeypatch):
+    monkeypatch.setattr(history_cache, "HISTORY_LIMIT", 1)
+    session = world.session("Mixed prices")
+    stacks = (Stack(2, 1.0), stamped(1, 1.0, "ninja", low=0.95, high=1.05),
+              stamped(1, 1.0, "ninja", range_unknown=True))
+
+    def build(number, started):
+        run = plain_run(number, started)
+        run.loot = {"chaos": stacks[number - 1]}
+        return run
+
+    world.add(session, len(stacks), build)
+    message = world.history(session)
+    confidence = message["totals"]["confidence"]
+    assert confidence["level"] == "approx"
+    assert (confidence["loot_divine"], confidence["firm_divine"], confidence["firm_share"]) == (4.0, 3.0, 0.75)
+    [older] = message["older"]["loot"]
+    assert (older["total"], older["firm_divine"]) == (3.0, 3.0)
+    assert all(quote["firm"] for quote in older["quotes"])
 
 
 @pytest.mark.parametrize("cut", [0, 1])

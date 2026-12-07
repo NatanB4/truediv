@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.12
+
+- Na versão 1.1.11, quase todos os itens de troca exibiam “Preço incerto” porque a faixa de preços nesse mercado costuma ser ampla. Agora, a faixa que gera o aviso depende da fonte da cotação. O aviso também aparece quando o preço fica fora da faixa informada ou quando o item é pouco negociado. / In 1.1.11, almost every exchange item showed “Uncertain price” because prices on that market naturally span a wide range. How wide a range triggers the warning now depends on the price source. The warning also appears when the price falls outside the reported range or the item rarely trades.
+- Quando você abre um Loot já registrado, o TrueDiv verifica os preços com as novas regras. Os preços que você confirmou na versão 1.1.11 continuam confirmados para a mesma cotação na mesma liga. Itens sem preço ficam fora da contagem de preços confiáveis. / When you view Loot you’ve already recorded, TrueDiv checks its prices using the new rules. Prices you confirmed in 1.1.11 stay confirmed for the same quote in the same league. Items without a price don’t count as reliable.
+- No Loot do painel, os cartões dos itens voltaram a se alinhar em linhas e colunas. Nas listas com rolagem, o conteúdo desaparece de forma mais suave nas bordas. / Item cards in dashboard Loot line up in a grid again. The content fades more gently at the edges of scrollable lists.
+- No recibo da sessão (F2), o maior drop agora mostra um aviso quando o preço é incerto. Se o item não tiver preço, o recibo indica que ele está sem preço em vez de mostrar 0 Div. / On the session receipt (F2), the biggest drop now shows a warning when its price is uncertain. If the item has no price, the receipt says so instead of showing 0 Div.
+
 ## v1.1.11
 
 - As abas Mapas, Estatísticas e Drops e os filtros de sessão e período ficam na mesma linha em qualquer largura de janela. Quando falta espaço, os botões de período dão lugar a um seletor compacto. Só o nome da sessão é abreviado, se for longo. / The Maps, Statistics and Drops tabs share one line with the session and period filters at any window width. When space is tight, the period buttons fold into a compact selector. Only a long session name is shortened.

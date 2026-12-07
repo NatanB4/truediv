@@ -19,7 +19,7 @@ from truediv.carried import Official
 from truediv.community import SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY, Pricing, server_ids
 from truediv.feed_catalog import NO_QUOTE, REJECTED_QUOTE_IDS, UNIT_QUOTE, FeedCatalog, ItemQuote
 from truediv.money_reader import exchange_id
-from truediv.quotes import SOURCE_CATALOG, SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE, Lot, Stack, stamped
+from truediv.quotes import SOURCE_CATALOG, SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE, Lot, Stack, stamped, valid_price_band
 
 _SAME = 1 + 1e-9  # Floating-point tolerance when comparing two prices.
 
@@ -172,11 +172,12 @@ class QuoteBook:
             return 1.0
         return min((row[0] for row in self._valid(self._known(key))), default=None)
 
-    def _range(self, key: str, origin: ItemQuote) -> dict:
+    def _market_details(self, key: str, origin: ItemQuote) -> dict:
         found = self.ranges(key, self.name(key), origin) if origin.value else {}
-        if found.get("low") is None or found.get("high") is None:
-            return {}
-        return {"low": found["low"], "high": found["high"], "range_source": found.get("range_source")}
+        details = {field: found[field] for field in ("listing_count", "volume_divine") if found.get(field) is not None}
+        if valid_price_band(found.get("low"), found.get("high")):
+            details.update(low=found["low"], high=found["high"], range_source=found.get("range_source"))
+        return details
 
     def effective_quote(self, key: str, pricing: Pricing) -> Lot | None:
         """Use the same source, Divine price and certainty as a fresh reading under the current pricing mode."""
@@ -196,13 +197,13 @@ class QuoteBook:
             return stamped(quantity, 1.0, origin.source, origin.quoted_at, rate)
         if origin.value is None and self._pending(key):
             return stamped(quantity, None, SOURCE_NONE, None, rate)
-        band = self._range(key, origin)
-        launch_market_quote = getattr(self.catalog, "launch_pricing", False) and origin.source in (SOURCE_CATALOG, SOURCE_NINJA)
-        range_unknown = True if launch_market_quote and not band else None
+        details = self._market_details(key, origin)
+        market_quote = origin.source in (SOURCE_CATALOG, SOURCE_NINJA) or source in (SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY)
+        range_unknown = True if market_quote and "low" not in details else None
         if source in (SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY):
             return stamped(quantity, value, source, self.community_at(), rate, ninja=origin.value,
-                           range_unknown=range_unknown, **band)
+                           range_unknown=range_unknown, **details)
         if origin.value is None:
             return stamped(quantity, None, SOURCE_NONE, None, rate)
         return stamped(quantity, origin.value, origin.source, origin.quoted_at, rate,
-                       range_unknown=range_unknown, **band)
+                       range_unknown=range_unknown, **details)

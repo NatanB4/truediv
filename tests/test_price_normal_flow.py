@@ -74,11 +74,21 @@ def test_healthy_same_league_refresh_matches_main(tmp_path, monkeypatch):
     if target := os.environ.get("TRUEDIV_WRITE_MAIN_PRICE_FIXTURE"):
         Path(target).write_bytes(serialized.encode())
     else:
-        assert serialized == FIXTURE.read_text(encoding="utf-8")
+        expected = json.loads(FIXTURE.read_bytes())
+        # The community quote for Chaos is 0.09 Div, above the saved highs of
+        # 0.077 and 0.088 Div. Its three units still contribute 0.27 Div to loot.
+        for phase, firm in (("before", 2.0), ("after", 1.9)):
+            community = expected[phase][MODE_COMMUNITY]
+            community["items"]["chaos"]["reason"] = "outside_range"
+            community["items"]["unique:Fixture Ring"]["reason"] = "range_unknown"
+            summary = community["confidence"]
+            summary.update(level="approx", firm_divine=firm, firm_share=firm / summary["loot_divine"],
+                           reasons=[{"code": "range_unknown", "count": 1}, {"code": "outside_range", "count": 1}])
+        assert json.loads(serialized) == expected
     engine.store.close()
 
 
-def test_restart_with_matching_304_preserves_main_confidence(tmp_path, monkeypatch):
+def test_restart_with_matching_304_preserves_price_and_marks_missing_bands(tmp_path, monkeypatch):
     now = datetime(2026, 11, 27, 12, tzinfo=UTC)
     at = now.isoformat()
     monkeypatch.setattr(quote_age, "now", lambda: now)
@@ -121,4 +131,11 @@ def test_restart_with_matching_304_preserves_main_confidence(tmp_path, monkeypat
     if target := os.environ.get("TRUEDIV_WRITE_MAIN_RESTART_FIXTURE"):
         Path(target).write_bytes(serialized.encode())
     else:
-        assert serialized == RESTART_FIXTURE.read_text(encoding="utf-8")
+        expected = json.loads(RESTART_FIXTURE.read_bytes())
+        for item in expected["items"].values():
+            item.update(reason="range_unknown", price_reasons=["range_unknown"], firm_divine=0.0)
+            for quote in item["quotes"]:
+                quote["firm"] = False
+        expected["confidence"].update(level="approx", firm_divine=0.0, firm_share=0.0,
+                                      reasons=[{"code": "range_unknown", "count": 2}])
+        assert json.loads(serialized) == expected

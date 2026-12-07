@@ -319,7 +319,8 @@ def _demo(store: RunStore) -> int:
                 since = period_starts(datetime.now().astimezone()).get(message.get("range"))
                 start = since.isoformat() if since else None
                 _emit({"type": map_drops.COMMAND, "range": message.get("range"), "session": message.get("session"),
-                       "league": message.get("league"), "maps": map_drops.map_drops(store, payloads.items, start, None),
+                       "league": message.get("league"),
+                       "maps": map_drops.map_drops(store, payloads.items, start, None, reliable=payloads.price_reliability.confirmed),
                        "outside": map_drops.left_out(store, start, None)})
             elif command == "unreadable_runs":
                 period = message.get("range", "all")

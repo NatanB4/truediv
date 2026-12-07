@@ -54,8 +54,8 @@ test('selo do conjunto "?": nunca diz que uma parte é firme, e nunca fica sem t
 
 test('selo do conjunto "~": mostra a parte firme, menos quando é tudo', async () => {
   const cases = [
-    [[GUESS], '80% firme · 1 mapa a conferir', /Preço firme em 80% do valor/],
-    [[FIRM, GUESS, STALE], '94% firme · 2 mapas a conferir', /Preço firme em 94% do valor/],
+    [[GUESS], '80% firme · 1 mapa a conferir', /Preço firme em 80% do valor do loot cotado/],
+    [[FIRM, GUESS, STALE], '94% firme · 2 mapas a conferir', /Preço firme em 94% do valor do loot cotado/],
     // "100% firm" beside "~" is contradictory.
     [[STALE], '1 mapa a conferir', /^Base antiga\. O loot pode incluir itens que já estavam no inventário\.$/m],
     [[FIRM, STALE, STALE], '2 mapas a conferir', /^2 entradas com base antiga$/m],
@@ -111,7 +111,7 @@ test('a parte firme, no título: só no "~" e abaixo de 100%, e o do número é 
   for (const [level, share, percent] of SHARES) {
     const title = confidenceTitle(one(level, share));
     assert.deepEqual(firmIn(title), only(percent), `${level} ${share}: ${title}`);
-    assert.equal(title.includes(`Preço firme em ${percent}% do valor`), percent != null);
+    assert.equal(title.includes(`Preço firme em ${percent}% do valor do loot cotado`), percent != null);
     assert.ok(title.startsWith(LEVEL_TEXT[level]));
     const { html } = await draw('Uncertain', { confidence: one(level, share) });
     assert.equal(attribute(html, 'title') ?? '', level === 'firm' ? '' : title, `${level} ${share}: título do número`);

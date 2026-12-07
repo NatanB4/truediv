@@ -29,6 +29,8 @@ const CONFIDENCE = {
   cost_unpriced: 'readingReport.confidence.cost_unpriced',
   wide_range: 'readingReport.confidence.wide_range',
   range_unknown: 'readingReport.confidence.range_unknown',
+  outside_range: 'readingReport.confidence.outside_range',
+  low_volume: 'readingReport.confidence.low_volume',
   dismissed: 'readingReport.confidence.dismissed',
 };
 

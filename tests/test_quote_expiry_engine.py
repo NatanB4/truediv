@@ -69,7 +69,8 @@ def test_a_map_played_eight_days_later_without_network(tmp_path, server, clock):
     divine = next(item for item in second["loot"] if item["id"] == "divine")
     assert (divine["unit"], divine["total"], divine["unpriced"]) == (1.0, 4.0, 0)
     assert [r["code"] for r in second["confidence"]["reasons"]] == ["unpriced"]
-    assert [r["code"] for r in first["confidence"]["reasons"]] == []
+    assert [r["code"] for r in first["confidence"]["reasons"]] == ["range_unknown"]
+    assert first["confidence"]["firm_divine"] == 2.0
 
     quotes = engine.prices.status()["quotes"]
     assert (quotes["state"], quotes["valid"], quotes["expired"], quotes["rate"]) == ("expired", 0, 2, "expired")

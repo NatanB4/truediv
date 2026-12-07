@@ -66,12 +66,22 @@ const RULE = {
   },
   wide_range: {
     level: 'approx',
-    text: '1 item com preço incerto (faixa acima de ±15%)',
+    text: '1 item com preço incerto (faixa de preço muito ampla para a fonte)',
     legend: 'preço incerto',
   },
   range_unknown: {
     level: 'approx',
     text: '1 item com preço incerto (faixa de preço indisponível)',
+    legend: 'preço incerto',
+  },
+  outside_range: {
+    level: 'approx',
+    text: '1 item com preço incerto (preço fora da faixa da cotação)',
+    legend: 'preço incerto',
+  },
+  low_volume: {
+    level: 'approx',
+    text: '1 item com preço incerto (pouca atividade no mercado ou dados de liquidez inválidos)',
     legend: 'preço incerto',
   },
   dismissed: { level: 'approx', text: '1 aviso dispensado por você' },

@@ -199,9 +199,10 @@ test('the full Japanese name of an unnamed unique can wrap beside its badge', as
   const draw = await renderer({ Loot: 'dashboard/LootPanel.vue' });
   const items = [{ id: 'unique_unidentified', name: 'Único a confirmar', category: 'Uniques', quantity: 1, total: 0 }];
   const { html } = await draw('Loot', { items }, 'ja');
-  const [, row, title] = html.match(/<div class="([^"]*)"><span class="([^"]*)">名前未確定のユニークアイテム<\/span>/);
+  const [, row, nameClass, tooltip, name] = html.match(/<div class="([^"]*)"><span class="([^"]*)" title="([^"]*)">(名前未確定のユニークアイテム)<\/span>/);
   assert.match(row, /\bflex-wrap\b/);
-  assert.doesNotMatch(title, /\b(?:truncate|whitespace-nowrap)\b/);
+  assert.doesNotMatch(nameClass, /\b(?:truncate|whitespace-nowrap)\b/);
+  assert.equal(tooltip, name);
 });
 
 test('the dashboard offers the same translated periods in the select and the chips, alongside the translated tabs', async () => {

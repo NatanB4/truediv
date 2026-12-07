@@ -84,6 +84,16 @@ body,
 .dash .overflow-y-auto :focus-visible {
   outline-offset: -2px;
 }
+
+/* Soften the edge when a scrollport cuts through a row. */
+@utility scroll-fade {
+  mask-image: linear-gradient(to bottom, transparent, black 0.75rem, black calc(100% - 0.75rem), transparent);
+
+  @media (forced-colors: active) {
+    mask-image: none;
+  }
+}
+
 /* Windows high contrast (v2 criteria, item 25): keep chart colors so the system does not erase
    bars, bands, or segments. The numeric value remains visible beside them. */
 @media (forced-colors: active) {

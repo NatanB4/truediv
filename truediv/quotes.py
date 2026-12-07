@@ -23,6 +23,7 @@ import logging
 import math
 from typing import Iterable
 
+from truediv.price_range import SOURCE_CONFIDENCE, SOURCE_EXCHANGE
 from truediv.run_check import sound, sound_unit
 
 _LOG = logging.getLogger(__name__)
@@ -35,14 +36,30 @@ SOURCE_CATALOG = "catalog"  # Cached local catalog without a fresh feed quote.
 SOURCE_NONE = "none"  # Unquoted.
 SOURCE_UNRECORDED = "unrecorded"  # Saved before provenance.
 SOURCE_MIXED = "mixed"  # Payload only: lots from different sources.
-FIRM_SPREAD = 0.15  # Firm price: range within ±15% of the value used.
+# Total width divided by the quoted value. In the 2026-12-06 Runes of Aldur snapshot,
+# GGG widths cluster at 150% (p90); only 9 of 404 exceed it. The ninja p90 is 136%.
+# Rows with other or missing range sources retain the historical width threshold.
+_MAX_RELATIVE_WIDTH = {SOURCE_EXCHANGE: 1.50, SOURCE_CONFIDENCE: 1.35}
+_LEGACY_RELATIVE_WIDTH = 0.30
+# The lowest liquidity tiers in the ninja band model. GGG quotes use the Divine
+# turnover in their exchange window; absent liquidity is distinct from zero.
+_MIN_LISTINGS = 5
+_MIN_VOLUME_DIVINE = 0.5
 # Reason a stack's price is not firm (same codes as `confidence.Reason`).
 REASON_UNPRICED = "unpriced"
 REASON_WIDE_RANGE = "wide_range"
 REASON_RANGE_UNKNOWN = "range_unknown"
+REASON_OUTSIDE_RANGE = "outside_range"
+REASON_LOW_VOLUME = "low_volume"
+UNCERTAIN_PRICE_REASONS = (REASON_OUTSIDE_RANGE, REASON_RANGE_UNKNOWN, REASON_LOW_VOLUME, REASON_WIDE_RANGE)
 _KEYS = (("quantity", "q"), ("unit", "u"), ("source", "s"), ("quoted_at", "t"), ("rate", "r"),
-         ("low", "lo"), ("high", "hi"), ("range_source", "rs"), ("ninja", "n"), ("range_unknown", "ru"))
+         ("low", "lo"), ("high", "hi"), ("range_source", "rs"), ("ninja", "n"), ("range_unknown", "ru"),
+         ("listing_count", "lc"), ("volume_divine", "vd"), ("liquidity_invalid", "li"))
 _TOLERANCE = 1e-9
+
+
+def valid_price_band(low: object, high: object) -> bool:
+    return sound_unit(low) and sound_unit(high) and low <= high
 
 
 @dataclass(frozen=True)
@@ -56,11 +73,14 @@ class Lot:
     high: float | None = None
     range_source: str | None = None
     ninja: float | None = None  # poe.ninja value at the time, when another price (community) was used.
-    range_unknown: bool | None = None  # New fallback quote without bounds. Older lots keep their original confidence.
+    range_unknown: bool | None = None  # Market quote without a usable band. Old lots may predate the flag.
+    listing_count: int | None = None
+    volume_divine: float | None = None
+    liquidity_invalid: bool | None = None  # Saved liquidity was malformed, so the quote still needs review.
 
     @property
     def mid(self) -> float | None:
-        """Range midpoint: poe.ninja value (`unit` itself when poe.ninja is the source)."""
+        """Reference quote (`unit` itself when using the official source)."""
         return self.ninja if self.ninja is not None else self.unit
 
     def to_json(self) -> dict:
@@ -72,7 +92,7 @@ class Lot:
         quantity, source = values["quantity"], values["source"]
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0 or not isinstance(source, str):
             raise ValueError("lote de procedência inválido")
-        for name in ("unit", "rate", "low", "high", "ninja"):
+        for name in ("unit", "rate", "ninja"):
             value = values[name]
             if value is not None and not sound_unit(value):
                 raise ValueError("número inválido no lote de procedência")
@@ -81,6 +101,16 @@ class Lot:
                 raise ValueError("texto inválido no lote de procedência")
         if values["range_unknown"] is not None and not isinstance(values["range_unknown"], bool):
             raise ValueError("confiança inválida no lote de procedência")
+        if ("lo" in data or "hi" in data) and not valid_price_band(values["low"], values["high"]):
+            values.update(low=None, high=None, range_unknown=True)
+        # Optional observations can be missing. Drop a malformed observation, but keep
+        # the lot and remember the malformed data across subsequent saves.
+        if values["liquidity_invalid"] is not None:
+            values["liquidity_invalid"] = values["liquidity_invalid"] is not False
+        for name in ("listing_count", "volume_divine"):
+            value = values[name]
+            if value is not None and (not sound_unit(value) or (name == "listing_count" and type(value) is not int)):
+                values.update({name: None, "liquidity_invalid": True})
         return cls(**values)
 
 
@@ -307,10 +337,36 @@ def quote_key(lot: Lot | None) -> QuoteKey | None:
 
 
 def price_reason(lot: Lot) -> str | None:
-    mid = lot.mid
-    if lot.low is not None and lot.high is not None and mid and (lot.high - lot.low) / 2 > FIRM_SPREAD * mid:
-        return REASON_WIDE_RANGE
-    return REASON_RANGE_UNKNOWN if lot.range_unknown else None
+    unit, low, high = lot.unit, lot.low, lot.high
+    if unit is None:
+        return REASON_UNPRICED
+    has_band = low is not None or high is not None or lot.range_source is not None
+    if lot.range_unknown or (has_band and not valid_price_band(low, high)):
+        return REASON_RANGE_UNKNOWN
+    if has_band:
+        if unit < low / (1 + _TOLERANCE) or unit > high * (1 + _TOLERANCE):
+            return REASON_OUTSIDE_RANGE
+    if (lot.liquidity_invalid or (lot.listing_count is not None and lot.listing_count < _MIN_LISTINGS)
+            or (lot.volume_divine is not None and lot.volume_divine < _MIN_VOLUME_DIVINE)):
+        return REASON_LOW_VOLUME
+    if has_band:
+        limit = _MAX_RELATIVE_WIDTH.get(lot.range_source, _LEGACY_RELATIVE_WIDTH)
+        allowed = unit * limit * (1 + _TOLERANCE)
+        if high - low > allowed:
+            return REASON_WIDE_RANGE
+    return None
+
+
+def lot_confidence(stack: Stack, reliable: QuoteKey | None = None) -> tuple[list[bool], dict[str, list[Lot]]]:
+    """Firmness per recorded lot and the lots that triggered each price warning."""
+    firm = []
+    warnings = {}
+    for lot in stack.lots:
+        reason = None if quote_key(lot) == reliable else price_reason(lot)
+        firm.append(lot.unit is not None and reason is None)
+        if reason in UNCERTAIN_PRICE_REASONS:
+            warnings.setdefault(reason, []).append(lot)
+    return firm, warnings
 
 
 def describe(stack: Stack, reliable: QuoteKey | None = None) -> dict:
@@ -321,7 +377,7 @@ def describe(stack: Stack, reliable: QuoteKey | None = None) -> dict:
     if priced_quantity > 0:
         unit = stack.value_divine_unit if not stack.unpriced else stack.value / priced_quantity
     low = mid = high = range_source = None
-    ranged = [lot for lot in known if lot.low is not None and lot.high is not None]
+    ranged = [lot for lot in known if valid_price_band(lot.low, lot.high)]
     if ranged and priced_quantity > 0:  # Stack range: quantity-weighted average. A lot without a range uses its value.
         plain = [lot for lot in known if lot not in ranged]
         centre = _weighted(plain, lambda lot: lot.mid)
@@ -331,11 +387,14 @@ def describe(stack: Stack, reliable: QuoteKey | None = None) -> dict:
         sources = {lot.range_source for lot in ranged}
         range_source = next(iter(sources)) if len(sources) == 1 else None
     sources = {lot.source for lot in stack.lots}
-    # The displayed band is an average. Even a single uncertain lot still contributes to the total.
-    reasons = {price_reason(lot) for lot in known if quote_key(lot) != reliable}
-    reason = next((kind for kind in (REASON_WIDE_RANGE, REASON_RANGE_UNKNOWN) if kind in reasons), None)
-    if stack.unpriced:
-        reason = REASON_UNPRICED
+    firm, warnings = lot_confidence(stack, reliable)
+    reasons = [reason for reason in UNCERTAIN_PRICE_REASONS if reason in warnings]
+    outside_range_lots = [{"quantity": lot.quantity, "low": lot.low, "high": lot.high}
+                          for lot in warnings.get(REASON_OUTSIDE_RANGE, ())]
+    # A positive price saved before quote provenance still counts as firm.
+    firm_value = stack.value if not stack.lots and stack.value_divine_unit > 0 else sum(
+        lot.quantity * lot.unit for lot, is_firm in zip(stack.lots, firm, strict=True) if is_firm)
+    reason = REASON_UNPRICED if stack.unpriced else next(iter(reasons), None)
     return {
         "unit": unit,
         "total": stack.value,
@@ -343,7 +402,11 @@ def describe(stack: Stack, reliable: QuoteKey | None = None) -> dict:
         "recorded": bool(stack.lots),
         "source": (next(iter(sources)) if len(sources) == 1 else SOURCE_MIXED) if sources else None,
         "quotes": [{"quantity": lot.quantity, "unit": lot.unit, "source": lot.source, "quoted_at": lot.quoted_at,
-                    "rate": lot.rate, "ninja": lot.ninja} for lot in stack.lots],
+                    "rate": lot.rate, "ninja": lot.ninja, "firm": is_firm}
+                   for lot, is_firm in zip(stack.lots, firm, strict=True)],
         "low": low, "mid": mid, "high": high, "range_source": range_source,
         "reason": reason,
+        **({"price_reasons": reasons} if reasons else {}),
+        **({"outside_range_lots": outside_range_lots} if outside_range_lots else {}),
+        "firm_divine": firm_value,
     }

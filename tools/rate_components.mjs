@@ -170,6 +170,21 @@ test('recibo: as duas taxas saem marcadas pelo `rate_level`, não pela confianç
   assert.match(await group({ sessions: 5, rate_sessions: 0, rate_better_than: null, rate_p50: null, rate_level: null }), /^não achei .*Lucro acima de 50% delas/);
 });
 
+test('receipt: the top drop shows the same price qualifiers as Loot', async () => {
+  const topDrop = { id: 'synthetic', name: 'Synthetic Orb', quantity: 2 };
+  const show = async (over) =>
+    draw('SessionReceipt', { receipt: { session: { id: 1, name: 'S' }, profit_divine: 1, compare: {}, top_drop: { ...topDrop, ...over } } });
+  assert.match((await show({ unit: null, total: 0, reason: 'unpriced' })).text, /Maior drop Synthetic Orb ×2 sem cotação/);
+  assert.match((await show({ total: 0 })).text, /Maior drop Synthetic Orb ×2 sem cotação/);
+  assert.match((await show({ unit: 0, total: 0, reason: null })).text, /Maior drop Synthetic Orb ×2 0,00/);
+  assert.match((await show({ total: 2 })).text, /Maior drop Synthetic Orb ×2 2,00/);
+  const partial = await show({ unit: 1, total: 1, unpriced: 1, reason: 'unpriced' });
+  assert.match(partial.text, /Maior drop Synthetic Orb ×2 1,00 1 s\/ cotação/);
+  const uncertain = await show({ unit: 1, total: 2, price_reasons: ['outside_range'] });
+  assert.match(uncertain.text, /Maior drop Synthetic Orb ×2 2,00 Preço incerto/);
+  assert.match(uncertain.html, /title="[^"]*fora da faixa/);
+});
+
 test('recibo: a mediana de lucro anterior tem a própria marca de confiança', async () => {
   const shown = (level, rate_level, profit_p50 = 5) => draw('SessionReceipt', {
     receipt: {

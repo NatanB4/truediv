@@ -110,7 +110,7 @@ def test_receipt_and_csv_of_a_session_that_changed_league(tmp_path, server):
     assert found["compare"]["mixed"] is True and found["compare"]["enough"] is False
     assert found["unpriced_items"] == 1
     assert found["loot_divine"] == pytest.approx(10 * CHAOS[ALDUR] + 5 * CHAOS[RITES])  # the rune is excluded instead of adding 0
-    assert {r["code"]: r["count"] for r in found["confidence"]["reasons"]} == {"unpriced": 1}
+    assert {r["code"]: r["count"] for r in found["confidence"]["reasons"]} == {"unpriced": 1, "range_unknown": 2}
 
     [sent] = engine.send(cmd="session_csv", session=engine.session_id)
     rows = list(csv.reader(io.StringIO(sent["text"][1:]), delimiter=";"))
@@ -124,7 +124,7 @@ def test_receipt_and_csv_of_a_session_that_changed_league(tmp_path, server):
     assert (junk["unit"], junk["total"], junk["unpriced"], junk["source"]) == (None, 0.0, 3, "none")
     chaos = next(item for item in oldest["loot"] if item["id"] == "chaos")
     assert chaos["quotes"] == [{"quantity": 10, "unit": CHAOS[ALDUR], "source": "ninja", "quoted_at": NOW.isoformat(),
-                                "rate": 400.0, "ninja": None}]
+                                "rate": 400.0, "ninja": None, "firm": False}]
 
 
 # Cost: an unpriced item is not counted as 0 either

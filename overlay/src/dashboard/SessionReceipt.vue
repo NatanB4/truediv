@@ -7,10 +7,10 @@ import { t } from '../i18n/index.js';
 // Session receipt: appears when starting a new session (for the one that closed) or via the
 // "Receipt" button in Settings › Sessions. Exports the session's maps as CSV.
 import { computed, ref, useId } from 'vue';
-import { ArrowDownTrayIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { ArrowDownTrayIcon, ExclamationTriangleIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { div, durationWords, signed, writable, date } from '../format.js';
 import { mixKind, receiptLeagues } from '../league.js';
-import { unpricedText } from '../quotes.js';
+import { hasUncertainPrice, partMark, priceWarningText, unpricedText } from '../quotes.js';
 import { markedRate } from '../rates.js';
 import { coverageNote } from '../coverage.js';
 import Uncertain from '../components/Uncertain.vue';
@@ -35,6 +35,12 @@ const profitLine = ref(null);
 useDialog(panel, { close: () => emit('close') });
 
 const r = computed(() => props.receipt);
+const topDropUnpriced = computed(() => {
+  const drop = r.value.top_drop;
+  // Older receipts only carried the total.
+  return drop && (drop.unit === null || (drop.unit === undefined && drop.total === 0));
+});
+const topDropPartial = computed(() => (r.value.top_drop ? partMark(r.value.top_drop) : ''));
 // Short session: the rate is extrapolated (criteria v2, item 16). The "~" is based on the maps included in the calculation (`rate_level`).
 const mapRate = computed(() => markedRate(r.value.rate_map, r.value.rate_map_seconds, r.value.rate_level, r.value.coverage?.left_out));
 const realRate = computed(() => markedRate(r.value.rate_real, r.value.rate_real_seconds, r.value.rate_level, r.value.coverage?.left_out));
@@ -183,13 +189,23 @@ const leader = 'flex-1 border-b border-dotted border-white/15 translate-y-[-3px]
           </div>
           <div v-if="receipt.top_drop" class="flex items-center justify-between gap-3 text-[12px]">
             <span class="text-slate-300">{{ t('dashboard.sessionReceipt.biggestDrop') }}</span>
-            <span class="flex items-center gap-2 min-w-0">
+            <span class="flex flex-wrap items-center justify-end gap-2 min-w-0">
               <img v-if="receipt.top_drop.icon" :src="receipt.top_drop.icon" alt="" class="w-5 h-5 object-contain shrink-0" />
               <span class="text-slate-200 truncate"
                 >{{ itemLabel(receipt.top_drop)
                 }}<span v-if="receipt.top_drop.quantity > 1" class="text-slate-300"> ×{{ receipt.top_drop.quantity }}</span></span
               >
-              <span class="font-mono text-gold">{{ div(receipt.top_drop.total) }}</span>
+              <span v-if="topDropUnpriced" class="text-amber-200">{{ t('prices.quotes.price') }}</span>
+              <span v-else class="font-mono text-gold">{{ div(receipt.top_drop.total) }}</span>
+              <span v-if="topDropPartial" class="text-amber-200">{{ topDropPartial }}</span>
+              <span
+                v-if="hasUncertainPrice(receipt.top_drop)"
+                class="inline-flex min-w-0 items-center gap-1 wrap-anywhere text-amber-200"
+                :title="priceWarningText(receipt.top_drop)"
+              >
+                <ExclamationTriangleIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
+                {{ t('dashboard.maps.review.uncertainPrice') }}
+              </span>
             </span>
           </div>
         </div>

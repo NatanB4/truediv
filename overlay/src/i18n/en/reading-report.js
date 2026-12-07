@@ -22,7 +22,7 @@ export default {
   'readingReport.openError': 'Could not open the reading report. You can try again.',
   'readingReport.cancel': 'Cancel',
   'readingReport.confirm': 'Save and open GitHub',
-  'readingReport.confidence.firm': 'Confirmed profit',
+  'readingReport.confidence.firm': 'Firm profit',
   'readingReport.confidence.approx': 'Estimated profit',
   'readingReport.confidence.unknown': 'Incomplete profit',
   'readingReport.confidence.unreadable': 'Unreadable map',
@@ -39,5 +39,7 @@ export default {
   'readingReport.confidence.cost_unpriced': 'Unpriced cost',
   'readingReport.confidence.wide_range': 'Wide price range',
   'readingReport.confidence.range_unknown': 'Price range unavailable',
+  'readingReport.confidence.outside_range': 'Price outside the quoted range',
+  'readingReport.confidence.low_volume': 'Low market activity or invalid liquidity data',
   'readingReport.confidence.dismissed': 'Dismissed',
 };

@@ -143,7 +143,7 @@ def item_rows(run):
 def expected_items(units):
     return {
         key: {"quantity": quantity, "unit": unit, "unpriced": quantity if unit is None else 0,
-              "reason": "unpriced" if unit is None else "wide_range" if key in {"exalted", "chaos"} else None}
+              "reason": "unpriced" if unit is None else None}
         for (key, quantity), unit in zip(QUANTITIES.items(), units, strict=True)
     }
 
@@ -205,7 +205,7 @@ class Rehearsal:
                 old_prices = client.state(lambda state: state["prices"]["loaded"])["prices"]
                 self.check("old-snapshot", OLD, old_prices["league"])
                 self.hideout(client, 1, 0, baseline=True)
-                state = self.play(client, "old", 101, 2, 65, OLD, (1, .02, .04, .08, .8), "approx")
+                state = self.play(client, "old", 101, 2, 65, OLD, (1, .02, .04, .08, .8), "firm")
                 self.totals("old", state, 2.16, 2.16, 65)
 
                 server.stage = "not_found"
@@ -249,10 +249,10 @@ class Rehearsal:
                 _, state = client.refresh()
                 self.check("ok-notice", [True, None, None], [state["prices"]["loaded"], state["prices"].get("pending_categories"),
                                                             state["prices"]["updates"]["ninja"]])
-                state = self.play(client, "ok", 104, 6, 15, NEW, (1, .01, .02, .04, .4), "approx")
+                state = self.play(client, "ok", 104, 6, 15, NEW, (1, .01, .02, .04, .4), "firm")
                 self.totals("ok", state, 5.88, 4.88, 95)
-                self.check("read-confidence", [None, "wide_range"], [item_rows(state["current"]).get(item, {}).get("reason")
-                                                                    for item in ("divine", "exalted")], art=True)
+                self.check("read-confidence", [None, None], [item_rows(state["current"]).get(item, {}).get("reason")
+                                                            for item in ("divine", "exalted")], art=True)
                 old_stats = client.stats(OLD)
                 new_stats = client.stats(NEW)
                 self.check("old-div-hour", 2.16 * 3600 / 65, old_stats["by_map"][0]["div_per_hour_map"]

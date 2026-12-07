@@ -220,22 +220,35 @@ CONFIDENCE_WARNINGS = {
     },
     "wide_range": {
         "en": (
-            '{n} item with an uncertain price (range above ±15%)',
-            '{n} items with uncertain prices (range above ±15%)',
+            '{n} item with an uncertain price (price range unusually wide for its source)',
+            '{n} items with uncertain prices (price ranges unusually wide for their sources)',
         ),
         "pt-BR": (
-            '{n} item com preço incerto (faixa acima de ±15%)',
-            '{n} itens com preço incerto (faixa acima de ±15%)',
+            '{n} item com preço incerto (faixa de preço muito ampla para a fonte)',
+            '{n} itens com preço incerto (faixas de preço muito amplas para suas fontes)',
         ),
         "ja": (
-            '{n} 個の価格が不確かなアイテム（価格幅が ±15% を超えています）',
-            '{n} 個の価格が不確かなアイテム（価格幅が ±15% を超えています）',
+            '{n} 個の価格が不確かなアイテム（取得元の通常の価格帯より幅が大きい）',
+            '{n} 個の価格が不確かなアイテム（取得元の通常の価格帯より幅が大きい）',
         ),
     },
     "range_unknown": {
         "en": ('{n} item without a price range', '{n} items without a price range'),
         "pt-BR": ('{n} item sem faixa de preço', '{n} itens sem faixa de preço'),
         "ja": ('価格帯が不明なアイテム {n} 個', '価格帯が不明なアイテム {n} 個'),
+    },
+    "outside_range": {
+        "en": ('{n} item priced outside its quoted range', '{n} items priced outside their quoted ranges'),
+        "pt-BR": ('{n} item com preço fora da faixa da cotação', '{n} itens com preço fora da faixa da cotação'),
+        "ja": ('価格が提示された価格帯の外にあるアイテム {n} 個', '価格が提示された価格帯の外にあるアイテム {n} 個'),
+    },
+    "low_volume": {
+        "en": ('{n} item with low market activity or invalid liquidity data',
+               '{n} items with low market activity or invalid liquidity data'),
+        "pt-BR": ('{n} item com pouca atividade no mercado ou dados de liquidez inválidos',
+                  '{n} itens com pouca atividade no mercado ou dados de liquidez inválidos'),
+        "ja": ('市場の取引が少ないか、流動性データが無効なアイテム {n} 個',
+               '市場の取引が少ないか、流動性データが無効なアイテム {n} 個'),
     },
     "dismissed": {
         "en": (

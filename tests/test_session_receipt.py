@@ -11,7 +11,7 @@ from truediv.confidence import Level, confidence
 from truediv.engine_receipts import ReceiptMixin
 from truediv.history_cache import HistoryCache
 from truediv.payloads import Payloads
-from truediv.quotes import stamped
+from truediv.quotes import combined, stamped
 from truediv.runs import Run
 from truediv.session_receipt import csv_filename, csv_text, receipt
 from tests.history_world import World, freeze
@@ -49,9 +49,30 @@ def test_receipt_has_profit_rates_best_map_and_biggest_drop():
     assert result["coverage"] == {"waiting": 0, "partial": 0, "confirmed": 2, "counted": 2, "left_out": 0}
     assert result["rate_level"] == "approx"  # Ice Cave has a stale baseline: include it in the rate, which becomes "~"
     assert result["best_map"]["name"] == "Pit"
-    assert result["top_drop"] == {"name": "Divine Orb", "icon": None, "quantity": 4, "total": 4.3, "map": "Pit"}
+    assert result["top_drop"] == {"name": "Divine Orb", "icon": None, "quantity": 4, "unit": 1.075, "total": 4.3, "map": "Pit"}
     assert result["confidence"]["level"] == "approx"
     assert result["compare"]["enough"] is False
+
+
+@pytest.mark.parametrize(("stack", "unit", "reason"), [
+    (stamped(2, None, "none"), None, "unpriced"),
+    (stamped(2, 1.2, "ninja", low=0.9, high=1.1), 1.2, "outside_range"),
+])
+def test_receipt_preserves_the_top_drops_price_status(stack, unit, reason):
+    loot = Payloads(FakeCatalog()).items({"chaos": stack})
+    runs = [{**run("Pit", stack.value, 6), "loot": loot, "confidence": confidence(loot)}]
+    top = receipt(META, runs, [], totals(runs))["top_drop"]
+    assert (top["id"], top["quantity"], top["map"]) == ("chaos", 2, "Pit")
+    assert (top["unit"], top["total"], top["reason"]) == (unit, stack.value, reason)
+    assert top.get("price_reasons", []) == ([reason] if unit is not None else [])
+
+
+def test_receipt_reports_the_top_drops_unpriced_units():
+    stack = combined(stamped(1, 1.0, "ninja"), stamped(1, None, "none"))
+    loot = Payloads(FakeCatalog()).items({"chaos": stack})
+    runs = [{**run("Pit", 1.0, 6), "loot": loot, "confidence": confidence(loot)}]
+    top = receipt(META, runs, [], totals(runs))["top_drop"]
+    assert (top["id"], top["quantity"], top["unit"], top["total"], top["unpriced"]) == ("chaos", 2, 1.0, 1.0, 1)
 
 
 def test_compares_with_previous_sessions_only_when_there_are_enough():
