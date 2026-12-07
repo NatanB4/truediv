@@ -2,7 +2,55 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRenderer, h, nextTick, provide, ref } from '../overlay/node_modules/vue/index.mjs';
 import { REDUCED_MOTION, tierOf, useBoom, useCountUp, useReducedMotion } from '../overlay/src/effects.js';
+import { component, mount as mountDom, settle, text, vue } from './click_dom.mjs';
 import { clientRenderer } from './render_kit.mjs';
+
+test('consecutive overlay gains pair the dashboard icon with the item and reserve a fallback for unavailable icons', async (t) => {
+  const LootRevelation = await component('components/LootRevelation.vue');
+  const LootList = await component('components/LootList.vue');
+  const withIcon = (id, name, quantity, total) => ({ id, name, icon: `file:///synthetic/${id}.png`, quantity, total });
+  const divine = withIcon('orb', 'Divine Orb', 2, 2);
+  const broken = withIcon('broken', 'Synthetic Shard', 6, 0.05);
+  const longName = withIcon('relic', 'Synthetic Relic with an Extremely Long Name', 14, 0.02);
+  const missing = { id: 'missing', name: 'Synthetic Fragment', quantity: 3, total: 0.01 };
+  const items = [divine, broken, longName, missing];
+  const result = { items, profit_divine: 2.08, reference_divine: 10 };
+  const progress = t.mock.fn();
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = mountDom(() => vue.h('div', [vue.h(LootRevelation, { result, onProgress: progress }), vue.h(LootList, { run: { loot: items } })]));
+  t.after(page.unmount);
+  const reveal = () => page.find((el) => el.tag === 'aside');
+  const icon = () => reveal().kids[0].kids.find((el) => el.tag === 'img');
+  const fallback = () => reveal().kids[0].kids.find((el) => el.props.class?.includes('drop-icon') && el.props['aria-hidden'] === 'true');
+
+  for (const [index, item] of [...items].reverse().entries()) {
+    t.mock.timers.tick(index === 0 ? 100 : 120);
+    await settle();
+    const announcement = text(reveal());
+    assert.ok(announcement.includes(item.name));
+    assert.ok(announcement.includes(`×${item.quantity}`));
+    if (item.icon) {
+      assert.equal(icon()?.props.src, item.icon);
+      if (item === broken) {
+        icon().props.onError({ currentTarget: { getAttribute: () => item.icon } });
+        await settle();
+        assert.equal(icon(), undefined);
+        assert.ok(fallback());
+      }
+    } else {
+      assert.equal(icon(), undefined);
+      assert.ok(fallback());
+    }
+  }
+  assert.deepEqual(
+    progress.mock.calls.map(({ arguments: args }) => args[1]),
+    [120, 120, 120, 120],
+  );
+  const recent = page.find((el) => el.tag === 'section');
+  const recentIcon = page.find((el) => el.tag === 'img' && el.parent?.parent?.parent === recent);
+  assert.equal(recentIcon?.props.src, divine.icon);
+});
 
 const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, parentNode: () => null });
 

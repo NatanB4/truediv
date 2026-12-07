@@ -62,6 +62,7 @@ MESSAGES = {
     "engine.price.failed_cached": "Não foi possível atualizar. Seguindo com os preços do cache.",
     "engine.price.failed_no_cache": "Não foi possível atualizar. Sem cotações salvas.",
     "engine.price.league_required": "Escolha a liga em que você joga: sem ela não há cotações para atualizar.",
+    "engine.price.confirmation_failed": "Não foi possível atualizar a confirmação de preço.",
     "engine.price.railway_updated": "Cotações do servidor atualizadas: {league}.",
     "engine.price.unchanged": "Preços sem mudança desde o último download.",
     "engine.price.updated": "Preços atualizados.",

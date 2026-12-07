@@ -23,6 +23,7 @@ are shown via `incomplete_runs`. They remain excluded from sums.
 outside the list.
 """
 
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -33,7 +34,7 @@ from truediv.confidence import combine
 from truediv.coverage import Figures
 from truediv.payloads import stacks
 from truediv.quality_store import RunKey
-from truediv.quotes import SOURCE_UNRECORDED, Inventory, Lot, Stack
+from truediv.quotes import REASON_RANGE_UNKNOWN, REASON_WIDE_RANGE, SOURCE_UNRECORDED, Inventory, Lot, Stack
 from truediv.runs import counted
 from truediv.store import history_record
 from truediv.unreadable_runs import incomplete_history
@@ -66,6 +67,7 @@ class _Map:
     confidence: dict | None
     league: str | None
     loot: Inventory
+    price_warnings: dict[str, str]
 
 
 def _averaged(by_source: dict[tuple[str, bool, bool], list[tuple[int, float]]]) -> Stack:
@@ -82,8 +84,8 @@ def _averaged(by_source: dict[tuple[str, bool, bool], list[tuple[int, float]]]) 
 
 class OlderMaps:
     """Maps in the period that do not fit in the list. Each is read once and rebuilt only when its database row
-    changes or its confidence inputs change (`mark`). A new quote does not rebuild it, since loot value and range
-    are the saved ones. Per-item loot uses integer quantities, so adding or removing a map
+    changes or its confidence inputs change (`mark`), including local price confirmations. Per-item loot uses integer quantities,
+    so adding or removing a map
     keeps the sum exact."""
 
     def __init__(self, build: Callable[[dict], dict]) -> None:
@@ -91,6 +93,7 @@ class OlderMaps:
         self._cache: dict[RunKey, tuple[tuple, _Map]] = {}
         self._shown: dict[RunKey, _Map] = {}  # Entries included in the loot sum.
         self._lots: dict[tuple[str, Lot], int] = {}  # (item, quote) → quantity
+        self._price_warnings: Counter[tuple[str, str]] = Counter()
 
     def show(self, rows: list[tuple], mark: Callable[[RunKey], object]) -> None:
         """`rows`: raw rows from `RunStore.history_rows` for maps outside the list."""
@@ -111,11 +114,18 @@ class OlderMaps:
             record = history_record(row)
             # Same loot as the payload (`Payloads.record`), skipping "not a drop" items and using stored provenance.
             loot = stacks(counted(record["loot"], record["excluded"]), record["quotes"])
-            found = _Map(self.build(record).get("confidence"), record["league"], loot)
+            payload = self.build(record)
+            warnings = {item["id"]: item["reason"] for item in payload.get("loot", [])
+                        if item.get("reason") in (REASON_WIDE_RANGE, REASON_RANGE_UNKNOWN)}
+            found = _Map(payload.get("confidence"), record["league"], loot, warnings)
             cached = self._cache[key] = (signature, found)
         return cached[1]
 
     def _count(self, shown: _Map, sign: int) -> None:
+        for warning in shown.price_warnings.items():
+            self._price_warnings[warning] += sign
+            if not self._price_warnings[warning]:
+                del self._price_warnings[warning]
         for item, stack in shown.loot.items():
             # Stack predating provenance: one "unrecorded" batch in which 0 means unquoted (as in quotes.py).
             for lot in stack.lots or (Lot(stack.quantity, stack.value_divine_unit or None, SOURCE_UNRECORDED),):
@@ -140,6 +150,9 @@ class OlderMaps:
         loot = items({item: _averaged(by_source) for item, by_source in sums.items()})
         for row in loot:
             row["quotes"] = [{**lot, "average": True} for lot in row["quotes"]]
+            if row["reason"] is None:
+                row["reason"] = next((reason for reason in (REASON_WIDE_RANGE, REASON_RANGE_UNKNOWN)
+                                      if self._price_warnings[row["id"], reason]), None)
         leagues: dict[str | None, int] = {}
         for shown in self._shown.values():
             leagues[shown.league] = leagues.get(shown.league, 0) + 1
@@ -180,8 +193,9 @@ class PeriodTotalsMixin:
         """Inputs to map confidence that are absent from its row: cells to review, the manual baseline, and when
         play without a selected league began."""
         quality = getattr(self, "quality", None)
+        prices = getattr(getattr(self, "payloads", None), "reliability_revision", 0)
         if quality is None:
-            return lambda key: None
+            return lambda key: prices
         counts, manual = quality.counts(), quality.manual_bases()
         since = getattr(getattr(self, "league", None), "open_since", None)
-        return lambda key: (tuple(counts.get(key, {}).items()), key in manual, since)
+        return lambda key: (tuple(counts.get(key, {}).items()), key in manual, since, prices)

@@ -71,7 +71,11 @@ def test_engine_codes_and_literal_calls_match_catalog():
             code = node.args[0].value
             assert code in MESSAGES, f"{path}:{node.lineno}"
             assert {kw.arg for kw in node.keywords} == set(parameters(code)), f"{path}:{node.lineno}"
-    assert used == set(MESSAGES) == set(LEGACY) | {"engine.data.previews_unavailable", "engine.price.awaiting_snapshot"}
+    assert used == set(MESSAGES) == set(LEGACY) | {
+        "engine.data.previews_unavailable",
+        "engine.price.awaiting_snapshot",
+        "engine.price.confirmation_failed",
+    }
 
 
 @pytest.mark.parametrize("code", sorted(LEGACY))
@@ -180,7 +184,7 @@ def test_restore_failure_keeps_technical_details_in_the_log(monkeypatch, tmp_pat
     monkeypatch.setattr(db_backup, "list_backups", lambda folder: [chosen])
     monkeypatch.setattr("truediv.engine_backups._check_backup", lambda path, log: (1, None))
 
-    def fail(*args):
+    def fail(*args, **kwargs):
         raise db_backup.BackupError(technical)
 
     monkeypatch.setattr(db_backup, "restore", fail)

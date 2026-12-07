@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { injectReducedMotion, tierOf } from '../effects.js';
 import { div } from '../format.js';
 import { isUnpriced } from '../quotes.js';
+import LootIcon from './LootIcon.vue';
 import MedianLine from './MedianLine.vue';
 
 const props = defineProps({
@@ -90,17 +91,11 @@ onBeforeUnmount(() => clearTimeout(timer));
     <div class="flex h-9 min-w-0 items-center gap-2">
       <template v-if="item">
         <span v-if="finished" class="label shrink-0 !tracking-normal">{{ t('overlay.lootRevelation.biggestDrop') }}</span>
-        <img
-          v-if="item.icon"
-          :src="item.icon"
-          alt=""
-          class="drop-icon size-[1.25em] shrink-0 object-contain"
-          :class="{ 'drop-highlight': hasBigDrop && item === biggest }"
-        />
+        <LootIcon :src="item.icon" class="drop-icon" :class="{ 'drop-highlight': hasBigDrop && item === biggest }" />
         <span :class="['min-w-0 truncate text-slate-100', { 'text-profit-celebration': hasBigDrop && item === biggest }]" :title="itemLabel(item)">{{
           itemLabel(item)
         }}</span>
-        <span v-if="!finished" class="shrink-0 font-mono text-slate-300">×{{ item.quantity }}</span>
+        <span class="shrink-0 font-mono text-slate-300">×{{ item.quantity }}</span>
         <!-- No price is not "+0": the item was counted as loot but excluded from the sum. -->
         <span v-if="isUnpriced(item)" class="ml-auto shrink-0 font-mono tabular-nums text-amber-200">{{ t('overlay.lootRevelation.unpriced') }}</span>
         <span
@@ -144,11 +139,11 @@ onBeforeUnmount(() => clearTimeout(timer));
   animation: drop-flash 300ms ease-out;
 }
 
-.big-drop .drop-icon {
+.big-drop img.drop-icon {
   animation: drop-icon-pulse 300ms ease-out;
 }
 
-.drop-highlight {
+img.drop-highlight {
   filter: drop-shadow(0 0 2px var(--color-gold));
 }
 

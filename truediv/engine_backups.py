@@ -159,10 +159,11 @@ class BackupMixin:
             self.log("Restauração recusada: há mapas por gravar.", show=False)
             self.emit({"type": "error", **NOT_SAVED.fields})
             return False
+        reliability = getattr(getattr(self, "payloads", None), "price_reliability", None)
         self.store.close()  # The engine stops writing. The next engine opens the restored database.
         self.exit_code = RESTART_EXIT  # From here the engine exits either way because the database is closed.
         try:
-            saved = db_backup.restore(self.store.path, chosen.path)
+            saved = db_backup.restore(self.store.path, chosen.path, market=reliability.market if reliability else None)
         except db_backup.BackupError as error:
             self.log(f"Restauração não feita:\n{stack(error)}", show=False)
             self.emit({"type": "error", **db_backup.restore_failure(error)})

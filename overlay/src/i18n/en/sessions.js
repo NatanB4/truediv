@@ -39,7 +39,7 @@ export default {
   'dashboard.dashboardCloseDialog.closingExitsTruedivMinimizingSendsDashboard':
     'Closing exits TrueDiv. Minimizing sends the dashboard to the taskbar and keeps tracking active.',
   'dashboard.dashboardCloseDialog.minimize': 'Minimize',
-  'dashboard.dashboardHeader.active': '{name} · active',
+  'dashboard.dashboardHeader.active': 'active',
   'dashboard.dashboardHeader.allSessions': 'All sessions',
   'dashboard.dashboardHeader.closeMinimize': 'Close or minimize',
   'dashboard.dashboardHeader.displayedSession': 'Displayed session',

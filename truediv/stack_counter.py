@@ -103,6 +103,34 @@ def counter_crops(
     return short, _read_ink(cell, round(h * 0.42), round(w * 0.45), read)
 
 
+def counter_prefix(cell: np.ndarray, read: Callable) -> CounterReading | None:
+    """Read the leftmost strokes without artwork joined to later digits."""
+    h, w = cell.shape[:2]
+    return _read_ink(cell, round(h * 0.42), round(w * 0.34), read)
+
+
+def contrast_counter(cell: np.ndarray, read: Callable) -> CounterReading | None:
+    """Check the entire counter band for ink as bright as its leading strokes."""
+    h, w = cell.shape[:2]
+    band = cell[:round(h * 0.45), :round(w * 0.73)].astype(np.int16)
+    ink = np.where(np.ptp(band, axis=2) <= 35, band.min(axis=2), 0)
+    leading = ink[:, :round(w * 0.24)]
+    if np.count_nonzero(leading >= 35) < 8:
+        return None
+    cutoff = max(35, round(float(np.percentile(leading, 95)) * 0.95))
+    tint = band[:, :, :2] - band[:, :, 2:]
+    leading_tint = tint[:, :leading.shape[1]][leading >= cutoff]
+    if leading_tint.size == 0:
+        return None
+    same_tint = (np.abs(tint - np.median(leading_tint, axis=0)) <= 3).all(axis=2)
+    # The standard OCR crop can cut through a glyph in a small cell. Pad the
+    # view to keep its full baseline without interpolating the original ink.
+    isolated = np.zeros((round(h * 1.15), w, 3), dtype=np.uint8)
+    isolated[:band.shape[0], :band.shape[1]] = ((ink >= cutoff) & same_tint)[:, :, None] * np.uint8(255)
+    count, confirmed, score = read(isolated)
+    return CounterReading(count, confirmed, score) if confirmed else None
+
+
 def _read_ink(cell: np.ndarray, h: int, w: int,
               read: Callable[[np.ndarray], tuple[int, bool, float]]) -> CounterReading | None:
     corner = cell[:h, :w]

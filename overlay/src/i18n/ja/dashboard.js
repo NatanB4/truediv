@@ -1,4 +1,16 @@
 export default {
+  'dashboard.priceReliability.heading': '価格の確認',
+  'dashboard.priceReliability.scope':
+    '確認は、そのアイテムとリーグで使用されている価格の取得元と div 建ての金額に適用されます。取得元か div 建ての金額が変わると確認は解除されます。価格を取得できない間は確認が一時停止し、同じ価格情報が戻ると再開します。',
+  'dashboard.priceReliability.checking': '保存に時間がかかっています。操作を再開できるよう、保存済みの状態を確認しています…',
+  'dashboard.priceReliability.loading': '確認済みの価格を読み込み中…',
+  'dashboard.priceReliability.empty': '信頼できると確認した価格はありません。',
+  'dashboard.priceReliability.confirmed': '信頼できる価格として確認済み',
+  'dashboard.priceReliability.suspended': '価格を取得できないため一時停止中',
+  'dashboard.priceReliability.saving': '保存中…',
+  'dashboard.priceReliability.undo': '元に戻す',
+  'dashboard.priceReliability.confirm': '信頼できる価格として確認',
+  'dashboard.priceReliability.failed': '変更を確認できませんでした。価格を確認して、もう一度お試しください。',
   'dashboard.dataSection.previewUsage': 'ディスク上：{previews}（{size}）。',
   'dashboard.dataSection.previewsUnavailable': '読み取りプレビューの使用量を確認できません。',
   'dashboard.dataSection.previewCount': { other: '読み取りプレビュー {count} 件' },

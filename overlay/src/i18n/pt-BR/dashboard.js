@@ -1,4 +1,16 @@
 export default {
+  'dashboard.priceReliability.heading': 'Confirmações de preço',
+  'dashboard.priceReliability.scope':
+    'Cada confirmação vale para a fonte e o valor em Div da cotação em uso para o item e a liga. Uma fonte ou um valor em Div diferente encerra a confirmação. Se a cotação ficar indisponível, a confirmação fica suspensa até a mesma cotação voltar.',
+  'dashboard.priceReliability.checking': 'A gravação demorou. Conferindo o estado salvo antes de liberar a ação…',
+  'dashboard.priceReliability.loading': 'Carregando confirmações…',
+  'dashboard.priceReliability.empty': 'Nenhum preço marcado como confiável.',
+  'dashboard.priceReliability.confirmed': 'Marcado como confiável por você',
+  'dashboard.priceReliability.suspended': 'Suspensa enquanto a cotação estiver indisponível',
+  'dashboard.priceReliability.saving': 'Salvando…',
+  'dashboard.priceReliability.undo': 'Desfazer',
+  'dashboard.priceReliability.confirm': 'Marcar preço como confiável',
+  'dashboard.priceReliability.failed': 'Não foi possível verificar a alteração. Confira o preço e tente novamente.',
   'dashboard.dataSection.previewUsage': 'No disco: {previews} ({size}).',
   'dashboard.dataSection.previewsUnavailable': 'O tamanho das prévias de leitura está indisponível.',
   'dashboard.dataSection.previewCount': { one: '{count} prévia de leitura', other: '{count} prévias de leitura' },

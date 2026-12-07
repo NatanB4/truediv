@@ -41,6 +41,7 @@ import { useActionLocks } from './useActionLocks.js';
 import UnreadableRuns from './UnreadableRuns.vue';
 import { SHOW_UNREADABLE, useUnreadableRuns } from './unreadableRuns.js';
 import { CELL_REPLY } from './cellReview.js';
+import { PRICE_RELIABILITY, usePriceReliability } from './priceReliability.js';
 import { bindUiSound, playUiSound } from '../uiSounds.js';
 import './motion.css';
 
@@ -93,12 +94,22 @@ const onWide = (event) => (wide.value = event.matches);
 
 const history = useRunHistory(api, live, sessions, mapsRange, wholeActive, () => requestDrops());
 const { selected, runs, selectedRun, load } = history;
+const refreshReceipt = () => {
+  if (receipt.value) api.command('session_receipt', { session: receipt.value.session.id });
+};
+const priceReliability = usePriceReliability(api, live, () => {
+  load({ keepSelection: true });
+  sessions.requestStats();
+  requestDrops();
+  refreshReceipt();
+});
+provide(PRICE_RELIABILITY, priceReliability);
 const unreadable = useUnreadableRuns(api, () => {
   load({ keepSelection: true });
   sessions.refresh();
   sessions.requestStats();
   requestDrops();
-  if (receipt.value) api.command('session_receipt', { session: receipt.value.session.id });
+  refreshReceipt();
 });
 provide(SHOW_UNREADABLE, (scope = { session: sessions.scope.value, range: mapsRange.value }) => unreadable.open(scope));
 // Block clicks until the engine responds: delete strategy, start session, back up and restore the database.
@@ -124,7 +135,9 @@ const captureStale = computed(() => Boolean(live.current?.stale_entries?.length)
 // One map: its rows. Multiple maps: sum by item, each part at its map's price (quotes.js).
 const lootItems = computed(() => (selectedRun.value ? selectedRun.value.loot || [] : mergeLoot(runs.value)));
 // The open item tracks the loot (value and votes change). If it disappears from the list, keep its last snapshot.
-const detailItem = computed(() => (detail.value ? lootItems.value.find((item) => item.id === detail.value.id) || detail.value : null));
+const detailItem = computed(() =>
+  detail.value ? lootItems.value.find((item) => item.id === detail.value.id) || { ...detail.value, price_reliability: [] } : null,
+);
 // Opening an item (a different one or the same one again) does not show the result of a previous submission.
 function openDetail(item) {
   showSettings.value = false;
@@ -231,7 +244,7 @@ onBeforeUnmount(() => {
   WIDE.removeEventListener('change', onWide);
   COMPACT.removeEventListener('change', onCompact);
 });
-connect({ engine, locks, unreadable, sessions, drops, replies, live, uiSettings, history, pushNotice, requestDrops, showSettings, backups });
+connect({ engine, locks, unreadable, sessions, drops, replies, live, uiSettings, history, pushNotice, requestDrops, showSettings, backups, priceReliability });
 </script>
 
 <template>
@@ -246,7 +259,6 @@ connect({ engine, locks, unreadable, sessions, drops, replies, live, uiSettings,
       :live="live"
       :status-text="statusText"
       :capture-stale="captureStale"
-      :compact="compact"
       :show-settings="showSettings"
       :capture-health="captureHealth"
       :other-sessions="otherSessions"

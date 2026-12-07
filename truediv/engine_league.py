@@ -100,6 +100,9 @@ class LeagueMixin:
         except LeagueError as error:  # Validation message: send it to the player.
             self.emit({"type": "error", **error.args[0].fields})
             return
+        observe = getattr(self, "_observe_price_reliability", None)
+        if observe is not None:
+            observe()
         self.emit({"type": "notice", **notice.fields})
         self.stats.invalidate()
         self.publish(force=True)

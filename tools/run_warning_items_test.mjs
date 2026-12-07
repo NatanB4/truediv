@@ -139,7 +139,7 @@ test('the selected map loot shows localized price warnings from its saved rows e
   }
   selected.value = false;
   await settle();
-  assert.ok(!text(screen.button(loot[0].name)[0]).includes('価格が不確か'));
+  assert.ok(text(screen.button(loot[0].name)[0]).includes('価格が不確か'));
 });
 
 test('cell warnings use the review response for the selected map only', async (context) => {

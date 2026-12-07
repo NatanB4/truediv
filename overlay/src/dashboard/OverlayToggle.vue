@@ -12,12 +12,12 @@ const label = computed(() => (props.visible ? t('dashboard.overlayToggle.hideOve
 <template>
   <button
     type="button"
-    class="h-8 shrink-0 px-2 rounded-md flex items-center gap-1.5 whitespace-nowrap text-[12px] text-slate-200 bg-white/[0.06] hover:bg-white/10 hover:text-white"
+    class="h-8 shrink-0 px-2 rounded-md flex items-center gap-1.5 whitespace-nowrap text-[12px] text-slate-200 bg-white/[0.06] hover:bg-white/10 hover:text-white max-[1280px]:w-8 max-[1280px]:justify-center max-[1280px]:p-0"
     data-guide="overlay"
     :title="label"
     @click="emit('toggle', !visible)"
   >
-    <component :is="visible ? EyeSlashIcon : EyeIcon" class="w-4 h-4" />
-    {{ label }}
+    <component :is="visible ? EyeSlashIcon : EyeIcon" class="size-4" aria-hidden="true" />
+    <span class="max-[1280px]:sr-only">{{ label }}</span>
   </button>
 </template>

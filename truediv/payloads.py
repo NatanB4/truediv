@@ -8,8 +8,10 @@ from truediv.area_classification import AreaKind, classify_area
 from truediv.contracts import Catalog
 from truediv.costs import RunCost, check_cost, price_now
 from truediv.coverage import RunState, run_state
+from truediv.price_reliability import Market, PriceReliability
 from truediv.quotes import attach, describe, fully_recorded, inventory_from_json
 from truediv.runs import Inventory, Run, RunTracker, counted, value_of
+from truediv.store import RunStore
 
 
 def baseline_read_at(tracker: RunTracker) -> str | None:
@@ -49,6 +51,7 @@ class Payloads:
         # 0.4 ms per item on Windows, and history has thousands of items. Cache only items whose
         # icon was found, so icons downloaded later still appear.
         self.revision = 0
+        self.price_reliability: PriceReliability | None = None
         self._icons: dict[str, str] = {}
         self._described: dict[str, Description] = {}
         self._describe: Callable[[str], Description | None] = lambda key: None
@@ -58,6 +61,20 @@ class Payloads:
         # Loot value, source, and range always come from the data saved with the stack (truediv/quotes.py).
         self.quote: Callable[[str, float], dict] = lambda key, unit: {
             "ninja_divine": unit or None, "community_divine": None, "votes": 0}
+
+    def attach_price_reliability(self, store: RunStore, market: Market) -> None:
+        self.price_reliability = store.db.level.reliability = PriceReliability(store, market)
+
+    @property
+    def reliability_revision(self) -> int:
+        return self.price_reliability.revision if self.price_reliability is not None else 0
+
+    def price_confirmations(self) -> list[dict]:
+        return [{**entry, "id": entry["item_id"], "name": self.name(entry["item_id"])}
+                for entry in self.price_reliability.listed()] if self.price_reliability is not None else []
+
+    def price_reliability_state(self) -> dict:
+        return {"price_confirmations": self.price_confirmations(), "price_reliability_revision": self.reliability_revision}
 
     @property
     def describe(self) -> Callable[[str], Description | None]:
@@ -104,7 +121,7 @@ class Payloads:
             rows.append({"id": key, "name": extra[0] if extra else item.name if item else key, "icon": self.icon(key)})
         return rows
 
-    def items(self, inventory: Inventory) -> list[dict]:
+    def items(self, inventory: Inventory, league: str | None = None, *, price_actions: bool = False) -> list[dict]:
         """Loot rows. `unit` (None = unquoted), `total`, `source`, `quotes`, and the range are the values
         saved with the stack rather than current state. A stack predating provenance has
         `recorded` false. Profit sums `total`. Unquoted items are excluded and counted in `unpriced`."""
@@ -113,13 +130,17 @@ class Payloads:
             item = self.catalog.get(key)
             extra = self.describe(key)
             now = self.quote(key, stack.value_divine_unit)
+            reliability = self.price_reliability if league else None
+            trusted = reliability.confirmed(league, key) if reliability is not None else None
+            actions = reliability.actions(league, key, stack) if reliability is not None and price_actions else []
             rows.append({
                 "id": key,
                 "name": extra[0] if extra else item.name if item else key,
                 "icon": self.icon(key),
                 "category": extra[1] if extra else item.category if item else "Other",
                 "quantity": stack.quantity,
-                **describe(stack),
+                **describe(stack, trusted),
+                **({"price_reliability": actions} if actions else {}),
                 "ninja_divine": now.get("ninja_divine"),
                 "community_divine": now.get("community_divine"),
                 "votes": now.get("votes", 0),
@@ -128,7 +149,7 @@ class Payloads:
 
     def revelation(self, run: Run, loot: Inventory, reference_divine: float, median: dict | None = None) -> dict:
         """`median`: map profit versus its median (truediv/map_median.py), or None without a sample."""
-        return {"type": "loot_revelation", "items": self.items(loot),
+        return {"type": "loot_revelation", "items": self.items(loot, run.league),
                 "profit_divine": run.profit_divine, "reference_divine": reference_divine, "median": median}
 
     def cost(self, cost: RunCost | None) -> dict | None:
@@ -172,7 +193,7 @@ class Payloads:
             "state": state.value,
             # Entries whose baseline was not read in the Hideout before the map.
             "stale_entries": list(stale),
-            "loot": self.items(loot),
+            "loot": self.items(loot, league, price_actions=True),
             # Items marked "not a drop": the dashboard lists them and can restore them after the notice disappears.
             "excluded": self.excluded(excluded or []),
             "cost": self.cost(cost),

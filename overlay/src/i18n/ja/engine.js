@@ -1,4 +1,5 @@
 export default {
+  'engine.price.confirmation_failed': '価格の確認を更新できませんでした。',
   'engine.data.previews_unavailable': '読み取りプレビューにアクセスできませんでした。キャプチャの削除を再試行してください。',
   'engine.backup.copied': 'バックアップを作成しました：{filename}。',
   'engine.backup.copy_busy': '現在バックアップを作成できません。別のプログラムがデータベースをロックしています。',

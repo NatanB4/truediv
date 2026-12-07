@@ -36,6 +36,7 @@ from truediv.roman import read_level
 from truediv.stack_choice import extend_reading
 from truediv.stack_counter import (
     RECHECK_ART, STRONG_COUNTER, CounterReading, agreed_counter, corroborate_counter, counter_crops, counter_digits_agree,
+    contrast_counter, counter_prefix,
 )
 from truediv.stack_glyphs import (
     CornerPlanes,
@@ -605,6 +606,7 @@ class InventoryReader:
         if not self._complete_ocr:
             return None
         dimmed = is_dimmed(cell_bgr)
+        weak_art = False
         if exalted is None:
             known = self._cell_cache.get(pixel_key(cell_bgr, "pilha", True), _CACHE_MISS)
             if known is not _CACHE_MISS:
@@ -615,8 +617,9 @@ class InventoryReader:
                 if score < self.config.unstacked_min_confidence:
                     # A weak color match can miss the Exalted art under its counter.
                     item, score = self._match_cell(cell_bgr, linear=True, dimmed_tier=dimmed)
+                    weak_art = score < self.config.unstacked_min_confidence
                 exalted = item is not None and item.name == "Exalted Orb" and score >= self.config.unstacked_min_confidence
-        key = pixel_key(cell_bgr, "pilha", exalted)
+        key = pixel_key(cell_bgr, "pilha fraca" if weak_art else "pilha", exalted)
         cached = self._cell_cache.get(key, _CACHE_MISS)
         if cached is _CACHE_MISS:
             min_score = self.config.quantity_min_score
@@ -629,16 +632,51 @@ class InventoryReader:
                 reading = self._read_stack(cell_bgr, retry=True, min_score=min_score, scored=True,
                                            counter_check="crowded" if exalted else None)
                 cached = self._confirmed_quantity(cell_bgr, *reading, try_wide=True)
+                if weak_art and cached is not None and cached > 1 and reading[2] < STRONG_COUNTER:
+                    verified = partial(self._read_stack, retry=True, min_score=min_score, scored=True,
+                                       counter_check="verified")
+                    cached = corroborate_counter(cell_bgr, cached, verified)
                 if cached == 1 and not reading[2]:
                     short, wide = counter_crops(cell_bgr, lambda ink: self._read_stack(
                         ink, retry=True, min_score=min_score, scored=True, counter_check="verified" if exalted else "isolated",
                     ), require_strong_first=True)
                     if short and wide and wide.confirmed and short.count == wide.count and wide.score >= STRONG_COUNTER:
                         cached = short.count
-                if exalted:
-                    cached = self._confirm_long_counter(cell_bgr, cached)
+            if exalted:
+                cached = self._check_exalted_counter(cell_bgr, cached)
             self._cell_cache.put(key, cached)
         return cached
+
+    def _check_exalted_counter(self, cell: np.ndarray, count: int | None) -> int | None:
+        if count is None:
+            return None
+        # Art touching the last digit can leave a confident prefix. A longer
+        # read in the isolated corner must agree with the restored full cell.
+        if 1 < count < 10:
+            read = partial(self._read_stack, retry=True, min_score=self.config.quantity_min_score,
+                           scored=True, counter_check="verified")
+            _, wide = counter_crops(cell, read)
+            if wide and wide.confirmed and wide.count != count and str(wide.count).startswith(str(count)):
+                restored = CounterReading(*read(brighten(cell)))
+                count = agreed_counter((wide, restored), require_corroboration=True)
+        else:
+            count = self._confirm_long_counter(cell, count)
+        if count is None:
+            return None
+        # Both restored views can lose the same digit. Independently isolate
+        # the brighter strokes in the original and leave disagreements pending.
+        observed = contrast_counter(cell, partial(self._read_stack, retry=False, scored=True, counter_check="verified"))
+        if observed is None or observed.count == count:
+            return count
+        if len(str(observed.count)) <= len(str(count)):
+            # The tight tint mask can erase a fainter digit. A complete and
+            # stronger read of the original can still corroborate the count.
+            original = CounterReading(*self._read_stack(
+                cell, retry=True, min_score=self.config.quantity_min_score, scored=True, counter_check="verified",
+            ))
+            if original.confirmed and original.count == count and original.score >= max(STRONG_COUNTER, observed.score):
+                return count
+        return None
 
     def _confirm_long_counter(self, cell: np.ndarray, count: int | None) -> int | None:
         """Artwork joined to a counter can split a digit into several plausible glyphs."""
@@ -659,20 +697,32 @@ class InventoryReader:
         verified = partial(read, counter_check="verified")
         ink = counter_crops(cell, verified)
         count = corroborate_restored_counter(cell, verified, allow_soft_original=True, ink=ink)
-        if count is not None:
+        if count is not None and count > 1:
             return self._confirm_long_counter(cell, count)
-        # A dim counter can be invisible in the raw view. Require both full restored views
-        # to agree on every digit, or one strong complete view to agree with the raw read.
-        restored = [CounterReading(*verified(brighten(cell, neutral=neutral))) for neutral in (False, True)]
-        original = raw.count if raw.confirmed else None
-        if original is not None:
-            # One restoration can drop the last digit. It cannot veto two complete readings.
-            restored = [view for view in restored if view.count == original or not str(original).startswith(str(view.count))]
-        count = agreed_counter(restored, original=original, require_corroboration=True)
-        if count is not None:
-            return self._confirm_long_counter(cell, count)
-        # An isolated but uncorroborated glyph is still evidence of a possible stack.
-        return 1 if raw.score == 0 and not any(ink) and not any(view.score for view in restored) else None
+        bright = brighten(cell)
+        if count is None:
+            # A dim counter can be invisible in the raw view. Require both full restored views
+            # to agree on every digit, or one strong complete view to agree with the raw read.
+            restored = [CounterReading(*verified(view)) for view in (bright, brighten(cell, neutral=True))]
+            original = raw.count if raw.confirmed else None
+            if original is not None:
+                # One restoration can drop the last digit. It cannot veto two complete readings.
+                restored = [view for view in restored if not str(original).startswith(str(view.count)) or view.count == original]
+            count = agreed_counter(restored, original=original, require_corroboration=True)
+            if count is None:
+                if raw.score or any(ink) or any(view.score for view in restored):
+                    return None
+                if any(view and view.count >= 10 for view in counter_crops(bright, verified)):
+                    return None
+                count = 1
+        if count == 1:
+            # Two full views can lose the same trailing digits where ink meets art.
+            # A narrow crop can expose that loss, but may itself clip another digit.
+            prefix = counter_prefix(bright, verified)
+            if (prefix is not None and prefix.count >= 10 and prefix.confirmed
+                    and prefix.score >= STRONG_COUNTER and str(prefix.count).startswith("1")):
+                return None
+        return self._confirm_long_counter(cell, count)
 
     def _read_stack(
         self, cell_bgr: np.ndarray, *, retry: bool, corroborate_dimmed: bool = False, min_score: float = 0.0,
@@ -1089,7 +1139,9 @@ class InventoryReader:
             if count is None and exalted:
                 count = corroborate_restored_counter(cell, isolated)
         if item is not None and item.name == "Exalted Orb":
-            count = self._confirm_long_counter(cell, count)
+            count = self._check_exalted_counter(cell, count)
+            if is_dimmed(cell):
+                self._cell_cache.put(pixel_key(cell, "pilha", True), count)
         return item, score, count
 
     def _read_cell_art_and_stack(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None]:
@@ -1132,7 +1184,15 @@ class InventoryReader:
             # Only after acceptance: twin tie-breaking picks among twins and never decides whether the cell has an item.
             twin = self._twins.resolve(cell, ranked)
             if twin != ranked[0]:
-                matched = self._resolve_tier(twin, cell, dimmed=False) or matched
+                replacement = self._resolve_tier(twin, cell, dimmed=False)
+                if (replacement is not None and replacement.category != matched.category
+                        and confidence < self.config.unstacked_min_confidence):
+                    # A counter opened the door to this weak match. Require
+                    # independent artwork support before changing categories.
+                    linear, _ = self._match_cell(cell, linear=True)
+                    if linear != replacement:
+                        return None, confidence, None
+                matched = replacement or matched
         return matched, confidence, quantity
 
     def _accept_cell(self, cell: np.ndarray, multicell: bool) -> tuple[CatalogItem | None, float, int | None, list[int]]:
@@ -1185,7 +1245,8 @@ class InventoryReader:
             exalted = matched.name == "Exalted Orb"
             count = self._dimmed_quantity(cell, CounterReading(quantity, stack_read, stack_score),
                                           corroborate=exalted)
-            self._cell_cache.put(pixel_key(cell, "pilha", exalted), count)
+            if not exalted:
+                self._cell_cache.put(pixel_key(cell, "pilha", False), count)
         else:
             count = self._confirmed_quantity(cell, quantity, stack_read, stack_score, try_wide=not dark)
         return matched, confidence, count, ranked

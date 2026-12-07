@@ -39,7 +39,7 @@ export default {
   'dashboard.dashboardCloseDialog.closingExitsTruedivMinimizingSendsDashboard':
     '閉じると TrueDiv は終了します。最小化するとダッシュボードはタスクバーに収納され、計測は続きます。',
   'dashboard.dashboardCloseDialog.minimize': '最小化',
-  'dashboard.dashboardHeader.active': '{name} · アクティブ',
+  'dashboard.dashboardHeader.active': 'アクティブ',
   'dashboard.dashboardHeader.allSessions': 'すべてのセッション',
   'dashboard.dashboardHeader.closeMinimize': '閉じる・最小化する',
   'dashboard.dashboardHeader.displayedSession': '表示するセッション',

@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderer } from './render_kit.mjs';
 
@@ -204,7 +204,7 @@ test('the full Japanese name of an unnamed unique can wrap beside its badge', as
   assert.doesNotMatch(title, /\b(?:truncate|whitespace-nowrap)\b/);
 });
 
-test('at 960, 1099 and 1280 px, header controls have a separate row and the status stays whole', async () => {
+test('the dashboard offers the same translated periods in the select and the chips, alongside the translated tabs', async () => {
   const draw = await renderer({ Header: 'dashboard/DashboardHeader.vue' });
   const { setLanguage, t } = await load();
   try {
@@ -214,45 +214,38 @@ test('at 960, 1099 and 1280 px, header controls have a separate row and the stat
       const { html, text } = await draw(
         'Header',
         {
-          live: { alive: true, location: 'map', divine_icon: '/divine.png', league: { id: 'Runes of Aldur' }, session_info: { name: 'T15 Breach' } },
+          live: {
+            alive: true,
+            location: 'map',
+            divine_icon: '/divine.png',
+            league: { id: 'Runes of Aldur' },
+            session_info: { name: 'Synthetic long session name' },
+          },
           statusText,
           view: 'maps',
           session: 'active',
-          range: 'all',
+          range: 'month',
         },
         lang,
       );
-      const [, header] = html.match(/^<header class="([^"]+)"/);
-      assert.match(header, /\bgrid-cols-\[minmax\(0,1fr\)_auto\]/, `${lang}: brand and actions must have their own tracks`);
-      const [, primary] = html.match(/<div class="([^"]+)"[^>]*><img[^>]+>/);
-      const [, navigation] = html.match(/<div class="([^"]+)"[^>]*><div[^>]+role="tablist"/);
-      const [, actions] = html.match(/<div class="([^"]+)"[^>]*><button[^>]+data-guide="strategies"/);
-      const [, strategy] = html.match(/<button class="([^"]+)"[^>]+data-guide="strategies"/);
-      const status = html.match(/<span\b[^>]*>[^<>]*<\/span>/g)?.find((span) => span.endsWith(`>${statusText}</span>`));
-      assert.ok(text.includes(statusText) && status && !status.includes('sr-only'), `${lang} full status must be visible`);
-      assert.match(navigation, /\bcol-span-2\b/);
-      assert.match(navigation, /\brow-start-2\b/);
-      assert.match(navigation, /\boverflow-x-auto\b/);
-      assert.match(actions, /\brow-start-1\b/);
-      assert.match(primary, /\bmin-w-0\b/);
-      assert.match(strategy, /\bwhitespace-nowrap\b/);
-
-      // Bound the text at the rendered font size, allowing full-em CJK glyphs.
-      const width = (label, pixels) => [...label].reduce((sum, glyph) => sum + pixels * (/[^\u0000-\u024f]/.test(glyph) ? 1 : 0.7), 0);
-      const brand = 18 + 16 + width('TrueDiv', 14) + width(statusText, 11) + 56;
-      const strategyWidth = width(t('dashboard.dashboardHeader.strategies'), 13) + 48;
-      const overlayWidth = Math.max(width(t('dashboard.overlayToggle.showOverlay'), 12), width(t('dashboard.overlayToggle.hideOverlay'), 12)) + 38;
-      const tabs = ['dashboard.maps.title', 'dashboard.viewTabs.statistics', 'dashboard.tabs.drops'];
-      const ranges = ['dashboard.ranges.today', 'dashboard.ranges.week', 'dashboard.ranges.month', 'dashboard.ranges.all'];
-      const controls = [...tabs, ...ranges].reduce((sum, key) => sum + width(t(key), 13) + 24, 0) + 200 + 40;
-      const desktopAt = Number(header.match(/min-\[(\d+)px\]:grid-cols-/)[1]);
-      for (const viewport of [960, 1099, 1280]) {
-        assert.ok(viewport < desktopAt, `${lang} needs both header rows at ${viewport}px`);
-        const icons = viewport >= 1280 ? 6 : 5;
-        const buttons = strategyWidth + overlayWidth + icons * 32 + (icons + 1) * 4 + 4;
-        assert.ok(brand + buttons + 12 <= viewport - 24, `${lang} brand, status and actions fit at ${viewport}px`);
-        assert.ok(controls <= viewport - 24, `${lang} navigation controls fit at ${viewport}px`);
+      assert.doesNotMatch(html, /\boverflow-x-(?:auto|scroll)\b/, lang);
+      const select = html.match(/<select\b[^>]*id="period-picker"[^>]*>(.*?)<\/select>/s)?.[1];
+      const chips = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1];
+      assert.ok(select && chips, lang);
+      for (const key of ['today', 'week', 'month', 'all']) {
+        const label = t(`dashboard.ranges.${key}`);
+        assert.ok(select.includes(label) && chips.includes(label), `${lang} ${key}`);
       }
+      assert.match(select, /<option\b(?=[^>]*value="month")(?=[^>]*\bselected\b)/, lang);
+      assert.match(chips, /aria-pressed="true"[^>]*>[^<]*30/, lang);
+      const session = html.match(/<select\b[^>]*id="session-picker"[^>]*>(.*?)<\/select>/s)?.[1];
+      assert.match(session, /Synthetic long session name · [^<]+/u, lang);
+      assert.ok(session.includes(t('dashboard.dashboardHeader.allSessions')), lang);
+      assert.match(html, /<span\b[^>]*\btruncate\b[^>]*>Synthetic long session name<\/span>\s*<span[^>]*>· [^<]+<\/span>/u, lang);
+      for (const key of ['dashboard.maps.title', 'dashboard.viewTabs.statistics', 'dashboard.tabs.drops']) {
+        assert.ok(text.includes(t(key)), lang);
+      }
+      assert.ok(html.includes(`title="${statusText}"`), lang);
     }
   } finally {
     setLanguage('pt-BR');

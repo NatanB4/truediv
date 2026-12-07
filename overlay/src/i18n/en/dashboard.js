@@ -1,4 +1,16 @@
 export default {
+  'dashboard.priceReliability.heading': 'Price confirmations',
+  'dashboard.priceReliability.scope':
+    'Each confirmation applies to the source and Divine value of the quote in use for that item and league. A different source or Divine value expires it. If the quote becomes unavailable, the confirmation pauses until the same quote returns.',
+  'dashboard.priceReliability.checking': 'The write is taking longer than expected. Checking the saved state before unlocking the action…',
+  'dashboard.priceReliability.loading': 'Loading confirmations…',
+  'dashboard.priceReliability.empty': 'No prices marked as reliable.',
+  'dashboard.priceReliability.confirmed': 'Marked as reliable by you',
+  'dashboard.priceReliability.suspended': 'Paused while the quote is unavailable',
+  'dashboard.priceReliability.saving': 'Saving…',
+  'dashboard.priceReliability.undo': 'Undo',
+  'dashboard.priceReliability.confirm': 'Mark price as reliable',
+  'dashboard.priceReliability.failed': 'Could not verify the change. Check the price and try again.',
   'dashboard.dataSection.previewUsage': 'On disk: {previews} ({size}).',
   'dashboard.dataSection.previewsUnavailable': 'Reading preview usage is unavailable.',
   'dashboard.dataSection.previewCount': { one: '{count} reading preview', other: '{count} reading previews' },

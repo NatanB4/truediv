@@ -55,6 +55,9 @@ const COMMANDS = {
   tablet_restore: write(['id', 'key', 'spent']),
   price_source: write(['value']),
   suggest_price: write(['item_id', 'price', 'kind']),
+  price_confirm: write(['league', 'item_id', 'source', 'unit', 'price_request_id']),
+  price_unconfirm: write(['league', 'item_id', 'source', 'unit', 'price_request_id']),
+  price_confirmation_status: read(['price_request_id']),
   refresh_prices: write(),
   set_pause_hideout: write(['on']),
   // Profit confidence: label or discard cells, choose the baseline, opt in to submissions.
@@ -96,7 +99,7 @@ function fieldsOf(cmd, rule, extra) {
   // League: a short name; the engine checks that it exists. Otherwise omit the field (use the current league).
   if ('league' in payload && (typeof payload.league !== 'string' || !payload.league.trim() || payload.league.length > 100)) delete payload.league;
   if ('include_session' in payload && payload.include_session !== true) delete payload.include_session;
-  for (const field of ['backup_id', 'cell_request_id', 'profile_request_id']) {
+  for (const field of ['backup_id', 'cell_request_id', 'profile_request_id', 'price_request_id']) {
     if (field in payload && (typeof payload[field] !== 'string' || payload[field].length !== 36)) delete payload[field];
   }
   return payload;
@@ -121,8 +124,14 @@ function checkCommand(from, cmd, extra) {
   const line = toLine(message);
   if (line === null) return { ok: false, reason: `${cmd} com valor que não vira JSON` };
   if (Buffer.byteLength(line) > MAX_COMMAND_BYTES) {
-    const { profile_request_id } = message;
-    return { ok: false, reason: `${cmd} grande demais`, error: tooBig(), ...(profile_request_id && { profile_request_id }) };
+    const { profile_request_id, price_request_id } = message;
+    return {
+      ok: false,
+      reason: `${cmd} grande demais`,
+      error: tooBig(),
+      ...(profile_request_id && { profile_request_id }),
+      ...(price_request_id && { price_request_id }),
+    };
   }
   return { ok: true, message, line, changes: rule.changes };
 }

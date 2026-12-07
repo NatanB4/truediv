@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.11
+
+- As abas Mapas, Estatísticas e Drops e os filtros de sessão e período ficam na mesma linha em qualquer largura de janela. Quando falta espaço, os botões de período dão lugar a um seletor compacto. Só o nome da sessão é abreviado, se for longo. / The Maps, Statistics and Drops tabs share one line with the session and period filters at any window width. When space is tight, the period buttons fold into a compact selector. Only a long session name is shortened.
+- Na tabela de drops de cada mapa, o título “Valor por mapa” fica em uma linha e segue o estilo das outras colunas. / In the table showing what drops in each map, the “Value per map” heading stays on one line and matches the other column headings.
+- Cada linha de itens obtidos mostra o ícone do item ao lado do nome e da quantidade. Se o item não tiver ícone, aparece um símbolo genérico. / Each line of gained items shows the item’s icon beside its name and quantity. A placeholder appears if the item has no icon.
+- No Loot do painel, clique em um item com “Preço incerto” e escolha “Marcar preço como confiável”. O aviso some e os totais deixam de contar esse item entre os de preço incerto. A confirmação vale para aquele preço naquela liga. Se a cotação mudar, o aviso volta. / In dashboard Loot, click an item marked “Uncertain price” and choose “Mark price as reliable”. The warning clears and the totals stop counting that item among those with uncertain prices. Your confirmation covers that exact price in that league. If the quote changes, the warning returns.
+- Você pode desfazer a confirmação no próprio item ou na lista em Configurações → Preços & Cotações. Só é possível confirmar itens que já têm preço. Na primeira vez que você abre esta versão, o TrueDiv faz um backup dos dados locais e os atualiza automaticamente. / You can undo a confirmation on the item or in the list under Settings → Prices & Quotes. Only items with a price can be confirmed. The first time you open this version, TrueDiv backs up your local data and updates it automatically.
+- O leitor erra menos quando os dígitos são pequenos ou estão escurecidos. Se um dígito não estiver claro, o TrueDiv marca a célula para revisão em vez de mostrar uma quantidade incompleta. / The reader makes fewer mistakes when digits are small or dimmed. If a digit is unclear, TrueDiv flags the cell for review instead of showing a count with a digit missing.
+
 ## v1.1.10
 
 - Se o número estiver parcialmente coberto, escurecido ou realçado e não der para ler a quantidade com segurança, o TrueDiv marca a célula para revisão. Assim, o TrueDiv não chuta um número. / If a stack count is partly hidden, dimmed or highlighted and TrueDiv can’t read it with confidence, it flags the cell for review. TrueDiv doesn’t guess a number.

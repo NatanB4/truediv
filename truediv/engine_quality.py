@@ -136,7 +136,8 @@ class QualityMixin(RunReviewMixin):
                 **extra}
 
     def _confidence_version(self) -> tuple:
-        return self.quality.version, self.prices.version, self.community.mode, self.payloads.revision
+        return (self.quality.version, self.prices.version, self.community.mode, self.payloads.revision,
+                self.payloads.reliability_revision)
 
     def _confidence_signature(self, run: Run, version: tuple) -> tuple:
         return (_key(run), id(run.loot), tuple(run.excluded), run.missing_segments, run is self.tracker.current,

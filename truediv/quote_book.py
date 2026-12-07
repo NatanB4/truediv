@@ -19,7 +19,7 @@ from truediv.carried import Official
 from truediv.community import SOURCE_COMMUNITY, SOURCE_COMMUNITY_ONLY, Pricing, server_ids
 from truediv.feed_catalog import NO_QUOTE, REJECTED_QUOTE_IDS, UNIT_QUOTE, FeedCatalog, ItemQuote
 from truediv.money_reader import exchange_id
-from truediv.quotes import SOURCE_CATALOG, SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE, Stack, stamped
+from truediv.quotes import SOURCE_CATALOG, SOURCE_MANUAL, SOURCE_NINJA, SOURCE_NONE, Lot, Stack, stamped
 
 _SAME = 1 + 1e-9  # Floating-point tolerance when comparing two prices.
 
@@ -177,6 +177,15 @@ class QuoteBook:
         if found.get("low") is None or found.get("high") is None:
             return {}
         return {"low": found["low"], "high": found["high"], "range_source": found.get("range_source")}
+
+    def effective_quote(self, key: str, pricing: Pricing) -> Lot | None:
+        """Use the same source, Divine price and certainty as a fresh reading under the current pricing mode."""
+        official = self.current(key)
+        value, source = pricing.choose(key, official or 0.0)
+        if official is None and source != SOURCE_COMMUNITY_ONLY:
+            return None
+        lot = self.stamp(key, 1, official or 0.0, value, source).lots[0]
+        return lot if lot.unit is not None else None
 
     def stamp(self, key: str, quantity: int, ninja: float, value: float, source: str) -> Stack:
         """Stack with provenance for the value used. `ninja`: what the reader returned. `value` and `source`: what

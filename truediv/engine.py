@@ -152,9 +152,13 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             self.costs.extra_price = self._extra_price
         self.prices = PriceCycle(self.catalog, self.ranges, self.community, price_feed, community, exchange,
                                  self.log, self._update_unique_prices, cache_reader=self.price_cache)
+        self.payloads.attach_price_reliability(
+            self.store, lambda scope: self.book.effective_quote(scope[1], self.community.pricing) if league() == scope[0] else None)
+        self._observe_price_reliability()
         self.tracker = RunTracker(self._map_cost, self._league_tag)
         self.history = HistoryCache(self.store, lambda record: self._with_quality(self.payloads.record(record)), lambda: (
-            self.prices.version, self.community.mode, self.payloads.revision, len(names()), self.quality.version))
+            self.prices.version, self.community.mode, self.payloads.revision, len(names()), self.quality.version,
+            self.payloads.reliability_revision))
         self.commands: queue.Queue[dict] = queue.Queue()
         self._passive = _Passive()
         self._backup_job = db_backup.DailyJob(self.store.db, db_backup.folder_for(self.store.path))
@@ -189,6 +193,13 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         self.book.set_feed(prices)  # The provenance book and readers switch snapshots together.
         if self.unique_reader:
             self.unique_reader.update_prices(prices)
+
+    def _observe_price_reliability(self) -> None:
+        try:
+            self.payloads.price_reliability.observe(self.catalog.snapshot().league, persist=not self.db_quiet())
+        except sqlite3.Error as error:
+            self.db_trouble(error)
+            raise
 
     def _apply_initial_location(self) -> None:
         """Engine (re)started with the game already in an area. Inside the map of the open run, the
@@ -280,6 +291,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
                 self.emit(result)
             for result in guard.run("preço comunitário", lambda: list(self.community.drain()), default=[]):
                 self.emit(result)
+            guard.run("confirmações de preço", self._observe_price_reliability)
             guard.run("lista de cópias do banco", self._poll_backup_list)
             self._flush_background_logs()
             guard.run("verificação da tela", self.health.check_screen)

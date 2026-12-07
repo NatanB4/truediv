@@ -345,8 +345,34 @@ def _repair_with_provenance(db: sqlite3.Connection) -> None:
         db.execute("UPDATE runs SET repair_missing = ?", (",".join(added),))
 
 
+def _v15(db: sqlite3.Connection) -> None:
+    db.execute("""CREATE TABLE IF NOT EXISTS price_confirmations (
+        league TEXT NOT NULL, item_id TEXT NOT NULL, unit TEXT NOT NULL, feed_unit TEXT NOT NULL,
+        PRIMARY KEY (league, item_id, unit)
+    )""")
+
+
+def _v16(db: sqlite3.Connection) -> None:
+    columns = {row[1] for row in db.execute("PRAGMA table_info(price_confirmations)")}
+    if "quote_source" not in columns:
+        db.execute("ALTER TABLE price_confirmations ADD COLUMN quote_source TEXT")
+    if "confirmation_id" not in columns:
+        db.execute("ALTER TABLE price_confirmations ADD COLUMN confirmation_id TEXT")
+
+
+def _v17(db: sqlite3.Connection) -> None:
+    """Keep the last effective quote and its observation checkpoint in SQLite."""
+    columns = {row[1] for row in db.execute("PRAGMA table_info(price_confirmations)")}
+    if "observed_source" not in columns:
+        db.execute("ALTER TABLE price_confirmations ADD COLUMN observed_source TEXT")
+    if "observed_unit" not in columns:
+        db.execute("ALTER TABLE price_confirmations ADD COLUMN observed_unit TEXT")
+    if "observation_open" not in columns:
+        db.execute("ALTER TABLE price_confirmations ADD COLUMN observation_open INTEGER CHECK (observation_open IN (0, 1))")
+
+
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
-    _v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11, _v12, _v13, _v14,
+    _v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11, _v12, _v13, _v14, _v15, _v16, _v17,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

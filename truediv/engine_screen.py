@@ -225,6 +225,7 @@ class ScreenMixin:
             "area": display_area(tracker.area),
             "price_source": self.community.mode,
             "prices": self.prices.status(),
+            **self.payloads.price_reliability_state(),
             "league": self._league_state(),  # Current league, confirmed or unconfirmed (truediv/league.py).
             "session": tracker.session_stats(now),
             "baseline_read_at": baseline_read_at(tracker),

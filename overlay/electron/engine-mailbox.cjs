@@ -48,11 +48,16 @@ function createEngineMailbox({ engine, log = () => {} }) {
   return {
     // Command from a page, already validated (engine-commands.cjs). `sender` is its webContents. Returns whether it was delivered.
     send({ message, line, changes }, sender) {
-      const { cmd, backup_id, cell_request_id, profile_request_id } = message;
+      const { cmd, backup_id, cell_request_id, profile_request_id, price_request_id } = message;
       const sent = {
         sender,
         cmd,
-        reply: { ...(backup_id && { backup_id }), ...(cell_request_id && { cell_request_id }), ...(profile_request_id && { profile_request_id }) },
+        reply: {
+          ...(backup_id && { backup_id }),
+          ...(cell_request_id && { cell_request_id }),
+          ...(profile_request_id && { profile_request_id }),
+          ...(price_request_id && { price_request_id }),
+        },
       };
       if (cmd === 'catalog') catalogs.set(scopeOf(message), line);
       const lost = () => {

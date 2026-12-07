@@ -8,11 +8,15 @@ import sqlite3
 
 import pytest
 
-from truediv import db_backup
+from truediv import db_backup, db_recovery
+from truediv.confidence import confidence
 from truediv.db_schema import SCHEMA_VERSION
 from truediv.engine import Engine
 from truediv.engine_backups import RESTART_EXIT, BackupMixin
 from truediv.engine_commands import CommandsMixin
+from truediv.payloads import Payloads
+from truediv.price_reliability import PriceReliability
+from truediv.quotes import describe, stamped
 from truediv.runs import Run, Stack
 from truediv.store import RunStore
 
@@ -90,6 +94,73 @@ def test_restore_swaps_the_database_keeps_the_current_one_and_asks_for_restart(t
     assert _seeds(path) == [1]
     saved = db_backup.folder_for(path) / done["saved"]
     assert _seeds(saved) == [1, 2]
+
+
+@pytest.mark.parametrize(("source", "unit"), [("ninja", 4), ("catalog", 2)])
+def test_restore_revalidates_the_old_confirmation_against_the_current_quote(tmp_path, source, unit):
+    path = tmp_path / "truediv.db"
+    league, first, second = "Test League", "chaos", "alchemy"
+    loot = {first: stamped(1, 2, "ninja", range_unknown=True), second: stamped(1, 3, "ninja", range_unknown=True)}
+    market = {(league, item): stack.lots[0] for item, stack in loot.items()}
+    with closing(RunStore(path)) as initial:
+        service = initial.db.level.reliability = PriceReliability(initial, market.get)
+        run = Run(1, "MapPit", 1, T0, T0, loot=loot, league=league)
+        initial.save(run)
+        for item, stack in loot.items():
+            quote = {"league": league, "item_id": item, "source": "ninja", "unit": stack.lots[0].unit}
+            assert service.handle("price_confirm", quote)["type"] == "price_reliability"
+
+    # The old copy was captured after shutdown, while both approvals were still valid.
+    with closing(sqlite3.connect(path)) as db:
+        chosen = db_backup.backup(db, db_backup.folder_for(path), "manual")
+
+    engine = FakeEngine(path)
+    try:
+        engine.payloads = Payloads(None)
+        engine.payloads.attach_price_reliability(engine.store, market.get)
+        service = engine.payloads.price_reliability
+        market[league, first] = stamped(1, unit, source, range_unknown=True).lots[0]
+        service.observe(league)
+        assert service.confirmed(league, first) is None
+        assert engine.send(cmd="backup_restore", name=chosen.name, confirm=True)
+        assert engine.emitted[-1]["type"] == "backup_restored"
+    finally:
+        engine.store.close()
+
+    with closing(RunStore(path)) as restored:
+        service = restored.db.level.reliability = PriceReliability(restored, market.get)
+        # The restore itself must have checked the quote already, before the restarted engine observes prices.
+        assert confidence([describe(loot[first], service.confirmed(league, first))])["level"] == "approx"
+        assert service.confirmed(league, second) == ("ninja", 3)
+        market[league, first] = loot[first].lots[0]
+        service.observe(league)
+        assert service.confirmed(league, first) is None
+
+
+@pytest.mark.parametrize("recover_missing_db", [False, True])
+def test_restore_without_a_quote_book_suspends_confirmation_until_it_can_be_checked(tmp_path, recover_missing_db):
+    path = tmp_path / "truediv.db"
+    scope = "Test League", "chaos"
+    quote = stamped(1, 2, "ninja", range_unknown=True).lots[0]
+    market = {scope: quote}
+    with closing(RunStore(path)) as initial:
+        service = initial.db.level.reliability = PriceReliability(initial, market.get)
+        message = {"league": scope[0], "item_id": scope[1], "source": quote.source, "unit": quote.unit}
+        assert service.handle("price_confirm", message)["type"] == "price_reliability"
+    with closing(sqlite3.connect(path)) as db:
+        chosen = db_backup.backup(db, db_backup.folder_for(path), "manual")
+
+    if recover_missing_db:
+        path.rename(tmp_path / "earlier.db")
+        db_recovery.restore(path, chosen.name)
+    else:
+        db_backup.restore(path, chosen)
+
+    with closing(RunStore(path)) as restored:
+        service = restored.db.level.reliability = PriceReliability(restored, market.get)
+        assert not service.confirmed(*scope)
+        service.observe(scope[0])
+        assert service.confirmed(*scope) == (quote.source, quote.unit)
 
 
 def test_demo_backup_restore_sends_an_iso_date_with_timezone(tmp_path, capsys):

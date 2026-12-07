@@ -326,3 +326,15 @@ test('legenda dos selos: uma frase por nível, com a mesma marca que o número l
   assert.match(unknown[1], half);
   for (const [, text] of [firm, approx]) assert.doesNotMatch(text, half);
 });
+
+test('period loot preserves the confirmation action per item, league, and recorded price', () => {
+  const a = { league: 'League A', unit: 2, confirmed: true, started_at: AT, seed: 1 };
+  const b = { league: 'League B', unit: 2, confirmed: false, started_at: AT, seed: 2 };
+  const first = row('chaos', 1, 2, { reason: null, price_reliability: [a] });
+  const second = row('chaos', 1, 2, { reason: 'wide_range', price_reliability: [b] });
+  const [chaos, rune] = mergeLoot([{ loot: [first, row('rune', 1, null)] }, { loot: [second] }]);
+  assert.deepEqual(chaos.price_reliability, [a, b]);
+  assert.equal(chaos.reason, 'wide_range');
+  assert.deepEqual(rune.price_reliability, []);
+  assert.equal(mergeLoot([{ loot: [first, first] }])[0].price_reliability.length, 1);
+});

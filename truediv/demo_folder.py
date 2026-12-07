@@ -26,7 +26,7 @@ DATABASE = "demo.db"
 GRACE_SECONDS = 120.0  # A newly created folder may not yet have the lock or database.
 _NAME = re.compile(r"^truediv-demo-[a-z0-9_]{8}$")
 # Files demo writes. Anything else in the folder means the folder does not belong solely to demo.
-_OURS = re.compile(r"^(?:owner\.lock|demo\.db(?:-journal|-wal|-shm)?|backups|live|log|cells|"
+_OURS = re.compile(r"^(?:owner\.lock|demo\.db(?:-journal|-wal|-shm)?|demo\.price-confirmations\.json|backups|live|log|cells|"
                    r"truediv-\d{8}-\d{6}-\w+\.(?:db|partial)|truediv\.log(?:\.1)?|capture_log\.jsonl(?:\.1)?|"
                    r"\d{8}T\d{6}_\w+\.(?:png|json)|\d+_\d+_\d+\.png)$")
 

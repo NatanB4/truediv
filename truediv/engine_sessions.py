@@ -39,6 +39,7 @@ class SessionsMixin:
         if quality is not None:  # Each map's cells for review count toward its profit level (run_level.py).
             self.tracker.levels.cells = quality.counts
         self.tracker.levels.open_since = lambda: self.store.db.level.open_since()  # Same as for the badge (league.py).
+        self.tracker.levels.reliability = self.store.db.level.reliability
         migrate(self.store, log_boundaries([self.log_path.with_suffix(".log.1"), self.log_path]))
         self.session_prompt: dict | None = None
         # Resumed without prompting because it was recent. The dashboard shows a notice for a few seconds with "Start new".
@@ -119,6 +120,7 @@ class SessionsMixin:
         tracker = RunTracker(getattr(self, "_map_cost", self.costs.entry_cost), getattr(self, "_league_tag", None))
         tracker.area, tracker.location = previous.area, previous.location
         tracker.levels.cells, tracker.levels.open_since = previous.levels.cells, previous.levels.open_since
+        tracker.levels.reliability = previous.levels.reliability
         tracker.unreadable = previous.unreadable  # Switching leagues keeps the same session.
         self._reset_passive()
         if not keep_capture:

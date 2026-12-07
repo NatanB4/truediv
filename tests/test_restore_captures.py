@@ -186,8 +186,8 @@ def test_cli_holds_the_engine_lock_until_the_swap_and_refuses_a_db_that_changed_
     monkeypatch.setattr(engine_lock, "hold", lambda: lock)
     prepare, seen = db_backup._stage, []
 
-    def meanwhile(chosen, staged, current):
-        prepare(chosen, staged, current)
+    def meanwhile(chosen, staged, current, market):
+        prepare(chosen, staged, current, market)
         seen.append(lock.held)
         with sqlite3.connect(db) as other:  # another program saves protection between preparation and replacement
             other.execute("UPDATE settings SET value = '1' WHERE key = ?", (retention.PROTECT_SETTING,))
@@ -277,8 +277,8 @@ def test_a_protection_committed_after_the_last_check_is_never_overwritten(tmp_pa
     writer = sqlite3.connect(db, timeout=0, isolation_level=None)
     prepare, open_copy = db_backup._stage, db_backup._readonly
 
-    def meanwhile(chosen, staged, current):
-        prepare(chosen, staged, current)
+    def meanwhile(chosen, staged, current, market):
+        prepare(chosen, staged, current, market)
         writer.execute("BEGIN IMMEDIATE")
         writer.execute("UPDATE settings SET value = '1' WHERE key = ?", (retention.PROTECT_SETTING,))
 

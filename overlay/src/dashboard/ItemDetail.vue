@@ -9,6 +9,7 @@ import { div, number } from '../format.js';
 import { RANGE_SOURCE_TEXT, hasRange, votesText } from '../prices.js';
 import { isUnpriced, partlyUnpriced, quoteLines } from '../quotes.js';
 import Drawer from './Drawer.vue';
+import PriceReliabilityActions from './PriceReliabilityActions.vue';
 import { pill } from './ui.js';
 
 const props = defineProps({
@@ -147,6 +148,8 @@ function submit() {
       </div>
     </section>
 
+    <PriceReliabilityActions :item="item" />
+
     <section class="flex flex-col gap-2" data-record>
       <span class="label">{{ t('dashboard.itemDetail.valueSavedLoot') }}</span>
       <template v-if="lines.length">
@@ -200,7 +203,7 @@ function submit() {
       <div class="flex items-center gap-2">
         <input
           ref="input"
-          data-autofocus
+          :data-autofocus="item.price_reliability?.length ? undefined : ''"
           v-model="price"
           type="text"
           inputmode="decimal"

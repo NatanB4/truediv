@@ -42,7 +42,7 @@ import time
 from tempfile import TemporaryDirectory
 
 from truediv.messages import MessageText, message_text, say
-from truediv import db_backup, db_busy, engine_lock, retention, wire
+from truediv import db_backup, db_busy, engine_lock, price_reliability, retention, wire
 from truediv.db_schema import SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
@@ -308,6 +308,7 @@ def _copy_into(chosen: Path, db_path: Path) -> None:
                 try:
                     db_backup.copy_database(source, target)
                     retention.keep_after_restore(target, None)  # The current database is unreadable, so captures stay protected.
+                    price_reliability.revalidate_restored(target)  # Recovery has no live quote book.
                     target.commit()
                 finally:
                     target.close()

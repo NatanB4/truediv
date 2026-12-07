@@ -531,6 +531,10 @@
     "params": [],
     "pt-BR": "As cotações estão à frente do relógio do PC: os itens ficam sem cotação, fora da soma, até a próxima atualização."
   },
+  "engine.price.confirmation_failed": {
+    "params": [],
+    "pt-BR": "Não foi possível atualizar a confirmação de preço."
+  },
   "engine.price.cooldown": {
     "params": ["wait"],
     "pt-BR": "Aguarde {wait} s para atualizar de novo."

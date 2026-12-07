@@ -18,19 +18,18 @@ def _lots(stack) -> list[tuple[int, object]]:
     return [(lot.quantity, lot.unit) for lot in stack.lots] or [(stack.quantity, stack.value_divine_unit or None)]
 
 
-def _wide(stack) -> bool:
-    """The stack's price range extends beyond ±15% of its center (quantity-weighted mean, with lots without a range counted at their value)."""
-    priced = [lot for lot in stack.lots if lot.unit is not None]
-    if not any(lot.low is not None and lot.high is not None for lot in priced):
-        return False
-    low = high = middle = Fraction(0)
-    for lot in priced:
+def _uncertain_price(stack) -> bool:
+    """Every priced lot must have a sufficiently narrow range when its source reports uncertainty."""
+    for lot in stack.lots:
+        if lot.unit is None:
+            continue
+        if lot.range_unknown:
+            return True
         centre = Fraction(lot.ninja if lot.ninja is not None else lot.unit)
-        ranged = lot.low is not None and lot.high is not None
-        low += lot.quantity * (Fraction(lot.low) if ranged else centre)
-        high += lot.quantity * (Fraction(lot.high) if ranged else centre)
-        middle += lot.quantity * centre
-    return middle > 0 and (high - low) / 2 > Fraction(15, 100) * middle
+        if lot.low is not None and lot.high is not None and centre > 0:
+            if (Fraction(lot.high) - Fraction(lot.low)) / centre > Fraction(3, 10):
+                return True
+    return False
 
 
 def _league_in_doubt(world, run) -> bool:
@@ -63,7 +62,7 @@ def level(world, run) -> str:
         lots = _lots(stack)
         lines += 1
         missing += all(unit is None for _, unit in lots)
-        doubt = doubt or any(unit is None for _, unit in lots) or _wide(stack)
+        doubt = doubt or any(unit is None for _, unit in lots) or _uncertain_price(stack)
     if 2 * missing > lines:
         return "unknown"
     return "approx" if doubt else "firm"

@@ -27,6 +27,7 @@ const READS = {
   support_preview: '',
   data_usage: '',
   backups: '',
+  price_confirmation_status: 'price_request_id',
 };
 const WRITES = {
   backup_now: 'backup_id',
@@ -51,6 +52,8 @@ const WRITES = {
   tablet_restore: 'id key spent',
   price_source: 'value',
   suggest_price: 'item_id price kind',
+  price_confirm: 'league item_id source unit price_request_id',
+  price_unconfirm: 'league item_id source unit price_request_id',
   refresh_prices: '',
   set_pause_hideout: 'on',
   cell_label: 'id item_id quantity cell_request_id',
@@ -84,6 +87,8 @@ const SAMPLES = {
   cell_request_id: '7a2a8451-8fc2-4698-914b-15760bfc96e0',
   profile_request_id: '79322c86-b721-4059-a988-1d3ff235c155',
   profile_creation_id: '846cf80e-1278-4da9-bdd1-7d4803e8050c',
+  price_request_id: '04560cd3-80ac-41ef-a39b-e194375bdbea',
+  unit: 2,
 };
 const sample = (field) => SAMPLES[field] ?? `valor de ${field}`;
 

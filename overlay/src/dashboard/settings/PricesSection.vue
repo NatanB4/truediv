@@ -4,6 +4,7 @@ import { t } from '../../i18n/index.js';
 
 import { ref, useId } from 'vue';
 import PriceStatus from '../PriceStatus.vue';
+import PriceReliabilityActions from '../PriceReliabilityActions.vue';
 import { handleRadioKey } from './radioNav.js';
 
 const props = defineProps({
@@ -73,4 +74,5 @@ const focusRing = (id) => (props.focusedSettingId === id ? '!ring-2 !ring-white 
   <div data-setting-id="prices-status" tabindex="-1" :class="['surface-l1 rounded-2xl p-4 focus:outline-none', focusRing('prices-status')]">
     <PriceStatus :prices="prices" :result="priceResult" @refresh="emit('refresh-prices')" />
   </div>
+  <PriceReliabilityActions manage class="surface-l1 rounded-2xl p-4" />
 </template>

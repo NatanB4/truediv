@@ -114,6 +114,7 @@ export function recordTitle(item, format) {
 }
 
 const sameQuote = (a, b) => a.unit === b.unit && a.source === b.source && a.quoted_at === b.quoted_at && a.rate === b.rate && a.ninja === b.ninja;
+export const hasUncertainPrice = (item) => item.reason === 'wide_range' || item.reason === 'range_unknown';
 
 // Sum loot lines across maps by item (period view), without revaluing anything:
 // each part keeps its own map's quote, and the share from old maps is "unrecorded".
@@ -124,12 +125,28 @@ export function mergeLoot(runs) {
     for (const item of run.loot || []) {
       let entry = merged.get(item.id);
       if (!entry) {
-        entry = { ...item, quantity: 0, total: 0, unpriced: 0, quotes: [], low: null, mid: null, high: null, range_source: null };
+        entry = {
+          ...item,
+          quantity: 0,
+          total: 0,
+          unpriced: 0,
+          quotes: [],
+          low: null,
+          mid: null,
+          high: null,
+          range_source: null,
+          reason: null,
+          price_reliability: new Map(),
+        };
         merged.set(item.id, entry);
       }
       entry.quantity += item.quantity;
       entry.total += item.total;
       entry.unpriced += unpricedCount(item);
+      if (hasUncertainPrice(item) && !entry.reason) entry.reason = item.reason;
+      for (const action of item.price_reliability || []) {
+        entry.price_reliability.set(JSON.stringify([action.league, action.source, action.unit]), action);
+      }
       const lots = item.recorded
         ? item.quotes
         : [{ quantity: item.quantity, unit: item.unit ?? null, source: 'unrecorded', quoted_at: null, rate: null, ninja: null }];
@@ -147,7 +164,8 @@ export function mergeLoot(runs) {
     entry.recorded = !sources.has('unrecorded') || sources.size > 1;
     entry.source = sources.size === 1 ? [...sources][0] : 'mixed';
     if (entry.source === 'unrecorded') [entry.source, entry.quotes] = [null, []];
-    entry.reason = entry.unpriced > 0 ? 'unpriced' : null;
+    entry.price_reliability = [...entry.price_reliability.values()];
+    if (entry.unpriced > 0) entry.reason = 'unpriced';
   }
   return [...merged.values()].sort((a, b) => b.total - a.total);
 }

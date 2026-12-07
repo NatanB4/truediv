@@ -31,7 +31,7 @@ import sqlite3
 import time
 
 from truediv.messages import MessageText, message_text, say
-from truediv import engine_lock, retention
+from truediv import engine_lock, price_reliability, retention
 from truediv.db_schema import SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 
@@ -390,7 +390,7 @@ class DailyJob:
         return f"Cópia diária do banco: {made.name}" if made else None
 
 
-def restore(db_path: Path, chosen: Path, now: datetime | None = None) -> Path:
+def restore(db_path: Path, chosen: Path, now: datetime | None = None, *, market: price_reliability.Market | None = None) -> Path:
     """Replaces the database with the backup, saving the current database as `pre_restore` first. Returns that saved copy.
 
     The engine must be stopped (the caller checks). On failure, raises BackupError and leaves the current database intact."""
@@ -412,7 +412,7 @@ def restore(db_path: Path, chosen: Path, now: datetime | None = None) -> Path:
         saved = _write_backup(current, folder, "pre_restore", now or datetime.now())
         staged = saved.with_suffix(".staged.partial")  # Rotation removes leftovers from a crash partway through.
         try:
-            _stage(chosen, staged, current)
+            _stage(chosen, staged, current, market)
             if _version(current) != seen:  # Another program wrote to the database. The saved copy and prepared keys are no longer valid.
                 raise BackupError(CHANGED)
             source = _readonly(staged)
@@ -452,9 +452,8 @@ def _version(db: sqlite3.Connection) -> int:
     return int(db.execute("PRAGMA data_version").fetchone()[0])
 
 
-def _stage(chosen: Path, staged: Path, current: sqlite3.Connection) -> None:
-    """The selected backup in a separate file, already with capture settings that delete no more than the current database
-    would (`retention.keep_after_restore`). Replacement applies both at once, and a crash partway through does not reactivate the backup."""
+def _stage(chosen: Path, staged: Path, current: sqlite3.Connection, market: price_reliability.Market | None) -> None:
+    """Prepare the backup with safe capture settings and checked price confirmations before the atomic replacement."""
     try:
         keys = retention.capture_keys(current)
     except sqlite3.Error:
@@ -464,6 +463,7 @@ def _stage(chosen: Path, staged: Path, current: sqlite3.Connection) -> None:
     try:
         copy_database(source, target)
         retention.keep_after_restore(target, keys)
+        price_reliability.revalidate_restored(target, market)
         target.commit()
     finally:
         source.close()

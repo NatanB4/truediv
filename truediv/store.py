@@ -376,4 +376,12 @@ class RunStore:
         self.commit()
 
     def close(self) -> None:
-        self.db.close()
+        reliability = self.db.level.reliability
+        self.db.level.reliability = None
+        try:
+            if reliability is not None and not self.db.in_transaction:
+                reliability.close()
+        except sqlite3.Error:
+            _LOG.exception("Falha ao persistir a última observação das confirmações de preço.")
+        finally:
+            self.db.close()

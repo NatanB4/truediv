@@ -150,6 +150,38 @@ def read_level(cell: np.ndarray, *, dimmed: bool = False, strict: bool = False,
     return level if level == cleaner else None
 
 
+def has_shaded_final_bar(cell: np.ndarray, prefix: int, level: int) -> bool:
+    """Corroborate one faint I at the right of an otherwise intact numeral."""
+    text = VALID.get(prefix)
+    if not text or VALID.get(level) != text + "I":
+        return False
+    h, w = cell.shape[:2]
+    if h > MAX_CELL:
+        return False  # This retry uses the original corner geometry.
+    band = cell[round(h * 0.50):]
+    light = band.min(axis=2)
+    neutral = np.ptp(band, axis=2) <= 45
+    peak = int(light[neutral].max(initial=0))
+    if peak < 190:
+        return False
+    white = neutral & (light >= 150)
+    visible, right = _read_mask(white, h, w, True, True)
+    if visible != prefix or not 0.75 * w <= right < 0.90 * w:
+        return False
+    # Lower the cutoff past the bright numeral only. Both masks must contain
+    # the same extra stroke with the same right edge.
+    tail = light[:, right + 1:]
+    restored = white.copy()
+    edges = []
+    for fraction in (0.45, 0.49):
+        restored[:, right + 1:] = neutral[:, right + 1:] & (tail >= round(fraction * peak))
+        candidate, edge = _read_mask(restored, h, w, True, True)
+        if candidate != level or edge < 0.90 * w:
+            return False
+        edges.append(edge)
+    return edges[0] == edges[1]
+
+
 def _read_mask(white: np.ndarray, h: int, w: int, strict: bool, intact: bool = False) -> tuple[int | None, int]:
     mask = _slab(white, h)
     if mask is None:

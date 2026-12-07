@@ -37,6 +37,7 @@ from truediv.log_watcher import AreaGenerated, AreaLoaded
 from truediv.map_median import median_comparison
 from truediv.map_stock import map_stock
 from truediv.payloads import Payloads, baseline_read_at, display_area, free_cells_state
+from truediv import price_reliability
 from truediv.runs import Run, RunTracker, Stack
 from truediv.stats import period_starts
 from truediv.store import RunStore
@@ -171,6 +172,7 @@ def _demo(store: RunStore) -> int:
 
     now = datetime.now().astimezone()
     league = DemoLeague(catalog, now)  # Current league (unconfirmed) and provenance of each stack (W7).
+    payloads.attach_price_reliability(store, lambda scope: league.stack(scope[1], 1).lots[0] if scope[0] == league.id else None)
 
     def inv(**quantities):
         return {key.replace("_", "-"): league.stack(key.replace("_", "-"), qty) for key, qty in quantities.items()}
@@ -202,6 +204,7 @@ def _demo(store: RunStore) -> int:
 
     tracker = RunTracker(desk.entry_cost, league.tag)
     quality = DemoQuality(store, catalog, payloads, tracker, _emit)
+    tracker.levels.reliability = payloads.price_reliability
     quality.community.pricing.reprice = league.reprice
     data = DemoData(quality.crops)
     quality.unique_reader = DemoExtras()  # Review including uniques and extra valuables (L17).
@@ -338,6 +341,12 @@ def _demo(store: RunStore) -> int:
                 quality.tracker = tracker
                 quality._unique_command(command, message)
                 next_state = 0.0
+            elif command in price_reliability.COMMANDS:
+                _emit(payloads.price_reliability.handle(command, message))
+                next_state = 0.0
+            elif command in price_reliability.READ_COMMANDS:
+                _emit({"type": command, **price_reliability.reply_fields(message),
+                       **payloads.price_reliability_state()})
             elif command in QUALITY_COMMANDS:
                 quality.tracker = tracker
                 quality._quality_command(command, message)
@@ -374,6 +383,7 @@ def _demo(store: RunStore) -> int:
             "league": league.id, "leagues": league.buckets()}
         _emit({
             "league": league.state(shown.runs), "prices": league.prices(),
+            **payloads.price_reliability_state(),
             "type": "state", "location": tracker.location.value,
             "area": display_area(tracker.area), "current": state[0] if state else None, "runs": state,
             "session": shown.session_stats(clock),

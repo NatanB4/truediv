@@ -5,7 +5,7 @@ import { computed, inject, nextTick, ref, watch } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
 import { ChevronRightIcon, ExclamationTriangleIcon, NoSymbolIcon, UserGroupIcon } from '@heroicons/vue/16/solid';
 import { isCommunity } from '../prices.js';
-import { isUnpriced, partMark, recordTitle, totalText, unitText, unpricedItems, unpricedText } from '../quotes.js';
+import { hasUncertainPrice, isUnpriced, partMark, recordTitle, totalText, unitText, unpricedItems, unpricedText } from '../quotes.js';
 import { div, writable, percent } from '../format.js';
 import { distribution } from './categories.js';
 import { itemLabel, UNIDENTIFIED_UNIQUE } from '../itemLabels.js';
@@ -85,7 +85,6 @@ const groups = computed(() => distribution(props.items));
 const hover = ref(null);
 const pct = (share) => (writable(share) ? percent(share, 1) : '—');
 const anyCommunity = computed(() => props.items.some(isCommunity));
-const uncertain = (item) => props.selected && ['wide_range', 'range_unknown'].includes(item.reason);
 // Unpriced items are excluded from the total (they do not count as 0). The list says how many.
 const unpricedNote = computed(() => {
   const unnamedCount = props.items.filter(unnamed).reduce((sum, item) => sum + item.quantity, 0);
@@ -237,7 +236,7 @@ watch(
                     </span>
                     {{ partMark(item) || unitText(item, div) }}
                   </span>
-                  <span v-if="uncertain(item)" class="inline-flex items-center gap-1 font-sans text-amber-200">
+                  <span v-if="hasUncertainPrice(item)" class="inline-flex items-center gap-1 font-sans text-amber-200">
                     <ExclamationTriangleIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
                     {{ t('dashboard.maps.review.uncertainPrice') }}
                   </span>

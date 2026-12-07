@@ -2,8 +2,10 @@
 // Run: node --test tools/dashboard_interactions_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextTick, reactive, ref } from '../overlay/node_modules/vue/index.mjs';
+import { h, nextTick, reactive, ref } from '../overlay/node_modules/vue/index.mjs';
 import { useRunHistory } from '../overlay/src/dashboard/useRunHistory.js';
+import { usePriceReliability } from '../overlay/src/dashboard/priceReliability.js';
+import { mount } from './click_dom.mjs';
 import { sessionImagesText } from '../overlay/src/dashboard/captureDialog.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import './rate_components.mjs'; // Div/h in the real components (runs here so the package.json test list stays unchanged)
@@ -27,6 +29,36 @@ function clock() {
   const state = { t: 1000 };
   return { now: () => state.t, advance: (ms) => (state.t += ms) };
 }
+
+test('a timed-out price write stays locked until a correlated read after the write', (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [];
+  const live = reactive({ price_confirmations: [] });
+  let reliability;
+  const Harness = {
+    setup() {
+      reliability = usePriceReliability({ command: (cmd, fields) => sent.push([cmd, fields]) }, live, () => {});
+      return () => null;
+    },
+  };
+  const screen = mount(() => h(Harness));
+  context.after(() => screen.unmount());
+  const row = { item_id: 'chaos', league: 'Test', source: 'community', unit: 2, started_at: '2026-01-01T00:00:00+00:00', seed: 7 };
+  reliability.change(row);
+  const id = sent[0][1].price_request_id;
+  assert.equal(sent[0][0], 'price_confirm');
+  assert.deepEqual(sent[0][1], { item_id: 'chaos', league: 'Test', source: 'community', unit: 2, price_request_id: id });
+  context.mock.timers.tick(10_000);
+  reliability.change(row);
+  assert.deepEqual(sent.map(([command]) => command), ['price_confirm', 'price_confirmation_status']);
+  assert.ok(reliability.write.pending);
+  reliability.onMessage({ type: 'price_reliability', price_request_id: id });
+  reliability.onMessage({ type: 'price_confirmation_status', price_request_id: 'another request', price_confirmations: [] });
+  assert.ok(reliability.write.pending);
+  reliability.onMessage({ type: 'price_confirmation_status', price_request_id: id, price_confirmations: [row], price_reliability_revision: 1 });
+  assert.equal(reliability.write.pending, null);
+  assert.deepEqual(live.price_confirmations, [row]);
+});
 
 test('uma revisão de prévias atualiza até o histórico de outra sessão e conserva a seleção', async () => {
   const live = reactive({ runs: [], reading_records_revision: 1 });

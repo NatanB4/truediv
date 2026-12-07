@@ -2,16 +2,36 @@
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from truediv import quote_age
 from truediv.community import CommunityQuote, Pricing
 from truediv.contracts import CatalogItem, PriceSnapshot
+from truediv.engine import Engine
 from truediv.payloads import Payloads
 from truediv.price_client import NO_QUOTE, FeedCatalog, ItemQuote
 from truediv.quote_book import QuoteBook
 from truediv.quote_ranges import QuoteRanges
 from truediv.quotes import Lot, Stack
+from truediv.store import RunStore
+
+
+def test_effective_quote_uses_community_value_and_keeps_divines_across_exchange_rate_updates(book):
+    pricing = Pricing("community", lambda: NAMES)
+    pricing.set_quotes({"exchange:chaos": CommunityQuote(0.09, 12, 0.08, 0.1, 0.07, False, False)})
+    first = book.effective_quote("chaos", pricing)
+    assert (first.source, first.unit, first.rate) == ("community", 0.09, 400.0)
+    later = snapshot() | {"exalted_per_divine": 90.0}
+    book.catalog.apply(later)
+    book.set_feed(later)
+    same = book.effective_quote("chaos", pricing)
+    assert (same.source, same.unit, same.rate) == ("community", 0.09, 90.0)
+    pricing.set_quotes({"exchange:chaos": CommunityQuote(0.08, 12, 0.08, 0.1, 0.07, False, False)})
+    assert book.effective_quote("chaos", pricing).unit == 0.08
+    pricing.mode = "ninja"
+    assert book.effective_quote("chaos", pricing).source == "ninja"
 
 NOW = datetime.now(UTC)
 AT = NOW.isoformat()
@@ -63,6 +83,52 @@ def book():
     found = QuoteBook(catalog, lambda: NAMES, ranges=ranges.describe, community_at=lambda: EARLIER)
     found.set_feed(payload)
     return found
+
+
+def test_confirmations_lapse_when_offline_fallback_switches_with_unchanged_counts(book, tmp_path, monkeypatch):
+    moment = NOW
+    monkeypatch.setattr(quote_age, "now", lambda: moment)
+    payload = snapshot()
+    edge = NOW - quote_age.MAX_QUOTE_AGE + timedelta(seconds=1)
+    payload["quotes"]["chaos"]["fetched_at"] = edge.isoformat()
+    book.catalog.apply(payload)
+    book.set_feed(payload)
+    book.ranges = lambda *args: {"low": 0.01, "high": 0.5}
+    pricing = Pricing("ninja", lambda: NAMES)
+    league = book.catalog.snapshot().league
+    with_store = RunStore(tmp_path / "runs.db")
+    try:
+        payloads = Payloads(book.catalog)
+        payloads.attach_price_reliability(with_store, lambda scope: book.effective_quote(scope[1], pricing))
+        service = payloads.price_reliability
+        engine = SimpleNamespace(payloads=payloads, catalog=book.catalog, community=pricing,
+                                 prices=SimpleNamespace(version=1), db_quiet=lambda: False)
+
+        def confirm(source, unit):
+            lot = book.effective_quote("chaos", pricing)
+            assert (lot.source, lot.unit) == (source, unit)
+            message = {"league": league, "item_id": "chaos", "source": source, "unit": unit}
+            assert service.handle("price_confirm", message)["type"] == "price_reliability"
+
+        def counts():
+            validity = book.catalog.validity()
+            return tuple(validity[key] for key in ("valid", "expired", "missing", "unverified"))
+
+        Engine._observe_price_reliability(engine)
+        confirm("ninja", 0.07)
+        before = counts()
+        moment += timedelta(seconds=2)
+        assert counts() == before
+        Engine._observe_price_reliability(engine)
+        assert service.confirmed(league, "chaos") is None
+
+        confirm("catalog", 0.13)
+        moment = NOW
+        assert counts() == before
+        Engine._observe_price_reliability(engine)
+        assert service.confirmed(league, "chaos") is None
+    finally:
+        with_store.close()
 
 
 def test_catalog_currency_gets_the_feed_quote_its_date_the_rate_and_the_range(book):

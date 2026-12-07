@@ -299,7 +299,21 @@ def _weighted(lots: list[Lot], field) -> float:
     return sum(lot.quantity * field(lot) for lot in lots)
 
 
-def describe(stack: Stack) -> dict:
+QuoteKey = tuple[str, float]
+
+
+def quote_key(lot: Lot | None) -> QuoteKey | None:
+    return (lot.source, lot.unit) if lot is not None and lot.unit is not None else None
+
+
+def price_reason(lot: Lot) -> str | None:
+    mid = lot.mid
+    if lot.low is not None and lot.high is not None and mid and (lot.high - lot.low) / 2 > FIRM_SPREAD * mid:
+        return REASON_WIDE_RANGE
+    return REASON_RANGE_UNKNOWN if lot.range_unknown else None
+
+
+def describe(stack: Stack, reliable: QuoteKey | None = None) -> dict:
     """Saved stack price: unit (None if unquoted), total, source, date, and range at the time."""
     known = [lot for lot in stack.lots if lot.unit is not None]
     priced_quantity = stack.quantity - stack.unpriced
@@ -317,13 +331,11 @@ def describe(stack: Stack) -> dict:
         sources = {lot.range_source for lot in ranged}
         range_source = next(iter(sources)) if len(sources) == 1 else None
     sources = {lot.source for lot in stack.lots}
-    reason = None
+    # The displayed band is an average. Even a single uncertain lot still contributes to the total.
+    reasons = {price_reason(lot) for lot in known if quote_key(lot) != reliable}
+    reason = next((kind for kind in (REASON_WIDE_RANGE, REASON_RANGE_UNKNOWN) if kind in reasons), None)
     if stack.unpriced:
         reason = REASON_UNPRICED
-    elif low is not None and mid and (high - low) / 2 > FIRM_SPREAD * mid:
-        reason = REASON_WIDE_RANGE
-    elif any(lot.range_unknown for lot in known):
-        reason = REASON_RANGE_UNKNOWN
     return {
         "unit": unit,
         "total": stack.value,

@@ -9,8 +9,8 @@ Levels:
 
 A firm price is an item with a quote and a range within ±15% of the value used (the Sprint 4
 range). Launch quotes without a known range are estimated during a partial or first collection. The quote and range are
-the ones saved with the stack when read (truediv/quotes.py), so an old map's badge
-does not change when today's quotes change. An unquoted item stays out of the sum rather than counting as 0, and is counted here.
+the ones saved with the stack when read (truediv/quotes.py). A local confirmation can clear the warning for a
+specific price until a different quote arrives. An unquoted item stays out of the sum rather than counting as 0.
 """
 
 from enum import StrEnum
@@ -110,16 +110,20 @@ def _warning_item(item: dict, reason: Reason) -> dict | None:
         row["quantity"] = quantity
     if reason == Reason.WIDE_RANGE:
         low, high = item.get("low"), item.get("high")
-        if "quantity" not in row or low is None or high is None or not (isfinite(low) and isfinite(high) and 0 <= low <= high):
+        mid = item.get("mid") or item.get("unit")
+        if ("quantity" not in row or low is None or high is None or not mid
+                or not (isfinite(low) and isfinite(high) and 0 <= low <= high)
+                or (high - low) / 2 <= FIRM_SPREAD * mid):
             return None
         row.update(low=low, high=high)
     return row
 
 
-def map_confidence(loot: Inventory, **marks) -> dict:
+def map_confidence(loot: Inventory, *, reliable=None, **marks) -> dict:
     """`confidence` for loot that did not go through `Payloads` (database row, map from the tracker). The same calculation
     uses the data saved with each stack."""
-    return confidence([{"id": key, "quantity": stack.quantity, **describe(stack)} for key, stack in loot.items()], **marks)
+    return confidence([{"id": key, "quantity": stack.quantity, **describe(stack, reliable(key) if reliable else None)}
+                       for key, stack in loot.items()], **marks)
 
 
 def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: int = 0,

@@ -313,7 +313,7 @@ class StatsDesk:
         pause = self.pause_hideout if pause is None else pause
         closed = sum(1 for run in tracker.runs if run.ended_at is not None)
         started = tracker.session_started if active else None
-        key = (id(tracker), closed, pause, started, now.strftime("%Y-%m-%d %H"))
+        key = (id(tracker), closed, pause, started, now.strftime("%Y-%m-%d %H"), self.store.db.level.price_revision)
         cached = self._cache.get((session_id, league))
         current = tracker.current
         if cached is None or cached[0] != key:

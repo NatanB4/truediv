@@ -61,10 +61,13 @@ test("o olho tem o nome Ocultar overlay e é a única saída da barra do overlay
   assert.doesNotMatch(html, /aria-label="Fechar"/);
 });
 
-test("a dashboard tem um botão com texto visível para mostrar o overlay oculto", async () => {
+test("o botão da dashboard mantém o nome e a dica quando vira apenas um ícone", async () => {
   const draw = await renderer({ OverlayToggle: "dashboard/OverlayToggle.vue" });
-  const { text } = await draw("OverlayToggle", { visible: false });
-  assert.equal(text, "Mostrar overlay");
+  for (const [visible, label] of [[false, "Mostrar overlay"], [true, "Ocultar overlay"]]) {
+    const { text, html } = await draw("OverlayToggle", { visible });
+    assert.equal(text, label);
+    assert.ok(html.includes(`title="${label}"`));
+  }
 });
 
 test("o botão da dashboard mostra o overlay oculto ao clicar", async (t) => {

@@ -145,8 +145,8 @@ function onKey(event) {
 const rowLayout = computed(() => [
   'grid gap-x-3 items-center',
   showShares.value
-    ? 'grid-cols-[minmax(150px,1.6fr)_minmax(128px,1.2fr)_64px_120px_minmax(100px,0.9fr)]'
-    : 'grid-cols-[minmax(150px,1.6fr)_minmax(128px,1.2fr)_64px_120px]',
+    ? 'grid-cols-[minmax(150px,1.6fr)_minmax(128px,1.2fr)_88px_120px_minmax(100px,0.9fr)]'
+    : 'grid-cols-[minmax(150px,1.6fr)_minmax(128px,1.2fr)_88px_120px]',
 ]);
 const plural = (n) => `${n} ${isSingular(n) ? t('common.map') : t('common.maps')}`;
 // Levels seen for the map (same reading as F4): "level 79" or "levels 79–80".
@@ -231,11 +231,11 @@ const levelsText = (levels) =>
       </div>
 
       <div v-else class="flex-1 min-h-0 overflow-auto">
-        <div :class="showShares ? 'min-w-[642px]' : 'min-w-[530px]'" role="table" :aria-label="t('dashboard.maps.drops.drops', { area_name: map.area_name })">
+        <div :class="showShares ? 'min-w-[666px]' : 'min-w-[554px]'" role="table" :aria-label="t('dashboard.maps.drops.drops', { area_name: map.area_name })">
           <div :class="[rowLayout, 'sticky top-0 z-10 h-9 px-4 label bg-card border-b border-white/[0.06]']" role="row">
             <span role="columnheader">{{ t('dashboard.costProfiles.item') }}</span>
             <template v-for="column in columns" :key="column.key">
-              <span v-if="column.key === 'avg_quantity'" class="text-right whitespace-normal leading-tight" role="columnheader">{{ column.label }}</span>
+              <span v-if="column.key === 'avg_quantity'" class="text-right" role="columnheader">{{ column.label }}</span>
               <span
                 v-else
                 role="columnheader"
@@ -244,14 +244,14 @@ const levelsText = (levels) =>
               >
                 <button
                   :class="[
-                    'flex min-w-0 items-center gap-1 h-7 -mx-1 px-1 rounded uppercase whitespace-normal leading-tight tracking-[0.08em] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-gold/60',
-                    column.key === 'frequency' ? 'text-left' : 'text-right',
+                    'flex h-7 items-center gap-1 -mx-1 px-1 rounded transition-colors outline-none focus-visible:ring-1 focus-visible:ring-gold/60',
+                    column.key === 'frequency' ? 'text-left' : 'flex-row-reverse text-right',
                     sort === column.key ? 'text-slate-100' : 'text-slate-300 hover:text-slate-200',
                   ]"
                   :title="t('dashboard.maps.drops.sort', { value1: column.label.toLowerCase() })"
                   @click="sort = column.key"
                 >
-                  {{ column.label }}
+                  <span>{{ column.label }}</span>
                   <ChevronDownIcon :class="['w-3.5 h-3.5 shrink-0', sort !== column.key && 'opacity-0']" aria-hidden="true" />
                 </button>
               </span>
@@ -290,7 +290,7 @@ const levelsText = (levels) =>
             <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300"
               >×{{ fixed(item.avg_quantity, item.avg_quantity >= 10 ? 0 : 1) }}</span
             >
-            <span role="cell" class="text-right font-mono text-[13px] tabular-nums text-slate-100">{{ dropValue(item) }}</span>
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-100">{{ dropValue(item) }}</span>
             <span v-if="showShares" role="cell" class="flex items-center justify-end gap-2">
               <template v-if="metric(item, 'share') !== null">
                 <span class="relative w-12 h-1.5 rounded-full bg-white/[0.06]" aria-hidden="true">
@@ -315,7 +315,7 @@ const levelsText = (levels) =>
           </div>
           <div v-if="items.length" :class="[rowLayout, 'h-10 px-4']" role="row">
             <span role="cell" class="col-span-3 pl-[38px] text-[12px] font-medium text-slate-200">{{ t('dashboard.maps.drops.lootPerMap') }}</span>
-            <span role="cell" class="text-right font-mono text-[13px] font-semibold tabular-nums text-slate-100">{{ dropValue(map, map.loot_per_map) }}</span>
+            <span role="cell" class="text-right font-mono text-[12px] font-semibold tabular-nums text-slate-100">{{ dropValue(map, map.loot_per_map) }}</span>
             <span v-if="showShares" role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300">100%</span>
           </div>
         </div>

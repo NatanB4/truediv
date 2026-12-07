@@ -5,6 +5,7 @@ import { t } from '../i18n/index.js';
 import { computed } from 'vue';
 import { div, signed } from '../format.js';
 import { isUnpriced, recordTitle } from '../quotes.js';
+import LootIcon from './LootIcon.vue';
 
 const props = defineProps({
   // Map in focus (current or last map while in the Hideout). Shows at most the 3 biggest drops.
@@ -22,8 +23,10 @@ const items = computed(() => (props.run?.loot || []).slice(0, 3));
       :title="t('overlay.lootList.openDashboardSuggestPrice', { value1: recordTitle(item, div) })"
       class="flex items-center justify-between gap-2 text-[0.75em]"
     >
-      <span class="text-[#e4e4e7] truncate">
-        {{ itemLabel(item) }} <span class="text-[#71717a] font-mono">×{{ item.quantity }}</span>
+      <span class="flex min-w-0 items-center gap-1.5">
+        <LootIcon :src="item.icon" />
+        <span class="truncate text-[#e4e4e7]" :title="itemLabel(item)">{{ itemLabel(item) }}</span>
+        <span class="shrink-0 font-mono text-[#71717a]">×{{ item.quantity }}</span>
       </span>
       <!-- An unpriced item is not worth 0: it is excluded from the sum and shows a warning in place of its value. -->
       <span v-if="isUnpriced(item)" class="font-mono text-amber-200 tabular-nums shrink-0">{{ t('overlay.lootList.unpriced') }}</span>

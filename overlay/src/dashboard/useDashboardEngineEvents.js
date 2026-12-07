@@ -21,7 +21,22 @@ export function useDashboardEngineEvents(api) {
     noticeTimer = setTimeout(() => (notice.value = null), 4000);
   }
 
-  function connect({ engine, locks, unreadable, sessions, drops, replies, live, uiSettings, history, pushNotice, requestDrops, showSettings, backups }) {
+  function connect({
+    engine,
+    locks,
+    unreadable,
+    sessions,
+    drops,
+    replies,
+    live,
+    uiSettings,
+    history,
+    pushNotice,
+    requestDrops,
+    showSettings,
+    backups,
+    priceReliability,
+  }) {
     const { load, onHistory } = history;
     onMounted(() => {
       api.onEngine((message) => {
@@ -29,6 +44,7 @@ export function useDashboardEngineEvents(api) {
         if (message.profile_request_id && (message.code === 'engine.cost.profile_saved' || message.type === 'error')) profileSaveReply.value = message;
         engine.onMessage(message);
         locks.onMessage(message);
+        priceReliability.onMessage(message);
         if (unreadable.onMessage(message)) return;
         if (sessions.onMessage(message) || drops.onMessage(message) || replies.onMessage(message)) return;
         if (message.type === 'state') {

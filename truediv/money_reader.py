@@ -35,7 +35,7 @@ from .money_mask import FLAT_SPREAD, visible_scores
 from .money_variants import SAME_ART, TwinTieBreaker, VariantResolver, base_name, outline_thumb_rgba, thumb_rgba
 from . import quote_age
 from .quote_age import AgedPrices
-from .roman import read_level
+from .roman import has_shaded_final_bar, read_level
 from .unique_match import TOOLTIP_COVER
 from .dimmed import DIM_COARSE_MIN, brighten, is_dimmed, numeral
 from .segmenter import COLS, ROWS
@@ -497,6 +497,10 @@ class MoneyReader:
             if self._fine(region, self.waystone_idx[level]) >= score - WAYSTONE_TIE:
                 return self.by_name.get(f"Waystone (Tier {level})", art)
             if read_level(cell, dimmed=True, strict=True, intact=True) == level:
+                if has_shaded_final_bar(cell, level, current):
+                    rivals = [i for tier, indices in self.waystone_idx.items() if tier != current for i in indices]
+                    if self._fine(region, rivals) <= score - MONEY_EQUIPMENT_LEAD:
+                        return art
                 return replace(art, name=WAYSTONE_LEVEL_PENDING, item_id=None)
         return art
 

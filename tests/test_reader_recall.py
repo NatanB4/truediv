@@ -36,14 +36,14 @@ def money(cache):
     return MoneyReader(money_arts(catalog.items(), BaseCatalog(cache), UniqueCatalog(DEFAULT_URL, cache), extras))
 
 
-def draw(art, *, width=51, gain=1.0, gray=False):
+def draw(art, *, width=51, gain=1.0, gray=False, size=52):
     icon = cv2.resize(_rgba(art.path), (width, width), interpolation=cv2.INTER_AREA)
     color = icon[:, :, :3]
     if gray:
         color = cv2.cvtColor(cv2.cvtColor(color, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
     alpha = icon[:, :, 3:] / 255 * gain
-    cell = np.full((52, 52, 3), (29, 1, 1), np.uint8)
-    offset = (52 - width) // 2
+    cell = np.full((size, size, 3), (29, 1, 1), np.uint8)
+    offset = (size - width) // 2
     canvas = cell[offset:offset + width, offset:offset + width]
     canvas[:] = np.rint(color * alpha + canvas * (1 - alpha))
     return cell
@@ -196,3 +196,70 @@ def test_dim_exalted_99_with_art_next_to_counter_in_fallback(currency, money):
     cell = (cell * 0.36 + [20, 3, 3]).astype(np.uint8)
     check_money(money, cell, name)
     assert currency.read_quantity(cell) in (99, None)
+
+
+@pytest.mark.parametrize(("count", "width"), [(20, 45), (70, 46), (70, 49), (999, 49)])
+@pytest.mark.parametrize("fallback", [True, False], ids=["fallback", "catalog"])
+def test_small_exalted_counter_does_not_gain_or_lose_digits(currency, money, count, width, fallback):
+    cell = draw(money.by_name["Exalted Orb"], width=width)
+    write_stack(cell, str(count), intensity=220 if count == 999 else 255, top=9, cap_height=10)
+    if count == 999:
+        cell = (highlight(cell) * 0.36 + [20, 3, 3]).astype(np.uint8)
+
+    if fallback:
+        assert currency.read_quantity(cell) in (None, count)
+    else:
+        item, _, quantity = currency._read_occupied_cell(cell, multicell=False)
+        assert item is None or quantity is None or (item.name, quantity) == ("Exalted Orb", count)
+
+
+@pytest.fixture(scope="module")
+def bundled_exalted():
+    catalog = LocalCatalog(Path(__file__).resolve().parents[1] / "data" / "cache")
+    art, = money_arts([catalog.get("exalted")], official=[])
+    return InventoryReader(catalog), art
+
+
+@pytest.mark.parametrize("count", [1, 10, 100])
+def test_dim_exalted_prefix_does_not_hide_a_stack(bundled_exalted, count):
+    reader, art = bundled_exalted
+    cell = draw(art, width=50)
+    write_stack(cell, str(count), intensity=220, top=9, cap_height=10)
+    cell = (highlight(cell) * 0.36 + [20, 3, 3]).astype(np.uint8)
+    expected = (1,) if count == 1 else (None, count)
+    assert reader.read_quantity(cell) in expected
+    item, _, quantity = reader._read_occupied_cell(cell, multicell=False)
+    assert item is not None and item.name == art.name
+    assert quantity in expected
+
+
+@pytest.mark.parametrize(("count", "top", "height", "intensity"), [(20, 9, 10, 255), (99, 8, 11, 230)])
+@pytest.mark.parametrize("fallback", [True, False], ids=["fallback", "catalog"])
+def test_dim_exalted_counter_keeps_its_trailing_digit(bundled_exalted, count, top, height, intensity, fallback):
+    reader, art = bundled_exalted
+    cell = draw(art, width=44, size=44)
+    write_stack(cell, str(count), intensity=intensity, top=top, cap_height=height)
+    cell = (cell * 0.36 + [20, 3, 3]).astype(np.uint8)
+
+    if fallback:
+        assert reader.read_quantity(cell) in (None, count)
+    else:
+        item, _, quantity = reader._read_occupied_cell(cell, multicell=False)
+        assert quantity is None or item is None or (item.name, quantity) == (art.name, count)
+        assert reader.read_quantity(cell) == quantity
+
+
+@pytest.mark.parametrize(("tier", "numeral"), [(11, "XI"), (12, "XII"), (13, "XIII")])
+def test_waystone_tier_can_use_visible_strokes_in_the_shaded_edge(money, tier, numeral):
+    name = f"Waystone (Tier {tier})"
+    art = next((a for a in money.arts if a.name == name and a.path.name.endswith(f"_EndgameMap{tier}.png")), None)
+    if art is None:
+        pytest.skip("The offline cache lacks the current Waystone art")
+    cell = draw(art, width=47)
+    write_level(cell, numeral, intensity=195, right=51)
+    cell[:, 45:] = (cell[:, 45:] * 0.45 + 9).astype(np.uint8)
+    hit = money.read(region(cell))
+    if tier == 11:
+        assert hit is None or hit.level_pending or hit.art.name == name
+    else:
+        assert money.is_money_hit(hit) and not hit.level_pending and hit.art.name == name

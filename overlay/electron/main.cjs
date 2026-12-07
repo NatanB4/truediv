@@ -237,8 +237,14 @@ ipc.on('engine-command', (event, cmd, extra) => {
   if (!command.ok) {
     refused(`Comando recusado: ${command.reason}.`);
     if (command.error) {
-      const { profile_request_id } = command;
-      event.sender.send('engine', { type: 'error', message: command.error, undelivered: cmd, ...(profile_request_id && { profile_request_id }) });
+      const { profile_request_id, price_request_id } = command;
+      event.sender.send('engine', {
+        type: 'error',
+        message: command.error,
+        undelivered: cmd,
+        ...(profile_request_id && { profile_request_id }),
+        ...(price_request_id && { price_request_id }),
+      });
     }
     return;
   }

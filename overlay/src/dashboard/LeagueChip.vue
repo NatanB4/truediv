@@ -3,9 +3,8 @@ import { t } from '../i18n/index.js';
 
 // Current league (W7), always visible and one click away from confirmation or change. Two forms:
 // - `icon`: header button (the name does not fit in the header, so it goes in the title), with an
-//   amber dot while the league needs attention (unconfirmed or absent from the server list). Only in a
-//   window at least 1280 px wide. Below that the header has no room for the 36 px button (the status chip
-//   would move below the tabs), and the league stays in the footer and banner;
+//   amber dot while the league needs attention (unconfirmed or absent from the server list). The header
+//   shows it from 1280 px. Below that the league stays in the footer and banner;
 // - `line`: full name in the footer ("League: Runes of Aldur"), at any width.
 // The league is never chosen silently: without player confirmation, both forms show a warning.
 import { computed } from 'vue';

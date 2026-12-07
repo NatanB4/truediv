@@ -365,8 +365,8 @@ class CommunityDesk:
             value = message.get("value")
             if value not in MODES:
                 return {"type": "error", **say("engine.community.source_invalid")}
-            self.pricing.mode = value
             self.store.set_setting(SETTING_MODE, value)
+            self.pricing.mode = value
             text = say("engine.community.source_community") if value == MODE_COMMUNITY else say("engine.community.source_ninja")
             return {"type": "notice", **text}
         item_id = message.get("item_id")

@@ -6,7 +6,7 @@ import sqlite3
 
 from truediv.messages import message_text, say
 from truediv import community as community_prices
-from truediv import command_input, coverage, map_drops, price_cycle, unreadable_runs
+from truediv import command_input, coverage, map_drops, price_cycle, price_reliability, unreadable_runs
 from truediv.costs import InvalidProfile, profile_reply_fields
 from truediv.engine_league import LEAGUE_COMMANDS
 from truediv.engine_quality import QUALITY_COMMANDS, cell_reply_fields
@@ -30,7 +30,7 @@ LOOT_COMMANDS = {"loot_exclude", "loot_restore"}  # "Not a drop" and its undo ac
 # Only read data (or only download prices), so they do not need the database write lock. Everything else writes.
 READ_COMMANDS = {"state", "history", "stats", "catalog", "sessions", "run_check", "capture_health", "backups", "data_usage",
                  "support_preview", "support_bundle", "session_receipt", "session_csv", "session_forget_preview",
-                 "ui_language", map_drops.COMMAND, price_cycle.COMMAND} | unreadable_runs.READ_COMMANDS
+                 "ui_language", map_drops.COMMAND, price_cycle.COMMAND} | unreadable_runs.READ_COMMANDS | price_reliability.READ_COMMANDS
 
 
 class CommandsMixin(PeriodTotalsMixin):
@@ -75,6 +75,8 @@ class CommandsMixin(PeriodTotalsMixin):
         emit, own, guard = self.emit, "emit" in self.__dict__, self._engine_guard
         reply = backup_reply_fields(request) if command == "backup_now" else cell_reply_fields(command, request)
         reply.update(profile_reply_fields(command, request))
+        if command in price_reliability.COMMANDS:
+            reply.update(price_reliability.reply_fields(request))
 
         def tagged(message: dict) -> None:
             emit({**message, "cmd": command, **reply} if message.get("type") == "error" and not guard.telling else message)
@@ -158,7 +160,23 @@ class CommandsMixin(PeriodTotalsMixin):
             self._receipt_command(command, message)
         if command in community_prices.COMMANDS:
             self.emit(self.community.handle(command, message))
+            observe = getattr(self, "_observe_price_reliability", None)
+            if command == "price_source" and observe is not None:
+                observe()
             self.publish(force=True)
+        if command in price_reliability.READ_COMMANDS or command in price_reliability.COMMANDS:
+            observe = getattr(self, "_observe_price_reliability", None)
+            if observe is not None:
+                observe()
+        if command in price_reliability.READ_COMMANDS:
+            # A reply to this read passes through the same command queue as the write it follows.
+            self.emit({"type": command, **price_reliability.reply_fields(message),
+                       **self.payloads.price_reliability_state()})
+        if command in price_reliability.COMMANDS:
+            result = self.payloads.price_reliability.handle(command, message)
+            if result["type"] == "price_reliability":
+                self.publish(force=True)
+            self.emit(result)
         if command == "inventory_key_set":  # L1: inventory key confirmed by the player.
             key, confirmed = message.get("key"), message.get("confirmed")
             if not (key is None or isinstance(key, str)) or not (confirmed is None or isinstance(confirmed, bool)):
