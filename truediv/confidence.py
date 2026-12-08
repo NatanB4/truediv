@@ -17,7 +17,7 @@ from math import isfinite
 
 from truediv.contracts import UNIDENTIFIED_UNIQUE_KEY
 from truediv.quotes import (
-    REASON_LOW_VOLUME, REASON_OUTSIDE_RANGE, REASON_RANGE_UNKNOWN, REASON_UNPRICED, REASON_WIDE_RANGE,
+    REASON_DAMAGED_PRICE, REASON_LOW_VOLUME, REASON_OUTSIDE_RANGE, REASON_RANGE_UNKNOWN, REASON_UNPRICED, REASON_WIDE_RANGE,
     SOURCE_UNRECORDED, Inventory, Lot, describe, price_reason,
 )
 
@@ -55,6 +55,7 @@ class Reason(StrEnum):
     RANGE_UNKNOWN = REASON_RANGE_UNKNOWN
     OUTSIDE_RANGE = REASON_OUTSIDE_RANGE
     LOW_VOLUME = REASON_LOW_VOLUME
+    DAMAGED_PRICE = REASON_DAMAGED_PRICE
     DISMISSED = "dismissed"  # Notice dismissed by the player ("does not count").
 
 
@@ -153,8 +154,9 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
         for found in reasons:
             counts[found] = counts.get(found, 0) + count
             rows = affected.setdefault(found, [])
-            if found == Reason.OUTSIDE_RANGE and item.get("outside_range_lots"):
-                rows.extend({**item, **lot} for lot in item["outside_range_lots"])
+            lots = item.get(f"{found.value}_lots")
+            if lots:
+                rows.extend({**item, **lot} for lot in lots)
             else:
                 rows.append(item)
     for reason, count in ((Reason.UNKNOWN_CELLS, pending), (Reason.NO_BASE, max(0, missing - tooltip_partial)),

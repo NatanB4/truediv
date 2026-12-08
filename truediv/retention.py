@@ -21,6 +21,7 @@ import re
 import sqlite3
 
 from truediv.messages import MessageText, message_text
+from truediv import pending_evidence
 from truediv.db_schema import ACTIVE_SETTING
 from truediv.run_check import aware
 
@@ -179,7 +180,10 @@ def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captur
     picks = ids("unique_picks", ours, (session_id,))
     notices = ids("notices", "session_id = ?", (session_id,))  # Session inbox (W1).
     root = crops.resolve()
-    images = list(dict.fromkeys(Path(image) for _, image, _, _ in cells if _inside(root, image)))
+    review_meta = pending_evidence.values_of(db, [cell[0] for cell in cells])
+    extra = [cell for _, raw in review_meta for cell in pending_evidence.cells(raw)]
+    paths = [cell[1] for cell in cells] + [cell.image for cell in extra]
+    images = list(dict.fromkeys(Path(image) for image in paths if _inside(root, image)))
     seeds = {seed for _, seed in keys}
     files = [f for f in capture_files(captures) if f.seed in seeds]
     doomed = sorted(path for path, owner in _owner_runs(db, files).items() if owner in keys)
@@ -187,11 +191,13 @@ def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captur
     # to be deleted, including maps that cannot be summed (run_check.py). `crops`: each cell counts as a crop, whether its file exists or not.
     total = len(runs) + len(waiting)
     previews = reading_records.preview_targets(keys.union(waiting)) if reading_records is not None else ()
-    counts = {"runs": total, "maps": total, "crops": len(cells),
+    counts = {"runs": total, "maps": total, "crops": len(cells) + len(extra),
               "captures": len({path.with_suffix("") for path in doomed}), "protected": protect}
     if previews:
         counts["previews"] = len(previews)
     mark = _mark("session", session_id, protect, runs, waiting, cells, reads, picks, notices, [path.name for path in doomed], previews)
+    if review_meta:
+        mark = _mark(mark, review_meta)
     return SessionTargets(runs, [(cell[0],) for cell in cells], reads, picks, notices, images, doomed, previews, counts, mark)
 
 
@@ -253,6 +259,7 @@ def forget_session(db: sqlite3.Connection, session_id: int, crops: Path, capture
                             ("unique_picks", found.picks), ("notices", found.notices)):
             if rows:
                 db.executemany(f"DELETE FROM {table} WHERE id = ?", rows)
+        pending_evidence.delete_orphans(db)
         db.execute("DELETE FROM runs WHERE session_id = ?", (session_id,))
         db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         db.execute("DELETE FROM settings WHERE key = ? AND value = ?", (ACTIVE_SETTING, str(session_id)))

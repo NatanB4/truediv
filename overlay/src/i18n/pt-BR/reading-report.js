@@ -39,6 +39,7 @@ export default {
   'readingReport.confidence.cost_unpriced': 'Custo sem preço',
   'readingReport.confidence.wide_range': 'Faixa de preço ampla',
   'readingReport.confidence.range_unknown': 'Faixa de preço indisponível',
+  'readingReport.confidence.damaged_price': 'Preço salvo incompleto',
   'readingReport.confidence.outside_range': 'Preço fora da faixa da cotação',
   'readingReport.confidence.low_volume': 'Pouca atividade no mercado ou dados de liquidez inválidos',
   'readingReport.confidence.dismissed': 'Aviso dispensado',

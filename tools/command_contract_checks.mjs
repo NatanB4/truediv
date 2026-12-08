@@ -18,7 +18,7 @@ const READS = {
   map_drops: 'range session league',
   sessions: '',
   session_receipt: 'session',
-  session_csv: 'session',
+  session_csv: 'session language',
   session_forget_preview: 'id',
   unreadable_runs: 'range session league',
   unreadable_preview: 'key',

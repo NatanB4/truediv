@@ -14,7 +14,7 @@ with the latest quote.
 
 In the database, loot for a run stays in `loot_json` (`{key: [quantity, unit]}`) and
 provenance goes into `quotes_json` (`{key: [lot, ...]}`). When reading, accept lots only if they
-match the stored quantity and value. Otherwise, the stack is read as "unrecorded".
+match the stored quantity and value. Explicitly empty records keep the saved price with uncertain provenance.
 """
 
 from dataclasses import dataclass, replace
@@ -51,7 +51,9 @@ REASON_WIDE_RANGE = "wide_range"
 REASON_RANGE_UNKNOWN = "range_unknown"
 REASON_OUTSIDE_RANGE = "outside_range"
 REASON_LOW_VOLUME = "low_volume"
-UNCERTAIN_PRICE_REASONS = (REASON_OUTSIDE_RANGE, REASON_RANGE_UNKNOWN, REASON_LOW_VOLUME, REASON_WIDE_RANGE)
+REASON_DAMAGED_PRICE = "damaged_price"
+UNCERTAIN_PRICE_REASONS = (REASON_DAMAGED_PRICE, REASON_OUTSIDE_RANGE, REASON_RANGE_UNKNOWN,
+                           REASON_LOW_VOLUME, REASON_WIDE_RANGE)
 _KEYS = (("quantity", "q"), ("unit", "u"), ("source", "s"), ("quoted_at", "t"), ("rate", "r"),
          ("low", "lo"), ("high", "hi"), ("range_source", "rs"), ("ninja", "n"), ("range_unknown", "ru"),
          ("listing_count", "lc"), ("volume_divine", "vd"), ("liquidity_invalid", "li"))
@@ -96,12 +98,14 @@ class Lot:
             value = values[name]
             if value is not None and not sound_unit(value):
                 raise ValueError("número inválido no lote de procedência")
-        for name in ("quoted_at", "range_source"):
-            if values[name] is not None and not isinstance(values[name], str):
-                raise ValueError("texto inválido no lote de procedência")
+        if values["quoted_at"] is not None and not isinstance(values["quoted_at"], str):
+            raise ValueError("texto inválido no lote de procedência")
         if values["range_unknown"] is not None and not isinstance(values["range_unknown"], bool):
             raise ValueError("confiança inválida no lote de procedência")
-        if ("lo" in data or "hi" in data) and not valid_price_band(values["low"], values["high"]):
+        range_source = values["range_source"]
+        if range_source is not None and not isinstance(range_source, str):
+            values.update(low=None, high=None, range_source=None, range_unknown=True)
+        elif ("lo" in data or "hi" in data) and not valid_price_band(values["low"], values["high"]):
             values.update(low=None, high=None, range_unknown=True)
         # Optional observations can be missing. Drop a malformed observation, but keep
         # the lot and remember the malformed data across subsequent saves.
@@ -119,6 +123,7 @@ class Stack:
     quantity: int
     value_divine_unit: float
     lots: tuple[Lot, ...] = ()
+    incomplete_quote: bool = False  # Explicit empty saved provenance. The price still uses the legacy arithmetic.
 
     @property
     def value(self) -> float:
@@ -181,7 +186,7 @@ def _stack(lots: Iterable[Lot]) -> Stack:
 def resized(stack: Stack, quantity: int) -> Stack:
     """`quantity` units from the stack with the same provenance, from newest lots to oldest."""
     if not stack.lots:
-        return Stack(quantity, stack.value_divine_unit)
+        return replace(stack, quantity=quantity)
     taken, left = [], quantity
     for lot in reversed(stack.lots):
         part = min(lot.quantity, left)
@@ -190,17 +195,20 @@ def resized(stack: Stack, quantity: int) -> Stack:
             left -= part
     if left > 0:  # More units requested than the stack holds. Use the latest quote for the remainder.
         taken.append(replace(stack.lots[-1], quantity=left))
-    return _stack(reversed(taken))
+    result = _stack(reversed(taken))
+    return replace(result, incomplete_quote=True) if stack.incomplete_quote else result
 
 
 def combined(first: Stack, second: Stack) -> Stack:
     """Adds two stacks of the same item without revaluing either. Each lot keeps its quote."""
+    incomplete = first.incomplete_quote or second.incomplete_quote
     if not first.lots and not second.lots:
         quantity = first.quantity + second.quantity
         if first.value_divine_unit == second.value_divine_unit or quantity <= 0:
-            return Stack(quantity, second.value_divine_unit)
-        return Stack(quantity, (first.value + second.value) / quantity)
-    return _stack((*_as_lots(first), *_as_lots(second)))
+            return Stack(quantity, second.value_divine_unit, incomplete_quote=incomplete)
+        return Stack(quantity, (first.value + second.value) / quantity, incomplete_quote=incomplete)
+    stack = _stack((*_as_lots(first), *_as_lots(second)))
+    return replace(stack, incomplete_quote=True) if incomplete else stack
 
 
 def removed(stack: Stack, part: Stack) -> Stack | None:
@@ -208,7 +216,7 @@ def removed(stack: Stack, part: Stack) -> Stack | None:
     if stack.quantity - part.quantity <= 0:
         return None
     if not stack.lots:
-        return Stack(stack.quantity - part.quantity, stack.value_divine_unit)
+        return replace(stack, quantity=stack.quantity - part.quantity)
     lots = list(stack.lots)
     left = 0
     for gone in _as_lots(part):
@@ -223,19 +231,26 @@ def removed(stack: Stack, part: Stack) -> Stack | None:
         cut = min(lots[index].quantity, left)
         lots[index] = replace(lots[index], quantity=lots[index].quantity - cut)
         left -= cut
-    return _stack(lots)
+    remaining = _stack(lots)
+    return replace(remaining, incomplete_quote=True) if stack.incomplete_quote else remaining
 
 
 def total(stacks: Iterable[tuple[str, Stack]]) -> Inventory:
     """Adds many stacks together per item at once (session loot), with one lot per distinct quote."""
     lots: dict[str, dict[Lot, int]] = {}
+    incomplete = set()
     for key, stack in stacks:
+        if stack.incomplete_quote:
+            incomplete.add(key)
         found = lots.setdefault(key, {})
         for lot in _as_lots(stack):
             quote = replace(lot, quantity=1)
             found[quote] = found.get(quote, 0) + lot.quantity
-    return {key: _stack(replace(quote, quantity=quantity) for quote, quantity in found.items())
-            for key, found in lots.items() if found}
+    totals = {key: _stack(replace(quote, quantity=quantity) for quote, quantity in found.items())
+              for key, found in lots.items() if found}
+    for key in incomplete & totals.keys():
+        totals[key] = replace(totals[key], incomplete_quote=True)
+    return totals
 
 
 # Database: `loot_json` stores [quantity, unit]. Provenance is separate.
@@ -244,9 +259,14 @@ def dump_pairs(inventory: Inventory) -> str:
     return json.dumps({key: [stack.quantity, stack.value_divine_unit] for key, stack in inventory.items()})
 
 
+def _quote_record(stack: Stack) -> list | dict:
+    lots = [lot.to_json() for lot in stack.lots]
+    return {"lots": lots, "incomplete": True} if lots and stack.incomplete_quote else lots
+
+
 def dump_quotes(inventory: Inventory) -> str | None:
     """`quotes_json` for loot. None if no stack has recorded provenance."""
-    quotes = {key: [lot.to_json() for lot in stack.lots] for key, stack in inventory.items() if stack.lots}
+    quotes = {key: _quote_record(stack) for key, stack in inventory.items() if stack.lots or stack.incomplete_quote}
     return json.dumps(quotes) if quotes else None
 
 
@@ -270,6 +290,16 @@ def _matching(quantity: int, unit: float, raw: object) -> tuple[Lot, ...]:
     return lots if math.isclose(value, quantity * unit, rel_tol=1e-6, abs_tol=_TOLERANCE) else ()
 
 
+def _saved_stack(quantity: int, unit: float, raw: object) -> Stack:
+    if isinstance(raw, dict) and raw.get("incomplete") is True:
+        return Stack(quantity, unit, _matching(quantity, unit, raw.get("lots")), incomplete_quote=True)
+    lots = _matching(quantity, unit, raw)
+    damaged_source = not lots and isinstance(raw, list) and any(
+        isinstance(row, dict) and row.get("s") == SOURCE_NONE and sound_unit(row.get("u")) and row["u"] > 0
+        for row in raw)
+    return Stack(quantity, unit, lots, incomplete_quote=raw is None or raw == [] or damaged_source)
+
+
 def attach(pairs: dict, raw: str | None) -> Inventory:
     """Loot read from the database (`{key: [quantity, unit]}`) with provenance from `quotes_json`."""
     try:
@@ -278,13 +308,14 @@ def attach(pairs: dict, raw: str | None) -> Inventory:
         quotes = {}
     if not isinstance(quotes, dict):
         quotes = {}
-    return {key: Stack(qty, unit, _matching(qty, unit, quotes.get(key))) for key, (qty, unit) in pairs.items()}
+    return {key: _saved_stack(qty, unit, quotes[key]) if key in quotes else Stack(qty, unit)
+            for key, (qty, unit) in pairs.items()}
 
 
 def stack_json(stack: Stack) -> list:
     """Stack in one JSON value (inventory readings): [quantity, unit] and lots, when present."""
     base = [stack.quantity, stack.value_divine_unit]
-    return [*base, [lot.to_json() for lot in stack.lots]] if stack.lots else base
+    return [*base, _quote_record(stack)] if stack.lots or stack.incomplete_quote else base
 
 
 def usable_unit(value: object) -> float | None:
@@ -312,7 +343,7 @@ def stack_from_json(value: list) -> Stack:
     if unit is None:
         _warn_unpriced()
         return stamped(quantity, None, SOURCE_NONE)
-    return Stack(quantity, unit, _matching(quantity, unit, value[2]) if len(value) > 2 else ())
+    return _saved_stack(quantity, unit, value[2]) if len(value) > 2 else Stack(quantity, unit)
 
 
 def dump_inventory(inventory: Inventory) -> str:
@@ -333,13 +364,17 @@ QuoteKey = tuple[str, float]
 
 
 def quote_key(lot: Lot | None) -> QuoteKey | None:
-    return (lot.source, lot.unit) if lot is not None and lot.unit is not None else None
+    if lot is None or lot.unit is None or (lot.source == SOURCE_NONE and lot.unit > 0):
+        return None
+    return lot.source, lot.unit
 
 
 def price_reason(lot: Lot) -> str | None:
     unit, low, high = lot.unit, lot.low, lot.high
     if unit is None:
         return REASON_UNPRICED
+    if lot.source == SOURCE_NONE and unit > 0:
+        return REASON_DAMAGED_PRICE
     has_band = low is not None or high is not None or lot.range_source is not None
     if lot.range_unknown or (has_band and not valid_price_band(low, high)):
         return REASON_RANGE_UNKNOWN
@@ -362,8 +397,8 @@ def lot_confidence(stack: Stack, reliable: QuoteKey | None = None) -> tuple[list
     firm = []
     warnings = {}
     for lot in stack.lots:
-        reason = None if quote_key(lot) == reliable else price_reason(lot)
-        firm.append(lot.unit is not None and reason is None)
+        reason = None if reliable is not None and quote_key(lot) == reliable else price_reason(lot)
+        firm.append(not stack.incomplete_quote and lot.unit is not None and reason is None)
         if reason in UNCERTAIN_PRICE_REASONS:
             warnings.setdefault(reason, []).append(lot)
     return firm, warnings
@@ -388,11 +423,14 @@ def describe(stack: Stack, reliable: QuoteKey | None = None) -> dict:
         range_source = next(iter(sources)) if len(sources) == 1 else None
     sources = {lot.source for lot in stack.lots}
     firm, warnings = lot_confidence(stack, reliable)
-    reasons = [reason for reason in UNCERTAIN_PRICE_REASONS if reason in warnings]
-    outside_range_lots = [{"quantity": lot.quantity, "low": lot.low, "high": lot.high}
-                          for lot in warnings.get(REASON_OUTSIDE_RANGE, ())]
+    reasons = [reason for reason in UNCERTAIN_PRICE_REASONS
+               if reason in warnings or (reason == REASON_DAMAGED_PRICE and stack.incomplete_quote)]
+    warning_lots = {
+        f"{reason}_lots": [{"quantity": lot.quantity, "low": lot.low, "high": lot.high} for lot in warnings[reason]]
+        for reason in (REASON_OUTSIDE_RANGE, REASON_WIDE_RANGE) if reason in warnings
+    }
     # A positive price saved before quote provenance still counts as firm.
-    firm_value = stack.value if not stack.lots and stack.value_divine_unit > 0 else sum(
+    firm_value = stack.value if not stack.incomplete_quote and not stack.lots and stack.value_divine_unit > 0 else sum(
         lot.quantity * lot.unit for lot, is_firm in zip(stack.lots, firm, strict=True) if is_firm)
     reason = REASON_UNPRICED if stack.unpriced else next(iter(reasons), None)
     return {
@@ -407,6 +445,6 @@ def describe(stack: Stack, reliable: QuoteKey | None = None) -> dict:
         "low": low, "mid": mid, "high": high, "range_source": range_source,
         "reason": reason,
         **({"price_reasons": reasons} if reasons else {}),
-        **({"outside_range_lots": outside_range_lots} if outside_range_lots else {}),
+        **warning_lots,
         "firm_divine": firm_value,
     }

@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from truediv.messages import message_text, say
-from truediv import base_choice, label_bridge
+from truediv import base_choice, label_bridge, pending_evidence
 from truediv.command_input import is_int, strict_id
 from truediv.confidence import combine, confidence
 from truediv.consumption_review import read_evidence
@@ -268,6 +268,12 @@ class QualityMixin(RunReviewMixin):
             raise ValueError(message_text("engine.quality.item_not_stackable", name=name))
         if cell["status"] != CellStatus.PENDING:
             raise ValueError(message_text("engine.quality.cell_already_checked"))
+        if cell["confidence_only"]:
+            if item_id != cell["suggested_id"]:
+                raise ValueError(message_text("engine.quality.choose_item"))
+            self.quality.label_cell(cell["id"], datetime.now().astimezone(), item_id, quantity, None)
+            return {"type": "notice", **say("engine.quality.cell_quantity_confirmed", name=name, quantity=quantity),
+                    "undo": {"cmd": "cell_restore", "id": cell["id"]}}
         consumption = cell["consumption_review"] is not None
         if consumption and item_id != cell["suggested_id"]:
             raise ValueError(message_text("engine.quality.confirm_consumed_item"))
@@ -319,7 +325,7 @@ class QualityMixin(RunReviewMixin):
         if cell["status"] == CellStatus.PENDING:
             raise ValueError(message_text("engine.quality.cell_already_pending"))
         key = cell["started_at"], cell["seed"]
-        if cell["status"] == CellStatus.LABELED:
+        if cell["status"] == CellStatus.LABELED and not cell["confidence_only"]:
             consumption = cell["consumption_review"] is not None
             stack = {cell["item_id"]: cell_label_stack(cell)}
             self._change_run(
@@ -347,23 +353,33 @@ class QualityMixin(RunReviewMixin):
 
     def _set_entry_base(self, key: RunKey, entry, read_id: int | None) -> None:
         """Entry baseline: choose a reading (`read_id`) or return to the automatic baseline (None)."""
-        review = {}
-        if read_id is None:
-            new = entry.automatic_loot
-        else:
+        cells = []
+        new = None
+        if read_id is not None:
             found = self.quality.read_inventory(read_id)
             if found is None:
                 raise ValueError(message_text("engine.quality.read_missing"))
             pending = self.quality.pending_quantities(read_id) | self.quality.pending_quantities(entry.read_id)
             review = {item_id: name for item_id, name in pending.items() if item_id not in entry.reviewed_quantities}
             new = base_choice.entry_loot(entry, found[1], review)
+            if pending:
+                before = pending_evidence.slots(self.store.db, read_id)
+                after = pending_evidence.slots(self.store.db, entry.read_id)
+                positions = {item_id: sorted({tuple(pos) for pos in (*before.get(item_id, ()), *after.get(item_id, ()))})
+                             for item_id in pending}
+                cells = self._pending_review_cells(pending, positions)
         was, now = entry.manual_read_id is not None, read_id is not None
 
         def change(loot, missing, stale):
+            # The reset retires the manual evidence inside the same transaction before computing loot.
+            replacement = new
+            if read_id is None:
+                _, saved = self._entry({"started_at": key[0], "seed": key[1], "entry": entry.entry})
+                replacement = saved.automatic_loot
             if getattr(self, "picks", None) is not None:  # Previously chosen unique names apply to both baselines.
-                old, fresh = (self._through_names(key, entry.entry, part) for part in (entry.current_loot, new))
+                old, fresh = (self._through_names(key, entry.entry, part) for part in (entry.current_loot, replacement))
             else:
-                old, fresh = entry.current_loot, new
+                old, fresh = entry.current_loot, replacement
             loot = base_choice.swap_entry_loot(loot, old, fresh)
             if was != now:
                 missing, stale = base_choice.marks_after(entry, missing, stale, now)
@@ -371,7 +387,7 @@ class QualityMixin(RunReviewMixin):
 
         self._change_run(key, change, lambda write: self.quality.set_manual_base(
             entry.read_id, read_id, new if now else None, entry.manual_read_id, write,
-            run=key, entry=entry.entry, review=review))
+            run=key, entry=entry.entry, reviews=cells))
 
     def _q_run_base_set(self, message: dict) -> dict:
         key, entry = self._entry(message)

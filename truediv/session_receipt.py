@@ -34,15 +34,21 @@ MIN_SESSIONS = 3  # Below this, comparison to earlier sessions is noise.
 RATE_MIN_SECONDS, RATE_FIRM_SECONDS = 300.0, 600.0
 _LEVELS = {"firm": "firme", "approx": "estimado (~)", "unknown": "incompleto (?)"}
 _REASONS = {
-    "unknown_cells": "itens não lidos", "no_base": "sem base", "tooltip_partial": "volta parcial por tooltip",
+    "unknown_cells": "itens não lidos", "tooltip_partial": "volta parcial por tooltip",
     "stale_base": "Base antiga",
     "consumption_pending": "quantidade do consumo a confirmar",
     "league_unconfirmed": "liga não confirmada", "unpriced": "sem cotação", "cost_unpriced": "custo sem cotação",
     "wide_range": "faixa de preço muito ampla", "range_unknown": "sem faixa de preço", "dismissed": "aviso descartado",
     "outside_range": "preço fora da faixa da cotação",
+    "damaged_price": "preço salvo incompleto",
     "low_volume": "pouca atividade no mercado ou dados de liquidez inválidos",
     "unnamed_unique": "único sem nome",
     "mostly_unpriced": "mais da metade do loot sem cotação", "damaged": "campo gravado ilegível",
+}
+_NO_BASE = {
+    "pt-BR": "sem leitura válida antes do mapa ou na volta",
+    "en": "no valid inventory capture before the map or on return",
+    "ja": "マップ入場前または帰還時の有効なインベントリ読み取りなし",
 }
 NO_LEAGUE = "não registrada"  # Map from before league recording.
 UNREADABLE = "valor gravado ilegível: fora das somas"
@@ -174,16 +180,18 @@ def _local(iso: str) -> tuple[str, str]:
         return "", ""
 
 
-def csv_text(runs: list[dict], unreadable: list[tuple[str, int, str]] = ()) -> str:
+def csv_text(runs: list[dict], unreadable: list[tuple[str, int, str]] = (), *, language: object = None) -> str:
     """One map per row, oldest first. `unreadable`: (start, seed, area) for maps that cannot be summed,
     at the end with no numbers."""
     out = io.StringIO()
+    locale = language if isinstance(language, str) and language in _NO_BASE else "pt-BR"
+    reason_labels = {**_REASONS, "no_base": _NO_BASE[locale]}
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
     writer.writerow(["Data", "Hora", "Mapa", "Entradas", "Mortes", "Minutos no mapa", "Loot (div)", "Custo (div)",
                      "Lucro (div)", "Confiança", "Motivos", "Liga", "Itens sem cotação", "Conta no Div/h"])
     for run in sorted(runs, key=lambda r: r["started_at"]):
         confidence = run.get("confidence") or {}
-        reasons = ", ".join(_REASONS.get(r["code"], r["code"]) for r in confidence.get("reasons", []))
+        reasons = ", ".join(reason_labels.get(r["code"], r["code"]) for r in confidence.get("reasons", []))
         level = WAITING if run.get("state") == RunState.WAITING else _LEVELS.get(confidence.get("level"), "")
         writer.writerow([*_local(run["started_at"]), _safe(run["name"]), run["entries"],
                          run["deaths"], _minutes(run["seconds"]), _money(run["loot_divine"]),

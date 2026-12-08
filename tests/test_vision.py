@@ -255,6 +255,8 @@ def test_corner_covered_by_number_is_recognized(tmp_path: Path) -> None:
     assert by_pos[(1, 2)].confidence >= 0.85
     assert by_pos[(1, 3)].item_id == "chaos"
     assert by_pos[(1, 3)].confidence >= 0.85
+    assert by_pos[(1, 3)].quantity is None
+    assert by_pos[(1, 3)].value_divine_total is None
 
 
 @pytest.mark.parametrize("detail", ["glyph", "color"])

@@ -593,11 +593,11 @@
   },
   "engine.quality.base_cleared": {
     "params": [],
-    "pt-BR": "O mapa voltou a ficar sem base."
+    "pt-BR": "A base desta entrada voltou ao modo automático."
   },
   "engine.quality.base_reset": {
     "params": [],
-    "pt-BR": "O mapa voltou para a base automática."
+    "pt-BR": "A base desta entrada voltou ao modo automático."
   },
   "engine.quality.base_set": {
     "params": [],
@@ -622,6 +622,10 @@
   "engine.quality.cell_missing": {
     "params": [],
     "pt-BR": "Essa célula não está mais à vista."
+  },
+  "engine.quality.cell_quantity_confirmed": {
+    "params": ["name", "quantity"],
+    "pt-BR": "Quantidade de {name} confirmada: {quantity}."
   },
   "engine.quality.cell_restored": {
     "params": [],

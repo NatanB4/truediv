@@ -96,7 +96,7 @@ class DemoQuality(QualityMixin, UniquesMixin):
         self._after_read(read_id)
         return loot
 
-    def receipt_message(self, command: str, session_id: int, sessions, everything: list[dict], closed: bool = False):
+    def receipt_message(self, command: str, session_id: int, sessions, everything: list[dict], closed: bool = False, *, language=None):
         """Receipt or CSV for a demo session (same engine functions)."""
         rows = sessions.listing(everything)
         meta = next((row for row in rows if row["id"] == session_id), None)
@@ -104,7 +104,8 @@ class DemoQuality(QualityMixin, UniquesMixin):
             return None
         runs = sessions.runs(session_id, everything)
         if command == "session_csv":
-            return {"type": "session_csv", "session": session_id, "filename": csv_filename(meta), "text": csv_text(runs)}
+            return {"type": "session_csv", "session": session_id, "filename": csv_filename(meta),
+                    "text": csv_text(runs, language=language)}
         others = [{**row, "rate_map": coverage.per_hour(row["profit_divine"], 3600.0 + 600 * row["id"]),
                    "profit_level": coverage.profit_level(
                        (run.get("confidence") or {}).get("level") for run in sessions.runs(row["id"], everything)

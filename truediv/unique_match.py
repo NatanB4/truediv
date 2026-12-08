@@ -83,8 +83,9 @@ def _with_border(grid: np.ndarray, pad: int) -> np.ndarray:
     return big
 
 
-def padded_crop(grid: np.ndarray, f: Footprint, pad: int) -> np.ndarray:
-    cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
+def padded_crop(grid: np.ndarray, f: Footprint, pad: int, shape: tuple[int, int] = (ROWS, COLS)) -> np.ndarray:
+    rows, cols = shape
+    cw, ch = grid.shape[1] / cols, grid.shape[0] / rows
     big = _with_border(grid, pad)
     y0, x0 = round(f.row * ch), round(f.col * cw)
     y1, x1 = round((f.row + f.height) * ch) + 2 * pad, round((f.col + f.width) * cw) + 2 * pad
@@ -191,7 +192,9 @@ def sockets(region: np.ndarray, votes: int, with_runes: bool) -> np.ndarray:
 
 
 class ArtMatcher:
-    def __init__(self, icon_files: list[Path | None], sizes: np.ndarray, calibration: Calibration | None = None):
+    def __init__(self, icon_files: list[Path | None], sizes: np.ndarray, calibration: Calibration | None = None,
+                 *, shape: tuple[int, int] = (ROWS, COLS)):
+        self.shape = shape
         self.files, self.sizes = icon_files, sizes
         self.cal = calibration or Calibration.load()
         self._templates: dict[int, tuple[np.ndarray, np.ndarray] | None] = {}
@@ -203,14 +206,14 @@ class ArtMatcher:
     def region(self, grid: np.ndarray, f: Footprint, extra: np.ndarray | None = None) -> Region:
         """`extra`: grid-sized boolean mask to add to the sockets (tooltip)."""
         cal = self.cal
-        full = padded_crop(grid, f, cal.pad)
+        full = padded_crop(grid, f, cal.pad, self.shape)
         if f.width * f.height >= SOCKET_MIN_CELLS:
             blocked = sockets(full, cal.socket_votes, cal.mask_rune_sockets)
         else:
             blocked = np.zeros(full.shape[:2], np.uint8)
         pixels = cv2.resize(full, None, fx=cal.half, fy=cal.half, interpolation=cv2.INTER_AREA).astype(np.float32)
         if extra is not None:
-            blocked = blocked | (padded_crop(extra.astype(np.uint8), f, cal.pad) > 0)
+            blocked = blocked | (padded_crop(extra.astype(np.uint8), f, cal.pad, self.shape) > 0)
         small = cv2.resize(blocked.astype(np.uint8), (pixels.shape[1], pixels.shape[0]),
                            interpolation=cv2.INTER_NEAREST) > 0
         return Region(pixels, small)
@@ -295,7 +298,7 @@ class GreyMatcher(ArtMatcher):
     Derived from the `base` templates (same scale and mask), built on first request for each artwork."""
 
     def __init__(self, base: ArtMatcher) -> None:
-        self.base, self.cal = base, base.cal
+        self.base, self.cal, self.shape = base, base.cal, base.shape
         self._templates, self._unblocked, self._alpha3 = {}, {}, {}
         self._coarse: dict[bytes, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, tuple[int, int]]] = {}
 

@@ -118,7 +118,12 @@ class LateReadsMixin:
         return read.id
 
     def _insert_read(self, read: LateRead) -> None:
-        read.id = self.quality.add_read(read.at, read.source, read.session_id, read.inventory, quantities=read.quantities)
+        slots = {}
+        for cell in read.cells:
+            if cell.pending_item_id:
+                slots.setdefault(cell.pending_item_id, []).append((cell.row, cell.col))
+        read.id = self.quality.add_read(read.at, read.source, read.session_id, read.inventory,
+                                        quantities=read.quantities, slots=slots)
         if getattr(self, "picks", None) is not None:
             self._keep_unidentified(read.id, read.pieces)  # Unidentified uniques from this reading (UniquesMixin).
         self.recent_unknowns.keep(read.id, read.cells)
@@ -177,10 +182,29 @@ class LateReadsMixin:
         after, before = cells(ref), cells(back.base_ref)
         fresh = new_in_map([c for c in after if c.pending_item_id is None],
                            [c for c in before if c.pending_item_id is None])
+        return [*fresh, *self._pending_review_cells(back.pending, back.pending_slots, before, after)]
+
+    @staticmethod
+    def _pending_review_cells(pending, positions, before=(), after=()) -> list[UnknownCell]:
         # One difference per item: use the return crop if available, otherwise the baseline crop.
+        if not pending:
+            return []
+        fresh = []
         crops = {c.pending_item_id: c for c in (*before, *after) if c.pending_item_id}
-        for index, (key, name) in enumerate(back.pending.items()):
-            fresh.append(crops.get(key) or UnknownCell(-1, index, None, None, None, pending_item_id=key, name=name))
+        by_slot = {(c.pending_item_id, c.row, c.col): c for c in (*before, *after) if c.pending_item_id}
+        for index, (key, name) in enumerate(pending.items()):
+            primary = crops.get(key)
+            slots = positions.get(key, ())
+            # Only the original delta review contributes loot. Additional rows use the same pending status.
+            if primary is None:
+                row, col = slots[0] if slots else (-1, index)
+                primary = UnknownCell(row, col, None, None, None, pending_item_id=key, name=name)
+            fresh.append(primary)
+            for row, col in slots:
+                if (row, col) != (primary.row, primary.col):
+                    cell = by_slot.get((key, row, col)) or UnknownCell(row, col, None, None, None,
+                                                                    pending_item_id=key, name=name)
+                    fresh.append(replace(cell, confidence_only=True))
         return fresh
 
     def _fresh_unnamed(self, ref: object, back: ReturnRead) -> list[UnidentifiedUnique]:
@@ -206,7 +230,9 @@ class LateReadsMixin:
             key: RunKey = (back.run.started_at.isoformat(), back.run.seed)
             self.quality.add_unknowns(read_id, key, back.entry, cells, grid_height, commit=False,
                                       waystones=frozenset((c.row, c.col) for c in fresh if c.waystone),
-                                      suggestions=[(c.pending_item_id, c.name) for c in fresh])
+                                      suggestions=[(c.pending_item_id, c.name) for c in fresh],
+                                      confidence_only=frozenset(index for index, cell in enumerate(fresh)
+                                                                if cell.confidence_only))
         if getattr(self, "picks", None) is not None:
             unnamed()
         save()

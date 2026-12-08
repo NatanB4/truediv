@@ -195,6 +195,24 @@ npm run build
 
 Tests that require optional fixtures report why they were skipped.
 
+## Offline stash reader
+
+From the repository root with the Python environment active, use a saved stash
+screenshot or grid crop and the local catalog. Set `tab` to `normal` (12×12)
+or `quad` (24×24). Stack counts remain pending without corroborating evidence.
+
+```python
+from pathlib import Path
+
+from truediv.catalog import LocalCatalog
+from truediv.stash_reader import StashReader
+from truediv.vision import InventoryReader
+
+coins = InventoryReader(LocalCatalog(Path("data/cache")))
+result = StashReader(coins, tab="normal").read("stash.png")
+print(result.to_dict())
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Security issue: follow

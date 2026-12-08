@@ -31,10 +31,10 @@ class Spot(NamedTuple):
 
 
 def inventory_from(result: SnapshotResult) -> Inventory:
-    """Totals recognized stacks by item. Ignores cells without an item."""
+    """Totals stacks whose identity and quantity are both confirmed."""
     totals: dict[str, list] = {}
     for item in result.items:
-        if item.item_id is None:
+        if item.item_id is None or item.quantity is None:
             continue
         entry = totals.setdefault(item.item_id, [0, item.value_divine_unit])
         entry[0] += item.quantity

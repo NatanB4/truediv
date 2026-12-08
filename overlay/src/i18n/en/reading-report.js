@@ -39,6 +39,7 @@ export default {
   'readingReport.confidence.cost_unpriced': 'Unpriced cost',
   'readingReport.confidence.wide_range': 'Wide price range',
   'readingReport.confidence.range_unknown': 'Price range unavailable',
+  'readingReport.confidence.damaged_price': 'Incomplete saved price',
   'readingReport.confidence.outside_range': 'Price outside the quoted range',
   'readingReport.confidence.low_volume': 'Low market activity or invalid liquidity data',
   'readingReport.confidence.dismissed': 'Dismissed',

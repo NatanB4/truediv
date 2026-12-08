@@ -113,7 +113,7 @@ def split(pieces: list[Piece], coins: SnapshotResult, hits: dict[tuple[int, int]
                 unread[rc] = replace(occupied[rc], item_id=None, name=None, value_divine_unit=None,
                                      value_divine_total=None, value_exalted_total=None)
     items = accepted | unread
-    priced = [i for i in accepted.values() if i.item_id]
+    priced = [i for i in accepted.values() if i.confirmed]
     kept = replace(coins, items=[items[rc] for rc in sorted(items)], empty_cells=0,
                    unrecognized_cells=len(items) - len(priced),
                    total_divine=sum(i.value_divine_total for i in priced),

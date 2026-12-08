@@ -210,7 +210,7 @@ test('célula a conferir cujo mapa não se lê deixa o conjunto "?", e um mapa f
   for (const maps of [lost.maps, { firm: 3, approx: 1, unknown: 0 }]) {
     const { level, maps: shown } = view.history.confidence.value;
     assert.deepEqual([level, shown], ['unknown', maps]);
-    assert.match(confidenceTitle(view.history.confidence.value), /2 itens não lidos: o valor deles não entrou/);
+    assert.match(confidenceTitle(view.history.confidence.value), /2 itens não lidos a conferir/);
     motor.enter().back(1);
     view.feed(motor.state());
   }

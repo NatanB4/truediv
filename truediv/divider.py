@@ -15,7 +15,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from .grid_shapes import COLS, EDGES, ROWS, Edge, Footprint
+from .grid_shapes import COLS, EDGES, ROWS, Edge, Footprint, grid_edges
 from .image_file import read_image
 
 BAND = 5  # Pixels on each side of the boundary.
@@ -76,9 +76,10 @@ class _ColorSums:
         return self.stats(y + j0, y + j1, round(c * cw) + MARGIN, round((c + 1) * cw) - MARGIN)
 
 
-def _cell_features(img, gray, cw, ch, sums: _ColorSums) -> dict:
+def _cell_features(img, gray, cw, ch, sums: _ColorSums, shape=(ROWS, COLS)) -> dict:
     """Cues for the 60 cells (occupancy and background). Corner medians are computed in a batch."""
-    keys = [(r, c) for r in range(ROWS) for c in range(COLS)]
+    rows, cols = shape
+    keys = [(r, c) for r in range(rows) for c in range(cols)]
     a, b = 3, 10
     corners = []
     for r, c in keys:
@@ -95,11 +96,11 @@ def _cell_features(img, gray, cw, ch, sums: _ColorSums) -> dict:
     return out
 
 
-def _edge_features(gray, cw, ch, cellf, sums: _ColorSums) -> dict:
+def _edge_features(gray, cw, ch, cellf, sums: _ColorSums, edges=EDGES) -> dict:
     """Cues for the 103 boundaries, with same-shaped strips processed together
     (vectorized version with the same values as checking one boundary at a time)."""
-    strips = [_strip(gray, e, cw, ch) for e in EDGES]
-    out = [None] * len(EDGES)
+    strips = [_strip(gray, e, cw, ch) for e in edges]
+    out = [None] * len(edges)
     groups: dict = {}
     for i, strip in enumerate(strips):
         groups.setdefault(strip.shape, []).append(i)
@@ -127,7 +128,7 @@ def _edge_features(gray, cw, ch, cellf, sums: _ColorSums) -> dict:
         sides = (g[:, :, mid - 3] + g[:, :, mid + 2]) / 2
         darker, lighter = (centre < sides - 3).mean(axis=1), (centre > sides + 3).mean(axis=1)
         for j, i in enumerate(idx):
-            kind, r, c = e = EDGES[i]
+            kind, r, c = e = edges[i]
             hc = sums.strip(e, cw, ch, mid - 1, mid + 1)
             hl, hr = sums.strip(e, cw, ch, 1, mid - 2), sums.strip(e, cw, ch, mid + 2, width - 1)
             ca, cb = cellf[(r, c)], cellf[(r, c + 1) if kind == "v" else (r + 1, c)]
@@ -136,16 +137,18 @@ def _edge_features(gray, cw, ch, cellf, sums: _ColorSums) -> dict:
             out[i] = hc + np.abs(np.array(hl) - np.array(hr)).tolist() + [
                 float(grad_c[j]), float(grad_s[j]), float(grad_c[j] - grad_s[j]), float(along[j]), float(mirror[j]),
                 float(dip[j]), float(darker[j]), float(lighter[j]), float(kind == "h")] + pair
-    return dict(zip(EDGES, out))
+    return dict(zip(edges, out))
 
 
-def features(grid: np.ndarray):
+def features(grid: np.ndarray, shape: tuple[int, int] = (ROWS, COLS)):
     """Cues for each cell (occupancy) and each boundary."""
     gray = cv2.cvtColor(grid, cv2.COLOR_BGR2GRAY)
-    cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
+    rows, cols = shape
+    cw, ch = grid.shape[1] / cols, grid.shape[0] / rows
     sums = _ColorSums(grid)
-    cellf = _cell_features(grid, gray, cw, ch, sums)
-    return cellf, _edge_features(gray, cw, ch, cellf, sums)
+    cellf = _cell_features(grid, gray, cw, ch, sums, shape)
+    edges = EDGES if shape == (ROWS, COLS) else grid_edges(rows, cols)
+    return cellf, _edge_features(gray, cw, ch, cellf, sums, edges)
 
 
 # ---------------------------------------------------------------- logistic regression
@@ -195,13 +198,13 @@ class DividerModel:
         d = json.loads(path.read_text(encoding="utf-8"))
         return cls(Logistic.from_json(d["edges"]), Logistic.from_json(d["cells"]))
 
-    def predict(self, grid: np.ndarray) -> tuple[np.ndarray, dict[Edge, float]]:
-        cellf, ef = features(grid)
+    def predict(self, grid: np.ndarray, shape: tuple[int, int] = (ROWS, COLS)) -> tuple[np.ndarray, dict[Edge, float]]:
+        cellf, ef = features(grid, shape)
         keys = list(cellf)
-        busy = np.zeros((ROWS, COLS), bool)
+        busy = np.zeros(shape, bool)
         for rc, v in zip(keys, self.cells.logit(np.array([cellf[k] for k in keys]))):
             busy[rc] = v > 0
-        return busy, dict(zip(EDGES, self.edges.logit(np.array([ef[e] for e in EDGES]))))
+        return busy, dict(zip(ef, self.edges.logit(np.array(list(ef.values()))))) if ef else {}
 
     def segment(self, grid: np.ndarray, art: "ArtScores | None" = None, art_min: float = 0.0) -> list[Footprint]:
         """Grid segmentation. With `art` (NCC of the best unique in each candidate rectangle,

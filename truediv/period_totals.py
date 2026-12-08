@@ -136,7 +136,7 @@ class OlderMaps:
         for item, stack in shown.loot.items():
             # Stack predating provenance: one "unrecorded" batch in which 0 means unquoted (as in quotes.py).
             lots = stack.lots or (Lot(stack.quantity, stack.value_divine_unit or None, SOURCE_UNRECORDED),)
-            legacy_firm = not stack.lots and stack.value_divine_unit > 0
+            legacy_firm = not stack.incomplete_quote and not stack.lots and stack.value_divine_unit > 0
             for index, lot in enumerate(lots):
                 key = (item, replace(lot, quantity=1), legacy_firm or (item, index) in shown.firm_lots)
                 left = self._lots.get(key, 0) + sign * lot.quantity

@@ -60,7 +60,7 @@ def test_v17_keeps_v16_data_but_a_legacy_sidecar_cannot_authorize_a_quote(tmp_pa
 
     store = RunStore(path)
     try:
-        assert db_schema.version(store.db) == 17
+        assert db_schema.version(store.db) == db_schema.SCHEMA_VERSION
         assert store.db.execute("SELECT * FROM price_confirmations").fetchall() == [(*old, None, None, None)]
         service = PriceReliability(store, lambda scope: Lot(1, 1.5, "ninja", range_unknown=True))
         service.observe(old[0])

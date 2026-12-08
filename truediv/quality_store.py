@@ -12,7 +12,7 @@ from enum import StrEnum
 import json
 import sqlite3
 
-from truediv import db_schema
+from truediv import db_schema, pending_evidence
 from truediv.consumption_review import difference
 from truediv.costs import RunCost
 from truediv.messages import message_text
@@ -107,6 +107,7 @@ def unread(db: sqlite3.Connection, run: tuple[str, int]) -> bool:
 
 def _labeled(cell: dict) -> dict:
     """The cell as read. A label with an unreadable price becomes an unquoted stack (unit value 0 with no lot, quotes.py)."""
+    cell["confidence_only"] = False
     if cell["status"] == CellStatus.LABELED and not cell["waystone"] and usable_unit(cell["label_unit"]) is None:
         cell["label_unit"] = 0.0
     return cell
@@ -151,13 +152,14 @@ class QualityStore:
 
     # Readings.
     def add_read(self, at: datetime, source: str, session_id: int | None, inventory: Inventory,
-                 *, quantities: dict[str, str] | None = None) -> int:
+                 *, quantities: dict[str, str] | None = None, slots=None) -> int:
         """Saves a reading. Its ID becomes the grid's `ref` in the tracker."""
         cursor = self.db.execute(
             """INSERT INTO inventory_reads (at, source, session_id, inventory_json, value_divine, pending_quantities)
                VALUES (?, ?, ?, ?, ?, ?)""",
             (_utc(at), source, session_id, dump_inventory(inventory), value_of(inventory),
              json.dumps(quantities) if quantities else None))
+        pending_evidence.save_slots(self.db, cursor.lastrowid, slots)
         self.db.commit()
         return int(cursor.lastrowid)
 
@@ -272,20 +274,33 @@ class QualityStore:
                AND id NOT IN (SELECT base_read_id FROM inventory_reads WHERE base_read_id IS NOT NULL)
                AND id NOT IN (SELECT manual_read_id FROM inventory_reads WHERE manual_read_id IS NOT NULL)""",
             (limit,))
+        pending_evidence.delete_orphans(self.db)
         self.db.commit()
 
     # Unrecognized cells.
     def add_unknowns(self, read_id: int, run: RunKey, entry: int, cells: list[tuple[int, int, int, str]],
                      grid_height: int = 0, commit: bool = True,
                      *, waystones: frozenset[tuple[int, int]] = frozenset(),
-                     suggestions: list[tuple[str | None, str | None]] | None = None) -> None:
+                     suggestions: list[tuple[str | None, str | None]] | None = None,
+                     confidence_only: frozenset[int] = frozenset(), manual: bool = False) -> None:
         """`cells`: (row, column, quantity read, crop path). `grid_height`: grid height in px."""
-        self.db.executemany(
-            """INSERT INTO unknown_cells (read_id, run_started_at, run_seed, entry, row, col, quantity, image,
-                                          grid_height, waystone, suggested_id, suggested_name)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            [(read_id, *run, entry, row, col, qty, image, grid_height, not item_id and (row, col) in waystones, item_id, name)
-             for (row, col, qty, image), (item_id, name) in zip(cells, suggestions or [(None, None)] * len(cells), strict=True)])
+        primary, extra = None, []
+        for index, ((row, col, qty, image), (item_id, name)) in enumerate(
+                zip(cells, suggestions or [(None, None)] * len(cells), strict=True)):
+            if index in confidence_only:
+                extra.append((row, col, image))
+                continue
+            pending_evidence.add_cells(self.db, primary, extra, manual=manual)
+            extra = []
+            primary = self.db.execute(
+                """INSERT INTO unknown_cells (read_id, run_started_at, run_seed, entry, row, col, quantity, image,
+                                              grid_height, waystone, suggested_id, suggested_name)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (read_id, *run, entry, row, col, qty, image, grid_height, not item_id and (row, col) in waystones,
+                 item_id, name)).lastrowid
+            if manual:
+                self.db.execute("INSERT INTO settings VALUES (?, '1')", (f"{pending_evidence.MANUAL}{primary}",))
+        pending_evidence.add_cells(self.db, primary, extra, manual=manual)
         if commit:
             self.db.commit()
         self._changed()
@@ -294,12 +309,18 @@ class QualityStore:
         rows = self.db.execute(
             """SELECT id, entry, row, col, quantity, image, status, item_id, label_quantity, label_unit,
                       waystone, label_stack, suggested_id, suggested_name, consumption_review
-               FROM unknown_cells WHERE run_started_at = ? AND run_seed = ? ORDER BY entry, row, col""", run).fetchall()
+               FROM unknown_cells WHERE run_started_at = ? AND run_seed = ? ORDER BY entry, row, col""",
+            run).fetchall()
         keys = ("id", "entry", "row", "col", "quantity", "image", "status", "item_id", "label_quantity", "label_unit",
                 "waystone", "label_stack", "suggested_id", "suggested_name", "consumption_review")
-        return [_labeled(dict(zip(keys, row))) for row in rows]
+        return ([_labeled(dict(zip(keys, row))) for row in rows]
+                + [pending_evidence.as_dict(parent, i, cell) for parent in pending_evidence.groups(self.db, run=run)
+                   for i, cell in enumerate(pending_evidence.cells(parent[-1])) if cell.status != "retired"])
 
     def cell(self, cell_id: int) -> dict | None:
+        if cell_id < 0:
+            found = pending_evidence.find(self.db, cell_id)
+            return pending_evidence.as_dict(found[0], found[1], found[2][found[1]]) if found else None
         rows = self.db.execute(
             """SELECT id, run_started_at, run_seed, entry, quantity, image, status, item_id, label_quantity, label_unit,
                       grid_height, waystone, label_stack, suggested_id, consumption_review
@@ -317,6 +338,9 @@ class QualityStore:
                 """SELECT read_id, run_started_at, run_seed, status, COUNT(*) FROM unknown_cells
                    WHERE consumption_review IS NULL
                    GROUP BY read_id, run_started_at, run_seed, status""").fetchall()
+            rows.extend((read_id, started_at, seed, cell.status, 1)
+                        for _, read_id, started_at, seed, _, _, _, raw in pending_evidence.groups(self.db)
+                        for cell in pending_evidence.cells(raw) if cell.status != "retired")
             counts: dict[RunKey, dict[str, int]] = {}
             self._lost = []
             for read_id, started_at, seed, status, count in rows:
@@ -450,8 +474,11 @@ class QualityStore:
         return cursor.lastrowid
 
     def label_cell(self, cell_id: int, at: datetime, item_id: str, quantity: int, unit: float | None,
-                   write_run: Callable[[], object], *, stack: Stack | None = None) -> None:
-        """Visible cell → labeled, together with the map loot that gained the item."""
+                   write_run: Callable[[], object] | None = None, *, stack: Stack | None = None) -> None:
+        """Save the cell label, together with the map change when it affects loot or cost."""
+        if cell_id < 0:
+            self._extra_status(cell_id, CellStatus.PENDING, CellStatus.LABELED, quantity)
+            return
         self._correct(
             """UPDATE unknown_cells SET status = ?, item_id = ?, label_quantity = ?, label_unit = ?, label_stack = ?,
                       changed_at = ?
@@ -460,6 +487,9 @@ class QualityStore:
              _utc(at), cell_id, CellStatus.PENDING.value), write_run)
 
     def dismiss_cell(self, cell_id: int, at: datetime) -> None:
+        if cell_id < 0:
+            self._extra_status(cell_id, CellStatus.PENDING, CellStatus.DISMISSED)
+            return
         self._correct("UPDATE unknown_cells SET status = ?, changed_at = ? WHERE id = ? AND status = ?",
                       (CellStatus.DISMISSED.value, _utc(at), cell_id, CellStatus.PENDING.value))
 
@@ -468,25 +498,76 @@ class QualityStore:
         """Cell returned to review. `write_run` removes the item the label added to the map."""
         if run is None and (found := self.cell(cell_id)) is not None:
             run = found["started_at"], found["seed"]
-        self._correct(
-            """UPDATE unknown_cells SET status = ?, item_id = NULL, label_quantity = NULL, label_unit = NULL, label_stack = NULL,
-                      changed_at = ? WHERE id = ? AND status = ?""",
-            (CellStatus.PENDING.value, _utc(at), cell_id, was), write_run)
+        if cell_id < 0:
+            self._extra_status(cell_id, was, CellStatus.PENDING)
+        else:
+            self._correct(
+                """UPDATE unknown_cells SET status = ?, item_id = NULL, label_quantity = NULL, label_unit = NULL, label_stack = NULL,
+                          changed_at = ? WHERE id = ? AND status = ?""",
+                (CellStatus.PENDING.value, _utc(at), cell_id, was), write_run)
         if run is not None and not consumption:
             self.wrote(run, 1)
 
+    def _extra_status(self, cell_id, was, status, quantity=None):
+        parameters = pending_evidence.replacement(pending_evidence.find(self.db, cell_id), was, status, quantity)
+        if parameters is None:
+            raise StaleCorrection(message_text("engine.quality.correction_stale"))
+        self._correct("UPDATE settings SET value = ? WHERE key = ? AND value = ?", parameters)
+
     def set_manual_base(self, read_id: int, manual_read_id: int | None, loot: Inventory | None,
                         was: int | None, write_run: Callable[[], object], *,
-                        run: RunKey | None = None, entry: int = 0, review: dict[str, str] | None = None) -> None:
+                        run: RunKey | None = None, entry: int = 0, reviews=()) -> None:
         """Manually selected baseline (or return to automatic with None). `was`: previously saved choice."""
+        added = 0
+
         def write():
-            if review and run is not None:
-                cells = [(-1, index, 0, "") for index in range(len(review))]
-                self.add_unknowns(read_id, run, entry, cells, commit=False, suggestions=list(review.items()))
+            nonlocal added
+            if run is not None:
+                if manual_read_id is None and was is not None:
+                    self._retire_manual_reviews(run, entry)
+                elif reviews:
+                    added = self._manual_reviews(manual_read_id, run, entry, reviews)
             return write_run()
 
         self._correct(
             "UPDATE inventory_reads SET manual_read_id = ?, manual_loot_json = ? WHERE id = ? AND manual_read_id IS ?",
             (manual_read_id, dump_inventory(loot) if loot is not None else None, read_id, was), write)
-        if review and run is not None:
-            self.wrote(run, len(review))
+        if added and run is not None:
+            self.wrote(run, added)
+
+    def _manual_reviews(self, read_id, run, entry, reviews):
+        existing = {cell["suggested_id"]: cell for cell in self.cells(run)
+                    if cell["entry"] == entry and cell["suggested_id"] and cell["consumption_review"] is None
+                    and not cell["confidence_only"]}
+        added, groups = 0, {}
+        for cell in reviews:
+            groups.setdefault(cell.pending_item_id, []).append(cell)
+        for item, group in groups.items():
+            if (primary := existing.get(item)) is None:
+                self.add_unknowns(read_id, run, entry, [(c.row, c.col, 0, "") for c in group], commit=False,
+                                  suggestions=[(item, c.name) for c in group],
+                                  confidence_only=frozenset(range(1, len(group))), manual=True)
+                added += len(group)
+            else:
+                slot = primary["row"], primary["col"]
+                if slot[0] < 0:
+                    slot = group[0].row, group[0].col
+                added += pending_evidence.add_cells(self.db, primary["id"],
+                                                    [(c.row, c.col, "") for c in group
+                                                     if c.row >= 0 and (c.row, c.col) != slot], manual=True)
+        return added
+
+    def _retire_manual_reviews(self, run, entry):
+        rows = self.db.execute("""
+            SELECT c.id, c.status, manual.key IS NOT NULL FROM unknown_cells AS c
+            LEFT JOIN settings AS manual ON manual.key = ? || c.id AND manual.value = '1'
+            WHERE c.run_started_at = ? AND c.run_seed = ? AND c.entry = ?
+                AND c.suggested_id IS NOT NULL AND c.consumption_review IS NULL
+        """, (pending_evidence.MANUAL, *run, entry)).fetchall()
+        for cell_id, status, manual_parent in rows:
+            if manual_parent and status in (CellStatus.PENDING, CellStatus.DISMISSED):
+                self.db.execute("DELETE FROM unknown_cells WHERE id = ?", (cell_id,))
+                self.db.execute("DELETE FROM settings WHERE key IN (?, ?)",
+                                (f"{pending_evidence.MANUAL}{cell_id}", f"{pending_evidence.CELLS}{cell_id}"))
+            else:
+                pending_evidence.retire_manual(self.db, cell_id)

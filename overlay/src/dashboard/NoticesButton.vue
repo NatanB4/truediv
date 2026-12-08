@@ -69,10 +69,10 @@ function title(item) {
   if (item.phase === 'cells')
     return `${item.count} ${isSingular(item.count) ? t('dashboard.noticesButton.unreadItem') : t('dashboard.noticesButton.unreadItems')}`;
   const tries = item.attempts > 1 ? ' ' + t('dashboard.noticesButton.attempts', { count: item.attempts }) : '';
-  if (item.phase === 'failed') return t('dashboard.noticesButton.returnCaptured', { value1: what(item.reason), tries });
+  if (item.phase === 'failed') return t('dashboard.noticesButton.entryReturnWithoutValidCapture', { value1: what(item.reason), tries });
   const tooltip = tooltipView(item);
   if (tooltip) return tooltip.short;
-  if (item.phase === 'base') return t('dashboard.noticesButton.mapLootExcluded', { value1: what(item.reason) });
+  if (item.phase === 'base') return t('dashboard.noticesButton.entryCaptureNeedsReview', { value1: what(item.reason) });
   return item.run
     ? t('dashboard.noticesButton.returnCapturePending', { value1: what(item.reason) })
     : t('dashboard.noticesButton.incompleteBaseline', { value1: what(item.reason) });
@@ -86,12 +86,14 @@ const ACTIONS = {
   },
 };
 function hint(item) {
+  if (item.phase === 'failed') return t('dashboard.noticesButton.nextCaptureHint', { value1: t('dashboard.noticesButton.openInventoryHideout') });
   const tooltip = tooltipView(item);
   if (tooltip) return tooltip.detail;
   if (item.action === 'wait') return t('dashboard.noticesButton.clearsNextCompleteCapture', { value1: todo(item.reason) });
-  if (item.action === 'after_map') return t('dashboard.noticesButton.chooseMapSBaselineHereOnce');
+  if (item.phase === 'base' && item.action === 'after_map') return t('dashboard.noticesButton.chooseEntryBaselineAfterMap');
+  if (item.phase === 'base' && item.action === 'base') return t('dashboard.noticesButton.chooseEntryBaseline');
   if (item.phase === 'cells') return t('dashboard.noticesButton.identifyItemEachCropCorrectMap');
-  return t('dashboard.noticesButton.mapSLootExcludedNextTime', { value1: todo(item.reason) });
+  return t('dashboard.noticesButton.nextCaptureHint', { value1: todo(item.reason) });
 }
 function act(item) {
   open.value = false;

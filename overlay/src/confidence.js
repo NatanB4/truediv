@@ -9,7 +9,7 @@ const plural = (count, one, many) => `${count} ${isSingular(count) ? one : many}
 
 export const REASONS = {
   unreadable: (n) => t('common.confidence.excludedTotal', { value1: plural(n, t('common.unreadableMap'), t('common.unreadableMaps')) }),
-  unknown_cells: (n) => t('common.confidence.theirValueWasnTCounted', { value1: plural(n, t('common.unreadItem'), t('common.unreadItems')) }),
+  unknown_cells: (n) => t('common.confidence.unreadItemsToReview', { value1: plural(n, t('common.unreadItem'), t('common.unreadItems')) }),
   no_base: () => t('common.confidence.validCaptureMissingBeforeMapReturn'),
   tooltip_partial: () => t('common.confidence.tooltipPartialReturn'),
   consumption_pending: (n) => (n > 1 ? t('common.confidence.mapsConsumedQuantityVerify', { n }) : t('common.confidence.consumedQuantityVerify')),
@@ -24,6 +24,7 @@ export const REASONS = {
   range_unknown: (n) => t('common.confidence.rangeUnknown', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
   outside_range: (n) => t('common.confidence.outsideRange', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
   low_volume: (n) => t('common.confidence.lowVolume', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
+  damaged_price: (n) => t('common.confidence.damagedPrice', { value1: plural(n, t('common.uncertainItem'), t('common.uncertainItems')) }),
   dismissed: (n) => t('common.confidence.byYou', { value1: plural(n, t('common.dismissedNotice'), t('common.dismissedNotices')) }),
 };
 

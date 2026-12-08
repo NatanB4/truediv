@@ -3,7 +3,7 @@
 Breu's speech bubble disappears within seconds. The notice stays here until resolved or dismissed. Only observes
 `state.capture` and run state without affecting capture:
 - Unread return (`failed`) or lost baseline (`base` with `no_base`/`return_mismatch`/`return_unproven`):
-  loot for that map was excluded. Resolved when the map gains a manually selected baseline.
+  show the reading issue while the map still has a missing or pending return.
 - Pending reading (`pending`): resolved by the next complete reading.
 - Unread items (F1) in a session map: resolved when all cells have been reviewed.
 """

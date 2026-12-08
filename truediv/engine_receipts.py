@@ -24,7 +24,7 @@ class ReceiptMixin:
         if command == "session_csv":
             broken = unreadable(self.store.db, session_id)
             self.emit({"type": "session_csv", "session": session_id, "filename": csv_filename(meta),
-                       "text": csv_text(runs, broken), "unreadable": len(broken)})
+                       "text": csv_text(runs, broken, language=message.get("language")), "unreadable": len(broken)})
             return
         self.emit(self._receipt(meta, runs))
 

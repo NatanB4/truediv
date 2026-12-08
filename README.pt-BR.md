@@ -193,6 +193,24 @@ npm run build
 
 Os testes com dados opcionais indicam o motivo quando são pulados.
 
+## Leitor de baú offline
+
+Na raiz do repositório, com o ambiente Python ativo, use uma imagem salva do
+baú ou um recorte da grade e o catálogo local. Defina `tab` como `normal` (12×12)
+ou `quad` (24×24). Pilhas ficam pendentes quando a quantidade não é corroborada.
+
+```python
+from pathlib import Path
+
+from truediv.catalog import LocalCatalog
+from truediv.stash_reader import StashReader
+from truediv.vision import InventoryReader
+
+coins = InventoryReader(LocalCatalog(Path("data/cache")))
+result = StashReader(coins, tab="normal").read("stash.png")
+print(result.to_dict())
+```
+
 ## Contribuir
 
 Veja [CONTRIBUTING.md](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDUCT.md). Falha de segurança: siga o

@@ -82,9 +82,9 @@ def empty_cells(frame: np.ndarray, tinted: Cells) -> Cells:
 
 def pieces(result: SnapshotResult, values: tuple, others: tuple | None) -> list[Piece]:
     """Positioned pieces that were read: currency from the currency reader, valuables, and other pieces."""
-    out = [Piece(frozenset({(i.row, i.col)}), i.item_id, i.quantity) for i in result.items if i.item_id]
+    out = [Piece(frozenset({(i.row, i.col)}), i.item_id, i.quantity) for i in result.items if i.confirmed]
     out += [Piece(frozenset({(i.row, i.col)}), None,
-                  pending=(i.pending_item_id, i.name) if i.pending_item_id and i.name else None)
+                  pending=(key, i.name) if (key := i.pending_quantity_id) and i.name else None)
             for i in result.items
             if i.name == WAYSTONE_LEVEL_PENDING or (i.art_read and i.quantity is None)]
     out += [Piece(_cells(f), key, quantity) for f, key, quantity in values]
@@ -96,7 +96,7 @@ def pending_quantities(read: Iterable[Piece]) -> dict[str, str]:
     return dict(piece.pending for piece in read if piece.pending is not None)
 
 
-def pending_cells(read: list[Piece]) -> PendingCells:
+def pending_cells(read: Iterable[Piece]) -> PendingCells:
     slots: dict[str, set[tuple[int, int]]] = {}
     for piece in read:
         if piece.pending is not None:

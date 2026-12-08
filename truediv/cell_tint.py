@@ -27,7 +27,7 @@ import numpy as np
 
 from .cell_cover import background_hue
 from .divider import DividerModel
-from .grid_shapes import COLS, EDGES, ROWS, WIDE_SIZES, Edge, EdgeLogits, Footprint
+from .grid_shapes import COLS, EDGES, ROWS, WIDE_SIZES, Edge, EdgeLogits, Footprint, grid_edges
 from .segmenter import PRUNE, WIDE_MIN
 
 HUE_FLAT = 12  # Maximum variation of the dominant channel through the depth of the strip: the background is flat.
@@ -38,18 +38,20 @@ CORNER_FLAT = 40  # Maximum background variation in a corner of a wide rectangle
 CORNERS = 3  # Corners with visible background out of 4 (one may be under the tooltip box).
 _A, _B = 3, 10  # Strip depth in pixels from the boundary, in the reference grid.
 _LENGTH = 44  # Pixels inspected along each boundary (the center, since the ends are cell corners).
-_index: dict[tuple[int, int], tuple[np.ndarray, np.ndarray]] = {}  # Grid (height, width) -> indices.
+_index: dict[tuple[int, int, int, int], tuple[np.ndarray, np.ndarray]] = {}  # Grid (height, width) -> indices.
 
 
-def _strip_index(shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+def _strip_index(size: tuple[int, int], shape: tuple[int, int], edges: list[Edge]) -> tuple[np.ndarray, np.ndarray]:
     """Pixel rows and columns for the two strips along each boundary: (boundaries, 2 sides, _LENGTH, depth)."""
-    if shape not in _index:
-        h, w = shape
-        ch, cw = h / ROWS, w / COLS
+    key = size + shape
+    if key not in _index:
+        h, w = size
+        rows, cols = shape
+        ch, cw = h / rows, w / cols
         depth = np.arange(_A, _B)
-        ys = np.empty((len(EDGES), 2, _LENGTH, len(depth)), np.intp)
+        ys = np.empty((len(edges), 2, _LENGTH, len(depth)), np.intp)
         xs = np.empty_like(ys)
-        for i, (kind, r, c) in enumerate(EDGES):
+        for i, (kind, r, c) in enumerate(edges):
             if kind == "v":
                 line, start = round((c + 1) * cw), round(r * ch) + (round((r + 1) * ch) - round(r * ch) - _LENGTH) // 2
                 along, across = ys, xs
@@ -59,8 +61,8 @@ def _strip_index(shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
             along[i] = (start + np.arange(_LENGTH))[None, :, None]
             across[i, 0] = (line - 1 - depth)[None, :]
             across[i, 1] = (line + depth)[None, :]
-        _index[shape] = ys, xs
-    return _index[shape]
+        _index[key] = ys, xs
+    return _index[key]
 
 
 def _hues(samples: np.ndarray) -> np.ndarray:
@@ -71,11 +73,12 @@ def _hues(samples: np.ndarray) -> np.ndarray:
     return np.where(flat, hue, -1)
 
 
-def _wide_ok(grid: np.ndarray, row: int, col: int, width: int) -> bool:
+def _wide_ok(grid: np.ndarray, row: int, col: int, width: int, shape: tuple[int, int]) -> bool:
     """The wide rectangle shows the same flat background color in at least CORNERS of its 4 corners."""
     h, w = grid.shape[:2]
-    y0, y1 = round(row * h / ROWS), round((row + 1) * h / ROWS)
-    x0, x1 = round(col * w / COLS), round((col + width) * w / COLS)
+    rows, cols = shape
+    y0, y1 = round(row * h / rows), round((row + 1) * h / rows)
+    x0, x1 = round(col * w / cols), round((col + width) * w / cols)
     seen = []
     for ys in (slice(y0 + _A, y0 + _B), slice(y1 - _B, y1 - _A)):
         for xs in (slice(x0 + _A, x0 + _B), slice(x1 - _B, x1 - _A)):
@@ -90,28 +93,29 @@ def hue_cuts(grid: np.ndarray, busy: np.ndarray, logits: dict[Edge, float]) -> E
     """Logits with the boundaries between different background colors cut (grid: reference grid).
     .cut holds those boundaries, and .wide holds wide rectangles with strong boundaries and visible background in the corners."""
     out = EdgeLogits(logits)
-    rows = [i for i, (kind, r, c) in enumerate(EDGES)
+    edges = EDGES if busy.shape == (ROWS, COLS) else grid_edges(*busy.shape)
+    rows = [i for i, (kind, r, c) in enumerate(edges)
             if logits[(kind, r, c)] >= PRUNE and busy[r, c] and busy[(r, c + 1) if kind == "v" else (r + 1, c)]]
     if not rows:
         return out
-    ys, xs = _strip_index(grid.shape[:2])
+    ys, xs = _strip_index(grid.shape[:2], busy.shape, edges)
     hues = _hues(grid[ys[rows], xs[rows]].astype(np.int16))  # (boundaries, 2 sides, _LENGTH)
     both = (hues[:, 0] >= 0) & (hues[:, 1] >= 0)
     differ = (both & (hues[:, 0] != hues[:, 1])).sum(axis=1)
     support = both.sum(axis=1)
-    out.cut = frozenset(EDGES[rows[k]] for k in np.flatnonzero((support >= SUPPORT) & (differ >= MISMATCH * support)))
+    out.cut = frozenset(edges[rows[k]] for k in np.flatnonzero((support >= SUPPORT) & (differ >= MISMATCH * support)))
     out.update(dict.fromkeys(out.cut, CUT))
-    strong = {(r, c) for kind, r, c in (EDGES[i] for i in rows) if kind == "v" and out[(kind, r, c)] >= WIDE_MIN}
+    strong = {(r, c) for kind, r, c in (edges[i] for i in rows) if kind == "v" and out[(kind, r, c)] >= WIDE_MIN}
     out.wide = frozenset(
         Footprint(c, r, width, 1) for r, c in sorted(strong) for width, _ in WIDE_SIZES
-        if all((r, c + d) in strong for d in range(width - 1)) and _wide_ok(grid, r, c, width))
+        if all((r, c + d) in strong for d in range(width - 1)) and _wide_ok(grid, r, c, width, busy.shape))
     # Wide relic with an internal boundary below WIDE_MIN (measurement sample: The Last Flame 4x1, boundaries 5,1, 4,1 and 4,0,
     # which came out as 2x1 + 2x1). The rectangle with background visible in the corners becomes a candidate for joining by art (merge_candidates).
-    joined = {(r, c) for kind, r, c in (EDGES[i] for i in rows) if kind == "v" and out[(kind, r, c)] >= PRUNE}
+    joined = {(r, c) for kind, r, c in (edges[i] for i in rows) if kind == "v" and out[(kind, r, c)] >= PRUNE}
     out.wide_art = frozenset(
         Footprint(c, r, width, 1) for r, c in sorted(joined) for width, _ in WIDE_SIZES
         if all((r, c + d) in joined for d in range(width - 1)) and Footprint(c, r, width, 1) not in out.wide
-        and _wide_ok(grid, r, c, width))
+        and _wide_ok(grid, r, c, width, busy.shape))
     return out
 
 
@@ -125,6 +129,6 @@ def weak_reads_at_cuts(items, logits: dict[Edge, float], minimum: float) -> set[
 class TintDivider(DividerModel):
     """The boundary classifier with cuts based on background color, as used by the item reader."""
 
-    def predict(self, grid: np.ndarray) -> tuple[np.ndarray, dict[Edge, float]]:
-        busy, logits = super().predict(grid)
+    def predict(self, grid: np.ndarray, shape: tuple[int, int] = (ROWS, COLS)) -> tuple[np.ndarray, dict[Edge, float]]:
+        busy, logits = super().predict(grid, shape)
         return busy, hue_cuts(grid, busy, logits)

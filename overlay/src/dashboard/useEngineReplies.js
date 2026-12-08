@@ -1,4 +1,4 @@
-import { t } from '../i18n/index.js';
+import { language, t } from '../i18n/index.js';
 // Engine replies that only become dashboard data: catalogs, map review,
 // capture health, Settings › Data, session receipt, price vote, and database backups.
 import { onBeforeUnmount, reactive, ref } from 'vue';
@@ -82,7 +82,7 @@ export function useEngineReplies(api) {
     if (!csv.start()) return;
     exportSession = session;
     csv.waitForEngine();
-    api.command('session_csv', { session });
+    api.command('session_csv', { session, language: language.value });
   }
   function saveCsv({ session, filename, text }) {
     if (!csv.busy.value || session !== exportSession) return;

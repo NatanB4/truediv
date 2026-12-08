@@ -41,7 +41,8 @@ const share = computed(() => shownFirmPercent(confidence.value));
 const oldMap = computed(() => mine.value && !props.check.entries?.length && reasons.value.some((r) => r.code === 'no_base' || r.code === 'stale_base'));
 const tipSeen = ref(localStorage.getItem(TIP_KEY) === '1');
 const showTip = computed(
-  () => mine.value && !props.check.label_upload && !tipSeen.value && cells.value.some((c) => c.status === 'labeled' && !c.consumption_side),
+  () =>
+    mine.value && !props.check.label_upload && !tipSeen.value && cells.value.some((c) => c.status === 'labeled' && !c.consumption_side && !c.confidence_only),
 );
 function closeTip() {
   tipSeen.value = true;

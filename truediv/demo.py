@@ -301,7 +301,7 @@ def _demo(store: RunStore) -> int:
                     _emit(answer)
             elif command in RECEIPT_COMMANDS:
                 session = message.get("session") if isinstance(message.get("session"), int) else sessions.active
-                found = quality.receipt_message(command, session, sessions, everything)
+                found = quality.receipt_message(command, session, sessions, everything, language=message.get("language"))
                 _emit(found or {"type": "error", **say("engine.session.no_longer_exists")})
             elif command.startswith("session") or command == "reset":
                 closing = sessions.active

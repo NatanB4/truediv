@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { UserGroupIcon } from '@heroicons/vue/16/solid';
 import { div, number } from '../format.js';
 import { RANGE_SOURCE_TEXT, hasRange, votesText } from '../prices.js';
-import { isUnpriced, partlyUnpriced, quoteLines } from '../quotes.js';
+import { isUnpriced, partlyUnpriced, quoteLines, savedQuoteNote } from '../quotes.js';
 import Drawer from './Drawer.vue';
 import PriceReliabilityActions from './PriceReliabilityActions.vue';
 import { pill } from './ui.js';
@@ -166,12 +166,10 @@ function submit() {
         <span v-if="lines.length > MAX_LINES" class="text-[11px] text-slate-300">{{
           t('dashboard.itemDetail.moreQuotesOtherMaps', { value1: lines.length - MAX_LINES })
         }}</span>
-        <span class="text-[11px] text-slate-300">{{
-          unpriced ? t('dashboard.itemDetail.priceAvailableInventoryCapturedAnyLater') : t('dashboard.itemDetail.valueInventoryCapturedDoesnTChange')
-        }}</span>
+        <span class="text-[11px] text-slate-300">{{ t('dashboard.itemDetail.savedPricesStay') }}</span>
       </template>
       <span v-else class="text-[12px] text-slate-300">
-        {{ t('dashboard.itemDetail.priceSourceRecordedLootPredatesSaving') }}
+        {{ savedQuoteNote(item) }}
       </span>
     </section>
 

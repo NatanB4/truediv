@@ -66,30 +66,30 @@ CONFIDENCE_WARNINGS = {
     },
     "unknown_cells": {
         "en": (
-            "{n} unread item: their value wasn't counted",
-            "{n} unread items: their value wasn't counted",
+            '{n} unread item to review',
+            '{n} unread items to review',
         ),
         "pt-BR": (
-            '{n} item não lido: o valor deles não entrou',
-            '{n} itens não lidos: o valor deles não entrou',
+            '{n} item não lido a conferir',
+            '{n} itens não lidos a conferir',
         ),
         "ja": (
-            '{n} 個の未読み取りアイテム：価値は集計に含まれませんでした',
-            '{n} 個の未読み取りアイテム：価値は集計に含まれませんでした',
+            '{n} 個の未読み取りアイテムを確認してください',
+            '{n} 個の未読み取りアイテムを確認してください',
         ),
     },
     "no_base": {
         "en": (
-            'A valid capture was missing before the map or on return. Loot for that entry was excluded',
-            'A valid capture was missing before the map or on return. Loot for that entry was excluded',
+            'A valid inventory capture was missing before the map or on return.',
+            'A valid inventory capture was missing before the map or on return.',
         ),
         "pt-BR": (
-            'Faltou uma leitura válida antes do mapa ou na volta. O loot dessa entrada ficou de fora',
-            'Faltou uma leitura válida antes do mapa ou na volta. O loot dessa entrada ficou de fora',
+            'Faltou uma leitura válida do inventário antes do mapa ou na volta.',
+            'Faltou uma leitura válida do inventário antes do mapa ou na volta.',
         ),
         "ja": (
-            '入場前または帰還時に有効な読み取りがありませんでした。その入場の戦利品は除外されました',
-            '入場前または帰還時に有効な読み取りがありませんでした。その入場の戦利品は除外されました',
+            'マップ入場前または帰還時の有効なインベントリ読み取りがありません。',
+            'マップ入場前または帰還時の有効なインベントリ読み取りがありません。',
         ),
     },
     "tooltip_partial": {
@@ -231,6 +231,11 @@ CONFIDENCE_WARNINGS = {
             '{n} 個の価格が不確かなアイテム（取得元の通常の価格帯より幅が大きい）',
             '{n} 個の価格が不確かなアイテム（取得元の通常の価格帯より幅が大きい）',
         ),
+    },
+    "damaged_price": {
+        "en": ('{n} item with incomplete saved price data', '{n} items with incomplete saved price data'),
+        "pt-BR": ('{n} item com preço salvo incompleto', '{n} itens com preços salvos incompletos'),
+        "ja": ('保存された価格情報が不完全なアイテム {n} 個', '保存された価格情報が不完全なアイテム {n} 個'),
     },
     "range_unknown": {
         "en": ('{n} item without a price range', '{n} items without a price range'),

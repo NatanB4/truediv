@@ -185,6 +185,20 @@ def test_csv_filename_has_no_path_characters():
     assert csv_filename({"name": "../25/11 22:05 ç"}) == "truediv-25-11-22-05.csv"
 
 
+@pytest.mark.parametrize(("loot", "pending", "amount", "reasons"), [
+    (3.0, 0, "3,000", "sem leitura válida antes do mapa ou na volta"),
+    (0.0, 0, "0,000", "sem leitura válida antes do mapa ou na volta"),
+    (3.0, 1, "3,000", "itens não lidos, sem leitura válida antes do mapa ou na volta"),
+])
+def test_csv_describes_incomplete_inventory_independently_of_saved_loot(loot, pending, amount, reasons):
+    row = run("Pit", loot, 10, level_flags={"missing": 1, "pending": pending})
+    row.update(loot_divine=loot, cost_divine=0)
+    exported, = csv.DictReader(io.StringIO(csv_text([row])[1:]), delimiter=";")
+    assert exported["Motivos"] == reasons
+    assert exported["Loot (div)"] == exported["Lucro (div)"] == amount
+    assert exported["Conta no Div/h"] == "não"
+
+
 class ReceiptEngine(FakeEngine, ReceiptMixin):
     def __init__(self, tmp_path):
         super().__init__(tmp_path)

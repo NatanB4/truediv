@@ -2,8 +2,7 @@ import { isSingular, t } from './i18n/index.js';
 // Provenance of each loot stack's value (W7/L7). For each line the engine sends what was
 // saved at read time: `unit` (null = unpriced, distinct from being worth 0), `total`,
 // `unpriced` (units excluded from the sum), `source`, the range at the time, and `quotes`, one batch per quote
-// used. False `recorded` = stack from before provenance was tracked: retain its value and do not infer source or date
-// from today's quotes.
+// used. False `recorded` means the stack has no saved lots. Keep its value and use its price warnings as sent by the engine.
 import { quoteTime, fixed } from './format.js';
 import { votesText } from './prices.js';
 import { olderOf } from './olderMaps.js';
@@ -80,29 +79,38 @@ const rateText = (rate) => fixed(rate, rate >= 100 ? 0 : 1);
 export function quoteLines(item, format) {
   return (item?.quotes || []).map((lot) => {
     const priced = lot.unit != null;
-    const parts = [SOURCE_LABEL[lot.source] || lot.source];
-    if (lot.source === 'none') parts.push(t('prices.quotes.excludedTotal2'));
-    else if (lot.average)
-      parts.push(t('prices.quotes.averageValueMapsDonTFit')); // history.older, already aggregated by the engine
-    else if (lot.source !== 'unrecorded') {
-      parts.push(lot.quoted_at ? t('prices.quotes.price2', { value1: quoteTime(lot.quoted_at) }) : t('prices.quotes.priceDateRecorded'));
-      if (lot.rate) parts.push(`1 div = ${rateText(lot.rate)} ex`);
-      if (lot.ninja != null && lot.ninja !== lot.unit) parts.push(t('prices.quotes.poeNinjaTimeDiv', { value1: format(lot.ninja) }));
+    const parts = [];
+    if (!priced) parts.push(unpriced(), t('prices.quotes.excludedTotal2'));
+    else if (lot.source === 'none' || lot.source == null) parts.push(t(lot.unit > 0 ? 'prices.quotes.uncertainIncluded' : 'prices.quotes.sourceUnknown'));
+    else if (lot.source === 'unrecorded' && lot.firm === false && lot.unit > 0) parts.push(t('prices.quotes.uncertainIncluded'));
+    else {
+      parts.push(SOURCE_LABEL[lot.source] || lot.source);
+      if (lot.average)
+        parts.push(t('prices.quotes.averageValueMapsDonTFit')); // history.older, already aggregated by the engine
+      else if (lot.source !== 'unrecorded') {
+        parts.push(lot.quoted_at ? t('prices.quotes.price2', { value1: quoteTime(lot.quoted_at) }) : t('prices.quotes.priceDateRecorded'));
+        if (lot.rate) parts.push(`1 div = ${rateText(lot.rate)} ex`);
+        if (lot.ninja != null && lot.ninja !== lot.unit) parts.push(t('prices.quotes.poeNinjaTimeDiv', { value1: format(lot.ninja) }));
+      }
     }
     return { quantity: lot.quantity, value: priced ? `${format(lot.unit)} div` : unpriced(), priced, detail: parts.join(' · ') };
   });
 }
 
+export function savedQuoteNote(item) {
+  if (isUnpriced(item)) return t('prices.quotes.unpricedExcluded');
+  return t(priceWarnings(item).includes('damaged_price') ? 'prices.quotes.incompleteIncluded' : 'prices.quotes.sourceUnknown');
+}
+
 // One-line summary for `title`: the saved value, and today's quotes separately.
 export function recordTitle(item, format) {
   const lines = [];
-  if (isUnpriced(item)) lines.push(t('prices.quotes.priceCaptureTimeExcludedTotalWorth'));
-  else if (!item.recorded) lines.push(t('prices.quotes.savedValueDivUnitSourceRecorded', { value1: format(item.unit) }));
+  if (isUnpriced(item)) lines.push(savedQuoteNote(item));
   else {
-    const first = quoteLines(item, format)[0];
-    const more =
-      item.quotes.length > 1 ? ` (+${item.quotes.length - 1} ${item.quotes.length === 2 ? t('prices.quotes.price3') : t('prices.quotes.prices')})` : '';
-    lines.push(t('prices.quotes.savedValueDivUnit', { value1: format(item.unit), detail: first.detail, more }));
+    const first = quoteLines(item, format).find((line) => line.priced);
+    const remaining = (item.quotes?.length ?? 0) - 1;
+    const more = remaining > 0 ? ` (+${remaining} ${t(remaining === 1 ? 'prices.quotes.price3' : 'prices.quotes.prices')})` : '';
+    lines.push(t('prices.quotes.savedValueDivUnit', { value1: format(item.unit), detail: first?.detail ?? savedQuoteNote(item), more }));
   }
   const partial = partlyUnpriced(item);
   if (partial) lines.push(t('prices.quotes.excludedTotal3', { partial }));
@@ -118,6 +126,7 @@ const sameQuote = (a, b) =>
 const PRICE_WARNING_LABELS = {
   wide_range: () => t('readingReport.confidence.wide_range'),
   range_unknown: () => t('readingReport.confidence.range_unknown'),
+  damaged_price: () => t('readingReport.confidence.damaged_price'),
   outside_range: () => t('readingReport.confidence.outside_range'),
   low_volume: () => t('readingReport.confidence.low_volume'),
 };

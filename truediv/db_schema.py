@@ -53,10 +53,11 @@ _RUN_COLUMNS = {
     "loading_seconds": "REAL",
     "death_seconds": "REAL",
 }
+_SETTINGS = "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
 _TABLES = [
     """CREATE TABLE IF NOT EXISTS cost_profiles (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, profile_json TEXT NOT NULL)""",
-    "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    _SETTINGS,
     """CREATE TABLE IF NOT EXISTS sessions (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT)""",
     "CREATE INDEX IF NOT EXISTS runs_session ON runs (session_id, started_at)",
@@ -128,6 +129,7 @@ def ensure_quality_tables(db: sqlite3.Connection) -> None:
     """For callers opening QualityStore on a connection that has not been through `migrate` (demo, tests)."""
     for statement in _QUALITY:
         db.execute(statement)
+    db.execute(_SETTINGS)
     _v6(db)
     _v7(db)
     _consumption_cell(db)

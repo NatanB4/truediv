@@ -47,6 +47,20 @@ def test_outside_range_warning_describes_only_the_triggering_lot():
     ]
 
 
+def test_wide_range_warning_lists_each_triggering_lots_own_quantity_and_band():
+    firm = stamped(8, 1.0, "ninja", low=0.9, high=1.1)
+    first = stamped(2, 2.0, "ninja", low=0.5, high=3.5)
+    second = stamped(1, 2.0, "ninja", low=1.0, high=3.0)
+    stack = combined(combined(firm, first), second)
+    item = {"id": "synthetic", "name": "Synthetic Orb", "quantity": stack.quantity, **describe(stack)}
+    assert confidence([item])["reasons"] == [
+        {"code": "wide_range", "count": 1, "items": [
+            {"id": "synthetic", "name": "Synthetic Orb", "quantity": 2, "low": 0.5, "high": 3.5},
+            {"id": "synthetic", "name": "Synthetic Orb", "quantity": 1, "low": 1.0, "high": 3.0},
+        ]},
+    ]
+
+
 def test_legacy_band_width_uses_the_community_price():
     stack = stamped(1, 1.0, "community", ninja=1.2, low=0.95, high=1.28)
     assert describe(stack)["reason"] == "wide_range"
@@ -114,6 +128,21 @@ def test_saved_lot_recalibration_changes_confidence_without_repricing_a_batch():
     assert result["loot_divine"] == 2.75
     assert rows["legacy"]["firm_divine"] == 0.25
     assert result["firm_divine"] == 2.25
+
+
+@pytest.mark.parametrize("source", [42, {"unexpected": "ggg_exchange"}])
+def test_corrupt_saved_range_source_only_discards_the_affected_lots_band(source):
+    pairs = {"synthetic": (4, 1.0)}
+    dated = {"q": 2, "u": 1.0, "s": "community", "t": "2026-12-06T00:00:00Z", "r": 400.0,
+             "n": 1.1, "lc": 10, "vd": 1.0}
+    firm = {"q": 1, "u": 2.0, "s": "ninja", "lo": 1.9, "hi": 2.1, "rs": "ninja_confidence"}
+    unpriced = {"q": 1, "s": "none"}
+    raw = json.dumps({"synthetic": [{**dated, "lo": 0.9, "hi": 1.1, "rs": source}, firm, unpriced]})
+    restored = attach(pairs, raw)
+    row = describe(restored["synthetic"])
+    assert (row["recorded"], row["unpriced"], row["total"], row["firm_divine"]) == (True, 1, 4.0, 2.0)
+    assert row["price_reasons"] == ["range_unknown"]
+    assert json.loads(dump_quotes(restored)) == {"synthetic": [{**dated, "ru": True}, firm, unpriced]}
 
 
 def test_missing_price_and_launch_fallback_remain_uncertain():

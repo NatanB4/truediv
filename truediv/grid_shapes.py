@@ -12,8 +12,12 @@ WIDE_SIZES = [(3, 1), (4, 1)]
 
 Edge = tuple[str, int, int]  # 'v' separates (r,c) from (r,c+1), and 'h' separates (r,c) from (r+1,c).
 
-EDGES: list[Edge] = [("v", r, c) for r in range(ROWS) for c in range(COLS - 1)] + \
-    [("h", r, c) for r in range(ROWS - 1) for c in range(COLS)]
+def grid_edges(rows: int, cols: int) -> list[Edge]:
+    return ([("v", r, c) for r in range(rows) for c in range(cols - 1)]
+            + [("h", r, c) for r in range(rows - 1) for c in range(cols)])
+
+
+EDGES = grid_edges(ROWS, COLS)
 
 
 @dataclass(frozen=True)

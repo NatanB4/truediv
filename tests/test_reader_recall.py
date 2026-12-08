@@ -214,10 +214,16 @@ def test_small_exalted_counter_does_not_gain_or_lose_digits(currency, money, cou
 
 
 @pytest.fixture(scope="module")
-def bundled_exalted():
+def bundled_currency():
     catalog = LocalCatalog(Path(__file__).resolve().parents[1] / "data" / "cache")
-    art, = money_arts([catalog.get("exalted")], official=[])
-    return InventoryReader(catalog), art
+    arts = money_arts([catalog.get("exalted"), catalog.get("chaos")], official=[])
+    return InventoryReader(catalog), {art.name: art for art in arts}
+
+
+@pytest.fixture(scope="module")
+def bundled_exalted(bundled_currency):
+    reader, arts = bundled_currency
+    return reader, arts["Exalted Orb"]
 
 
 @pytest.mark.parametrize("count", [1, 10, 100])
@@ -247,6 +253,52 @@ def test_dim_exalted_counter_keeps_its_trailing_digit(bundled_exalted, count, to
         item, _, quantity = reader._read_occupied_cell(cell, multicell=False)
         assert quantity is None or item is None or (item.name, quantity) == (art.name, count)
         assert reader.read_quantity(cell) == quantity
+
+
+@pytest.mark.parametrize(("count", "width", "top", "height", "intensity", "dim"), [
+    (20, 52, 9, 9, 255, True),
+    (99, 51, 5, 9, 200, False),
+    (99, 52, 7, 10, 255, False),
+    (100, 51, 7, 10, 255, False),
+    (100, 51, 9, 11, 225, False),
+    (100, 52, 7, 10, 255, False),
+])
+def test_highlighted_exalted_counter_with_uncertain_ink_stays_pending(
+    bundled_exalted, count, width, top, height, intensity, dim,
+):
+    currency, art = bundled_exalted
+    cell = draw(art, width=width)
+    write_stack(cell, str(count), top=top, cap_height=height, intensity=intensity)
+    cell = highlight(cell)
+    if dim:
+        cell = (cell * 0.36 + [20, 3, 3]).astype(np.uint8)
+    assert currency.read_quantity(cell) in (None, count)
+    item, _, quantity = currency._read_occupied_cell(cell, multicell=False)
+    assert item is not None and item.name == art.name
+    assert quantity in (None, count)
+
+
+@pytest.mark.parametrize(("name", "count", "size", "top", "height", "faint_tail"), [
+    ("Exalted Orb", 20, 64, 6, 12, True),
+    ("Chaos Orb", 18, 52, 5, 9, False),
+])
+@pytest.mark.parametrize("fallback", [False, True], ids=["catalog", "fallback"])
+def test_visible_counter_strokes_cannot_be_dropped(bundled_currency, name, count, size, top, height, faint_tail, fallback):
+    reader, arts = bundled_currency
+    art = arts[name]
+    cell = draw(art, width=size - 1, size=size)
+    prefix = cell.copy()
+    write_stack(cell, str(count), intensity=235, top=top, cap_height=height)
+    if faint_tail:
+        write_stack(prefix, str(count)[0], intensity=235, top=top, cap_height=height)
+        tail = np.any(cell != prefix, axis=2)
+        cell[tail] = cell[tail] * 0.55 + prefix[tail] * 0.45
+    if fallback:
+        assert reader.read_quantity(cell) in (None, count)
+    else:
+        item, _, quantity = reader._read_occupied_cell(cell, multicell=False)
+        assert item is not None and item.name == name
+        assert quantity in (None, count)
 
 
 @pytest.mark.parametrize(("tier", "numeral"), [(11, "XI"), (12, "XII"), (13, "XIII")])

@@ -65,20 +65,29 @@ class GridRect:
 class DetectedItem:
     row: int
     col: int
-    item_id: str | None  # None = occupied cell without confirmed identity or quantity.
+    item_id: str | None  # Confirmed identity, even if the quantity is pending.
     name: str | None
     quantity: int | None  # None = uncertain count, without value until verified.
     confidence: float  # 0..1, normalized correlation score.
     value_divine_unit: float | None
     value_divine_total: float | None
     value_exalted_total: float | None
-    pending_item_id: str | None = None  # Art identified, quantity still pending.
+    pending_item_id: str | None = None  # Also accepted from older quantity-pending readings.
     suggested_name: str | None = None  # An unconfirmed identity offered for review.
 
     @property
     def art_read(self) -> bool:
         """Identified art, including items still waiting for a quantity reading."""
         return self.item_id is not None or (self.quantity is None and self.name is not None)
+
+    @property
+    def confirmed(self) -> bool:
+        """Both the identity and the quantity can contribute to inventory totals."""
+        return self.item_id is not None and self.quantity is not None
+
+    @property
+    def pending_quantity_id(self) -> str | None:
+        return (self.item_id or self.pending_item_id) if self.quantity is None else None
 
 
 WAYSTONE_LEVEL_PENDING = "Waystone, nível a confirmar"

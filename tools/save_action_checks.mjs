@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { useEngineReplies } from '../overlay/src/dashboard/useEngineReplies.js';
+import { setLanguage } from '../overlay/src/i18n/index.js';
 import { bootMain } from './electron_main_kit.mjs';
 import { mount, tick } from './engine_exit_kit.mjs';
 
 test('tela: CSV aceita um pedido por vez e libera com a resposta ou com o prazo', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
+  setLanguage('ja');
   const commands = [];
   let finishDialog;
   const api = {
@@ -16,11 +18,15 @@ test('tela: CSV aceita um pedido por vez e libera com a resposta ou com o prazo'
     saveCsv: () => new Promise((resolve) => (finishDialog = resolve)),
   };
   const view = mount(() => useEngineReplies(api));
-  t.after(() => view.unmount());
+  t.after(() => {
+    view.unmount();
+    setLanguage('pt-BR');
+  });
   view.onMessage({ type: 'session_receipt', session: { id: 7 } });
   view.exportCsv(7);
   view.exportCsv(7);
-  assert.deepEqual(commands, [['session_csv', { session: 7 }]]);
+  assert.deepEqual(commands, [['session_csv', { session: 7, language: 'ja' }]]);
+  setLanguage('pt-BR');
   assert.equal(view.exporting.value, true);
   view.onMessage({ type: 'session_csv', session: 7, filename: 'mapas.csv', text: 'a;b' });
   assert.equal(view.exporting.value, true);

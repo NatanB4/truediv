@@ -15,7 +15,7 @@ from .money_art_checks import requires_identity_review
 from .money_reader import GEM_VETO, MONEY_EQUIPMENT_LEAD, MONEY_MIN, Art, MoneyHit, cell_region
 from .pixel_cache import pixel_key
 from .runs import Inventory, Stack
-from .segmenter import Footprint
+from .segmenter import COLS, ROWS, Footprint
 from .stacking import stacks
 
 PREFIX = "unique:"
@@ -67,6 +67,7 @@ class MoneyCells:
     last_unidentified: tuple[UnidentifiedUnique, ...] = ()  # Uniques without reliable names from the last reading.
     last_pending_items: tuple[DetectedItem, ...] = ()  # Artwork read, with level or quantity sent to review.
     currency_tie = None
+    grid_shape = (ROWS, COLS)
 
     def _coin_checks(self, grid: np.ndarray, result: SnapshotResult):
         """Gem veto and currency catalog readings replaced by MoneyReader."""
@@ -111,7 +112,7 @@ class MoneyCells:
 
     def _money_many(self, grid: np.ndarray, cells: list[Footprint]) -> list[MoneyHit | None]:
         """Currency readings by cell, reusing readings for previously seen pixels."""
-        regions = [cell_region(grid, f.row, f.col) for f in cells]
+        regions = [cell_region(grid, f.row, f.col, self.grid_shape) for f in cells]
         keys = [pixel_key(region, "monetário") for region in regions]
         hits = [self._money_cache.get(key, _MISSING) for key in keys]
         missing = [i for i, hit in enumerate(hits) if hit is _MISSING]
@@ -178,9 +179,10 @@ class MoneyCells:
                 quantity = read_quantity(f.row, f.col) if read_quantity and stacks(hit.art) else 1
                 key = money_key(hit.art)
                 if hit.level_pending or quantity is None:
+                    identified = None if hit.level_pending else key
                     pending.append(DetectedItem(
-                        f.row, f.col, None, hit.art.name, quantity, hit.score, None, None, None,
-                        pending_item_id=None if hit.level_pending else key,
+                        f.row, f.col, identified, hit.art.name, quantity, hit.score, None, None, None,
+                        pending_item_id=identified,
                     ))
                     continue
                 self._money_arts[key] = hit.art
@@ -280,12 +282,12 @@ def _without(result: SnapshotResult, cells: set[tuple[int, int]]) -> SnapshotRes
     for item in result.items:
         if (item.row, item.col) not in cells or not item.art_read:
             items.append(item)
-        elif item.item_id:
+        elif item.confirmed:
             gone.append(item)
             items.append(replace(item, item_id=None, name=None, value_divine_unit=0.0,
                                  value_divine_total=0.0, value_exalted_total=0.0))
         else:
-            items.append(replace(item, name=None))
+            items.append(replace(item, item_id=None, name=None, pending_item_id=None))
     return replace(result, items=items, unrecognized_cells=result.unrecognized_cells + len(gone),
                    total_divine=result.total_divine - sum(i.value_divine_total for i in gone),
                    total_exalted=result.total_exalted - sum(i.value_exalted_total for i in gone))

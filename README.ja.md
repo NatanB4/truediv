@@ -177,6 +177,24 @@ npm run build
 
 任意のテスト用データが必要なテストは、スキップされた理由を表示します。
 
+## スタッシュをオフラインで読み取る
+
+Python 環境を有効にして、リポジトリのルートで実行します。保存済みのスタッシュ画像か
+グリッドの切り抜きと、ローカルカタログを使います。`tab` は `normal`（12×12）または
+`quad`（24×24）を指定します。別の読み取りで確認できないスタック数は保留になります。
+
+```python
+from pathlib import Path
+
+from truediv.catalog import LocalCatalog
+from truediv.stash_reader import StashReader
+from truediv.vision import InventoryReader
+
+coins = InventoryReader(LocalCatalog(Path("data/cache")))
+result = StashReader(coins, tab="normal").read("stash.png")
+print(result.to_dict())
+```
+
 ## 開発に参加するには
 
 [CONTRIBUTING.ja.md](CONTRIBUTING.ja.md) と[行動規範](CODE_OF_CONDUCT.md)を参照してください。セキュリティ上の問題は、公開 issue を立てず、[SECURITY.ja.md](SECURITY.ja.md) に従って報告してください。**`Client.txt`、データベース、切り抜いていないスクリーンショットは投稿しないでください。**

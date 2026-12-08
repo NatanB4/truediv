@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
-from truediv.consumption_review import QuantityReview
+from truediv.consumption_review import PendingCells, QuantityReview
 from truediv.costs import RunCost
 from truediv.loot_diff import counted, merge, value_of
 from truediv.quotes import Inventory
@@ -96,3 +96,4 @@ class ReturnRead:
     entered_at: datetime | None  # Map entry. Possible baselines are readings from before it.
     base_at: datetime | None = None  # When the baseline used was read.
     pending: dict[str, str] = field(default_factory=dict)  # Difference to confirm, by key and name.
+    pending_slots: PendingCells = field(default_factory=dict)

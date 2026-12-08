@@ -64,6 +64,8 @@ class RunReviewMixin(LateReadsMixin):
         for cell in run_cells:
             row = {"id": cell["id"], "entry": cell["entry"], "quantity": cell["quantity"] or None, "status": cell["status"],
                    "image": Path(cell["image"]).resolve().as_uri() if cell["image"] and Path(cell["image"]).is_file() else None}
+            if cell["confidence_only"]:
+                row["confidence_only"] = True
             if cell["waystone"]:
                 row["waystone"] = True
                 if cell["status"] == CellStatus.PENDING:
@@ -81,7 +83,7 @@ class RunReviewMixin(LateReadsMixin):
             if cell["suggested_id"] and cell["status"] == CellStatus.PENDING:
                 row.update(item_id=cell["suggested_id"], name=cell["suggested_name"], unit=None)
                 read_id = base_ids.get(cell["entry"])
-                if read_id is not None and cell["consumption_review"] is None:
+                if read_id is not None and cell["consumption_review"] is None and not cell["confidence_only"]:
                     if read_id not in base_quantities:
                         base_quantities[read_id] = self._review_base_quantities(read_id)
                     quantity = base_quantities[read_id].get(cell["suggested_id"])

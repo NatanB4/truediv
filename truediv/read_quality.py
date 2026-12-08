@@ -161,7 +161,7 @@ def assess(frame: np.ndarray, result: SnapshotResult,
     if others is None:
         # Without the unique reader there is no way to distinguish equipment from valuables, so only
         # an artless cell makes the reading partial. The others count as uncertain in the log.
-        uncertain = sum(1 for item in result.items if item.item_id is None and (item.row, item.col) not in flat)
+        uncertain = sum(1 for item in result.items if not item.confirmed and (item.row, item.col) not in flat)
         quality = Quality.PARTIAL if blank else Quality.COMPLETE
         return Assessment(quality, uncertain, blank, 0, "células sem arte" if blank else None,
                           unreadable=frozenset(flat - explained))

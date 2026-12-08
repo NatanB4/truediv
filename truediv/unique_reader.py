@@ -33,7 +33,7 @@ from .money_twins import OutsideTwins
 from .pixel_cache import PixelLRU
 from .runs import Inventory
 from . import reread_prefetch, split_pieces
-from .segmenter import ART_BONUS, Footprint, merge_candidates, reference_grid, solve
+from .segmenter import ART_BONUS, COLS, ROWS, Footprint, merge_candidates, reference_grid, solve
 from .unique_catalog import UniqueCatalog
 from .unique_head import HEAD_FILE, UniqueHead
 from .unique_ensemble import FUSED_MIN, Ensemble
@@ -73,7 +73,9 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
     def __init__(self, models: Path, catalog: UniqueCatalog, cache: Path | None = None,
                  money: MoneyReader | None = None,
                  currency_value: Callable[[str], float | None] | None = None,
-                 extra_names: Callable[[], dict[str, str]] | None = None) -> None:
+                 extra_names: Callable[[], dict[str, str]] | None = None,
+                 *, shape: tuple[int, int] = (ROWS, COLS)) -> None:
+        self.grid_shape = shape
         features, head_file = models / "mobilenetv2-features.onnx", models / HEAD_FILE
         for path in (features, head_file):
             if not path.exists():  # No network access at runtime. The model is prepared separately.
@@ -89,7 +91,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         # 4 workers: parallel CNN, half the currency reading or 1x1 CNN, the currency reader and second
         # evidence without queuing, and prefetched rereads (reread_prefetch).
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="unique-cnn")
-        self.art = UniqueArt(self.embedder, head, ArtMatcher(icons, head.sizes), ensemble)
+        self.art = UniqueArt(self.embedder, head, ArtMatcher(icons, head.sizes, shape=shape), ensemble, shape=shape)
         self.divider = TintDivider.load()  # Boundaries plus cuts based on background color (cell_tint.py).
         self.catalog = catalog
         self.money = money
@@ -166,8 +168,8 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                 f = piece.footprint
                 if not self.money.is_money_hit(hit):
                     hit = self.money.read_covered_waystone(
-                        hit, cell_region(grid, f.row, f.col),
-                        lambda f=f: cell_region(self.art.occlusion_mask(grid), f.row, f.col),
+                        hit, cell_region(grid, f.row, f.col, self.grid_shape),
+                        lambda f=f: cell_region(self.art.occlusion_mask(grid), f.row, f.col, self.grid_shape),
                     )
                 elif hit.art.kind == "Waystone" and not hit.level_pending:
                     if tooltip_boxes is None:
@@ -175,8 +177,8 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                         tooltip_boxes = mask.astype(np.uint8) if mask.any() else False
                     if tooltip_boxes is not False:
                         hit = self.money.read_covered_waystone(
-                            hit, cell_region(grid, f.row, f.col),
-                            lambda f=f: cell_region(tooltip_boxes, f.row, f.col),
+                            hit, cell_region(grid, f.row, f.col, self.grid_shape),
+                            lambda f=f: cell_region(tooltip_boxes, f.row, f.col, self.grid_shape),
                         )
             out.append((piece, unique, hit))
         return out

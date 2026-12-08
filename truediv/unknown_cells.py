@@ -32,6 +32,7 @@ class UnknownCell:
     waystone: bool = False
     pending_item_id: str | None = None
     name: str | None = None
+    confidence_only: bool = False
 
     def same(self, other: "UnknownCell") -> bool:
         return (self.thumb is not None and other.thumb is not None and self.waystone == other.waystone
@@ -46,12 +47,12 @@ def _thumb(crop: np.ndarray) -> np.ndarray:
 
 def unknown_cells(frame: np.ndarray, result: SnapshotResult,
                   skip: frozenset[tuple[int, int]] = frozenset()) -> list[UnknownCell]:
-    """Crops of occupied cells without a recognized item, excluding ones that look empty."""
+    """Crops of occupied cells with an unresolved identity or quantity."""
     height, width = frame.shape[:2]
     xs, ys = _grid_edges(0, width, COLS), _grid_edges(0, height, ROWS)
     cells = []
     for item in result.items:
-        if item.item_id is not None or (item.row, item.col) in skip or not (0 <= item.row < ROWS and 0 <= item.col < COLS):
+        if item.confirmed or (item.row, item.col) in skip or not (0 <= item.row < ROWS and 0 <= item.col < COLS):
             continue
         crop = frame[ys[item.row]:ys[item.row + 1], xs[item.col]:xs[item.col + 1]]
         h, w = crop.shape[:2]
@@ -60,8 +61,9 @@ def unknown_cells(frame: np.ndarray, result: SnapshotResult,
         if not waystone and item.quantity is not None and (core.size == 0 or float(core.std()) < MIN_STD):
             continue
         quantity = None if item.quantity is None else max(1, int(item.quantity))
+        pending = item.pending_quantity_id
         cells.append(UnknownCell(item.row, item.col, quantity, crop.copy(), _thumb(crop), waystone,
-                                 item.pending_item_id, item.name if item.pending_item_id else item.suggested_name))
+                                 pending, item.name if pending else item.suggested_name))
     return cells
 
 

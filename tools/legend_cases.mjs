@@ -13,12 +13,12 @@ const RULE = {
   },
   unknown_cells: {
     level: 'unknown',
-    text: '1 item não lido: o valor deles não entrou',
+    text: '1 item não lido a conferir',
     legend: 'um item não lido',
   },
   no_base: {
     level: 'unknown',
-    text: 'Faltou uma leitura válida antes do mapa ou na volta. O loot dessa entrada ficou de fora',
+    text: 'Faltou uma leitura válida do inventário antes do mapa ou na volta.',
     legend: 'o inventário antes do mapa ou na volta',
   },
   tooltip_partial: {
@@ -82,6 +82,11 @@ const RULE = {
   low_volume: {
     level: 'approx',
     text: '1 item com preço incerto (pouca atividade no mercado ou dados de liquidez inválidos)',
+    legend: 'preço incerto',
+  },
+  damaged_price: {
+    level: 'approx',
+    text: '1 item com preço incerto (preço salvo incompleto)',
     legend: 'preço incerto',
   },
   dismissed: { level: 'approx', text: '1 aviso dispensado por você' },

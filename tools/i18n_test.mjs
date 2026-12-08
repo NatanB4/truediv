@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderer } from './render_kit.mjs';
+import './hotfix_copy_cases.mjs';
 
 const load = () => import('../overlay/src/i18n/index.js');
 

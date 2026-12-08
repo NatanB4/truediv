@@ -67,6 +67,7 @@ const validQuantity = computed(() => Number.isInteger(quantity.value) && quantit
 const valid = computed(() => {
   if (current.value?.waystone) return !!levelChosen.value;
   if (consumptionSide.value && (current.value.consumption_legacy || itemId.value !== current.value.item_id)) return false;
+  if (current.value?.confidence_only) return itemId.value === current.value.item_id && validQuantity.value;
   return !!chosen.value && validQuantity.value;
 });
 const consumptionTotal = computed(() => current.value.consumption_read_quantity + current.value.consumption_labeled_quantity + quantity.value);
@@ -234,8 +235,11 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
             class="w-10 h-10 rounded object-cover ring-1 ring-white/10 shrink-0"
           />
           <div class="flex-1 min-w-0">
-            <label class="block mb-1 text-[11px] text-slate-300" :for="`item-${current.id}`">{{ t('dashboard.maps.cells.thisIs') }}</label>
-            <ItemPicker v-model="itemId" :catalog="catalog" :input-id="`item-${current.id}`" />
+            <span v-if="current.confidence_only" class="text-[12px] text-slate-200">{{ current.name }}</span>
+            <template v-else>
+              <label class="block mb-1 text-[11px] text-slate-300" :for="`item-${current.id}`">{{ t('dashboard.maps.cells.thisIs') }}</label>
+              <ItemPicker v-model="itemId" :catalog="catalog" :input-id="`item-${current.id}`" />
+            </template>
           </div>
           <div class="w-20 shrink-0">
             <label class="block mb-1 text-[11px] text-slate-300" :for="`qty-${current.id}`">{{ t('dashboard.maps.cells.quantity') }}</label>
@@ -272,7 +276,7 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
               {{ t('dashboard.maps.cells.otherCapture', { consumption_peer_quantity: current.consumption_peer_quantity }) }}
             </template>
           </template>
-          <template v-else-if="needsQuantity">
+          <template v-else-if="needsQuantity && !current.confidence_only">
             {{
               current.name
                 ? beforeQuantity == null
@@ -294,7 +298,7 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
                 ? t('dashboard.maps.cells.saving')
                 : current.waystone
                   ? t('dashboard.maps.cells.confirmTier')
-                  : consumptionSide
+                  : consumptionSide || current.confidence_only
                     ? t('dashboard.maps.cells.confirmQuantity')
                     : t('dashboard.maps.cells.addLoot')
             }}

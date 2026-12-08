@@ -1216,8 +1216,8 @@
     "params": {},
     "message": "O mapa voltou para a sem base.",
     "revision": {
-      "message": "O mapa voltou a ficar sem base.",
-      "reason": "Descreve o estado do mapa depois da ação."
+      "message": "A base desta entrada voltou ao modo automático.",
+      "reason": "Descreve o modo da entrada mesmo quando falta uma leitura válida."
     }
   },
   "engine.quality.base_reset": {
@@ -1225,7 +1225,11 @@
       "engine_quality.py:461"
     ],
     "params": {},
-    "message": "O mapa voltou para a base automática."
+    "message": "O mapa voltou para a base automática.",
+    "revision": {
+      "message": "A base desta entrada voltou ao modo automático.",
+      "reason": "Descreve a entrada sem afirmar quanto loot voltou."
+    }
   },
   "engine.quality.base_set": {
     "sources": [

@@ -83,14 +83,16 @@ def _inner(f: Footprint) -> list[Edge]:
     return [("v", rr, cc) for rr in range(f.row, f.row + f.height) for cc in range(f.col, f.col + f.width - 1)] +            [("h", rr, cc) for rr in range(f.row, f.row + f.height - 1) for cc in range(f.col, f.col + f.width)]
 
 
-def merge_candidates(logit: dict[Edge, float], pieces: list[Footprint]) -> list[Footprint]:
+def merge_candidates(logit: dict[Edge, float], pieces: list[Footprint], *,
+                     shape: tuple[int, int] = (ROWS, COLS)) -> list[Footprint]:
     """Valid-size rectangles that are an exact union of 2+ pieces, with at least one
     cut boundary above ART_CUT and no internal boundary below ART_HARD. Of wide shapes, use only
     EdgeLogits.wide_art (flat background in the corners)."""
     owner = {(r, c): i for i, f in enumerate(pieces)
              for r in range(f.row, f.row + f.height) for c in range(f.col, f.col + f.width)}
-    shapes = [Footprint(c, r, w, h) for r in range(ROWS) for c in range(COLS) for w, h in SIZES
-              if w * h > 1 and r + h <= ROWS and c + w <= COLS]
+    rows, cols = shape
+    shapes = [Footprint(c, r, w, h) for r in range(rows) for c in range(cols) for w, h in SIZES
+              if w * h > 1 and r + h <= rows and c + w <= cols]
     out = []
     for f in shapes + sorted(getattr(logit, "wide_art", ()), key=lambda f: (f.row, f.col, f.width)):
         cells = _cells(f)
@@ -193,7 +195,8 @@ def solve(busy: np.ndarray, logit: dict[Edge, float], bonus: dict[Footprint, flo
     regions, each solved on its own (few combinations)."""
     bonus = bonus or {}
     allowed = {e for f in bonus for e in _inner(f)}
-    parent = {(r, c): (r, c) for r in range(ROWS) for c in range(COLS) if busy[r, c]}
+    rows, cols = busy.shape
+    parent = {(r, c): (r, c) for r in range(rows) for c in range(cols) if busy[r, c]}
 
     def find(x):
         while parent[x] != x:

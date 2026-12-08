@@ -4,6 +4,8 @@ from datetime import UTC, datetime, timedelta
 import json
 import sqlite3
 
+import pytest
+
 from truediv.capture_health import health, read_records, summarize
 from truediv.notices import NoticeDesk
 
@@ -89,6 +91,34 @@ RUN = ("2026-11-27T09:00:00-03:00", 7)
 
 def runs(missing=1, open_=False, can_rebase=True):
     return {RUN: {"name": "Pit", "missing": missing, "at": T0.isoformat(), "open": open_, "can_rebase": can_rebase}}
+
+
+@pytest.mark.parametrize(("capture", "waiting", "loot", "want"), [
+    pytest.param(state("base", "no_base"), False, 0, ("base", "no_base", "base"), id="single-entry-lost-base"),
+    pytest.param(state("base", "no_base"), False, 2, ("base", "no_base", "base"), id="one-entry-lost-of-two"),
+    pytest.param(state("failed", "no_focus"), True, 2, ("failed", "no_focus", "after_map"), id="unread-return"),
+    pytest.param(state("pending", "tooltip_partial"), False, 1, ("base", "tooltip_partial", None), id="partial-return"),
+    pytest.param(state("pending", "blank_cells", return_pending=True), True, 0, ("pending", "blank_cells", "wait"), id="pending-return"),
+    pytest.param(state("base", "no_base"), False, 3, ("base", "no_base", "base"), id="manual-base-reset"),
+])
+def test_notice_visibility_matches_412314d(capture, waiting, loot, want):
+    desk = NoticeDesk(sqlite3.connect(":memory:"))
+    desk.observe(capture, RUN, 1)
+    maps = runs(missing=int(not waiting), open_=waiting, can_rebase=not waiting)
+    maps[RUN].update(pending=waiting, loot_divine=loot)
+
+    def shown():
+        return [(row["phase"], row["reason"], row["action"]) for row in desk.payload(1, maps, {})["items"]]
+
+    assert shown() == [want]
+    if want[0] == "pending":
+        desk.observe(state("done", minutes=1), RUN, 1)
+        assert shown() == []
+    else:
+        maps[RUN].update(missing=0, pending=False)
+        assert shown() == []
+        maps[RUN].update(missing=int(not waiting), pending=waiting)
+        assert shown() == [want]
 
 
 def test_failed_return_stays_until_the_map_gets_a_base():

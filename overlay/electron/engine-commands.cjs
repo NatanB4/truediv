@@ -22,7 +22,7 @@ const COMMANDS = {
   map_drops: read(['range', 'session', 'league']),
   sessions: read(),
   session_receipt: read(['session']),
-  session_csv: read(['session']),
+  session_csv: read(['session', 'language']),
   session_forget_preview: read(['id']),
   unreadable_runs: read(['range', 'session', 'league']),
   unreadable_preview: read(['key']),

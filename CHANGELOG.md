@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.13
+
+- Se um dígito estiver difícil de ler, o TrueDiv envia a célula para revisão. Isso vale para números pequenos ou apagados, inclusive em pilhas maiores. Na revisão, você vê o item reconhecido com a quantidade em branco. A pilha fica fora dos totais até você confirmar a quantidade. / If a digit is hard to read, TrueDiv sends the cell to review. This covers small or dimmed counts, including those on larger stacks. Review shows the recognized item with its count left blank. The stack stays out of your totals until you confirm the count.
+- Quando só um lote do item tem uma faixa de preços ampla, o aviso mostra a quantidade e a faixa de preços desse lote. Antes, mostrava uma média da pilha inteira. / When only one lot of an item has a wide price range, the warning shows that lot’s quantity and price range. Previously it showed an average for the whole stack.
+- O mapa fica pendente até a revisão de todas as pilhas pendentes do mesmo item. Preços com dados salvos explicitamente vazios ou valores positivos sem fonte são marcados como incertos. / A map stays pending until every pending stack of the same item has been reviewed. Prices with explicitly empty saved records or positive values without a source are marked as uncertain.
+
 ## v1.1.12
 
 - Na versão 1.1.11, quase todos os itens de troca exibiam “Preço incerto” porque a faixa de preços nesse mercado costuma ser ampla. Agora, a faixa que gera o aviso depende da fonte da cotação. O aviso também aparece quando o preço fica fora da faixa informada ou quando o item é pouco negociado. / In 1.1.11, almost every exchange item showed “Uncertain price” because prices on that market naturally span a wide range. How wide a range triggers the warning now depends on the price source. The warning also appears when the price falls outside the reported range or the item rarely trades.

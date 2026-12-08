@@ -36,7 +36,7 @@ from .money_variants import SAME_ART, TwinTieBreaker, VariantResolver, base_name
 from . import quote_age
 from .quote_age import AgedPrices
 from .roman import has_shaded_final_bar, read_level
-from .unique_match import TOOLTIP_COVER
+from .unique_match import TOOLTIP_COVER, _with_border
 from .dimmed import DIM_COARSE_MIN, brighten, is_dimmed, numeral
 from .segmenter import COLS, ROWS
 
@@ -257,9 +257,14 @@ def _ncc(dot: np.ndarray, total: np.ndarray, squares: np.ndarray, n: np.ndarray)
     return ncc.max(axis=0)
 
 
-def cell_region(grid: np.ndarray, row: int, col: int) -> np.ndarray:
-    cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
-    big = cv2.copyMakeBorder(grid, PAD, PAD, PAD, PAD, cv2.BORDER_REPLICATE)
+def cell_region(grid: np.ndarray, row: int, col: int, shape: tuple[int, int] = (ROWS, COLS)) -> np.ndarray:
+    rows, cols = shape
+    cw, ch = grid.shape[1] / cols, grid.shape[0] / rows
+    if shape == (ROWS, COLS):
+        big = cv2.copyMakeBorder(grid, PAD, PAD, PAD, PAD, cv2.BORDER_REPLICATE)
+    else:
+        # A stash read only uses immutable frames. Reuse the large padded grid across cells.
+        big = _with_border(grid, PAD)
     y0, x0 = round(row * ch), round(col * cw)
     return big[y0:y0 + round(ch) + 2 * PAD, x0:x0 + round(cw) + 2 * PAD]
 

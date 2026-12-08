@@ -184,7 +184,8 @@ def test_confident_catalog_coin_needs_corroboration_for_a_weak_single_digit(monk
         cell, = unknown_cells(frame, result)
         assert cell.quantity is None
         assert cell.pending_item_id == coin.id
-        assert item.item_id is item.value_divine_unit is item.value_divine_total is item.value_exalted_total is None
+        assert item.item_id == coin.id
+        assert item.value_divine_unit is item.value_divine_total is item.value_exalted_total is None
         assert result.unrecognized_cells == 1 and result.total_divine == 0.0 and inventory_from(result) == {}
     else:
         assert inventory_from(result)[coin.id].quantity == 2 and result.total_divine == 3.0
@@ -206,7 +207,7 @@ def test_weak_stack_glyph_goes_to_review_without_value_from_money_reader(monkeyp
     )
     assert extras == {} and result.unrecognized_cells == 1
     item, = result.items
-    assert (item.item_id, item.name, item.quantity, item.value_divine_total) == (None, coin.name, None, None)
+    assert (item.item_id, item.name, item.quantity, item.value_divine_total) == (coin.id, coin.name, None, None)
     cell, = unknown_cells(frame, result)
     assert (cell.row, cell.col, cell.quantity) == (1, 3, None)
     assert cell.pending_item_id == coin.id

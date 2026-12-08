@@ -109,26 +109,119 @@ def counter_prefix(cell: np.ndarray, read: Callable) -> CounterReading | None:
     return _read_ink(cell, round(h * 0.42), round(w * 0.34), read)
 
 
-def contrast_counter(cell: np.ndarray, read: Callable) -> CounterReading | None:
-    """Check the entire counter band for ink as bright as its leading strokes."""
+def contrast_counter(
+    cell: np.ndarray, count: int, read: Callable, *, faint_tail: bool = False, prefix_only: bool = False,
+) -> tuple[CounterReading | None, np.ndarray | None]:
+    """Read bright counter ink and flag visible strokes that contradict the candidate."""
     h, w = cell.shape[:2]
     band = cell[:round(h * 0.45), :round(w * 0.73)].astype(np.int16)
     ink = np.where(np.ptp(band, axis=2) <= 35, band.min(axis=2), 0)
     leading = ink[:, :round(w * 0.24)]
     if np.count_nonzero(leading >= 35) < 8:
-        return None
+        return None, None
     cutoff = max(35, round(float(np.percentile(leading, 95)) * 0.95))
     tint = band[:, :, :2] - band[:, :, 2:]
     leading_tint = tint[:, :leading.shape[1]][leading >= cutoff]
     if leading_tint.size == 0:
-        return None
-    same_tint = (np.abs(tint - np.median(leading_tint, axis=0)) <= 3).all(axis=2)
+        return None, None
+    tint_distance = np.abs(tint - np.median(leading_tint, axis=0)).max(axis=2)
     # The standard OCR crop can cut through a glyph in a small cell. Pad the
     # view to keep its full baseline without interpolating the original ink.
-    isolated = np.zeros((round(h * 1.15), w, 3), dtype=np.uint8)
-    isolated[:band.shape[0], :band.shape[1]] = ((ink >= cutoff) & same_tint)[:, :, None] * np.uint8(255)
-    count, confirmed, score = read(isolated)
-    return CounterReading(count, confirmed, score) if confirmed else None
+    mask = (ink >= cutoff) & (tint_distance <= 3)
+    if prefix_only and len(_stroke_spans(mask)) < 2:
+        return None, None
+    isolated = counter_view(cell, blank=True)
+    isolated[:band.shape[0], :band.shape[1]] = mask[:, :, None] * np.uint8(255)
+    observed = CounterReading(*read(isolated))
+    observed = observed if observed.confirmed else None
+    if prefix_only:
+        return observed, None
+    conflict = _conflicting_counter_ink(mask, count, isolated, read if observed is None else None)
+    if conflict is None and faint_tail and 1 < count < 10 and observed and observed.count == count:
+        spans = _stroke_spans(mask)
+        if len(spans) == 1:
+            right = spans[0, 1]
+            # A faded digit blends with the artwork and acquires some of its tint.
+            # Widen the mask only after the bright leading digit.
+            mask[:, right + 1:] |= (
+                (ink[:, right + 1:] >= max(35, round(cutoff * 0.55))) & (tint_distance[:, right + 1:] <= 21)
+            )
+            conflict = _conflicting_counter_ink(mask, count, isolated, None)
+    return observed, conflict
+
+
+def counter_view(cell: np.ndarray, *, blank: bool = False) -> np.ndarray:
+    """Keep the full counter baseline in the OCR crop without scaling the glyphs."""
+    h, w = cell.shape[:2]
+    view = np.zeros((round(h * 1.15), w, 3), dtype=np.uint8)
+    if not blank:
+        view[:h] = cell
+    return view
+
+
+def _stroke_spans(mask: np.ndarray) -> np.ndarray:
+    # A single stray pixel can join two glyphs in connected-component OCR.
+    return np.flatnonzero(np.diff(np.r_[False, mask.sum(axis=0) >= 2, False])).reshape(-1, 2)
+
+
+def _conflicting_counter_ink(
+    mask: np.ndarray, count: int, isolated: np.ndarray, read: Callable | None,
+) -> np.ndarray | None:
+    spans = _stroke_spans(mask)
+    if not len(spans):
+        return None
+    left, right = spans[0]
+    if left > round(mask.shape[1] * 0.20) or right - left < 2:
+        return None
+    rows = np.flatnonzero(mask[:, left:right].any(axis=1))
+    top, bottom = rows[0], rows[-1] + 1
+    height = bottom - top
+    if top > mask.shape[0] // 2 or not round(mask.shape[0] * 0.20) <= height <= round(mask.shape[0] * 0.56):
+        return None
+
+    # Read only strokes sharing the first glyph's baseline. A highlight above
+    # a later digit can join it to the artwork and defeat the full-band OCR.
+    band = mask[top:bottom]
+    aligned = []
+    last = left
+    for left, right in _stroke_spans(band):
+        if left - last > max(3, round(mask.shape[1] * 0.10)):
+            break
+        rows = np.flatnonzero(band[:, left:right].any(axis=1))
+        if right - left >= 2 and rows[0] <= 1 and rows[-1] >= height - 2:
+            aligned.append((left, right))
+            last = right
+    digits = str(count)
+    if not aligned:
+        return None
+    conflicting = len(aligned) > len(digits)
+    if len(aligned) == len(digits):
+        conflicting = any(digit == "1" and right - left >= height * 0.54
+                          for digit, (left, right) in zip(digits, aligned))
+    elif len(aligned) < len(digits):
+        # Fused ink can hide the boundary with a supposed trailing stem.
+        conflicting = digits.endswith("1") and aligned[-1][1] - aligned[-1][0] > 1.5 * height
+    reread = read is not None and not conflicting and len(aligned) == len(digits)
+    if not conflicting and not reread:
+        return None
+    isolated.fill(0)
+    for left, right in aligned:
+        isolated[top:bottom, left:right] = band[:, left:right, None] * np.uint8(255)
+    if reread:
+        observed = CounterReading(*read(isolated))
+        conflicting = observed.confirmed and observed.count != count and len(str(observed.count)) == len(digits)
+    return isolated[:mask.shape[0], :mask.shape[1], 0] != 0 if conflicting else None
+
+
+def counter_ink_covered(ink: np.ndarray, glyphs: list[Glyph]) -> bool:
+    """A full original read can explain bright fragments belonging to one glyph."""
+    remaining = ink.copy()
+    height, width = ink.shape
+    for glyph in glyphs:
+        bottom, right = min(height, glyph.bottom), min(width, glyph.right)
+        if bottom > glyph.y and right > glyph.x:
+            remaining[glyph.y:bottom, glyph.x:right] &= ~glyph.mask[:bottom - glyph.y, :right - glyph.x]
+    return not np.any(remaining.sum(axis=0) >= 2)
 
 
 def _read_ink(cell: np.ndarray, h: int, w: int,

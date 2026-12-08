@@ -39,6 +39,7 @@ export default {
   'readingReport.confidence.cost_unpriced': '価格不明の費用',
   'readingReport.confidence.wide_range': '価格の幅が大きい',
   'readingReport.confidence.range_unknown': '価格帯の情報なし',
+  'readingReport.confidence.damaged_price': '保存された価格情報が不完全',
   'readingReport.confidence.outside_range': '価格帯の外にある価格',
   'readingReport.confidence.low_volume': '市場の取引が少ないか、流動性データが無効',
   'readingReport.confidence.dismissed': '非表示にした通知',

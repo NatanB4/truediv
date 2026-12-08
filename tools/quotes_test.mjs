@@ -162,8 +162,8 @@ test('o title separa o valor gravado das cotações de agora', () => {
     },
     fmt,
   );
-  assert.match(old, /^Valor gravado: 0\.50 div\/un · procedência não registrada\.\nAgora: poe\.ninja sem cotação · comunitário sem votos$/);
-  assert.match(recordTitle(row('rune', 3, null), fmt), /^Sem cotação na hora da leitura: fora da soma \(não vale 0\)\./);
+  assert.match(old, /^Valor gravado: 0\.50 div\/un · Fonte da cotação não registrada\.\nAgora: poe\.ninja sem cotação · comunitário sem votos$/);
+  assert.match(recordTitle(row('rune', 3, null), fmt), /^Sem cotação: fora da soma \(não vale 0\)\./);
 });
 
 test('a soma do período junta lotes iguais e não reavalia nada', () => {

@@ -18,6 +18,81 @@ const setWindow = () => {
   globalThis.window = { truediv: { command() {} }, addEventListener() {}, removeEventListener() {}, innerWidth: 1280, innerHeight: 800 };
 };
 
+for (const [language, baseTitle, returnTitle, baseHint, pendingHint, nextHint, action, oldCopy] of [
+  [
+    'pt-BR',
+    'Leitura da entrada a conferir · ',
+    'Volta desta entrada sem leitura válida · ',
+    'Escolha a base desta entrada.',
+    'Some na próxima leitura completa · abra o inventário no Refúgio',
+    'Na próxima, abra o inventário no Refúgio',
+    'Escolher a base',
+    /Loot do mapa de fora|loot desse mapa ficou fora da conta/i,
+  ],
+  [
+    'en',
+    'Entry capture needs review · ',
+    'No valid return capture for this entry · ',
+    'Choose the baseline for this entry.',
+    'Clears on the next complete capture · open your inventory in the Hideout',
+    'Next time, open your inventory in the Hideout',
+    'Choose the baseline',
+    /loot (?:was )?excluded|left out of the total/i,
+  ],
+  [
+    'ja',
+    'この入場の読み取りを確認してください · ',
+    'この入場の帰還時に有効な読み取りがありません · ',
+    'この入場の基準を選んでください。',
+    '次の完全な読み取りで消えます · 隠れ家でインベントリを開いてください',
+    '次回は隠れ家でインベントリを開いてください',
+    '基準を選ぶ',
+    /戦利品は対象外|戦利品は除外/,
+  ],
+]) {
+  test(`entry notices give reading and baseline hints in ${language}`, async (context) => {
+    setWindow();
+    const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null, setItem() {} } });
+    context.after(() => {
+      if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
+      else delete globalThis.localStorage;
+    });
+    context.after(() => setLanguage('pt-BR'));
+    setLanguage(language);
+    const Button = await component('dashboard/NoticesButton.vue');
+    const at = '2026-12-07T14:00:00+00:00';
+    const payload = vue.ref({ open: 0, items: [] });
+    const screen = mount(() => vue.h(Button, { notices: payload.value, sessionId: 1 }));
+    context.after(() => screen.unmount());
+    await screen.click(screen.find(({ props }) => props['aria-expanded'] === false));
+    const panel = () => text(screen.find(({ props }) => props.role === 'dialog'));
+    for (const [index, [scenario, phase, noticeAction, expectedHint]] of [
+      ['failed return waiting', 'failed', 'wait', nextHint],
+      ['failed return still pending', 'failed', 'after_map', nextHint],
+      ['failed return after the next map', 'failed', null, nextHint],
+      ['failed second entry with a saved first return', 'failed', 'base', nextHint],
+      ['single entry with no base', 'base', 'base', baseHint],
+      ['one of two entries lost its base', 'base', 'base', baseHint],
+    ].entries()) {
+      const failed = phase === 'failed';
+      const run = { name: 'Pit', seed: index + 7, started_at: at };
+      const reason = failed ? 'read_error' : 'no_base';
+      payload.value = { open: 1, items: [{ id: index + 1, at, phase, reason, action: noticeAction, run }] };
+      await settle();
+      const expectedTitle = failed
+        ? returnTitle + t('overlay.capture.gridCouldnTBeRead')
+        : baseTitle + t('overlay.capture.validInventoryCaptureMadeBeforeMap');
+      assert.ok(panel().includes(expectedTitle), scenario);
+      assert.ok(panel().includes(expectedHint), `${scenario}: ${panel()}`);
+      if (failed) assert.ok(!panel().includes(pendingHint), scenario);
+      assert.equal(panel().includes(baseHint), !failed, scenario);
+      assert.equal(screen.button(action).length, noticeAction === 'base' ? 1 : 0, scenario);
+      assert.doesNotMatch(panel(), oldCopy);
+    }
+  });
+}
+
 test('editing or leaving a selected item uses the same localized name as choosing it', async () => {
   const Picker = await component('dashboard/ItemPicker.vue');
   setLanguage('en');

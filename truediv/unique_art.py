@@ -7,6 +7,8 @@ Same calculations as before. The class and constants only moved files. footprint
   flask liquid, tooltips, and text masked, plus ensemble lists and second evidence.
 """
 
+from functools import partial
+
 import cv2
 import numpy as np
 
@@ -68,7 +70,12 @@ GREY_TOP, GREY_MIN, GREY_LEAD = 4, 0.72, 0.15
 class UniqueArt:
     """Shortlist (ArcFace head) and aligned NCC for grid crops."""
 
-    def __init__(self, embedder, head, matcher: ArtMatcher, ensemble=None) -> None:
+    shape = (ROWS, COLS)
+
+    def __init__(self, embedder, head, matcher: ArtMatcher, ensemble=None, *, shape=(ROWS, COLS)) -> None:
+        self.shape = shape
+        if shape != (ROWS, COLS):
+            self._crop = partial(self._crop, shape=shape)
         self.embedder, self.head, self.matcher = embedder, head, matcher
         self.ensemble = ensemble  # Ensemble heads (unique_ensemble): extended shortlist and second evidence.
         self.unique = np.asarray(head.kinds) == "unique"
@@ -157,8 +164,8 @@ class UniqueArt:
         return float(np.where(size & self.unique, row, -9.0).max() - np.where(size & ~self.unique, row, -9.0).max())
 
     @staticmethod
-    def _crop(grid: np.ndarray, f: Footprint) -> np.ndarray:
-        cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
+    def _crop(grid: np.ndarray, f: Footprint, shape=(ROWS, COLS)) -> np.ndarray:
+        cw, ch = grid.shape[1] / shape[1], grid.shape[0] / shape[0]
         return grid[round(f.row * ch):round((f.row + f.height) * ch), round(f.col * cw):round((f.col + f.width) * cw)]
 
     def _fill(self, grid: np.ndarray, f: Footprint, crop: np.ndarray) -> np.ndarray | None:
@@ -180,7 +187,7 @@ class UniqueArt:
         self._for(grid)
         if self._tooltip is None:
             self._tooltip = self._occlusion(grid)
-        cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
+        cw, ch = grid.shape[1] / self.shape[1], grid.shape[0] / self.shape[0]
         return float(self._tooltip[round(f.row * ch):round((f.row + f.height) * ch),
                                    round(f.col * cw):round((f.col + f.width) * cw)].mean())
 
@@ -256,7 +263,8 @@ class UniqueArt:
                 return scored
             extra, keep = self._tooltip, ~self._crop(self._tooltip, f)
         pad = self.matcher.cal.pad
-        cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
+        rows, cols = getattr(self, "shape", (ROWS, COLS))
+        cw, ch = grid.shape[1] / cols, grid.shape[0] / rows
         y0, y1 = max(0, round(f.row * ch) - pad), min(grid.shape[0], round((f.row + f.height) * ch) + pad)
         x0, x1 = max(0, round(f.col * cw) - pad), min(grid.shape[1], round((f.col + f.width) * cw) + pad)
         bright = grid.copy()
@@ -312,8 +320,8 @@ class UniqueArt:
         pad = self.matcher.cal.pad
         tip = None
         if self.ensemble is not None:
-            tip = padded_crop(self.occlusion_mask(grid), f, pad)
-        return pixel_key(padded_crop(grid, f, pad), tip, f.width, f.height)
+            tip = padded_crop(self.occlusion_mask(grid), f, pad, self.shape)
+        return pixel_key(padded_crop(grid, f, pad, self.shape), tip, f.width, f.height)
 
     def occlusion_mask(self, grid: np.ndarray) -> np.ndarray:
         """0/1 mask of text and tooltips, reused within the same grid."""
@@ -341,7 +349,7 @@ class UniqueArt:
         if self._tooltip is None:
             self._tooltip = self._occlusion(grid)
         if self._tooltip.any():
-            cw, ch = grid.shape[1] / COLS, grid.shape[0] / ROWS
+            cw, ch = grid.shape[1] / self.shape[1], grid.shape[0] / self.shape[0]
             cover = float(self._tooltip[round(f.row * ch):round((f.row + f.height) * ch),
                                         round(f.col * cw):round((f.col + f.width) * cw)].mean())
             raw = self._margin[f] >= TOOLTIP_MARGIN
