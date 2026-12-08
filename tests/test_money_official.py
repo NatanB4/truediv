@@ -274,3 +274,54 @@ def test_twin_plan_is_built_once_per_name_and_size(tmp_path, monkeypatch):
     assert [tb.resolve(arts[0], region, 51).name for _ in range(3)] == ["Key B"] * 3
     assert tb.resolve(arts[1], region, 51).name == "Key B"
     assert built == [("Key A", 51), ("Key B", 51)]  # rivals and emblem mask: once per name and size
+
+
+def test_synced_league_currency_matches_without_restart_after_the_pending_return(tmp_path, monkeypatch):
+    from concurrent.futures import Future
+    from types import SimpleNamespace
+
+    from truediv.engine_reading import ReadingMixin
+    from truediv.money_reader import MoneyReader
+    from truediv.pixel_cache import PixelLRU
+    from truediv.runs import Location
+    from truediv.unique_reader import UniqueReader
+
+    icon = _png(tmp_path / "league-orb.png", 73)
+    payload = {"result": [{"id": "Currency", "entries": [
+        {"id": "league-orb", "text": "League Orb", "image": "/gen/image/league/Orb.png"},
+    ]}]}
+    monkeypatch.setattr(money_catalog, "get_json", lambda *_args, **_opts: (payload, '"new"'))
+    monkeypatch.setattr(money_catalog, "get_bytes", lambda *_args, **_opts: (icon.read_bytes(), None))
+    engine = ReadingMixin()
+    engine._init_money_art()
+    engine.tracker = SimpleNamespace(current=None, pending=True, location=Location.HIDEOUT)
+    engine._passive = SimpleNamespace(equal_tries=2)
+    dirtied = []
+    engine._base_dirty = dirtied.append
+    engine.extra_arts = engine.gems = None
+    engine.catalog = SimpleNamespace(items=list)
+    reader = engine.unique_reader = UniqueReader.__new__(UniqueReader)
+    reader.catalog = SimpleNamespace(items={})
+    reader._money_cache = PixelLRU(10)
+    reader._label_index = {}
+    reader.money = MoneyReader([])
+    worker = Future()
+    reader._money_jobs = [worker]
+    region = cv2.copyMakeBorder(cv2.resize(cv2.imread(str(icon)), (reader.money.size, reader.money.size)),
+                                2, 2, 2, 2, cv2.BORDER_REPLICATE)
+
+    sync = engine._sync_money_art(OfficialMoneyCatalog(tmp_path), tmp_path)
+    assert sync() == 1
+    engine._money_arts_tick()
+    assert reader.money.read(region) is None  # Still reading the outgoing map with the old baseline.
+    engine.tracker.pending = False
+    engine._money_arts_tick()
+    assert reader.money.read(region) is None  # A failed scan can leave an old worker in flight.
+    worker.set_result(None)
+    engine._money_arts_tick()
+
+    assert reader is engine.unique_reader
+    hit = reader.money.read(region)
+    assert reader.money.is_money_hit(hit) and hit.art.item_id == "exchange:league-orb"
+    assert "exchange:league-orb" in reader._arts_by_key()
+    assert dirtied == ["item_art_reload"] and engine._passive.equal_tries == 0

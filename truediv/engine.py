@@ -147,6 +147,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             exchange.rate = lambda: self.catalog.snapshot().exalted_per_divine
         self.extra_arts = extra_arts  # Tablets, waystones, and gems from the feed (read on startup).
         self.gems = gems  # RePoE gem art: non-currency gems for the gem veto.
+        self._init_money_art()
         self.unique_reader = self._unique_reader(uniques, models, saved_prices, cache)
         if self.unique_reader:  # Cached quotes for strategy tablets and waystones (N2).
             self.costs.extra_price = self._extra_price
@@ -285,6 +286,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
                 guard.run("espera do foco", self._focus_tick, desktop)
             elif self.tracker.location is Location.HIDEOUT:
                 guard.run("leitura passiva", self._passive_check, desktop)
+            guard.run("arte monetária", self._money_arts_tick)
             busy = self.tracker.location in {Location.MAP, Location.LOADING}
             guard.run("cópia diária do banco", self._daily_backup, busy or self._return_first())
             for result in guard.run("cotações", lambda: list(self.prices.tick(busy)), default=[]):
@@ -395,7 +397,8 @@ def main() -> int:
                     feeds.extras.start(engine.background_logs.put)
                 if feed_url != "off":
                     gems.start(engine.background_logs.put)
-                    stop = daily_thread(official.sync, "Catálogo monetário oficial", engine.background_logs.put)
+                    stop = daily_thread(engine._sync_money_art(official, args.cache), "Catálogo monetário oficial",
+                                        engine.background_logs.put, retry_delays=(5 * 60, 15 * 60, 60 * 60))
                     closing.append(("o catálogo monetário", stop.set))
                 running = True
                 try:

@@ -4,6 +4,7 @@ excluded from the unrecognized-items notice. Separate from engine_capture.py (ca
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+from queue import Empty, SimpleQueue
 import time
 import traceback
 
@@ -13,12 +14,13 @@ from truediv.messages import message_text
 from truediv.base_catalog import BaseCatalog
 from truediv.contracts import GridRect, SnapshotResult
 from truediv.engine_catalog import CATALOG_OFF
-from truediv.money_reader import MoneyReader, money_arts
+from truediv.money_catalog import OfficialMoneyCatalog
+from truediv.money_reader import Art, MoneyReader, money_arts
 from truediv.read_quality import Assessment, Quality, assess
-from truediv.runs import Inventory
+from truediv.runs import Inventory, Location
 from truediv.segmenter import COLS, ROWS
 from truediv.unique_catalog import UniqueCatalog
-from truediv.unique_reader import UniqueReader
+from truediv.unique_reader import MoneyArtSet, UniqueReader
 from truediv.vision import _grid_edges
 
 UNIQUE_READER_OFF = message_text("engine.capture.unique_reader_off")
@@ -40,13 +42,54 @@ class ReadingMixin:
     unique_reader_error: str | None = None  # Error type that disabled the unique reader (None: enabled or no model).
     _read_trouble: tuple[str, ...] = ()  # Reasons the last reading is partial (errors rather than unread items).
 
+    def _make_money_reader(self, uniques: UniqueCatalog, cache: Path, official: list[Art] | None = None) -> MoneyReader:
+        extras = (self.extra_arts.arts() if self.extra_arts else []) + (self.gems.arts() if self.gems else [])
+        return MoneyReader(money_arts(self.catalog.items(), BaseCatalog(cache), uniques, extras, official=official))
+
+    def _sync_money_art(self, official: OfficialMoneyCatalog, cache: Path):
+        """Download and build on the sync thread. The engine applies the result between maps."""
+        prepared = official.arts()
+
+        def sync() -> int:
+            nonlocal prepared
+            added = official.sync()
+            arts = official.arts()
+            reader = self.unique_reader
+            if reader is not None and arts != prepared:
+                money = self._make_money_reader(reader.catalog, cache, arts)
+                self._money_updates.put(MoneyArtSet.prepare(money))
+                prepared = arts
+            if len(arts) < len(official.rows):
+                raise OSError("Ícones monetários pendentes")
+            return added
+
+        return sync
+
+    def _money_arts_tick(self) -> None:
+        if self.tracker.current is not None or self.tracker.pending or self.tracker.location in {Location.MAP, Location.LOADING}:
+            return
+        try:
+            while True:
+                self._pending_money_art = self._money_updates.get_nowait()
+        except Empty:
+            pass
+        reader = self.unique_reader
+        if self._pending_money_art is not None and reader is not None and reader.replace_money(self._pending_money_art):
+            self._pending_money_art = None
+            # An item missing from the old baseline could otherwise look like a drop under the new catalog.
+            self._passive.equal_tries = 0
+            self._base_dirty("item_art_reload")
+
+    def _init_money_art(self) -> None:
+        self._money_updates: SimpleQueue[MoneyArtSet] = SimpleQueue()
+        self._pending_money_art: MoneyArtSet | None = None
+
     def _unique_reader(self, uniques: UniqueCatalog | None, models: Path | None, prices: dict | None, cache: Path):
         if uniques is None or models is None:
             return None
         try:
             # Extra valuables (tablets, waystones): only cells the currency reader did not recognize.
-            extras = (self.extra_arts.arts() if self.extra_arts else []) + (self.gems.arts() if self.gems else [])
-            money = MoneyReader(money_arts(self.catalog.items(), BaseCatalog(cache), uniques, extras))
+            money = self._make_money_reader(uniques, cache)
 
             def currency_value(key: str) -> float | None:
                 item = self.catalog.get(key)

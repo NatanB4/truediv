@@ -473,3 +473,21 @@ def test_engine_reopened_after_fixes_still_reads_the_log(tmp_path):
     engine = _engine(tmp_path, *IN_MAP, *IN_HIDEOUT)
     assert engine.tail.status == "reading" and engine.tail.bad_lines == {}
     engine.store.close()
+
+
+def test_failed_trade_static_sync_retries_after_five_fifteen_and_sixty_minutes(monkeypatch):
+    from truediv import engine_loop
+
+    delays = []
+    attempts = iter([False, False, False, False, True, False])
+    stop = SimpleNamespace(is_set=lambda: len(delays) >= 6, wait=delays.append)
+    monkeypatch.setattr(engine_loop.threading, "Event", lambda: stop)
+    monkeypatch.setattr(engine_loop.threading, "Thread", lambda target, **_opts: SimpleNamespace(start=target))
+
+    def sync():
+        if not next(attempts):
+            raise OSError("trade2 unavailable")
+        return 1
+
+    daily_thread(sync, "trade2", lambda _line: None, retry_delays=(5 * 60, 15 * 60, 60 * 60))
+    assert delays == [300, 900, 3600, 86400, 86400, 300]

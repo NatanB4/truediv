@@ -239,7 +239,7 @@ class MoneyCells:
         return art.name, self.money_prices.value(art), stacks(art)
 
     def _arts_by_key(self) -> dict[str, Art]:
-        """Key → currency artwork from `_label_arts`, built once (the MoneyReader list does not change)."""
+        """Key → currency artwork from `_label_arts`, cached until the art set is replaced."""
         index = getattr(self, "_label_index", None)
         if index is None:
             index = self._label_index = {}
