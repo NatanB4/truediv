@@ -173,7 +173,7 @@ def test_readers_keep_the_value_of_the_swap_and_the_clock_of_the_quotes(build, c
 
     monkeypatch.setattr(engine_reading, "UniqueReader", Reader)
     monkeypatch.setattr(engine_reading, "MoneyReader", lambda arts: None)
-    monkeypatch.setattr(engine_reading, "money_arts", lambda *_: [])
+    monkeypatch.setattr(engine_reading, "money_arts", lambda *_, official: [])
     monkeypatch.setattr(engine_reading, "BaseCatalog", lambda cache: None)
     engine._unique_reader(SimpleNamespace(), tmp_path, None, tmp_path)
     [reader] = built

@@ -79,7 +79,7 @@ class DemoLeague:
         return {"id": self.id, "name": self.id, "confirmed": self.chosen_at is not None,
                 "chosen_by": "player" if self.chosen_at else None, "chosen_at": self.chosen_at, "listed": True, "retired": False,
                 "available": available, "available_at": self.quoted_at, "unconfirmed_maps": earlier,
-                "list": LIST_OK, "can_confirm": self.chosen_at is None,
+                "list": LIST_OK, "can_confirm": self.chosen_at is None, "latest_app": None,
                 "session": [{"league": league, "maps": maps} for league, maps in counts.items()]}
 
     def buckets(self) -> list[dict]:

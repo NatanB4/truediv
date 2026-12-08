@@ -107,11 +107,43 @@ def _settled(path: Path) -> Iterator[Path]:
 def _read_payloads(db: sqlite3.Connection) -> None:
     """quick_check may skip the contents of the last overflow page."""
     tables = db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND rootpage > 0").fetchall()
-    db.text_factory = bytes
     for (name,) in tables:
-        identifier = name.replace('"', '""')
+        _read_table(db, name)
+
+
+def _read_table(db: sqlite3.Connection, name: str) -> None:
+    identifier = name.replace('"', '""')
+    try:
+        db.text_factory = bytes
         for _ in db.execute(f'SELECT * FROM main."{identifier}" NOT INDEXED'):
             pass
+    finally:
+        db.text_factory = str
+
+
+def _isolated_read_damage(db: sqlite3.Connection) -> bool:
+    """Allow startup if only reading payloads fail. Map reopening handles those readings individually."""
+    tables = {name for (name,) in db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND rootpage > 0")}
+    if "inventory_reads" not in tables:
+        return False
+    try:
+        _read_table(db, "inventory_reads")
+    except sqlite3.DatabaseError as error:
+        if classify(error) is not Trouble.CORRUPT:
+            raise
+    else:
+        return False
+    # Check that the reading table and the index used to find readings can still enumerate keys.
+    for index in ("NOT INDEXED", "INDEXED BY reads_run"):
+        for _ in db.execute(f"SELECT id FROM inventory_reads {index}"):
+            pass
+    for name in sorted(tables - {"inventory_reads"}):
+        quoted = name.replace("'", "''")
+        if db.execute(f"PRAGMA quick_check('{quoted}')").fetchone()[0] != "ok":
+            return False
+        _read_table(db, name)
+    return True
 
 
 def _readonly(path: Path) -> sqlite3.Connection:
@@ -126,11 +158,19 @@ def check_before_write(path: Path) -> None:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
             raise NewerSchemaError(f"banco no esquema {version}; este app conhece até o {SCHEMA_VERSION}")
-        if db.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok":
-            _read_payloads(db)
-            return
-    # Some VFS read locks appear as damaged pages in the check above.
+        try:
+            if db.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok":
+                _read_payloads(db)
+                return
+        except sqlite3.DatabaseError as error:
+            if classify(error) is not Trouble.CORRUPT:
+                raise
+    # Some VFS read locks appear as damaged pages in the checks above.
     blocked = _probe(path)
+    if blocked is None:
+        with _unlocked(path) as readable, closing(_readonly(readable)) as db:
+            if _isolated_read_damage(db):
+                return
     error = sqlite3.OperationalError("Não foi possível conferir o banco antes de gravar.")
     error.sqlite_errorname = ("SQLITE_CORRUPT" if blocked is None else
                               "SQLITE_BUSY" if blocked["code"] == _LOCKED.fields["code"] else "SQLITE_CANTOPEN")

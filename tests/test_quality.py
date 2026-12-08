@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
+import cv2
 import numpy as np
 import pytest
 
@@ -14,6 +15,7 @@ from truediv.quality_store import QualityStore
 from truediv.runs import RunTracker, Stack
 from truediv.store import RunStore
 from truediv.unknown_cells import RecentUnknowns, new_in_map, unknown_cells
+from truediv.vision import _grid_edges
 from tests.test_costs import FakeCatalog
 
 T0 = datetime(2026, 11, 26, 12, 0, tzinfo=timezone.utc)
@@ -78,10 +80,14 @@ def test_unconfirmed_league_makes_the_profit_an_estimate():
 
 # Unrecognized cells
 def _frame(color_cells: dict[tuple[int, int], int]) -> np.ndarray:
-    frame = np.full((100, 240, 3), 30, np.uint8)
+    frame = np.full((262, 630, 3), 30, np.uint8)
+    ys, xs = _grid_edges(0, frame.shape[0], 5), _grid_edges(0, frame.shape[1], 12)
     for (row, col), seed in color_cells.items():
         rng = np.random.default_rng(seed)
-        frame[row * 20:(row + 1) * 20, col * 20:(col + 1) * 20] = rng.integers(0, 255, (20, 20, 3), dtype=np.uint8)
+        tile = rng.integers(0, 255, (20, 20, 3), dtype=np.uint8)
+        y0, y1 = ys[row:row + 2]
+        x0, x1 = xs[col:col + 2]
+        frame[y0:y1, x0:x1] = cv2.resize(tile, (x1 - x0, y1 - y0))
     return frame
 
 
