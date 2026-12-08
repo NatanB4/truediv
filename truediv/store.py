@@ -89,7 +89,7 @@ class RunStore:
         run_check.register(self.db)  # Period boundaries and the rule for maps that cannot be summed.
         run_level.register(self.db)  # Profit level of each map ("firm", "~", or "?").
         try:
-            if db_schema.pending(self.db) and db_schema.has_data(self.db):
+            if (db_schema.pending(self.db) or db_schema.missing_v18_columns(self.db)) and db_schema.has_data(self.db):
                 self.backup()  # Every migration changes the player's database, so make a backup first.
             db_schema.migrate(self.db)
             self._repair_costs()
