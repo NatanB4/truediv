@@ -176,6 +176,8 @@ export default {
   'dashboard.inventoryKeySection.inventoryKey': 'Tecla do inventário',
   'dashboard.inventoryKeySection.key': 'Tecla',
   'dashboard.inventoryKeySection.saveKey': 'Salvar tecla',
+  'dashboard.inventoryKeySection.paused':
+    '. O envio automático da tecla está pausado. Para reativar, abra o inventário no Refúgio e aguarde a leitura ou confirme a tecla nas Configurações.',
   'dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn': '. O TrueDiv abre e fecha o inventário com ela na volta do mapa.',
   'dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads': 'Não confirmada: o TrueDiv não envia tecla e só lê o inventário quando você o abre.',
   'dashboard.inventoryKeySection.useLetterNumberF1F12': 'Use uma letra, um número ou F1–F12.',

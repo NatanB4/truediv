@@ -55,7 +55,8 @@ export default {
   'engine.capture.key_disabled': 'Envio da tecla do inventário desligado.',
   'engine.capture.key_invalid': 'Tecla inválida; nada foi alterado.',
   'engine.capture.key_not_allowed': 'Tecla não permitida. Use uma letra, um número ou F1–F12.',
-  'engine.capture.key_paused': 'Envio da tecla pausado após duas voltas sem confirmar o inventário.',
+  'engine.capture.key_paused':
+    'O TrueDiv pausou o envio da tecla após duas voltas em que a enviou sem confirmar o inventário. Para reativar, abra o inventário no Refúgio e aguarde a leitura ou confirme a tecla nas Configurações.',
   'engine.capture.left_hideout': 'Captura ignorada: a área mudou antes da captura. ({elapsed} ms)',
   'engine.capture.no_focus': 'Captura ignorada: o jogo perdeu o foco. ({elapsed} ms)',
   'engine.capture.no_icons': 'Captura ignorada: não foi possível concluir a captura do inventário. ({elapsed} ms)',

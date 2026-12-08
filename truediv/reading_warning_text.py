@@ -149,9 +149,9 @@ CONFIDENCE_WARNINGS = {
         ),
     },
     "estimated_counts": {
-        "en": ("Stack counts are estimated at this inventory size",) * 2,
-        "pt-BR": ("As quantidades das pilhas são estimadas neste tamanho de inventário",) * 2,
-        "ja": ("このインベントリサイズで読み取ったスタック数は推定値です",) * 2,
+        "en": ("Stack counts were read at an inventory size that has yet to be validated",) * 2,
+        "pt-BR": ("As quantidades das pilhas foram lidas em um tamanho de inventário ainda não validado",) * 2,
+        "ja": ("未検証のインベントリサイズでスタックの個数を読み取りました",) * 2,
     },
     "damaged": {
         "en": (

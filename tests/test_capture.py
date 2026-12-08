@@ -389,3 +389,11 @@ def test_resumed_capture_closes_the_grid_the_truediv_left_open():
     result = capture_grid(game, ARRIVAL, lambda: True, True, clock=clock, sleep=clock.sleep)
     assert result.outcome is Outcome.CAPTURED and not game.open  # only close it: the opening key had already been sent
     assert [opened for _, opened in game.keys] == [True] and not result.left_open
+
+
+def test_resumed_capture_with_no_visible_grid_times_out_without_sending_keys():
+    clock = Clock()
+    game = Game(clock)
+    result = capture_grid(game, ARRIVAL, lambda: True, True, clock=clock, sleep=clock.sleep)
+    assert result.outcome is Outcome.GRID_TIMEOUT
+    assert game.keys == [] and result.attempts == 0

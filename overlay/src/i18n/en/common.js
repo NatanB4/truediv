@@ -43,7 +43,7 @@ export default {
   'common.confidence.unreadItemsToReview': '{value1} to review',
   'common.confidence.validCaptureMissingBeforeMapReturn': 'A valid inventory capture was missing before the map or on return.',
   'common.confidence.tooltipPartialReturn': 'Loot for an entry is partial: a game tooltip covered cells on return from the map and they were not checked',
-  'common.confidence.estimatedCounts': 'Stack counts are estimated at this inventory size',
+  'common.confidence.estimatedCounts': 'Stack counts were read at an inventory size that has yet to be validated',
   'common.confidence.whatMean': 'What ~ and ? mean',
   'common.confirm': 'Confirm',
   'common.cost': 'Cost',

@@ -206,6 +206,8 @@ export default {
   'overlay.capture.openInventoryHideout': '隠れ家でインベントリを開いてください',
   'overlay.capture.openInventoryHideout3': '{none} · 隠れ家でインベントリを開く',
   'overlay.capture.openInventoryHideoutBeforeEntering': '入場前に隠れ家でインベントリを開いてください',
+  'overlay.capture.newItemArtDownloaded': '新しいアイテムアイコンをダウンロードしました。',
+  'overlay.capture.openInventoryForFreshReading': '次のマップを新しい読み取り結果で始めるために、隠れ家でインベントリを開いてください。',
   'overlay.capture.openInventoryHideoutBeforeNextMap': '次のマップの前に隠れ家でインベントリを開いてください',
   'overlay.capture.openInventoryHideoutConfirmKeySettings': '隠れ家でインベントリを開くか、設定でキーを確認してください',
   'overlay.capture.openInventoryHideoutNextReturn': '次の帰還時に隠れ家でインベントリを開いてください',

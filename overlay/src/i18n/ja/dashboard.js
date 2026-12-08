@@ -176,6 +176,8 @@ export default {
   'dashboard.inventoryKeySection.inventoryKey': 'インベントリキー',
   'dashboard.inventoryKeySection.key': 'キー',
   'dashboard.inventoryKeySection.saveKey': 'キーを保存',
+  'dashboard.inventoryKeySection.paused':
+    '。キーの自動入力を一時停止しています。再開するには、隠れ家でインベントリを開いて読み取りを待つか、設定でキーを確定してください。',
   'dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn': '。TrueDiv はマップから戻るときにこのキーでインベントリを開閉します。',
   'dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads':
     '未確認です。TrueDiv はキーを送信せず、ご自身でインベントリを開いたときだけ読み取ります。',

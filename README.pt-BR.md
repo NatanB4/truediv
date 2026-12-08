@@ -160,7 +160,7 @@ Para usar o terminal:
 
 Feche o TrueDiv. Nos exemplos abaixo, substitua `C:\Apps\TrueDiv` pela pasta de instalação e mantenha as aspas.
 Execute a linha da operação que você precisa. Por padrão, os comandos usam `%APPDATA%\TrueDiv`. Para outra pasta de dados,
-acrescente `--user-data-dir "D:\TrueDiv Data"` com o caminho absoluto ou defina `TRUEDIV_USER_DATA_DIR`.
+acrescente `--user-data-dir "D:\TrueDiv Data"` com o caminho absoluto.
 
 - `db-status` verifica o banco e lista as cópias restauráveis.
 - `restore` restaura a cópia compatível mais recente. Você pode passar o nome do arquivo para escolher outra cópia.

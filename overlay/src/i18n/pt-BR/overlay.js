@@ -201,6 +201,8 @@ export default {
   'overlay.capture.openInventoryHideout': 'abra o inventário no Refúgio',
   'overlay.capture.openInventoryHideout3': '{none} · abra o inventário no Refúgio',
   'overlay.capture.openInventoryHideoutBeforeEntering': 'abra o inventário no Refúgio antes de entrar',
+  'overlay.capture.newItemArtDownloaded': 'Novos ícones de itens foram baixados.',
+  'overlay.capture.openInventoryForFreshReading': 'Abra o inventário no Refúgio para começar o próximo mapa com uma leitura nova.',
   'overlay.capture.openInventoryHideoutBeforeNextMap': 'abra o inventário no Refúgio antes do próximo mapa',
   'overlay.capture.openInventoryHideoutConfirmKeySettings': 'abra o inventário no Refúgio ou confirme a tecla nas Configurações',
   'overlay.capture.openInventoryHideoutNextReturn': 'abra o inventário no Refúgio na próxima volta',

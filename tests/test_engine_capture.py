@@ -181,7 +181,9 @@ def test_four_unconfirmed_returns_send_two_keys_then_resume_after_recovery(engin
         game.open = False  # Player closes the inventory that the frozen capture could not see.
     assert [opened for _, opened in game.keys] == [False, False]
     assert not game.open
-    assert sum("pausado" in message for message in engine.logs) == 1
+    assert engine._inventory_key_paused
+    [notice] = [message for message in engine.logs if "pausou" in message]
+    assert "Refúgio" in notice and "Configurações" in notice
 
     blind = False
     game.loading = ((0.0, frame),)
@@ -198,6 +200,7 @@ def test_four_unconfirmed_returns_send_two_keys_then_resume_after_recovery(engin
         engine._desktop = game
         engine.set_inventory_key("I", True)
 
+    assert not engine._inventory_key_paused
     back(5)
     assert [opened for _, opened in game.keys] == [False, False, False, True]
     assert not game.open

@@ -69,6 +69,9 @@ export const REASONS = {
   get no_base() {
     return [t('overlay.capture.validInventoryCaptureMadeBeforeMap'), t('overlay.capture.openInventoryHideoutBeforeEntering')];
   },
+  get item_art_reload() {
+    return [t('overlay.capture.newItemArtDownloaded'), t('overlay.capture.openInventoryForFreshReading')];
+  },
   get base_lost_on_restart() {
     return [t('overlay.capture.previousBaselineUnavailableAfterRestart'), ''];
   },
@@ -162,6 +165,10 @@ export function captureView(capture, { stale = false } = {}) {
       action: t('overlay.capture.returnPoeCapture'),
       detail: t('overlay.capture.returnCaptureRunGameRegainsFocus'),
     };
+  }
+  if (capture.phase === 'pending' && capture.reason === 'item_art_reload') {
+    const { what, todo } = reasonOf(capture);
+    return { tone: 'warn', text: what, short: what, action: todo, detail: `${what} ${todo}` };
   }
   if (capture.phase === 'pending' && capture.base_lost && !returnPending(capture)) {
     const readerOff = capture.reason === 'unique_reader_off';

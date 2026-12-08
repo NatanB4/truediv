@@ -246,6 +246,8 @@ test('the league notice offers unseen ids once, including after restart and reli
   const makeList = (list, ...ids) => ({ list, id: 'Standard', available: ids.map((id) => ({ id, name: id })) });
   const first = newLeagueNotice(storage);
   assert.equal(first.observe(makeList('unavailable')), null);
+  assert.equal(first.observe(makeList('empty')), null);
+  assert.equal(values.size, 0);
   assert.equal(first.observe(makeList('cached', 'Standard', 'Hardcore')), null);
   assert.equal(first.observe(makeList('ok', 'Standard', 'Aldur', 'Hardcore', 'Aldur HC')).id, 'Aldur');
   assert.equal(first.observe(makeList('ok', 'Aldur', 'Aldur HC')).id, 'Aldur');

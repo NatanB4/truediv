@@ -12,7 +12,11 @@ defineEmits(['retry', 'open-settings', 'refresh-prices', 'blocking', 'log-blocki
   <div v-if="engine.status.value.recovery" class="px-3 py-2 rounded-lg bg-amber-500/15 text-amber-100">
     <DatabaseRecovery />
   </div>
-  <p v-else-if="engine.problem.value" role="alert" class="px-3 py-2 rounded-lg bg-amber-500/15 text-amber-100 text-[12px] whitespace-pre-line break-words">
+  <p
+    v-else-if="engine.problem.value"
+    role="alert"
+    class="px-3 py-2 rounded-lg bg-amber-500/15 text-amber-100 text-[12px] whitespace-pre-line break-words select-text"
+  >
     <strong class="font-semibold">{{ engine.problem.value.title }}.</strong>
     {{ problemText(engine.problem.value, engine.status.value) }}
     <template v-if="engine.problem.value.kind === 'stopped' && engine.restartIn.value">

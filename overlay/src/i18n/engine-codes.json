@@ -177,7 +177,7 @@
   },
   "engine.capture.key_paused": {
     "params": [],
-    "pt-BR": "Envio da tecla pausado após duas voltas sem confirmar o inventário."
+    "pt-BR": "O TrueDiv pausou o envio da tecla após duas voltas em que a enviou sem confirmar o inventário. Para reativar, abra o inventário no Refúgio e aguarde a leitura ou confirme a tecla nas Configurações."
   },
   "engine.capture.left_hideout": {
     "params": ["elapsed"],

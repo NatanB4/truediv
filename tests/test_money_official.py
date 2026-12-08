@@ -297,7 +297,7 @@ def test_synced_league_currency_matches_without_restart_after_the_pending_return
     engine.tracker = SimpleNamespace(current=None, pending=True, location=Location.HIDEOUT)
     engine._passive = SimpleNamespace(equal_tries=2)
     dirtied = []
-    engine._base_dirty = dirtied.append
+    engine._base_dirty = lambda reason, *, shown: dirtied.append((reason, shown))
     engine.extra_arts = engine.gems = None
     engine.catalog = SimpleNamespace(items=list)
     reader = engine.unique_reader = UniqueReader.__new__(UniqueReader)
@@ -324,4 +324,4 @@ def test_synced_league_currency_matches_without_restart_after_the_pending_return
     hit = reader.money.read(region)
     assert reader.money.is_money_hit(hit) and hit.art.item_id == "exchange:league-orb"
     assert "exchange:league-orb" in reader._arts_by_key()
-    assert dirtied == ["item_art_reload"] and engine._passive.equal_tries == 0
+    assert dirtied == [("item_art_reload", "item_art_reload")] and engine._passive.equal_tries == 0

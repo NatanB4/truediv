@@ -163,6 +163,25 @@ test('estado do mapa indica a base de sua entrada e orienta quando falta', () =>
   assert.equal(captureView({ phase: 'reading' }, { stale: true }).text, 'Lendo a volta…');
 });
 
+test('new item art explains the fresh Hideout reading in every language', () => {
+  const status = { phase: 'pending', reason: 'item_art_reload', base_lost: true, return_pending: false };
+  try {
+    for (const [lang, downloaded, hideout] of [
+      ['en', /New item art was downloaded/, /Hideout/],
+      ['pt-BR', /Novos ícones de itens foram baixados/, /Refúgio/],
+      ['ja', /新しいアイテムアイコンをダウンロード/, /隠れ家/],
+    ]) {
+      setLanguage(lang);
+      const view = captureView(status);
+      assert.match(view.text, downloaded);
+      assert.match(view.action, hideout);
+      assert.equal(view.tone, 'warn');
+    }
+  } finally {
+    setLanguage('pt-BR');
+  }
+});
+
 test('base perdida no Refúgio fica em alerta até uma nova leitura', () => {
   const missing = { phase: 'pending', reason: 'no_base', return_pending: false };
   const lost = { ...missing, base_lost: true };

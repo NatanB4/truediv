@@ -82,7 +82,7 @@ const question = computed(() =>
         {{ t('dashboard.sessionPrompt.donTAsk') }}
       </label>
       <span class="text-[12px] text-slate-300 -mt-2">{{ t('dashboard.sessionPrompt.changeLaterSettingsSessions') }}</span>
-      <p :class="view.text ? 'text-[12px] text-amber-200 whitespace-pre-line break-words' : 'sr-only'" role="status">
+      <p :class="view.text ? 'text-[12px] text-amber-200 whitespace-pre-line break-words select-text' : 'sr-only'" role="status">
         {{ view.text }}
       </p>
       <div class="flex justify-end gap-2">

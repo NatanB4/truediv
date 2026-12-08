@@ -178,6 +178,8 @@ export default {
   'dashboard.inventoryKeySection.inventoryKey': 'Inventory key',
   'dashboard.inventoryKeySection.key': 'Key',
   'dashboard.inventoryKeySection.saveKey': 'Save key',
+  'dashboard.inventoryKeySection.paused':
+    '. Automatic keypresses are paused. Open the inventory in the Hideout and wait for a reading, or confirm the key in Settings to resume.',
   'dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn': '. TrueDiv uses it to open and close the inventory on return from a map.',
   'dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads': 'Unconfirmed: TrueDiv does not send a key and reads the inventory only when you open it.',
   'dashboard.inventoryKeySection.useLetterNumberF1F12': 'Use a letter, number or F1–F12.',

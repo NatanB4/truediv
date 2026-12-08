@@ -21,7 +21,6 @@ def entry(tmp_path, monkeypatch, capsys):
     for name, value in (("SEED", seed), ("MANIFEST", seed.parent / seed_sync.MANIFEST_NAME), ("DATA", tmp_path / "data"),
                         ("ANNOUNCE_MIN", 2), ("_reconfigure_streams", lambda: None)):
         monkeypatch.setattr(engine_entry, name, value)
-    monkeypatch.setenv("TRUEDIV_USER_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(dev_seed, "packaged", [])
     locks, said, say = [], [], engine_entry._say
     monkeypatch.setattr(engine_entry.engine_lock, "hold",
@@ -29,7 +28,9 @@ def entry(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(engine_entry, "_say", lambda message: (said.append(message["type"]), say(message)))
     monkeypatch.setattr(engine, "main", lambda: locks.append("motor") or print('{"type": "motor subiu"}') or 0)
 
-    def run(*args):
+    def run(*args, user_data_dir=tmp_path):
+        if user_data_dir is not None and args[0] in {"repair", "--repair"}:
+            args += ("--user-data-dir", str(user_data_dir))
         monkeypatch.setattr(sys, "argv", ["truediv-engine.exe", *args])
         code = engine_entry.main()
         return code, [json.loads(line) for line in capsys.readouterr().out.splitlines()]
@@ -187,11 +188,10 @@ def test_repair_from_program_folder_never_creates_data_there(entry, tmp_path, mo
     program.mkdir()
     monkeypatch.chdir(program)
     monkeypatch.setenv("APPDATA", str(appdata))
-    monkeypatch.delenv("TRUEDIV_USER_DATA_DIR", raising=False)
     entry.patch(engine_entry, "_program_folder", lambda: program)
     command = ("repair", "--user-data-dir", str(program / "nested")) if override_in_program else ("repair",)
 
-    code, messages = entry.run(*command)
+    code, messages = entry.run(*command, user_data_dir=None)
     assert list(program.iterdir()) == []
     if override_in_program:
         assert code == 2 and messages[-1]["code"] == "engine.recovery.data_folder"

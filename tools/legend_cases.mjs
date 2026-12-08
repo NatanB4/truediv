@@ -43,7 +43,7 @@ const RULE = {
   },
   estimated_counts: {
     level: 'approx',
-    text: 'As quantidades das pilhas são estimadas neste tamanho de inventário',
+    text: 'As quantidades das pilhas foram lidas em um tamanho de inventário ainda não validado',
   },
   damaged: {
     level: 'approx',

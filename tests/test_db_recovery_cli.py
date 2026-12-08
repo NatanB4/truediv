@@ -59,13 +59,13 @@ def run_command(tmp_path, monkeypatch, capsys):
     packaging = Path(__file__).resolve().parents[1] / "tools" / "packaging"
     monkeypatch.syspath_prepend(str(packaging))
     entry = import_module("engine_entry")
-    monkeypatch.setenv("TRUEDIV_USER_DATA_DIR", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(entry, "_reconfigure_streams", lambda: None)
     monkeypatch.setattr(engine_lock, "hold", lambda: SimpleNamespace(release=lambda: None))
 
-    def run(command):
-        monkeypatch.setattr(sys, "argv", ["truediv-engine.exe", command])
+    def run(command, *, user_data_dir=tmp_path):
+        args = ["--user-data-dir", str(user_data_dir)] if user_data_dir is not None else []
+        monkeypatch.setattr(sys, "argv", ["truediv-engine.exe", command, *args])
         code = entry.main()
         output = capsys.readouterr()
         assert not output.err
@@ -217,16 +217,12 @@ def test_packaged_recovery_uses_user_data_regardless_of_working_directory(
     user = tmp_path / "override" if configured else appdata / "TrueDiv"
     monkeypatch.chdir(running)
     monkeypatch.setenv("APPDATA", str(appdata))
-    if configured:
-        monkeypatch.setenv("TRUEDIV_USER_DATA_DIR", str(user))
-    else:
-        monkeypatch.delenv("TRUEDIV_USER_DATA_DIR", raising=False)
     monkeypatch.setattr(entry, "_program_folder", lambda: program)
     db, copy = _good_db_with_backup(user)
     if command == "restore":
         _corrupt(db)
 
-    code, result = run_command(command)
+    code, result = run_command(command, user_data_dir=user if configured else None)
     assert code == 0 and not (running / "data").exists() and not (program / "data").exists()
     if command == "db-status":
         assert result["state"] == "ok" and result["backups"][0]["name"] == copy.name

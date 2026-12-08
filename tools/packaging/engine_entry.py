@@ -60,11 +60,10 @@ def _check_target(target: Path) -> Path:
 
 
 def _data_folder(override: Path | None) -> Path:
-    configured = override or os.environ.get("TRUEDIV_USER_DATA_DIR")
     appdata = os.environ.get("APPDATA")
-    if not configured and not appdata:
+    if not override and not appdata:
         raise ValueError("the user data folder is unavailable")
-    root = Path(configured) if configured else Path(appdata) / "TrueDiv"
+    root = override if override else Path(appdata) / "TrueDiv"
     if not root.is_absolute():
         raise ValueError("the user data folder must be an absolute path")
     return _check_target(root / "data")

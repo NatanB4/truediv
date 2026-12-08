@@ -207,6 +207,8 @@ export default {
   'overlay.capture.openInventoryHideout': 'open your inventory in the Hideout',
   'overlay.capture.openInventoryHideout3': '{none} · open your inventory in the Hideout',
   'overlay.capture.openInventoryHideoutBeforeEntering': 'open your inventory in the Hideout before entering',
+  'overlay.capture.newItemArtDownloaded': 'New item art was downloaded.',
+  'overlay.capture.openInventoryForFreshReading': 'Open the inventory in the Hideout so the next map starts from a fresh reading.',
   'overlay.capture.openInventoryHideoutBeforeNextMap': 'open your inventory in the Hideout before the next map',
   'overlay.capture.openInventoryHideoutConfirmKeySettings': 'open your inventory in the Hideout or confirm the key in Settings',
   'overlay.capture.openInventoryHideoutNextReturn': 'open your inventory in the Hideout on your next return',

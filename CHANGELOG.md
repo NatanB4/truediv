@@ -25,6 +25,8 @@
 - O TrueDiv ainda não detecta a troca de personagem quando você sai da conta dentro de um mapa. Para trocar, saia da conta no Refúgio ou abra o inventário no Refúgio do novo personagem antes do próximo mapa. / TrueDiv does not yet detect character switches when you log out inside a map. Log out from the Hideout when switching characters, or open the inventory in the new character’s Hideout before entering the next map.
 - Reiniciar o jogo dentro de um mapa e entrar de novo no mesmo mapa registra dois mapas e desconta o custo duas vezes. Isso já acontecia na versão 1.1.14. / Restarting the game inside a map and re-entering the same map counts two maps and charges the map cost twice. This behavior also occurred in 1.1.14.
 
+- Se uma captura for retomada sem que a grade aberta pelo TrueDiv esteja visível, ela termina por tempo limite sem enviar outra tecla. / If a capture resumes and TrueDiv’s inventory grid is no longer visible, the capture times out without sending another key.
+
 ## v1.1.14
 
 - Na revisão de uma pilha, digite um número inteiro de 1 a 9999. Algarismos de largura inteira, como １２, também são aceitos. Um valor fora da faixa é recusado com uma mensagem. Antes, a revisão aceitava quantidades muito grandes. / When reviewing a stack, enter a whole number from 1 to 9999. You can also use full-width digits such as １２. A value outside that range is refused with a message. Previously, review accepted very large counts.

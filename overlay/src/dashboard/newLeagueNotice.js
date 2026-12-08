@@ -18,6 +18,7 @@ export function newLeagueNotice(storage) {
       if (!league || !['ok', 'cached', 'empty'].includes(league.list)) return null;
       const rows = league.available;
       // An existing list establishes which leagues were already available on installation or upgrade.
+      if (!seen && !rows.length) return null;
       if (!seen) remember(rows.map(({ id }) => id));
       if (league.id && !seen.has(league.id)) remember([league.id]);
       if (!offered || offered.id === league.id || !rows.some(({ id }) => id === offered.id)) {

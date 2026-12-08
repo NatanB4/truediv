@@ -10,6 +10,7 @@ import traceback
 
 import numpy as np
 
+from truediv.capture_status import ITEM_ART_RELOAD
 from truediv.messages import message_text
 from truediv.base_catalog import BaseCatalog
 from truediv.contracts import GridRect, SnapshotResult
@@ -78,7 +79,7 @@ class ReadingMixin:
             self._pending_money_art = None
             # An item missing from the old baseline could otherwise look like a drop under the new catalog.
             self._passive.equal_tries = 0
-            self._base_dirty("item_art_reload")
+            self._base_dirty(ITEM_ART_RELOAD, shown=ITEM_ART_RELOAD)
 
     def _init_money_art(self) -> None:
         self._money_updates: SimpleQueue[MoneyArtSet] = SimpleQueue()

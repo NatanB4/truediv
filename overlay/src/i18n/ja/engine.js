@@ -59,7 +59,8 @@ export default {
   'engine.capture.key_disabled': 'インベントリキーの送信は無効です。',
   'engine.capture.key_invalid': 'キーが無効です。変更はありません。',
   'engine.capture.key_not_allowed': 'そのキーは使用できません。アルファベット、数字、または F1～F12 を使用してください。',
-  'engine.capture.key_paused': 'マップから戻った際にインベントリを2回続けて確認できなかったため、キーの自動入力を一時停止しました。',
+  'engine.capture.key_paused':
+    'マップから戻ってインベントリキーを送信しても開いたことを確認できなかったケースが2回あったため、キーの自動入力を一時停止しました。再開するには、隠れ家でインベントリを開いて読み取りを待つか、設定でキーを確定してください。',
   'engine.capture.left_hideout': '読み取りの前にエリアが変わったため、読み取りをスキップしました（{elapsed} ms）。',
   'engine.capture.no_focus': 'ゲームが非アクティブになったため、読み取りをスキップしました（{elapsed} ms）。',
   'engine.capture.no_icons': 'インベントリのキャプチャを完了できませんでした（{elapsed} ms）。',
@@ -207,7 +208,7 @@ export default {
   'engine.recovery.corrupt_with_copy':
     'TrueDiv のデータベースが破損しているため、開けません。コマンドを実行する前に TrueDiv を終了してください。現在のデータベースは保持されます。\n\n{at} のバックアップを復元するには、お使いの端末に対応する行を実行してください。\n{restore_command}\n\n新しいデータベースを作成するには、お使いの端末に対応する行を実行してください。\n{new_command}',
   'engine.recovery.corrupt_without_copy':
-    'TrueDiv のデータベースが破損しているため、開けません。このバージョンで開けるバックアップはありません。TrueDiv を終了してから新しいデータベースを作成してください。現在のデータベースは保持されます。\n{new_command}',
+    'TrueDiv のデータベースが破損しているため、開けません。このアプリで開けるバックアップはありません。TrueDiv を終了してから新しいデータベースを作成してください。現在のデータベースは保持されます。\n{new_command}',
   'engine.recovery.data_folder': 'プログラムのフォルダーの外にあるデータフォルダーを絶対パスで指定してください。',
   'engine.recovery.disk_full': 'データベースの操作を完了するための空き容量がありません。ディスクの空き容量を確保して再試行してください。',
   'engine.recovery.engine_open': '先に TrueDiv を閉じてください。エンジンは動作中です。',

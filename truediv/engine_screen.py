@@ -369,7 +369,9 @@ class ScreenMixin:
         return found
 
     def _health_state(self) -> dict:
-        return {**self.health.payload(), "default_inventory_key": DEFAULT_INVENTORY_KEY,
+        health = self.health.payload()
+        health["inventory_key"]["paused"] = self._inventory_key_paused
+        return {**health, "default_inventory_key": DEFAULT_INVENTORY_KEY,
                 # Unique reader status: enabled, or the error type that disabled it (corrupt model, W6).
                 "unique_reader": {"on": self.unique_reader is not None, "error": self.unique_reader_error},
                 "catalog": self._catalog_state()}

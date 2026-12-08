@@ -60,6 +60,10 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
     _return_image: return_view.PartialReturn | None = None
     _unconfirmed_returns = 0
 
+    @property
+    def _inventory_key_paused(self) -> bool:
+        return self._unconfirmed_returns >= UNCONFIRMED_RETURNS_LIMIT
+
     def _set_capture(self, phase: str, at: datetime, quick: bool = False, **fields) -> None:
         """Updates `state.capture` and publishes immediately because return capture blocks the loop (`quick`: skips reading the database)."""
         pending = self.tracker.pending and (fields.get("reason") not in status.TOOLTIP_REASONS or self.tracker.return_provable)
@@ -80,7 +84,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         self._start_reading_return()
         self._return_image = None  # Image from the previous partial return does not apply to this return.
         self._focus_wait = None
-        if self._unconfirmed_returns >= UNCONFIRMED_RETURNS_LIMIT:
+        if self._inventory_key_paused:
             self._passive = _Passive()
             self._db_seen(False)
             self._set_capture("pending", _now(), base_at=self.tracker.entry_base_at)

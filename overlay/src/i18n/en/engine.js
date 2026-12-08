@@ -56,7 +56,8 @@ export default {
   'engine.capture.key_disabled': 'Sending the inventory key is disabled.',
   'engine.capture.key_invalid': 'Invalid key. Nothing changed.',
   'engine.capture.key_not_allowed': 'That key is not allowed. Use a letter, a number or F1–F12.',
-  'engine.capture.key_paused': 'The inventory key was paused after two returns without a confirmed inventory.',
+  'engine.capture.key_paused':
+    'TrueDiv paused automatic keypresses after two map returns where it sent the key without confirming the inventory. Open the inventory in the Hideout and wait for a reading, or confirm the key in Settings to resume.',
   'engine.capture.left_hideout': 'Capture skipped because the area changed before the capture. ({elapsed} ms)',
   'engine.capture.no_focus': 'Capture skipped because the game lost focus. ({elapsed} ms)',
   'engine.capture.no_icons': 'The inventory capture could not be completed. ({elapsed} ms)',

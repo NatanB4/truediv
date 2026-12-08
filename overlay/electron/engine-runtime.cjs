@@ -9,8 +9,7 @@ const LOG_MAX_BYTES = 2 * 1024 * 1024;
 const LOG_LINE_MAX = 16 * 1024;
 
 function defaultDataFolder(app) {
-  const configured = process.env.TRUEDIV_USER_DATA_DIR;
-  return configured && path.isAbsolute(configured) ? configured : path.join(app.getPath('appData'), DATA_FOLDER);
+  return path.join(app.getPath('appData'), DATA_FOLDER);
 }
 
 // Call before any use of userData. Only in the packaged app: development stays in its usual folder, and an explicit
