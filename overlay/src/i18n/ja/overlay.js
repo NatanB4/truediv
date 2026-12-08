@@ -60,7 +60,7 @@ export default {
   'electron.engineSupervisor.truedivDatabaseCurrentlyUnavailableUseAnother':
     'TrueDiv のデータベースは現在利用できません（別のプログラムが使用中、またはアクセスできません）。TrueDiv は再試行し、自動で復帰します。',
   'electron.engineSupervisor.truedivDatabaseWonTOpenClose':
-    'TrueDiv のデータベースを開けません。TrueDiv を閉じて最新のバックアップを復元してください（truediv-engine.exe restore）。',
+    'TrueDiv のデータベースを開けません。TrueDiv を終了し、README のデータベースの復旧手順を参照してください。',
   'electron.engineWatchdog.engineOpenButStoppedRespondingFigures':
     'エンジンが応答しなくなりました。数値が古い場合があります。この状態が続く場合は TrueDiv を閉じて開き直してください。',
   'electron.main.couldAccessDocumentsFolderCheckAvailable': 'ドキュメント フォルダーにアクセスできませんでした。利用できることを確認して再試行してください。',

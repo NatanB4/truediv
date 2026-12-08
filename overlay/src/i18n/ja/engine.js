@@ -201,9 +201,10 @@ export default {
   'engine.recovery.copy_missing': 'data/backups にバックアップが見つかりません。',
   'engine.recovery.copy_unreadable': '選択したバックアップを開けませんでした。別のバックアップを選んで再試行してください。',
   'engine.recovery.corrupt_with_copy':
-    'TrueDiv のデータベースが破損しているため、開けません。{at} のバックアップを復元するには、TrueDiv を閉じて「{restore_command}」を実行してください。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'TrueDiv のデータベースが破損しているため、開けません。コマンドを実行する前に TrueDiv を終了してください。現在のデータベースは保持されます。\n\n{at} のバックアップを復元するには、お使いの端末に対応する行を実行してください。\n{restore_command}\n\n新しいデータベースを作成するには、お使いの端末に対応する行を実行してください。\n{new_command}',
   'engine.recovery.corrupt_without_copy':
-    'TrueDiv のデータベースが破損しているため、開けません。このアプリで開けるバックアップはありません。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'TrueDiv のデータベースが破損しているため、開けません。このバージョンで開けるバックアップはありません。TrueDiv を終了してから新しいデータベースを作成してください。現在のデータベースは保持されます。\n{new_command}',
+  'engine.recovery.data_folder': 'プログラムのフォルダーの外にあるデータフォルダーを絶対パスで指定してください。',
   'engine.recovery.disk_full': 'データベースの操作を完了するための空き容量がありません。ディスクの空き容量を確保して再試行してください。',
   'engine.recovery.engine_open': '先に TrueDiv を閉じてください。エンジンは動作中です。',
   'engine.recovery.failed':
@@ -211,9 +212,9 @@ export default {
   'engine.recovery.inaccessible':
     'データベースに安全にアクセスできませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
   'engine.recovery.newer_with_copy':
-    '新しいバージョンのアプリで作成されたデータベースです。新しいバージョンの TrueDiv をインストールしてください。{at} のバックアップを復元するには、TrueDiv を閉じて「{restore_command}」を実行してください。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'このデータベースは新しいバージョンの TrueDiv で作成されました。そのバージョンをインストールするか、TrueDiv を終了してからコマンドを実行してください。現在のデータベースは保持されます。\n\n{at} のバックアップを復元するには、お使いの端末に対応する行を実行してください。\n{restore_command}\n\n新しいデータベースを作成するには、お使いの端末に対応する行を実行してください。\n{new_command}',
   'engine.recovery.newer_without_copy':
-    '新しいバージョンのアプリで作成されたデータベースです。新しいバージョンの TrueDiv をインストールしてください。このアプリで開けるバックアップはありません。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'このデータベースは新しいバージョンの TrueDiv で作成されました。このバージョンで開けるバックアップはありません。新しいバージョンをインストールするか、TrueDiv を終了してから新しいデータベースを作成してください。現在のデータベースは保持されます。\n{new_command}',
   'engine.recovery.no_copy': 'このアプリで開けるバックアップはありません。',
   'engine.recovery.restore_failed':
     '復元できませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',

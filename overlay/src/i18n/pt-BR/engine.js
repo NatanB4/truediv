@@ -197,9 +197,10 @@ export default {
   'engine.recovery.copy_missing': 'Cópia não encontrada em data/backups.',
   'engine.recovery.copy_unreadable': 'Não foi possível abrir a cópia escolhida. Escolha outra cópia e tente de novo.',
   'engine.recovery.corrupt_with_copy':
-    'O banco do TrueDiv está corrompido e não abre. Para voltar à cópia de {at}, feche o TrueDiv e rode "{restore_command}". Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv está corrompido e não abre. Feche o TrueDiv antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}',
   'engine.recovery.corrupt_without_copy':
-    'O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Feche o TrueDiv antes de começar um banco novo. O banco atual fica guardado.\n{new_command}',
+  'engine.recovery.data_folder': 'Escolha uma pasta de dados com caminho absoluto fora da pasta do programa.',
   'engine.recovery.disk_full': 'Não há espaço para concluir a operação no banco. Libere espaço no disco e tente de novo.',
   'engine.recovery.engine_open': 'Feche o TrueDiv antes (o motor está aberto).',
   'engine.recovery.failed':
@@ -207,9 +208,9 @@ export default {
   'engine.recovery.inaccessible':
     'Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
   'engine.recovery.newer_with_copy':
-    'O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Para voltar à cópia de {at}, feche o TrueDiv e rode "{restore_command}". Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv ou feche o app antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}',
   'engine.recovery.newer_without_copy':
-    'O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Não há cópia que este app consiga abrir. Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv é de uma versão mais nova do app. Não há cópia que este app consiga abrir. Instale a versão mais nova do TrueDiv ou feche o app antes de começar um banco novo. O banco atual fica guardado.\n{new_command}',
   'engine.recovery.no_copy': 'Não há cópia que este app consiga abrir.',
   'engine.recovery.restore_failed':
     'Operação de restauração não feita. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',

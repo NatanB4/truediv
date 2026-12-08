@@ -21,6 +21,7 @@ def entry(tmp_path, monkeypatch, capsys):
     for name, value in (("SEED", seed), ("MANIFEST", seed.parent / seed_sync.MANIFEST_NAME), ("DATA", tmp_path / "data"),
                         ("ANNOUNCE_MIN", 2), ("_reconfigure_streams", lambda: None)):
         monkeypatch.setattr(engine_entry, name, value)
+    monkeypatch.setenv("TRUEDIV_USER_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(dev_seed, "packaged", [])
     locks, said, say = [], [], engine_entry._say
     monkeypatch.setattr(engine_entry.engine_lock, "hold",
@@ -179,3 +180,21 @@ def test_second_engine_does_not_touch_the_files_the_first_one_is_reading(entry):
 def test_lock_is_free_again_before_the_engine_takes_it(entry):
     entry.run(*ENGINE)
     assert entry.locks == ["hold", "release", "motor"]
+
+
+@pytest.mark.parametrize("override_in_program", [False, True])
+def test_repair_from_program_folder_never_creates_data_there(entry, tmp_path, monkeypatch, override_in_program):
+    program, appdata = tmp_path / "program", tmp_path / "appdata"
+    program.mkdir()
+    monkeypatch.chdir(program)
+    monkeypatch.setenv("APPDATA", str(appdata))
+    monkeypatch.delenv("TRUEDIV_USER_DATA_DIR", raising=False)
+    entry.patch(engine_entry, "_program_folder", lambda: program)
+    command = ("repair", "--user-data-dir", str(program / "nested")) if override_in_program else ("repair",)
+
+    code, messages = entry.run(*command)
+    assert list(program.iterdir()) == []
+    if override_in_program:
+        assert code == 2 and messages[-1]["code"] == "engine.recovery.data_folder"
+    else:
+        assert code == 0 and (appdata / "TrueDiv" / "data" / "cache" / "icons" / "a.png").is_file()

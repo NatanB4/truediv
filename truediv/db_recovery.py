@@ -224,10 +224,25 @@ def restorable(db_path: Path) -> list[db_backup.Backup]:
     return found
 
 
-def _command(frozen: bool, name: str) -> str:
-    if frozen:
-        return f"truediv-engine.exe {'new-db' if name == 'new' else name}"
-    return f"python -m truediv.db_recovery {name}"
+def shell_commands(executable: Path, words: list[str], db: Path | None = None) -> str:
+    """Copy one command line for the shell in use. Quote the executable and any explicit database path."""
+    def powershell(value: str) -> str:
+        return "'" + value.replace("'", "''") + "'"
+
+    exe = str(executable.absolute())
+    cmd, ps = [f'"{exe}"', *words], ["&", powershell(exe), *words]
+    if db is not None:
+        path = str(db.resolve())
+        # The module parser takes --db before its subcommand; the packaged launcher accepts it after the command.
+        at = 3 if words[:1] == ["-m"] else len(cmd)
+        cmd[at:at] = ["--db", f'"{path}"']
+        ps[at + 1:at + 1] = ["--db", powershell(path)]
+    return "cmd.exe\n" + " ".join(cmd) + "\nPowerShell\n" + " ".join(ps)
+
+
+def _command(frozen: bool, name: str, db: Path) -> str:
+    words = ["new-db" if name == "new" else name] if frozen else ["-m", "truediv.db_recovery", name]
+    return shell_commands(Path(sys.executable), words, db)
 
 
 def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = False) -> dict | None:
@@ -239,10 +254,10 @@ def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = Fa
         return None
     backups = restorable(db_path)
     latest = backups[0] if backups else None
-    new_command = _command(frozen, "new")
+    new_command = _command(frozen, "new", db_path)
     if latest:
         code = "engine.recovery.newer_with_copy" if state == "newer" else "engine.recovery.corrupt_with_copy"
-        text = say(code, at=latest.at.astimezone().isoformat(), restore_command=_command(frozen, "restore"),
+        text = say(code, at=latest.at.astimezone().isoformat(), restore_command=_command(frozen, "restore", db_path),
                    new_command=new_command)
     else:
         code = "engine.recovery.newer_without_copy" if state == "newer" else "engine.recovery.corrupt_without_copy"

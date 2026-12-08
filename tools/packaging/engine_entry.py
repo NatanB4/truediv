@@ -13,7 +13,9 @@ in the program directory. Before launching, sync the package seed (catalog, icon
 (`seed_sync.py`: atomic copy, manifest with SHA-256, and stamp tracking what has already been copied). No database is copied.
 """
 
+import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -29,21 +31,71 @@ BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 SEED = BUNDLE / "seed" / "data"
 MANIFEST = BUNDLE / "seed" / seed_sync.MANIFEST_NAME
 DATA = Path("data")
-USAGE = "uso: truediv-engine.exe engine <Client.txt> --json | demo | repair | db-status | restore [NOME] | new-db"
-# Modes for a database that will not open (truediv/db_recovery.py): run in the data directory with TrueDiv closed.
-DB_MODES = {"db-status": ["status"], "restore": ["restore"], "new-db": ["new"]}
+# Modes for a database that will not open (truediv/db_recovery.py). Run with TrueDiv closed.
+DB_MODES = {"db-status": "status", "restore": "restore", "new-db": "new"}
 ANNOUNCE_MIN = 20  # less than this copies in an instant
 FREE_MIN = 2 * 1024 * 1024  # less free space than this: the copy failed for lack of space
 SEED_FULL = message_text("engine.seed.disk_full")
 
 
-def sync_user_data(repair: bool = False) -> seed_sync.SyncReport | None:
+def _program_folder() -> Path | None:
+    if not getattr(sys, "frozen", False):
+        return None
+    location = Path(sys.executable).resolve().parent
+    if location.name.casefold() == "engine" and location.parent.name.casefold() == "resources":
+        return location.parent.parent
+    return location
+
+
+def _check_target(target: Path) -> Path:
+    target = target.resolve()
+    program = _program_folder()
+    if program and target.is_relative_to(program):
+        raise ValueError("data cannot be stored inside the program folder")
+    return target
+
+
+def _data_folder(override: Path | None) -> Path:
+    configured = override or os.environ.get("TRUEDIV_USER_DATA_DIR")
+    appdata = os.environ.get("APPDATA")
+    if not configured and not appdata:
+        raise ValueError("the user data folder is unavailable")
+    root = Path(configured) if configured else Path(appdata) / "TrueDiv"
+    if not root.is_absolute():
+        raise ValueError("the user data folder must be an absolute path")
+    return _check_target(root / "data")
+
+
+def _recovery(mode: str, argv: list[str]) -> int:
+    repair = mode in {"repair", "--repair"}
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--user-data-dir", type=Path)
+    if not repair:
+        parser.add_argument("--db", type=Path)
+    options, args = parser.parse_known_args(argv)
+    result_type = "seed_repair" if repair else f"db_{DB_MODES[mode]}"
+    try:
+        db = getattr(options, "db", None)
+        target = _check_target(db) if db is not None else _data_folder(options.user_data_dir)
+    except (OSError, ValueError, RuntimeError):
+        _say({"type": result_type, "ok": False, **say("engine.recovery.data_folder")})
+        return 2
+    if repair:
+        if args:
+            parser.error("argumentos desconhecidos")
+        return _repair(target)
+    from truediv import db_recovery
+
+    return db_recovery.main(["--db", str(target if db is not None else target / "truediv.db"), DB_MODES[mode], *args])
+
+
+def sync_user_data(repair: bool = False, *, target: Path | None = None) -> seed_sync.SyncReport | None:
     """Copy the package seed to `data/`. Without a manifest (incomplete package), copy nothing and warn on stderr."""
     manifest = seed_sync.load_manifest(MANIFEST)
     if manifest is None:
         print("semente: manifesto ausente ou ilegível no pacote; nada copiado", file=sys.stderr)
         return None
-    report = seed_sync.sync_seed(SEED, manifest, DATA, repair=repair)
+    report = seed_sync.sync_seed(SEED, manifest, DATA if target is None else target, repair=repair)
     # Only on stderr (goes to logs\engine.log) when something changed: normal startup writes nothing.
     if report.copied or report.kept or report.swept or report.bad_bundle or report.errors:
         print(f"semente: {json.dumps(report.summary(), ensure_ascii=False)}", file=sys.stderr)
@@ -103,27 +155,35 @@ def _reconfigure_streams() -> None:
     sys.stdin.reconfigure(encoding="utf-8")
 
 
+def _repair(target: Path) -> int:
+    lock = engine_lock.hold()
+    if lock is None:  # the engine is reading those same files
+        _say({"type": "seed_repair", "ok": False, **say("engine.recovery.engine_open")})
+        return 2
+    try:
+        report = sync_user_data(repair=True, target=target)
+    finally:
+        lock.release()
+    summary = report.summary() if report else {"error": "manifesto ausente"}
+    _say({"type": "seed_repair", **summary})
+    return 0 if report and not report.bad_bundle and not report.errors else 1
+
+
 def main() -> int:
     _reconfigure_streams()
     mode, sys.argv = (sys.argv[1] if len(sys.argv) > 1 else ""), [sys.argv[0], *sys.argv[2:]]
-    if mode in ("repair", "--repair"):
-        lock = engine_lock.hold()
-        if lock is None:  # the engine is reading those same files
-            _say({"type": "seed_repair", "ok": False, **say("engine.recovery.engine_open")})
-            return 2
-        try:
-            report = sync_user_data(repair=True)
-        finally:
-            lock.release()
-        summary = report.summary() if report else {"error": "manifesto ausente"}
-        print(json.dumps({"type": "seed_repair", **summary}, ensure_ascii=False))
-        return 0 if report and not report.bad_bundle and not report.errors else 1
-    if mode in DB_MODES:
-        from truediv import db_recovery
-
-        return db_recovery.main([*DB_MODES[mode], *sys.argv[1:]])
+    if mode in DB_MODES or mode in {"repair", "--repair"}:
+        return _recovery(mode, sys.argv[1:])
     if mode not in ("engine", "demo"):
-        print(USAGE, file=sys.stderr)
+        from truediv.db_recovery import shell_commands
+
+        for command in ("db-status", "restore", "new-db", "repair"):
+            print(shell_commands(Path(sys.executable), [command]), file=sys.stderr)
+        return 2
+    try:
+        _check_target(DATA)
+    except (OSError, ValueError, RuntimeError):
+        _say({"type": "error", **say("engine.recovery.data_folder")})
         return 2
     trouble = _prepare()
     from truediv import dev_seed

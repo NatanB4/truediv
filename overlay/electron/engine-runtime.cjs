@@ -8,11 +8,16 @@ const DATA_FOLDER = 'TrueDiv';
 const LOG_MAX_BYTES = 2 * 1024 * 1024;
 const LOG_LINE_MAX = 16 * 1024;
 
+function defaultDataFolder(app) {
+  const configured = process.env.TRUEDIV_USER_DATA_DIR;
+  return configured && path.isAbsolute(configured) ? configured : path.join(app.getPath('appData'), DATA_FOLDER);
+}
+
 // Call before any use of userData. Only in the packaged app: development stays in its usual folder, and an explicit
 // --user-data-dir (test, demo) still takes precedence.
 function useDataFolder(app) {
   if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
-    app.setPath('userData', path.join(app.getPath('appData'), DATA_FOLDER));
+    app.setPath('userData', defaultDataFolder(app));
   }
 }
 
@@ -45,7 +50,7 @@ function samePlace(a, b) {
 function ignoreRemoteDebugging(app) {
   if (!app.isPackaged) return;
   const given = app.commandLine.hasSwitch('user-data-dir') && app.commandLine.getSwitchValue('user-data-dir');
-  if (given && !samePlace(given, path.join(app.getPath('appData'), DATA_FOLDER))) return;
+  if (given && !samePlace(given, defaultDataFolder(app))) return;
   for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address']) app.commandLine.removeSwitch(name);
 }
 

@@ -66,17 +66,24 @@ def test_recovery_advice_sends_an_iso_backup_date_with_timezone(tmp_path, damage
 
     advice = db_recovery.problem(db, frozen=True)
     assert advice["params"]["at"] == NOW.astimezone().isoformat()
-    assert f"cópia de {NOW:%d/%m %H:%M}," in advice["message"]
+    assert f"cópia de {NOW:%d/%m %H:%M}" in advice["message"]
 
 
-def test_newer_db_is_diagnosed_and_the_message_says_to_install_the_newer_app(tmp_path):
+def test_newer_db_is_diagnosed_and_the_message_says_to_install_the_newer_app(tmp_path, monkeypatch):
     db, copy = _good_db_with_backup(tmp_path)
     _newer(db)
     with pytest.raises(NewerSchemaError):
         RunStore(db)
+    exe = tmp_path / "Program Files" / "TrueDiv's Tools" / "truediv-engine.exe"
+    monkeypatch.setattr(sys, "executable", str(exe))
     found = db_recovery.problem(db, frozen=True)
     assert found["kind"] == "newer" and "Instale a versão mais nova" in found["message"]
-    assert "truediv-engine.exe restore" in found["message"] and "truediv-engine.exe new-db" in found["message"]
+    quoted_ps = str(exe).replace("'", "''")
+    for key, command in (("restore_command", "restore"), ("new_command", "new-db")):
+        assert found["params"][key].splitlines() == [
+            "cmd.exe", f'"{exe}" {command} --db "{db}"',
+            "PowerShell", f"& '{quoted_ps}' {command} --db '{db}'",
+        ]
     assert found["latest_backup"]["name"] == copy.name
 
 

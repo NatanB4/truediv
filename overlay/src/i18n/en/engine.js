@@ -198,9 +198,10 @@ export default {
   'engine.recovery.copy_missing': 'The backup was not found in data/backups.',
   'engine.recovery.copy_unreadable': 'Could not open the selected backup. Choose another backup and try again.',
   'engine.recovery.corrupt_with_copy':
-    'The TrueDiv database is corrupt and will not open. To restore the {at} backup, close TrueDiv and run “{restore_command}”. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'The TrueDiv database is corrupt and will not open. Close TrueDiv before running a command. Your current database is kept.\n\nTo restore the {at} backup, use the line for your terminal.\n{restore_command}\n\nTo start a new database, use the line for your terminal.\n{new_command}',
   'engine.recovery.corrupt_without_copy':
-    'The TrueDiv database is corrupt and will not open. There is no backup this app can open. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'The TrueDiv database is corrupt and will not open. There is no backup this app can open. Close TrueDiv before starting a new database. Your current database is kept.\n{new_command}',
+  'engine.recovery.data_folder': 'Choose a data folder with an absolute path outside the program folder.',
   'engine.recovery.disk_full': 'There is not enough disk space to finish the database operation. Free up disk space and try again.',
   'engine.recovery.engine_open': 'Close TrueDiv first. The engine is running.',
   'engine.recovery.failed':
@@ -208,9 +209,9 @@ export default {
   'engine.recovery.inaccessible':
     'Could not safely access the database. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
   'engine.recovery.newer_with_copy':
-    'The database is from a newer version of the app. Install the newer version of TrueDiv. To restore the {at} backup, close TrueDiv and run “{restore_command}”. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'This database was created by a newer version of TrueDiv. Install that version or close TrueDiv before running a command. Your current database is kept.\n\nTo restore the {at} backup, use the line for your terminal.\n{restore_command}\n\nTo start a new database, use the line for your terminal.\n{new_command}',
   'engine.recovery.newer_without_copy':
-    'The database is from a newer version of the app. Install the newer version of TrueDiv. There is no backup this app can open. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'This database was created by a newer version of TrueDiv. There is no backup this app can open. Install the newer version or close TrueDiv before starting a new database. Your current database is kept.\n{new_command}',
   'engine.recovery.no_copy': 'There is no backup this app can open.',
   'engine.recovery.restore_failed':
     'The restore did not complete. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
