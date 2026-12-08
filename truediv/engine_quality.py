@@ -122,7 +122,8 @@ class QualityMixin(RunReviewMixin):
                           league_unconfirmed=self._league_open(payload),
                           cost_unpriced=payload.get("cost_unpriced") or 0,
                           cost_lines=(payload.get("cost") or {}).get("lines"),
-                          consumption_pending=bool(payload.get("consumption_pending")))
+                          consumption_pending=bool(payload.get("consumption_pending")),
+                          estimated_counts=bool(payload.get("estimated_counts")))
 
     def _league_open(self, payload: dict) -> bool:
         """A map played in an unconfirmed league, or without a selected league, is never firm."""
@@ -143,7 +144,7 @@ class QualityMixin(RunReviewMixin):
 
     def _confidence_signature(self, run: Run, version: tuple) -> tuple:
         return (_key(run), id(run.loot), tuple(run.excluded), run.missing_segments, run is self.tracker.current,
-                run.tooltip_partial_segments,
+                run.tooltip_partial_segments, run.estimated_counts,
                 tuple(run.stale_baseline_entries), run.league_confirmed, id(run.cost), run.consumption_pending, version)
 
     def _runs_confidence(self, runs: list[Run]) -> dict | None:
@@ -209,7 +210,8 @@ class QualityMixin(RunReviewMixin):
             raise ValueError(message_text("engine.quality.cell_missing"))
         return cell
 
-    def _change_run(self, key: RunKey, change, evidence, *, consumption_cell: dict | None = None) -> None:
+    def _change_run(self, key: RunKey, change, evidence, *, consumption_cell: dict | None = None,
+                    estimated_counts: bool = False) -> None:
         """Applies `change(loot, missing, stale) -> (loot, missing, stale)` to the run in the tracker or database.
 
         `evidence(write_run)` saves the correction evidence and calls `write_run` in the same transaction
@@ -230,7 +232,8 @@ class QualityMixin(RunReviewMixin):
                 if state is None:
                     return False
                 changed = change(*state) if consumption is None else state
-                return self.quality.update_run(key, *changed, consumption=consumption, cost=cost)
+                return self.quality.update_run(key, *changed, consumption=consumption, cost=cost,
+                                               estimated_counts=estimated_counts)
             if consumption is None:
                 run.loot, run.missing_segments, run.stale_baseline_entries = change(
                     run.loot, run.missing_segments, list(run.stale_baseline_entries))
@@ -239,17 +242,19 @@ class QualityMixin(RunReviewMixin):
                 run.consumption_pending = pending or bool(run.consumption_reviews)
                 if cost is not None:
                     run.cost = cost
+            run.estimated_counts |= estimated_counts
             self._save_reviewable_run(run, self.session_id)
             return True
 
-        before = ((run.loot, run.missing_segments, run.stale_baseline_entries, run.consumed, run.consumption_pending, run.cost)
+        before = ((run.loot, run.missing_segments, run.stale_baseline_entries, run.consumed, run.consumption_pending, run.cost,
+                   run.estimated_counts)
                   if run is not None else None)
         try:
             evidence(write)
         except BaseException:  # Nothing was saved, so restore the run in memory as well.
             if before is not None:
                 (run.loot, run.missing_segments, run.stale_baseline_entries, run.consumed, run.consumption_pending,
-                 run.cost) = before
+                 run.cost, run.estimated_counts) = before
             raise
 
     def _q_run_check(self, message: dict) -> dict:
@@ -393,7 +398,8 @@ class QualityMixin(RunReviewMixin):
 
         self._change_run(key, change, lambda write: self.quality.set_manual_base(
             entry.read_id, read_id, new if now else None, entry.manual_read_id, write,
-            run=key, entry=entry.entry, reviews=cells))
+            run=key, entry=entry.entry, reviews=cells),
+            estimated_counts=read_id is not None and self.quality.has_estimated_counts(read_id, entry.read_id))
 
     def _q_run_base_set(self, message: dict) -> dict:
         key, entry = self._entry(message)

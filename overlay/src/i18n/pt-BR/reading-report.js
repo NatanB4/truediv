@@ -32,6 +32,7 @@ export default {
   'readingReport.confidence.consumption_pending': 'Quantidade usada a conferir',
   'readingReport.confidence.mostly_unpriced': 'Maior parte do loot sem preço',
   'readingReport.confidence.stale_base': 'Leitura de base antiga',
+  'readingReport.confidence.estimated_counts': 'Quantidades estimadas das pilhas',
   'readingReport.confidence.damaged': 'Dados salvos do mapa incompletos',
   'readingReport.confidence.league_unconfirmed': 'Liga não confirmada',
   'readingReport.confidence.unpriced': 'Itens sem preço',

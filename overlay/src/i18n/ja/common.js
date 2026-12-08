@@ -43,6 +43,7 @@ export default {
   'common.confidence.unreadItemsToReview': '{value1}を確認してください',
   'common.confidence.validCaptureMissingBeforeMapReturn': 'マップ入場前または帰還時の有効なインベントリ読み取りがありません。',
   'common.confidence.tooltipPartialReturn': '帰還時にゲーム内のツールチップでセルが隠れ、確認できなかったため、その入場の戦利品は一部のみです',
+  'common.confidence.estimatedCounts': 'このインベントリサイズで読み取ったスタック数は推定値です',
   'common.confidence.whatMean': '~ と ? の意味',
   'common.confirm': '確認',
   'common.cost': 'コスト',

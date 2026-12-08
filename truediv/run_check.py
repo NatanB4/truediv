@@ -29,7 +29,7 @@ TIME_CEILING = 1e9  # Seconds: no map lasts 30 years, and adding this to a date 
 COLUMNS = ("started_at", "seed", "ended_at", "map_seconds", "loot_divine", "loot_json", "quotes_json", "cost_json",
            "excluded_json", "area", "area_level", "entries", "deaths", "hideout_seconds", "loading_seconds",
            "death_seconds", "missing_segments", "consumed_json", "stale_entries_json", "league", "league_confirmed",
-           "consumption_pending", "tooltip_partial_segments", "repair_missing")
+           "consumption_pending", "tooltip_partial_segments", "repair_missing", "estimated_counts")
 # Original NOT NULL columns that v12 may have restored without values. An open map legitimately has no end.
 _REPAIRED_REQUIRED = ("area", "entries", "deaths", "map_seconds", "loot_divine", "loot_json", "missing_segments")
 INCOMPLETE = "(repair_missing <> '' OR " + " OR ".join(f"{column} IS NULL" for column in _REPAIRED_REQUIRED) + ")"
@@ -222,6 +222,8 @@ def neutral(row: dict) -> dict:
     tooltip = row["tooltip_partial_segments"]
     if type(tooltip) is not int or not 0 <= tooltip <= fixes.get("missing_segments", row["missing_segments"]):
         fixes["tooltip_partial_segments"] = 0  # The incomplete entry flag stays in missing_segments.
+    if type(row["estimated_counts"]) is not int or row["estimated_counts"] not in (0, 1):
+        fixes["estimated_counts"] = 1
     for key, good in (("loading_seconds", timed), ("death_seconds", timed), ("area_level", sound)):
         if row[key] is not None and not good(row[key]):
             fixes[key] = None  # As with runs from before the measurement.

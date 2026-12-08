@@ -35,6 +35,7 @@ class RunInventoryMixin:
         self._entry_baseline: Inventory | None = None
         # Is the last complete reading still a fresh baseline? Same for the frozen baseline.
         self.last_inventory_fresh = False
+        self._last_estimated_counts = self._baseline_estimated_counts = False
         self.last_inventory_at: datetime | None = None
         # First grid read this session (loot baseline). The mascot announces it once.
         # No location filter because the log may not have identified the Hideout at startup.
@@ -81,6 +82,7 @@ class RunInventoryMixin:
         # Freeze the baseline upon leaving the Hideout for a map, using only a complete, fresh reading.
         fresh = self.last_inventory_fresh and self.last_inventory is not None
         self._baseline = self.last_inventory if fresh else None
+        self._baseline_estimated_counts = fresh and self._last_estimated_counts
         self.baseline_fresh, self.baseline_at = fresh, self.last_inventory_at if fresh else None
         self._baseline_ref = self._last_ref if fresh else None
         self._baseline_spots = self._last_spots if fresh else ()
@@ -107,6 +109,7 @@ class RunInventoryMixin:
         self._pending_reviews = tuple(review.quantities_only() for review in self._pending_reviews)
 
     def _apply_entry_inventory(self, run: Run) -> None:
+        run.estimated_counts |= self._baseline_estimated_counts
         run.consumed = merge(run.consumed, self._pending_consumed)
         if self._pending_reviews:
             run.consumption_pending = True
@@ -127,7 +130,8 @@ class RunInventoryMixin:
         self.unclassified_transition = None
 
     def credit_visible_return(self, inventory: Inventory, pieces: list[view.Piece],
-                              covered: view.Cells, spots: tuple[Spot, ...]) -> Inventory | None:
+                              covered: view.Cells, spots: tuple[Spot, ...], *, estimated_counts: bool = False
+                              ) -> Inventory | None:
         """Saves the diff for readable cells. A complete reading can still correct the same entry."""
         run = self.current
         if self.unclassified_transition is not None:
@@ -146,6 +150,8 @@ class RunInventoryMixin:
             pending = pending_before | pending_after
             loot = gained(*held(before, before_spots, after, after_spots), pending=pending)
         self._partial_loot = without_quotes(loot) if run is self.carried else loot
+        if loot:
+            run.estimated_counts |= estimated_counts
         run.add_loot(self._partial_loot)
         run.missing_segments += 1
         run.tooltip_partial_segments += int(bool(self._partial_loot))
@@ -159,7 +165,8 @@ class RunInventoryMixin:
                  return_quantities: dict[str, str] | None = None,
                  pending_cells: consumption_review.PendingCells | None = None,
                  return_pending_cells: consumption_review.PendingCells | None = None,
-                 pieces: tuple[view.Piece, ...] | None = None) -> Inventory | None:
+                 pieces: tuple[view.Piece, ...] | None = None, estimated_counts: bool = False,
+                 return_estimated_counts: bool = False) -> Inventory | None:
         """Grid read in the Hideout (return capture or inventory opened by the player).
 
         `complete=False` (partial reading): does not become a baseline. The entry
@@ -193,6 +200,7 @@ class RunInventoryMixin:
                 if self._partial_loot is None:
                     run.missing_segments += 1
             else:
+                run.estimated_counts |= estimated_counts or return_estimated_counts
                 pending = self._entry_pending_quantities | seen_quantities
                 before_cells = view.pending_cells(self._entry_pieces or ()) if pending else {}
                 after_cells = (return_pending_cells if return_view is not None else pending_cells) or {}
@@ -229,6 +237,7 @@ class RunInventoryMixin:
         self.last_failure = None
         self.unclassified_transition = None
         self.last_inventory, self._last_ref, self._last_spots = inventory, ref, spots
+        self._last_estimated_counts = estimated_counts
         self._last_pending_quantities = quantities
         self._last_pieces = pieces
         self._last_pending_cells = pending_cells or {}

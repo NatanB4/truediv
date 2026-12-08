@@ -95,7 +95,7 @@ def migrate(store: RunStore, boundaries: list[datetime]) -> int:
 _RUN_COLUMNS = ("area", "seed", "started_at", "ended_at", "entries", "deaths", "map_seconds", "loot_json",
                 "missing_segments", "cost_json", "consumed_json", "stale_entries_json", "hideout_seconds",
                 "excluded_json", "area_level", "loading_seconds", "death_seconds", "league", "league_confirmed",
-                "quotes_json", "consumption_pending", "tooltip_partial_segments")
+                "quotes_json", "consumption_pending", "tooltip_partial_segments", "estimated_counts")
 
 
 class SessionStore:
@@ -193,7 +193,8 @@ class SessionStore:
         check = self.db.check
         for number, row in enumerate(check.rows(_RUN_COLUMNS, rows), start=1):
             (area, seed, started, ended, entries, deaths, seconds, loot, missing, cost, consumed, stale,
-             hideout, excluded, level, loading, death, league, confirmed, quotes, consumption_pending, tooltip_partial) = row
+             hideout, excluded, level, loading, death, league, confirmed, quotes, consumption_pending, tooltip_partial,
+             estimated_counts) = row
             parsed = history_record((started, seed, area, ended, entries, deaths, seconds, 0.0, loot, missing,
                                      cost, consumed, stale, excluded))
             if not ended and not missing and unread(self.db, (started, seed)):
@@ -203,5 +204,5 @@ class SessionStore:
                               inventory_from_json(parsed["consumed"]), parsed["stale_baseline_entries"], hideout,
                               parsed["excluded"], level, loading, death, league, bool(confirmed),
                               damaged=(started, seed) in check.damaged, consumption_pending=bool(consumption_pending),
-                              tooltip_partial_segments=tooltip_partial))
+                              tooltip_partial_segments=tooltip_partial, estimated_counts=bool(estimated_counts)))
         return result

@@ -152,13 +152,13 @@ class QualityStore:
 
     # Readings.
     def add_read(self, at: datetime, source: str, session_id: int | None, inventory: Inventory,
-                 *, quantities: dict[str, str] | None = None, slots=None) -> int:
+                 *, quantities: dict[str, str] | None = None, slots=None, estimated_counts: bool = False) -> int:
         """Saves a reading. Its ID becomes the grid's `ref` in the tracker."""
         cursor = self.db.execute(
-            """INSERT INTO inventory_reads (at, source, session_id, inventory_json, value_divine, pending_quantities)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO inventory_reads (at, source, session_id, inventory_json, value_divine, pending_quantities, estimated_counts)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (_utc(at), source, session_id, dump_inventory(inventory), value_of(inventory),
-             json.dumps(quantities) if quantities else None))
+             json.dumps(quantities) if quantities else None, int(estimated_counts)))
         pending_evidence.save_slots(self.db, cursor.lastrowid, slots)
         self.db.commit()
         return int(cursor.lastrowid)
@@ -254,6 +254,10 @@ class QualityStore:
     def read_inventory(self, read_id: int) -> tuple[str, Inventory] | None:
         rows = self.db.execute("SELECT at, inventory_json FROM inventory_reads WHERE id = ?", (read_id,)).fetchall()
         return next(iter(_legible(rows, lambda row: (row[0], _load(row[1])))), None)
+
+    def has_estimated_counts(self, base_id: int, return_id: int) -> bool:
+        return self.db.execute("SELECT 1 FROM inventory_reads WHERE id IN (?, ?) AND estimated_counts IS NOT 0",
+                               (base_id, return_id)).fetchone() is not None
 
     def pending_quantities(self, read_id: int) -> dict[str, str]:
         rows = self.db.execute("SELECT pending_quantities FROM inventory_reads WHERE id = ?", (read_id,)).fetchall()
@@ -403,7 +407,8 @@ class QualityStore:
 
     # Runs outside the tracker (already closed maps).
     def update_run(self, run: RunKey, loot: Inventory, missing: int, stale: list[int], *,
-                   consumption: tuple[Inventory, bool] | None = None, cost: RunCost | None = None) -> bool:
+                   consumption: tuple[Inventory, bool] | None = None, cost: RunCost | None = None,
+                   estimated_counts: bool = False) -> bool:
         row = self._run(run, "excluded_json")
         if row is None:
             return False
@@ -415,6 +420,8 @@ class QualityStore:
             values.update(consumed_json=dump_inventory(consumed), consumption_pending=int(pending))
         if cost is not None:
             values["cost_json"] = json.dumps(cost.to_dict())
+        if estimated_counts:
+            values["estimated_counts"] = 1
         check = getattr(self.db, "check", None)  # An unreadable column that did not change stays as is in the database.
         for name in check.kept(run, values) if check is not None else ():
             del values[name]

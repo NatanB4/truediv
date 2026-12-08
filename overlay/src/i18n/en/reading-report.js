@@ -32,6 +32,7 @@ export default {
   'readingReport.confidence.consumption_pending': 'Unconfirmed quantity used',
   'readingReport.confidence.mostly_unpriced': 'Most loot unpriced',
   'readingReport.confidence.stale_base': 'Old inventory baseline',
+  'readingReport.confidence.estimated_counts': 'Estimated stack counts',
   'readingReport.confidence.damaged': 'Incomplete saved map data',
   'readingReport.confidence.league_unconfirmed': 'Unconfirmed league',
   'readingReport.confidence.unpriced': 'Items without a price',

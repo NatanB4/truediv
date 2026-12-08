@@ -34,12 +34,12 @@ HISTORY_LIMIT = 500
 _HISTORY_KEYS = ("started_at", "seed", "area", "ended_at", "entries", "deaths", "map_seconds", "loot_divine",
                  "loot", "missing_segments", "cost", "consumed", "stale_baseline_entries", "excluded", "area_level",
                  "league", "league_confirmed", "quotes",  # `quotes`: raw loot provenance (truediv/quotes.py).
-                 "consumption_pending", "tooltip_partial_segments", "damaged")  # Unreadable field read as neutral (run_check.py).
+                 "consumption_pending", "tooltip_partial_segments", "estimated_counts", "damaged")
 # Record columns in `_HISTORY_KEYS` order.
 _HISTORY_COLUMNS = """started_at, seed, area, ended_at, entries, deaths, map_seconds,
                       loot_divine, loot_json, missing_segments, cost_json, consumed_json,
                       stale_entries_json, excluded_json, area_level, league, league_confirmed, quotes_json,
-                      consumption_pending, tooltip_partial_segments"""
+                      consumption_pending, tooltip_partial_segments, estimated_counts"""
 _HISTORY_NAMES = tuple(name.strip() for name in _HISTORY_COLUMNS.split(","))
 _STATS_NAMES = ("started_at", "seed", "area", "ended_at", "map_seconds", "hideout_seconds", "loot_json", "cost_json",
                 "excluded_json", "area_level", "deaths", "loading_seconds", "death_seconds")
@@ -177,6 +177,7 @@ class RunStore:
             "entries": run.entries, "deaths": run.deaths, "map_seconds": run.map_seconds, "loot_divine": run.loot_divine,
             "loot_json": dump_pairs(run.loot), "missing_segments": run.missing_segments,
             "tooltip_partial_segments": run.tooltip_partial_segments,
+            "estimated_counts": int(run.estimated_counts),
             "cost_json": json.dumps(run.cost.to_dict()) if run.cost else None, "consumed_json": dump_inventory(run.consumed),
             "consumption_pending": int(run.consumption_pending),
             "stale_entries_json": json.dumps(run.stale_baseline_entries), "hideout_seconds": run.hideout_seconds,

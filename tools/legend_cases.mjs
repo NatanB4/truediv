@@ -41,6 +41,10 @@ const RULE = {
     text: 'Base antiga. O loot pode incluir itens que já estavam no inventário.',
     legend: 'base antiga',
   },
+  estimated_counts: {
+    level: 'approx',
+    text: 'As quantidades das pilhas são estimadas neste tamanho de inventário',
+  },
   damaged: {
     level: 'approx',
     text: '1 mapa com um campo gravado ilegível: o lucro conta, os outros números podem mudar',

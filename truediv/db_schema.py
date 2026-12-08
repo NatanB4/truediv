@@ -133,6 +133,7 @@ def ensure_quality_tables(db: sqlite3.Connection) -> None:
     _v6(db)
     _v7(db)
     _consumption_cell(db)
+    _estimated_read_counts(db)
     db.commit()
 
 
@@ -373,8 +374,21 @@ def _v17(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE price_confirmations ADD COLUMN observation_open INTEGER CHECK (observation_open IN (0, 1))")
 
 
+def _estimated_read_counts(db: sqlite3.Connection) -> None:
+    if "estimated_counts" not in {row[1] for row in db.execute("PRAGMA table_info(inventory_reads)")}:
+        db.execute("ALTER TABLE inventory_reads ADD COLUMN estimated_counts INTEGER NOT NULL DEFAULT 0")
+
+
+def _v18(db: sqlite3.Connection) -> None:
+    """Keep the count estimate with the map when a grid size was unvalidated."""
+    if "estimated_counts" not in {row[1] for row in db.execute("PRAGMA table_info(runs)")}:
+        db.execute("ALTER TABLE runs ADD COLUMN estimated_counts INTEGER NOT NULL DEFAULT 0")
+    _estimated_read_counts(db)
+
+
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9, _v10, _v11, _v12, _v13, _v14, _v15, _v16, _v17,
+    _v18,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

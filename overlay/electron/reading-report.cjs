@@ -22,6 +22,7 @@ const CONFIDENCE = {
   consumption_pending: 'readingReport.confidence.consumption_pending',
   mostly_unpriced: 'readingReport.confidence.mostly_unpriced',
   stale_base: 'readingReport.confidence.stale_base',
+  estimated_counts: 'readingReport.confidence.estimated_counts',
   damaged: 'readingReport.confidence.damaged',
   league_unconfirmed: 'readingReport.confidence.league_unconfirmed',
   unpriced: 'readingReport.confidence.unpriced',
