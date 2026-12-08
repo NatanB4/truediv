@@ -28,6 +28,12 @@ defineEmits(['retry', 'open-settings', 'refresh-prices', 'blocking', 'log-blocki
       {{ restarting ? LABELS.retrying : engine.restartAvailable?.value ? t('dashboard.recovery.restartEngine') : LABELS.retry }}
     </button>
   </p>
+  <div v-if="engine.restoreInterrupted?.value" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-500/15 text-amber-100 text-[12px]">
+    <p role="status">{{ t('dashboard.recovery.interrupted') }}</p>
+    <button type="button" class="ml-auto px-2 py-1 rounded-md hover:bg-amber-300/20" @click="engine.dismissRestoreInterrupted">
+      {{ t('dashboard.noticesButton.dismiss') }}
+    </button>
+  </div>
   <StartupCheck
     :live="live"
     :league-in-banner="leagueInBanner"

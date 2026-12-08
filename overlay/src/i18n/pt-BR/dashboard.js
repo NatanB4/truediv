@@ -1,4 +1,5 @@
 export default {
+  'dashboard.recovery.interrupted': 'Uma restauração anterior do banco deixou um arquivo temporário e pode não ter sido concluída.',
   'dashboard.recovery.restartEngine': 'Reiniciar o motor',
   'dashboard.recovery.frozenMap': 'Um mapa jogado enquanto o motor estava sem resposta pode não ter sido registrado.',
   'dashboard.recovery.missing': 'O arquivo do banco de dados está ausente. Confira as cópias antes de começar de novo.',

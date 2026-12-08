@@ -1,4 +1,5 @@
 export default {
+  'dashboard.recovery.interrupted': '以前のデータベースの復元で一時ファイルが残っていました。復元が完了していない可能性があります。',
   'dashboard.recovery.restartEngine': 'エンジンを再起動',
   'dashboard.recovery.frozenMap': 'エンジンが応答していない間にプレイしたマップは記録されていない可能性があります。',
   'dashboard.recovery.missing': 'データベースのファイルが見つかりません。新しく始める前にバックアップを確認してください。',

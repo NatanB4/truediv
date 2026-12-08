@@ -31,7 +31,7 @@ import sqlite3
 import time
 
 from truediv.messages import MessageText, message_text, say
-from truediv import engine_lock, price_reliability, retention
+from truediv import engine_lock, price_reliability, restore_stage, retention
 from truediv.db_schema import SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 
@@ -43,9 +43,8 @@ KEEP_WEEKLY = 4
 KEEP_OTHER = 5
 KEEP_MANUAL = 20
 _MARK_STEP_NS = 2 * 10**9  # Smallest timestamp granularity a file can have on any disk (FAT).
-# Leftovers from a backup (`.partial`) or a replacement (`.staged.partial`), along with the SQLite sidecar files. Remove
-# only when old. An ongoing backup or restore from another process, such as the CLI, is newer than this.
-_LEFTOVER = re.compile(r"^truediv-\d{8}-\d{6}-(?:daily|manual|pre_migration|pre_restore)(?:\.staged)?\.partial(?:-journal|-wal|-shm)?$")
+# Backup-copy leftovers. Restore staging files have a separate startup cleanup with an ownership check.
+_LEFTOVER = re.compile(r"^truediv-\d{8}-\d{6}-(?:daily|manual|pre_migration|pre_restore)\.partial(?:-journal|-wal|-shm)?$")
 LEFTOVER_SECONDS = 6 * 3600
 _NAME = re.compile(r"^truediv-(\d{8}-\d{6})-(daily|manual|pre_migration|pre_restore)\.db$")
 
@@ -174,7 +173,7 @@ def schema_version(path: Path) -> int:
 
 
 def _readonly(path: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
 
 
 def _check(path: Path, until: float | None = None) -> int:
@@ -410,25 +409,19 @@ def restore(db_path: Path, chosen: Path, now: datetime | None = None, *, market:
         except sqlite3.OperationalError as error:
             raise BackupBusy(BUSY) from error
         saved = _write_backup(current, folder, "pre_restore", now or datetime.now())
-        staged = saved.with_suffix(".staged.partial")  # Rotation removes leftovers from a crash partway through.
         try:
-            _stage(chosen, staged, current, market)
-            if _version(current) != seen:  # Another program wrote to the database. The saved copy and prepared keys are no longer valid.
-                raise BackupError(CHANGED)
-            source = _readonly(staged)
-            try:
-                _hold(current)
-                if _version(current) != seen:  # Last check, now with the lock held. No writes can occur before replacement finishes.
+            with restore_stage.reserve(saved) as staged:
+                _stage(chosen, staged, current, market)
+                if _version(current) != seen:  # The saved copy and prepared keys are no longer valid.
                     raise BackupError(CHANGED)
-                copy_database(source, current)  # Writes in one destination transaction: all or nothing.
-                restored = True
-            finally:
-                source.close()
+                with closing(_readonly(staged)) as source:
+                    _hold(current)
+                    if _version(current) != seen:  # Last check, now with the lock held.
+                        raise BackupError(CHANGED)
+                    copy_database(source, current)  # Writes in one destination transaction: all or nothing.
+                    restored = True
         except (sqlite3.Error, OSError) as error:
             raise BackupError(_APPLY_FAILED) from error
-        finally:
-            with suppress(OSError):  # File in use. Rotation cleans up the leftover.
-                staged.unlink(missing_ok=True)
     finally:
         current.close()
         # Keep the selected backup until used. If replacement fails, it remains available for another attempt.
@@ -458,16 +451,11 @@ def _stage(chosen: Path, staged: Path, current: sqlite3.Connection, market: pric
         keys = retention.capture_keys(current)
     except sqlite3.Error:
         keys = None  # The current database does not specify. Keep protection on in case of doubt.
-    staged.unlink(missing_ok=True)
-    source, target = _readonly(chosen), sqlite3.connect(staged)
-    try:
+    with closing(_readonly(chosen)) as source, closing(sqlite3.connect(staged)) as target:
         copy_database(source, target)
         retention.keep_after_restore(target, keys)
         price_reliability.revalidate_restored(target, market)
         target.commit()
-    finally:
-        source.close()
-        target.close()
 
 
 def main(argv: list[str] | None = None) -> int:

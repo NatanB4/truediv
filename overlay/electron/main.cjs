@@ -84,7 +84,8 @@ function engineLine(line) {
     promptShown = true;
     if (!dashboard || dashboard.isMinimized()) openDashboard();
   }
-  send('engine', message);
+  if (message.type === 'restore_interrupted') engineRelay.send(message);
+  else send('engine', message);
 }
 
 // Restart with increasing delays and a failure cap (electron/engine-supervisor.cjs). L16: renderers
@@ -260,7 +261,7 @@ ipc.on('engine-command', (event, cmd, extra) => {
   }
   if (cmd === 'state') {
     // New window: the supervisor state and any wait or silence warnings it missed.
-    engineRelay.replay(event.sender);
+    engineRelay.replay(event.sender, fromDashboard(event));
     watchdog.replay(event.sender);
   }
   mailbox.send(command, event.sender);

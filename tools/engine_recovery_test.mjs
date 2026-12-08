@@ -18,6 +18,19 @@ import { tick, supervised, giveUp, crashes, mount, reactive, ref } from './engin
 const require = createRequire(import.meta.url);
 const { createDatabaseRecovery } = require('../overlay/electron/database-recovery.cjs');
 const { recoveryLaunch } = require('../overlay/electron/engine-runtime.cjs');
+const { createEngineRelay } = require('../overlay/electron/engine-relay.cjs');
+
+test('the interrupted restore notice goes to the dashboard once even if the dashboard opens later', () => {
+  const sent = [];
+  const relay = createEngineRelay({ windows: () => [] });
+  const dashboard = { send: (_channel, message) => sent.push(message) };
+  const overlay = { send: () => assert.fail('notice is only shown in the dashboard') };
+  relay.send({ type: 'restore_interrupted' });
+  relay.replay(overlay);
+  relay.replay(dashboard, true);
+  relay.replay(dashboard, true);
+  assert.deepEqual(sent, [{ type: 'restore_interrupted' }]);
+});
 
 test('the recovery button confirms once, runs the packaged CLI directly and restarts after success', async (t) => {
   setLanguage('en');

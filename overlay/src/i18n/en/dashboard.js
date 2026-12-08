@@ -1,4 +1,5 @@
 export default {
+  'dashboard.recovery.interrupted': 'An earlier database restore left a temporary file and may not have finished.',
   'dashboard.recovery.restartEngine': 'Restart engine',
   'dashboard.recovery.frozenMap': 'A map played while the engine was unresponsive may not have been recorded.',
   'dashboard.recovery.missing': 'The database file is missing. Check the backups before starting over.',

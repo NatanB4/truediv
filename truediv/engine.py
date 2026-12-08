@@ -18,7 +18,7 @@ from typing import Callable
 from mss.exception import ScreenShotError
 
 from truediv.messages import MessageText, message_text, say
-from truediv import community as community_prices, db_backup, db_recovery, dev_seed, engine_start, label_bridge, wire
+from truediv import community as community_prices, db_backup, db_recovery, dev_seed, engine_start, label_bridge, restore_stage, wire
 from truediv.db_schema import NewerSchemaError
 from truediv.engine_backups import BackgroundBackupMixin
 from truediv.engine_capture import CaptureMixin, _Passive
@@ -331,6 +331,8 @@ def main() -> int:
             return 1
         if args.json:  # Listen for the quit request right away, even while the database cannot open.
             threading.Thread(target=stdin_reader, args=(commands,), daemon=True).start()
+        if restore_stage.clean(db_backup.folder_for(args.db)):
+            emit({"type": "restore_interrupted"})
         # When running from the repository, fill in missing files in data/ before setting up the readers. The installed app skips this.
         seeded = dev_seed.complete(args.cache, lambda text: emit({"type": "log", **text.fields}))
         feed_url = os.environ.get("TRUEDIV_PRICE_FEED_URL", DEFAULT_URL).strip()
