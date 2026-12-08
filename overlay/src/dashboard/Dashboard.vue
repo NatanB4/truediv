@@ -122,6 +122,7 @@ const {
   restore: restoreLoot,
   undo,
   push: pushNotice,
+  clearBaseUndo,
   clear: clearUndo,
 } = useLootUndo({
   api,
@@ -244,7 +245,23 @@ onBeforeUnmount(() => {
   WIDE.removeEventListener('change', onWide);
   COMPACT.removeEventListener('change', onCompact);
 });
-connect({ engine, locks, unreadable, sessions, drops, replies, live, uiSettings, history, pushNotice, requestDrops, showSettings, backups, priceReliability });
+connect({
+  engine,
+  locks,
+  unreadable,
+  sessions,
+  drops,
+  replies,
+  live,
+  uiSettings,
+  history,
+  pushNotice,
+  clearBaseUndo,
+  requestDrops,
+  showSettings,
+  backups,
+  priceReliability,
+});
 </script>
 
 <template>

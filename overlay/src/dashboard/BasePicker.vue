@@ -87,7 +87,9 @@ const button = 'h-7 px-3 rounded-md text-[11px] font-medium transition-colors';
                 class="w-4 h-4 object-contain"
               />
             </span>
-            <span class="w-14 shrink-0 text-right font-mono text-[11px] text-slate-200">{{ div(read.value_divine) }}</span>
+            <span class="shrink-0 text-right font-mono text-[11px] text-slate-200">{{
+              read.value_divine == null ? t('dashboard.maps.baseline.unknownValue') : div(read.value_divine)
+            }}</span>
             <span v-if="read.read_id === entry.base_read_id" class="w-12 shrink-0 text-right text-[11px] text-gold">{{
               t('dashboard.maps.baseline.use')
             }}</span>

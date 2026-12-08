@@ -79,6 +79,7 @@ export default {
   'dashboard.levelStats.whatLevelMeans': 'レベルとは',
   'dashboard.maps.baseline.capturesBeforeEntry': '入場 {entry} より前の読み取り',
   'dashboard.maps.baseline.chooseBaseline': '基準を選ぶ',
+  'dashboard.maps.baseline.unknownValue': '価値不明',
   'dashboard.maps.baseline.entry': '入場 {entry} ·',
   'dashboard.maps.baseline.inventoryOpenedHideout': '隠れ家でインベントリを開きました',
   'dashboard.maps.baseline.loot': '· 戦利品 {value1}',

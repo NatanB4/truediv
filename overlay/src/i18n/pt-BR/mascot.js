@@ -41,7 +41,7 @@ export default {
   'mascot.guide.overlay.1': 'O overlay fica sobre o jogo, pequeno e quieto.',
   'mascot.guide.overlay.2': 'Use este botão para mostrar ou ocultar o overlay.',
   'mascot.guide.trust.1': 'Lucro é loot menos custo. O selo vê os itens da estratégia.',
-  'mascot.guide.trust.2': 'Âmbar: só parte deles sumiu do inventário. Confira o custo.',
+  'mascot.guide.trust.2': 'Em âmbar, parte sumiu do inventário. Confira o custo.',
   'mascot.guide.hide.1': 'Depois do guia, só fico se você quiser.',
   'mascot.guide.hide.2': 'A escolha fica em Configurações › Mascote (Breu).',
   'mascot.guide.text.hello.1': 'Este guia mostra como acompanhar seu loot.',

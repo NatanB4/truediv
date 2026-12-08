@@ -260,8 +260,8 @@ function priceRows(live, health, now) {
       action:
         old && !offline
           ? { kind: 'refresh-prices', label: t('engineUi.health.updatePrices') }
-          : old
-            ? { kind: null, label: t('engineUi.health.offlineModeUsingCache') }
+          : old && prices
+            ? { kind: null, label: t(entry.at ? 'engineUi.health.offlineModeUsingCache' : 'engineUi.health.offlineModeNoPrices') }
             : null,
     });
   }

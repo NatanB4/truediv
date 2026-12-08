@@ -4,6 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from truediv.label_format import MAX_QUANTITY
+
 
 def _emitted(engine):
     sent = []
@@ -345,7 +347,7 @@ def test_cell_label_command_returns_the_quantity_range_and_correlates_the_reply(
     assert reply == {
         "type": "error",
         "cmd": "cell_label",
-        "code": "engine.quality.quantity_invalid", "params": {"maximum": 100000},
-        "message": "A quantidade precisa ser um número inteiro entre 1 e 100000.",
+        "code": "engine.quality.quantity_invalid", "params": {"maximum": MAX_QUANTITY},
+        "message": f"A quantidade precisa ser um número inteiro decimal entre 1 e {MAX_QUANTITY}.",
         "cell_request_id": request_id,
     }

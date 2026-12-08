@@ -130,7 +130,7 @@ const TEXT_GUIDE = [
   'O overlay fica sobre o jogo, pequeno e quieto.',
   'Use este botão para mostrar ou ocultar o overlay.',
   'Lucro é loot menos custo. O selo vê os itens da estratégia.',
-  'Âmbar: só parte deles sumiu do inventário. Confira o custo.',
+  'Em âmbar, parte sumiu do inventário. Confira o custo.',
   'Você pode escolher se quer ver o Breu nas próximas sessões.',
   'A escolha fica em Configurações › Mascote (Breu).',
 ];

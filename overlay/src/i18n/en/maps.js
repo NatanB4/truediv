@@ -78,6 +78,7 @@ export default {
   'dashboard.levelStats.whatLevelMeans': 'What the level means',
   'dashboard.maps.baseline.capturesBeforeEntry': 'Captures from before entry {entry}',
   'dashboard.maps.baseline.chooseBaseline': 'Choose the baseline',
+  'dashboard.maps.baseline.unknownValue': 'Unknown value',
   'dashboard.maps.baseline.entry': 'Entry {entry} ·',
   'dashboard.maps.baseline.inventoryOpenedHideout': 'Inventory opened in the Hideout',
   'dashboard.maps.baseline.loot': '· loot {value1}',

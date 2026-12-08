@@ -188,7 +188,7 @@ export default {
   'engine.quality.entry_read_missing': 'この入場には、基準の変更に使える保存済みの読み取りがありません。',
   'engine.quality.invalid_data': '確認結果を保存できませんでした。再試行してください。',
   'engine.quality.item_not_stackable': '{name} はスタックしないため、数量は 1 です。',
-  'engine.quality.quantity_invalid': '数量は 1 から {maximum} までの整数である必要があります。',
+  'engine.quality.quantity_invalid': '数量は 1 から {maximum} までの10進整数を入力してください。',
   'engine.quality.read_missing': 'この読み取りはもう保存されていません。',
   'engine.quality.save_failed': '確認結果を保存できませんでした。再試行してください。',
   'engine.quality.subtotal_missing': '古い読み取りには消費を再計算するための小計がありません。',

@@ -249,6 +249,27 @@ def _map_without_base(engine):
     return engine.tracker.runs[-1], earlier
 
 
+def test_candidate_without_a_quote_has_an_unknown_inventory_value(tmp_path):
+    engine = FakeEngine(tmp_path)
+    unpriced = engine.quality.add_read(T0 - timedelta(hours=2), "passiva", engine.session_id,
+                                       {"exalted": Stack(2, 0.0)})
+    empty = engine.quality.add_read(T0 - timedelta(hours=3), "passiva", engine.session_id, {})
+    run, priced = _map_without_base(engine)
+    [entry] = engine.send("run_check", **_key(run))["entries"]
+    assert {row["read_id"]: row["value_divine"] for row in entry["candidates"]} == {
+        unpriced: None, empty: 0.0, priced: 10 * EX,
+    }
+
+
+def test_baseline_reset_identifies_the_exact_undo_to_clear(tmp_path):
+    engine = FakeEngine(tmp_path)
+    run, earlier = _map_without_base(engine)
+    key = _key(run)
+    chosen = engine.send("run_base_set", **key, entry=1, read_id=earlier)
+    reset = engine.send("run_base_reset", **key, entry=1)
+    assert reset.get("base_reset") == {field: chosen["undo"][field] for field in ("started_at", "seed", "entry")}
+
+
 @pytest.mark.parametrize("in_tracker", [True, False], ids=["mapa da sessão", "mapa só no banco"])
 def test_base_choice_and_its_evidence_are_never_half_written(tmp_path, in_tracker):
     engine = FakeEngine(tmp_path)

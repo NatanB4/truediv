@@ -132,9 +132,13 @@ watch(
 );
 
 const label = (cell) => {
-  const name = cell.waystone
-    ? t('dashboard.maps.cells.waystone')
-    : (cell.name ?? (cell.quantity === null ? t('dashboard.maps.cells.quantityPending') : t('dashboard.maps.cells.unreadItem')));
+  const name =
+    cell.status === 'labeled'
+      ? cell.label.name
+      : cell.waystone
+        ? t('dashboard.maps.cells.waystone')
+        : (cell.name ??
+          (cell.status === 'pending' && cell.quantity === null ? t('dashboard.maps.cells.quantityPending') : t('dashboard.maps.cells.unreadItem')));
   const base = t('dashboard.maps.cells.entryLabel', {
     name,
     stack: cell.quantity > 1 ? t('dashboard.maps.cells.stack', { quantity: cell.quantity }) : '',

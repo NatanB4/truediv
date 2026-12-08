@@ -681,7 +681,7 @@
   },
   "engine.quality.quantity_invalid": {
     "params": ["maximum"],
-    "pt-BR": "A quantidade precisa ser um número inteiro entre 1 e {maximum}."
+    "pt-BR": "A quantidade precisa ser um número inteiro decimal entre 1 e {maximum}."
   },
   "engine.quality.read_missing": {
     "params": [],

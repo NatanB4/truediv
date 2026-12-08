@@ -184,7 +184,7 @@ export default {
   'engine.quality.entry_read_missing': 'Esta entrada do mapa não tem leitura gravada para trocar a base.',
   'engine.quality.invalid_data': 'Não foi possível salvar a conferência. Tente de novo.',
   'engine.quality.item_not_stackable': '{name} não empilha: a quantidade é 1.',
-  'engine.quality.quantity_invalid': 'A quantidade precisa ser um número inteiro entre 1 e {maximum}.',
+  'engine.quality.quantity_invalid': 'A quantidade precisa ser um número inteiro decimal entre 1 e {maximum}.',
   'engine.quality.read_missing': 'Essa leitura não está mais gravada.',
   'engine.quality.save_failed': 'Não foi possível salvar a conferência. Tente de novo.',
   'engine.quality.subtotal_missing': 'A leitura antiga não tem o subtotal necessário para recalcular o consumo.',

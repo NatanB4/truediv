@@ -32,6 +32,7 @@ export function useDashboardEngineEvents(api) {
     uiSettings,
     history,
     pushNotice,
+    clearBaseUndo,
     requestDrops,
     showSettings,
     backups,
@@ -60,6 +61,7 @@ export function useDashboardEngineEvents(api) {
           }
         } else if (message.type === 'history') onHistory(message);
         else if (message.type === 'notice' || message.type === 'error') {
+          if (message.type === 'notice' && message.base_reset) clearBaseUndo(message.base_reset);
           if (message.undo) pushNotice({ event: message, undo: message.undo });
           else if (engineMessageText(message)) flash(message, message.type);
           if (message.type === 'notice') {

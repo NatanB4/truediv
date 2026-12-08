@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from truediv.contracts import WAYSTONE_LEVEL_PENDING, DetectedItem, SnapshotResult
+from truediv.label_format import MAX_QUANTITY
 from truediv.money_reader import Art, MoneyHit, MoneyReader
 from truediv.footprint import Piece
 from truediv.payloads import Payloads
@@ -182,22 +183,75 @@ def test_waystone_level_is_confirmed_with_its_own_quote(tmp_path, quote):
     engine.send("cell_restore", id=cell)
     assert check()["status"] == "pending"
 
-@pytest.mark.parametrize("quantity", [0, 100_001, True, float("inf"), float("nan"), 1.5])
+@pytest.mark.parametrize("quantity", [
+    -1, 0, 10000, str(MAX_QUANTITY + 1), "0x10", "1e3", "-1", "2.5", "Infinity", "NaN", "true", "", " ",
+    True, float("inf"), float("nan"), 1.5, 2.5,
+])
 def test_label_rejects_invalid_quantities_with_the_exposed_range(tmp_path, quantity):
     engine = FakeEngine(tmp_path)
     run, cell = _map_with_unknown(engine)
     request_id = "7a2a8451-8fc2-4698-914b-15760bfc96e0"
     reply = engine.send("cell_label", id=cell, item_id="exalted", quantity=quantity, cell_request_id=request_id)
+    assert reply["type"] == "error"
+    assert engine.quality.cell(cell)["status"] == "pending" and run.loot == {}
     assert reply == {
         "type": "error",
-        "code": "engine.quality.quantity_invalid", "params": {"maximum": 100000},
-        "message": "A quantidade precisa ser um número inteiro entre 1 e 100000.",
+        "code": "engine.quality.quantity_invalid", "params": {"maximum": MAX_QUANTITY},
+        "message": f"A quantidade precisa ser um número inteiro decimal entre 1 e {MAX_QUANTITY}.",
         "cell_request_id": request_id,
     }
     check = engine.send("run_check", **_key(run))
-    assert check["max_label_quantity"] == 100_000
+    assert check["max_label_quantity"] == MAX_QUANTITY == 9999
     assert check["cells"][0]["status"] == "pending"
     assert run.loot == {}
+
+
+@pytest.mark.parametrize(("typed", "saved"), [(3, 3), (1000, 1000), ("1", 1), (str(MAX_QUANTITY), MAX_QUANTITY)])
+def test_pending_cell_saves_integer_and_plain_decimal_quantities(tmp_path, typed, saved):
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown(engine)
+    assert engine.send("cell_label", id=cell, item_id="exalted", quantity=typed)["type"] == "notice"
+    [reviewed] = engine.send("run_check", **_key(run))["cells"]
+    assert (reviewed["status"], reviewed["label"]["quantity"]) == ("labeled", saved)
+
+
+@pytest.mark.parametrize(("typed", "saved", "invalid_inputs"), [
+    ("１２３", 123, ("0x10", "1e3", "１２.５")),
+    (" 7 ", 7, ("2.5", "-1", "")),
+    ("１０００", 1000, ("true", "Infinity", "NaN")),
+])
+def test_cell_label_normalizes_decimal_input_without_accepting_other_number_forms(tmp_path, typed, saved, invalid_inputs):
+    engine = FakeEngine(tmp_path)
+    run, cell = _map_with_unknown(engine)
+    for invalid in invalid_inputs:
+        reply = engine.send("cell_label", id=cell, item_id="exalted", quantity=invalid)
+        assert reply["code"] == "engine.quality.quantity_invalid", invalid
+        assert engine.quality.cell(cell)["status"] == "pending" and run.loot == {}
+
+    reply = engine.send("cell_label", id=cell, item_id="exalted", quantity=typed)
+    assert reply["type"] == "notice", reply
+    [reviewed] = engine.send("run_check", **_key(run))["cells"]
+    assert (reviewed["status"], reviewed["label"]["quantity"]) == ("labeled", saved)
+
+
+def test_verisium_stack_of_one_thousand_can_be_labeled_and_legacy_counts_still_load(tmp_path):
+    engine = FakeEngine(tmp_path)
+    name, item_id = "Imbued Verisium", "money:Imbued Verisium"
+    engine.unique_reader = Reader([Art(name, True, "Verisium", Path("verisium.png"))], [], {}, {name: 0.01})
+    engine.payloads.describe = engine.unique_reader.describe
+    run, cell = _map_with_unknown(engine)
+    result = engine.send("cell_label", id=cell, item_id=item_id, quantity="1000")
+    assert result["type"] == "notice"
+    assert run.loot[item_id].quantity == 1000
+    [reviewed] = engine.send("run_check", **_key(run))["cells"]
+    assert (reviewed["label"]["name"], reviewed["label"]["quantity"]) == (name, 1000)
+
+    # Restore the shape of a label persisted under the old, higher limit.
+    legacy_quantity = MAX_QUANTITY + 1
+    engine.send("cell_restore", id=cell)
+    engine.quality.label_cell(cell, T0, item_id, legacy_quantity, 0.01)
+    [reviewed] = engine.send("run_check", **_key(run))["cells"]
+    assert (reviewed["status"], reviewed["label"]["quantity"]) == ("labeled", legacy_quantity)
 
 
 def test_label_catalog_excludes_unnamed_arts_and_catalog_items_without_identity(tmp_path):

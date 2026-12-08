@@ -95,6 +95,7 @@ export default {
   'engineUi.health.leagueSet': 'リーグが未設定です',
   'engineUi.health.leagueUnconfirmed': 'リーグ：{league} · 未確認',
   'engineUi.health.offlineModeUsingCache': 'オフラインモード：キャッシュを使用中',
+  'engineUi.health.offlineModeNoPrices': 'オフラインモード・保存済みの価格なし',
   'engineUi.health.oldPrice': '古い価格',
   'engineUi.health.openingClientTxt': 'Client.txt を開いています',
   'engineUi.health.openPathExileTruedivTracksThrough': 'Path of Exile 2 を開いてください。TrueDiv は Client.txt から計測します。',

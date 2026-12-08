@@ -3,6 +3,8 @@ import { before, test } from 'node:test';
 import { useMapDrops } from '../overlay/src/dashboard/mapDrops.js';
 import { searchSettings } from '../overlay/src/dashboard/settings/settingsIndex.js';
 import { useEngineReplies } from '../overlay/src/dashboard/useEngineReplies.js';
+import { useDashboardEngineEvents } from '../overlay/src/dashboard/useDashboardEngineEvents.js';
+import { useLootUndo } from '../overlay/src/dashboard/useLootUndo.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import { component, mount, settle, text, vue } from './click_dom.mjs';
 import { renderer } from './render_kit.mjs';
@@ -138,6 +140,56 @@ test('o primeiro download automático mostra que está buscando cotações', asy
   assert.match(text, /Buscando cotações…/);
 });
 
+test('a successful baseline reset removes only the matching Undo toast', async (t) => {
+  let receive;
+  let queue;
+  const api = { onEngine: (callback) => (receive = callback), command() {} };
+  const ignore = { onMessage() {} };
+  const view = mount(() =>
+    vue.h({
+      setup() {
+        queue = useLootUndo({ api });
+        useDashboardEngineEvents(api).connect({
+          engine: ignore,
+          locks: ignore,
+          unreadable: ignore,
+          drops: ignore,
+          replies: ignore,
+          priceReliability: ignore,
+          sessions: { ...ignore, refresh() {}, requestStats() {} },
+          history: { load() {} },
+          requestDrops() {},
+          pushNotice: queue.push,
+          clearBaseUndo: queue.clearBaseUndo,
+        });
+        return () => null;
+      },
+    }),
+  );
+  t.after(view.unmount);
+  const entry = { started_at: '2026-11-30T17:00:00Z', seed: 7, entry: 2 };
+  receive({ type: 'notice', code: 'engine.quality.base_set', undo: { cmd: 'run_base_reset', ...entry } });
+  receive({ type: 'notice', code: 'engine.quality.base_reset', base_reset: { ...entry, entry: 1 } });
+  assert.equal(queue.notice.value.undo.entry, 2);
+  receive({ type: 'notice', code: 'engine.quality.base_reset', base_reset: entry });
+  assert.equal(queue.notice.value, null);
+});
+
+test('the baseline picker distinguishes an unknown inventory value from an empty inventory', async (t) => {
+  const BasePicker = await component('dashboard/BasePicker.vue');
+  const read = { at: '2026-11-30T17:00:00Z', source: 'passiva', top: [] };
+  const candidates = [
+    { ...read, read_id: 1, value_divine: null },
+    { ...read, read_id: 2, value_divine: 0 },
+  ];
+  const view = mount(() => vue.h(BasePicker, { entries: [{ entry: 1, kind: 'none', candidates }] }));
+  t.after(view.unmount);
+  await view.click(view.button('Escolher a base')[0]);
+  const [unknown, zero] = view.find(({ tag }) => tag === 'ul').kids.filter(({ tag }) => tag === 'li');
+  assert.match(text(unknown), /Valor desconhecido/);
+  assert.match(text(zero), /0,00/);
+});
+
 test('o cabeçalho do overlay usa o texto de partida quando ainda não recebeu um status', async () => {
   const { text } = await draw('OverlayHeader', {});
   assert.match(text, /Preparando o motor…/);
@@ -231,7 +283,12 @@ test('escolher ou trocar de liga só avisa sobre o fechamento quando existe mapa
 for (const [locale, switching, firstChoice, closed] of [
   ['pt-BR', /dessa liga\. O mapa aberto será fechado\. Os mapas/, /disponíveis\. O mapa aberto pode ser fechado\. Os mapas/, /disponíveis\. Os mapas/],
   ['en', /that league\. The open map will be closed\. Completed maps/, /available\. The open map may be closed\. Completed maps/, /available\. Completed maps/],
-  ['ja', /使います。開いているマップは終了します。完了したマップ/, /使います。開いているマップが終了する場合があります。完了したマップ/, /使います。完了したマップ/],
+  [
+    'ja',
+    /使います。開いているマップは終了します。完了したマップ/,
+    /使います。開いているマップが終了する場合があります。完了したマップ/,
+    /使います。完了したマップ/,
+  ],
 ]) {
   test(`league warnings join sentences correctly in ${locale}`, async (t) => {
     setLanguage(locale);

@@ -7,10 +7,10 @@ from truediv.command_input import is_int
 from truediv.confidence import Reason
 from truediv.consumption_review import read_evidence
 from truediv.engine_late import LateReadsMixin
+from truediv.label_format import MAX_QUANTITY
 from truediv.quality_store import CellStatus, RunKey, cell_label_stack
 
 LABEL_UPLOAD = "label_upload"  # Consent for uploading labeled crops: "on" or absent.
-MAX_LABEL_QUANTITY = 100_000
 
 
 class RunReviewMixin(LateReadsMixin):
@@ -111,4 +111,4 @@ class RunReviewMixin(LateReadsMixin):
             })
         return {"type": "run_check", "started_at": key[0], "seed": key[1], "cells": cells, "entries": entries,
                 "warning_items": self._warning_items(run_cells),
-                "label_upload": self.store.setting(LABEL_UPLOAD) == "on", "max_label_quantity": MAX_LABEL_QUANTITY}
+                "label_upload": self.store.setting(LABEL_UPLOAD) == "on", "max_label_quantity": MAX_QUANTITY}

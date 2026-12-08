@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.14
+
+- Na revisão de uma pilha, digite um número inteiro de 1 a 9999. Algarismos de largura inteira, como １２, também são aceitos. Um valor fora da faixa é recusado com uma mensagem. Antes, a revisão aceitava quantidades muito grandes. / When reviewing a stack, enter a whole number from 1 to 9999. You can also use full-width digits such as １２. A value outside that range is refused with a message. Previously, review accepted very large counts.
+- Ao confirmar uma célula na revisão, você passa a ver o item confirmado no lugar de “Quantidade a confirmar”. / Once you confirm a cell in review, it shows the item you confirmed in place of “Quantity to confirm”.
+- Ao escolher a base de um mapa, você vê “Valor desconhecido” no lugar de 0,00 se algum item daquela leitura estiver sem preço. / When choosing a baseline for a map, you see “Unknown value” in place of 0.00 if any item in that inventory reading has no price.
+- Ao restaurar a base automática de um mapa, a opção de desfazer a escolha anterior sai da tela. / After you reset a map’s baseline, the option to undo your earlier baseline choice disappears.
+- Se você estiver offline e não houver preços salvos, o aviso informa que os preços estão indisponíveis. Corrigimos a concordância no plural. Quando um item sai do inventário, a mascote comenta a mudança sem presumir que você consumiu o item. / If you’re offline and have no saved prices, the status says prices are unavailable. We fixed plural wording. When an item leaves your inventory, the mascot describes the change without assuming you used it up.
+
 ## v1.1.13
 
 - Se um dígito estiver difícil de ler, o TrueDiv envia a célula para revisão. Isso vale para números pequenos ou apagados, inclusive em pilhas maiores. Na revisão, você vê o item reconhecido com a quantidade em branco. A pilha fica fora dos totais até você confirmar a quantidade. / If a digit is hard to read, TrueDiv sends the cell to review. This covers small or dimmed counts, including those on larger stacks. Review shows the recognized item with its count left blank. The stack stays out of your totals until you confirm the count.

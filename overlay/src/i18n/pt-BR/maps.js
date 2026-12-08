@@ -78,6 +78,7 @@ export default {
   'dashboard.levelStats.whatLevelMeans': 'O que é o nível',
   'dashboard.maps.baseline.capturesBeforeEntry': 'Leituras de antes da entrada {entry}',
   'dashboard.maps.baseline.chooseBaseline': 'Escolher a base',
+  'dashboard.maps.baseline.unknownValue': 'Valor desconhecido',
   'dashboard.maps.baseline.entry': 'Entrada {entry} ·',
   'dashboard.maps.baseline.inventoryOpenedHideout': 'Inventário aberto no Refúgio',
   'dashboard.maps.baseline.loot': '· loot {value1}',

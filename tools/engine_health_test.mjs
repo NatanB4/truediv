@@ -137,6 +137,11 @@ test("datas por categoria (W7) e modo sem rede não oferecem baixar", () => {
   assert.ok(!("screen" in byId));
 });
 
+test("primeira abertura offline sem cotações informa que o cache está vazio", () => {
+  const rows = startupChecks({ health: { ...okHealth, offline: true }, prices: { ninja_at: null } }, null, NOW);
+  assert.match(rows.find(({ id }) => id === "price").action.label, /sem cotações salvas/i);
+});
+
 test("tecla do inventário: letra, dígito ou F1–F12; nunca Esc ou Enter", async () => {
   const { inventoryKeyName } = await import("../overlay/src/engineHealth.js");
   assert.equal(inventoryKeyName("i"), "I");

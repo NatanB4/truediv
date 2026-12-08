@@ -36,9 +36,14 @@ export function useLootUndo({ api, run, onExclude, newSession, guard = createCli
   function push(next) {
     ({ current: notice.value, backlog: backlog.value } = pushUndo({ current: notice.value, backlog: backlog.value }, next));
   }
+  function clearBaseUndo({ started_at, seed, entry }) {
+    const action = notice.value?.undo;
+    if (action?.cmd !== 'run_base_reset' || action.started_at !== started_at || action.seed !== seed || action.entry !== entry) return;
+    ({ current: notice.value, backlog: backlog.value } = popUndo({ backlog: backlog.value }));
+  }
   function clear() {
     notice.value = null;
     backlog.value = [];
   }
-  return { notice, backlog, focus, notDrop, restore, undo, push, clear };
+  return { notice, backlog, focus, notDrop, restore, undo, push, clearBaseUndo, clear };
 }

@@ -92,6 +92,7 @@ export default {
   'engineUi.health.leagueSet': 'Liga não definida',
   'engineUi.health.leagueUnconfirmed': 'Liga: {league} · não confirmada',
   'engineUi.health.offlineModeUsingCache': 'Modo sem rede: usando o cache',
+  'engineUi.health.offlineModeNoPrices': 'Modo sem rede · sem cotações salvas',
   'engineUi.health.oldPrice': 'cotação antiga',
   'engineUi.health.openingClientTxt': 'Abrindo o Client.txt',
   'engineUi.health.openPathExileTruedivTracksThrough': 'Abra o Path of Exile 2. O TrueDiv acompanha pelo Client.txt.',

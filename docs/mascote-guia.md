@@ -28,7 +28,7 @@ Breu ficam em `overlay/src/mascot-texts.js` e as versões em texto em
 | 2 | Base do loot | "No Refúgio eu leio seu inventário. Essa é a base." / "Loot é só o que entrar depois dela, durante o mapa." | `tip` | o painel de loot do mapa atual |
 | 3 | Estratégia × sessão | "Sessão é um período de jogo que começa do zero." / "Estratégia é quanto custa entrar no mapa." | `tilt` e depois `tip` | primeiro o seletor de sessão no cabeçalho; no segundo balão, o botão "Estratégias" |
 | 4 | Overlay | "O overlay fica sobre o jogo, pequeno e quieto." / "Use este botão para mostrar ou ocultar o overlay." | `happy` | o botão do overlay no cabeçalho da dashboard |
-| 5 | Selo de custo | "Lucro é loot menos custo. O selo vê os itens da estratégia." / "Âmbar: só parte deles sumiu do inventário. Confira o custo." | `alert` (sem `alert-hop`: é explicação, não aviso) | o selo de custo de um mapa no registro de mapas ("Sumiu do inventário", "Não sumiu do inventário", "Sumiu em parte") |
+| 5 | Selo de custo | "Lucro é loot menos custo. O selo vê os itens da estratégia." / "Em âmbar, parte sumiu do inventário. Confira o custo." | `alert` (sem `alert-hop`: é explicação, não aviso) | o selo de custo de um mapa no registro de mapas ("Sumiu do inventário", "Não sumiu do inventário", "Sumiu em parte") |
 | 6 | Escolha de exibição do Breu | "Depois do guia, só fico se você quiser." / "A escolha fica em Configurações › Mascote (Breu)." | `ok` (piscadinha, pata no peito) | a engrenagem de Configurações |
 
 Ao terminar o passo 6 ou pular o guia, o Breu some para quem está em "Só no

@@ -185,7 +185,7 @@ export default {
   'engine.quality.entry_read_missing': 'There is no saved capture for this map entry to use to change its baseline.',
   'engine.quality.invalid_data': 'Could not save the review. Try again.',
   'engine.quality.item_not_stackable': '{name} does not stack. Its quantity is 1.',
-  'engine.quality.quantity_invalid': 'Quantity must be a whole number from 1 to {maximum}.',
+  'engine.quality.quantity_invalid': 'Quantity must be a decimal whole number from 1 to {maximum}.',
   'engine.quality.read_missing': 'This capture is no longer saved.',
   'engine.quality.save_failed': 'Could not save the review. Try again.',
   'engine.quality.subtotal_missing': "The old capture doesn't have the subtotal needed to recalculate consumption.",

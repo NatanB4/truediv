@@ -42,7 +42,7 @@ export default {
   'mascot.guide.overlay.1': 'オーバーレイはゲームの上に出る。小さくて静かだよ。',
   'mascot.guide.overlay.2': 'このボタンでオーバーレイを出したり隠したりできるよ。',
   'mascot.guide.trust.1': '戦利品からコストを引いた分が利益。戦略のアイテムが残ってるかはバッジで分かるよ。',
-  'mascot.guide.trust.2': '琥珀色なら、インベントリから消えたのは一部だけ。コストは要確認。',
+  'mascot.guide.trust.2': '琥珀色なら、予定してたアイテムの一部がインベントリから消えてるよ。コストを確認してね。',
   'mascot.guide.hide.1': 'ガイドの後は、いてほしいときだけ残るよ。',
   'mascot.guide.hide.2': '設定 › マスコット（Breu）で選べるよ。',
   'mascot.guide.text.hello.1': 'このガイドでは、戦利品の記録方法を紹介します。',

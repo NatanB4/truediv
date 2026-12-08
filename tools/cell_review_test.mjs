@@ -149,6 +149,24 @@ test('o tipo da célula dá o nome localizado à Pedra-guia pendente, inclusive 
   }
 });
 
+test('a confirmed count exposes the saved label instead of the pending prompt', async (t) => {
+  const { tile } = await openReview(t, {
+    initialQuantity: null,
+    suggested: { status: 'labeled', label: { name: 'Orb QA', quantity: 7 } },
+  });
+  assert.match(tile.props['aria-label'], /Orb QA ×7/);
+  assert.doesNotMatch(tile.props['aria-label'], /Quantidade a confirmar/);
+});
+
+test('a quantidade inválida mostra o limite de 9999 informado pelo motor', async (t) => {
+  const editor = await openReview(t, { maxQuantity: 9999 });
+  await editor.choose('Orb QA');
+  await editor.typeQuantity(10000);
+  assert.equal(editor.quantity().props.max, 9999);
+  assert.match(text(editor.view.find(({ props }) => props.role === 'status')), /entre 1 e 9999/);
+  assert.equal(editor.view.button('Entrar no loot')[0].disabled, true);
+});
+
 test('a quantidade da base contextualiza o delta quando o item já vem escolhido', async (t) => {
   const editor = await openReview(t, {
     initialQuantity: null,

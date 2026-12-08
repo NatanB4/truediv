@@ -1380,7 +1380,11 @@
     "params": {
       "maximum": 99
     },
-    "message": "A quantidade precisa ser um número inteiro entre 1 e 99."
+    "message": "A quantidade precisa ser um número inteiro entre 1 e 99.",
+    "revision": {
+      "reason": "Manual stack labels accept plain decimal digits within the published range.",
+      "message": "A quantidade precisa ser um número inteiro decimal entre 1 e 99."
+    }
   },
   "engine.quality.read_missing": {
     "sources": [

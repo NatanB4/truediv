@@ -4,6 +4,7 @@ manually selected baselines, and confidence badges for each map and the session.
 from datetime import datetime, timedelta
 from pathlib import Path
 import sqlite3
+import unicodedata
 
 from truediv.messages import message_text, say
 from truediv import base_choice, label_bridge, pending_evidence
@@ -13,8 +14,9 @@ from truediv.consumption_review import read_evidence
 from truediv.cost_desk import SUGGESTION, suggested_cost
 from truediv.coverage import RunState, in_seal
 from truediv.engine_guard import message_for, validation_message
-from truediv.engine_run_review import LABEL_UPLOAD, MAX_LABEL_QUANTITY, RunReviewMixin
+from truediv.engine_run_review import LABEL_UPLOAD, RunReviewMixin
 from truediv.engine_start import waits
+from truediv.label_format import MAX_QUANTITY
 from truediv.money_reader import WAYSTONE
 from truediv.quality_store import BaseKind, CellStatus, RunKey, cell_label_stack
 from truediv.log_watcher import is_map
@@ -255,8 +257,12 @@ class QualityMixin(RunReviewMixin):
 
     def _q_cell_label(self, message: dict) -> dict:
         item_id, quantity = message.get("item_id"), message.get("quantity")
-        if not is_int(quantity) or not 1 <= quantity <= MAX_LABEL_QUANTITY:
-            raise ValueError(message_text("engine.quality.quantity_invalid", maximum=MAX_LABEL_QUANTITY))
+        if isinstance(quantity, str):
+            digits = unicodedata.normalize("NFKC", quantity).strip().lstrip("0")
+            if len(digits) <= len(str(MAX_QUANTITY)) and digits.isascii() and digits.isdecimal():
+                quantity = int(digits)
+        if not is_int(quantity) or not 1 <= quantity <= MAX_QUANTITY:
+            raise ValueError(message_text("engine.quality.quantity_invalid", maximum=MAX_QUANTITY))
         cell = self._cell(message)
         found = self._label_target(item_id) if isinstance(item_id, str) and item_id.strip() else None
         if found is None:
@@ -406,7 +412,8 @@ class QualityMixin(RunReviewMixin):
         self._set_entry_base(key, entry, None)
         text = (message_text("engine.quality.base_cleared") if entry.base_kind is BaseKind.NONE
                 else message_text("engine.quality.base_reset"))
-        return {"type": "notice", **text.fields}
+        return {"type": "notice", **text.fields,
+                "base_reset": {"started_at": key[0], "seed": key[1], "entry": entry.entry}}
 
     def _q_label_upload_set(self, message: dict) -> dict:
         on = message.get("on")

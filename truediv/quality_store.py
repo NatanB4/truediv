@@ -204,8 +204,17 @@ class QualityStore:
             """SELECT id, at, source, value_divine, inventory_json FROM inventory_reads
                WHERE at < ? AND at >= ? AND id != ? AND session_id = ? ORDER BY at DESC LIMIT ?""",
             (entry.entered_at or entry.at, floor, entry.read_id, entry.session_id, limit)).fetchall()
-        return _legible(rows, lambda r: {"read_id": r[0], "at": r[1], "source": r[2], "inventory": (bag := _load(r[4])),
-                                         "value_divine": value_of(bag) if usable_unit(r[3]) is None else r[3]})
+        def candidate(row):
+            read_id, at, source, saved_value, raw = row
+            inventory = _load(raw)
+            value = usable_unit(saved_value)
+            if any(stack.unpriced for stack in inventory.values()):
+                value = None
+            elif value is None:
+                value = value_of(inventory)
+            return {"read_id": read_id, "at": at, "source": source, "inventory": inventory, "value_divine": value}
+
+        return _legible(rows, candidate)
 
     def _context_start(self, entry: EntryRead, run: RunKey) -> str | None:
         """Earliest time a reading can serve as the entry baseline: the previous read return in the session,

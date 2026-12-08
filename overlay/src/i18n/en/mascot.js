@@ -41,7 +41,7 @@ export default {
   'mascot.guide.overlay.1': 'The overlay sits over the game. Small and quiet.',
   'mascot.guide.overlay.2': 'Use this button to show or hide the overlay.',
   'mascot.guide.trust.1': 'Profit is loot minus cost. The badge watches strategy items.',
-  'mascot.guide.trust.2': 'Amber: only some are gone from inventory. Check the cost.',
+  'mascot.guide.trust.2': 'In amber, some items are gone. Check the cost.',
   'mascot.guide.hide.1': 'After the guide, I stay only if you want me to.',
   'mascot.guide.hide.2': 'Your call, under Settings › Mascot (Breu).',
   'mascot.guide.text.hello.1': 'This guide shows you how to track your loot.',
