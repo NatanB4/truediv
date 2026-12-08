@@ -1,4 +1,6 @@
 export default {
+  'dashboard.recovery.restartEngine': 'エンジンを再起動',
+  'dashboard.recovery.frozenMap': 'エンジンが応答していない間にプレイしたマップは記録されていない可能性があります。',
   'dashboard.recovery.missing': 'データベースのファイルが見つかりません。新しく始める前にバックアップを確認してください。',
   'dashboard.recovery.empty': 'データベースのファイルが 0 バイトです。新しく始める前にバックアップを確認してください。',
   'dashboard.recovery.corrupt': 'TrueDiv のデータベースが破損しているため開けませんでした。',

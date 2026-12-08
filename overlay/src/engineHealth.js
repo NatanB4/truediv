@@ -35,7 +35,7 @@ const DB_WAIT_TITLE = {
 // Issue invalidating the on-screen figures, or null. `live`: engine state with `alive`, `health`;
 // `engineStatus`: latest engine_status from the main process; `engineDetail`: its message (an engine that
 // fails to start or gives up restarting tells the player what to do); `lastStateAt`: ms of the latest state.
-export function engineProblem({ alive, health, engineStatus, engineReason, engineDetail, dbWait, lastStateAt, restartPending }, now = Date.now()) {
+export function engineProblem({ alive, health, engineStatus, engineReason, engineDetail, dbWait, lastStateAt, restartPending, silent }, now = Date.now()) {
   if (engineStatus === 'stopped')
     return {
       kind: 'stopped',
@@ -45,8 +45,12 @@ export function engineProblem({ alive, health, engineStatus, engineReason, engin
     };
   if (dbWait) return dbWait;
   if (restartPending) return { kind: 'stopped', title: t('engineUi.health.engineStopped'), detail: t('engineUi.health.restartingEngine') };
-  if (alive && lastStateAt && now - lastStateAt > STALE_MS) {
-    return { kind: 'stale', title: t('engineUi.health.engineResponding'), detail: t('engineUi.health.figuresBelowMayBeOutDate') };
+  if (silent || (alive && lastStateAt && now - lastStateAt > STALE_MS)) {
+    return {
+      kind: 'stale',
+      title: t('engineUi.health.engineResponding'),
+      detail: `${t('engineUi.health.figuresBelowMayBeOutDate')} ${t('dashboard.recovery.frozenMap')}`,
+    };
   }
   const log = health?.log;
   if (alive && log && !log.ok) {

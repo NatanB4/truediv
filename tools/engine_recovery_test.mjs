@@ -213,8 +213,13 @@ test('composable: motor mudo depois do último state vira "sem resposta"; um sta
   assert.equal(view.problem.value, null);
   mock.timers.tick(3000);
   assert.equal(view.problem.value.kind, 'stale');
+  assert.equal(view.restartAvailable.value, false);
+  view.feed({ type: 'engine_silent', silent: true });
+  assert.equal(view.restartAvailable.value, true);
+  view.feed({ type: 'engine_silent', silent: false });
   view.feed({ type: 'state' });
   assert.equal(view.problem.value, null);
+  assert.equal(view.restartAvailable.value, false);
 });
 
 test('composable: a contagem até a próxima tentativa anda com o relógio; outras mensagens não mexem em nada', (t) => {

@@ -233,6 +233,7 @@ const backupUnavailable = computed(() => {
 });
 const restarting = ref(false);
 function retryEngine() {
+  if (restarting.value) return;
   restarting.value = true;
   api.restartEngine?.();
   setTimeout(() => (restarting.value = false), 3000);

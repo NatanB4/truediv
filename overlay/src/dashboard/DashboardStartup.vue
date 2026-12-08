@@ -19,13 +19,13 @@ defineEmits(['retry', 'open-settings', 'refresh-prices', 'blocking', 'log-blocki
       {{ t('dashboard.retryingS', { restartIn: engine.restartIn.value }) }}</template
     >
     <button
-      v-if="engine.problem.value.kind === 'stopped' && engine.gaveUp.value"
+      v-if="engine.restartAvailable?.value || (engine.problem.value.kind === 'stopped' && engine.gaveUp.value)"
       type="button"
       class="ml-2 h-7 px-3 rounded-md bg-amber-300/20 text-amber-50 font-medium hover:bg-amber-300/30 aria-disabled:opacity-50"
       :aria-disabled="restarting"
       @click="!restarting && $emit('retry')"
     >
-      {{ restarting ? LABELS.retrying : LABELS.retry }}
+      {{ restarting ? LABELS.retrying : engine.restartAvailable?.value ? t('dashboard.recovery.restartEngine') : LABELS.retry }}
     </button>
   </p>
   <StartupCheck

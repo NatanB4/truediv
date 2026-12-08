@@ -34,6 +34,7 @@ export function useEngineHealth(live, { onRecovered = () => {} } = {}) {
         engineReason: status.value.reason,
         engineDetail: status.value.detail,
         dbWait: status.value.dbWait,
+        silent: silent.value,
         lastStateAt: lastStateAt.value,
         restartPending: status.value.restartPending && !silent.value,
       },
@@ -42,7 +43,8 @@ export function useEngineHealth(live, { onRecovered = () => {} } = {}) {
   );
   // M2 (UI abuse QA): the supervisor gave up, so the screen offers "Try again" (never for a database that will not open).
   const gaveUp = computed(() => status.value.gaveUp);
+  const restartAvailable = computed(() => silent.value && problem.value?.kind === 'stale');
   // Actual countdown to the next attempt (seconds; null if none is scheduled).
   const restartIn = computed(() => restartLeft(status.value.restartAt, now.value));
-  return { status, problem, onMessage, gaveUp, restartIn };
+  return { status, problem, onMessage, gaveUp, restartIn, restartAvailable };
 }

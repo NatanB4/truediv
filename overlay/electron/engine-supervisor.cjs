@@ -239,6 +239,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
         return true;
       }
       const target = child;
+      if (target.leaving()) return true;
       target.restartPlanned();
       target.kill();
       return target.leaving();

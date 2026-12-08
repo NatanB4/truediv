@@ -1,4 +1,6 @@
 export default {
+  'dashboard.recovery.restartEngine': 'Reiniciar o motor',
+  'dashboard.recovery.frozenMap': 'Um mapa jogado enquanto o motor estava sem resposta pode não ter sido registrado.',
   'dashboard.recovery.missing': 'O arquivo do banco de dados está ausente. Confira as cópias antes de começar de novo.',
   'dashboard.recovery.empty': 'O arquivo do banco de dados tem 0 bytes. Confira as cópias antes de começar de novo.',
   'dashboard.recovery.corrupt': 'O banco de dados do TrueDiv está corrompido e não abriu.',

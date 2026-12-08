@@ -1,4 +1,6 @@
 export default {
+  'dashboard.recovery.restartEngine': 'Restart engine',
+  'dashboard.recovery.frozenMap': 'A map played while the engine was unresponsive may not have been recorded.',
   'dashboard.recovery.missing': 'The database file is missing. Check the backups before starting over.',
   'dashboard.recovery.empty': 'The database file is zero bytes. Check the backups before starting over.',
   'dashboard.recovery.corrupt': 'The TrueDiv database is corrupt and could not be opened.',
