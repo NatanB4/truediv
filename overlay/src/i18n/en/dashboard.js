@@ -98,6 +98,8 @@ export default {
   'dashboard.clientLogSetup.clientTxtStillEmpty': 'Client.txt is still empty',
   'dashboard.clientLogSetup.clientTxtStillEmptyOpenGame': 'Client.txt is still empty. Open the game once and check again.',
   'dashboard.clientLogSetup.fileExistsButGameHasnT': "The file exists, but the game hasn't written to it yet. Open the game once and come back here.",
+  'dashboard.clientLogSetup.epicOrCustom':
+    'For Epic Games, open the game’s install folder from Library → … → Manage. For a custom install, open the folder you chose. Select logs\\Client.txt with Choose file.',
   'dashboard.clientLogSetup.gggClient': 'GGG client',
   'dashboard.clientLogSetup.hereClick': 'Here, click',
   'dashboard.clientLogSetup.libraryRightClick': 'In your library, right-click',

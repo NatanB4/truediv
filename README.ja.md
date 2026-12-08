@@ -83,11 +83,12 @@ TrueDiv のコードが行う通信は次のとおりです。
 - **IP アドレス**。どのサーバーにも接続元の IP アドレスが見えます。TrueDiv サーバーは、ラベル共有では IP アドレスを保存しません。価格の提案では、1 ネットワークを 1 票として数えるため、IP アドレスから生成したコード（HMAC）を 14 日間保持します。
 - **ネットワークを使わない場合**は、起動前に `TRUEDIV_PRICE_FEED_URL=off` を設定してください。アプリはキャッシュ済みのデータだけを使います。
 - **サードパーティー製ライブラリ**。ユニークアイテムの読み取りには、Microsoft の ONNX Runtime を使っています。同ライブラリのドキュメントによると、公式ビルドでは技術的なテレメトリが既定でオンになっています。TrueDiv は現時点でこれを無効にしておらず、このバージョンで何かが送信されるかどうかは確認していません。`TRUEDIV_PRICE_FEED_URL=off` を設定しても、この点は変わりません。
-- **更新のお知らせ:** 価格サーバーのリーグ一覧（`/leagues.json`）を取得する既存のリクエストで、TrueDiv の最新バージョンも通知されることがあります。追加の通信は発生しません。リリースページは、ボタンを押すとブラウザーで開きます。
+- **更新のお知らせ:** 価格サーバーのリーグ一覧（`/leagues.json`）を取得する既存のリクエストで、`latest_app` として TrueDiv の最新バージョンも通知されることがあります。追加の通信は発生しません。リリースページは、ボタンを押すとブラウザーで開きます。
 
 ## 動作要件
 
-- 64 ビット版 Windows（x64）。
+- 64 ビット版 Windows 10 または 11（x64）。インストール用に 3 GB の空き容量を確保してください。
+- Windows N では「オプション機能」から Media Feature Pack を追加してください。
 - `Client.txt` にアクセスできる Path of Exile 2 と、通常の位置に表示されたインベントリ。グリッドは 1920×1080 を基準に調整されており、ウィンドウの高さに合わせて拡大・縮小されます。
 - インターフェースはブラジルポルトガル語、英語、日本語に対応しています。日本語の文言は、まだネイティブスピーカーによるレビューを受けていません。
 
@@ -101,7 +102,7 @@ TrueDiv のコードが行う通信は次のとおりです。
 
 ## 初回起動
 
-1. TrueDiv がカタログと読み取りモデルをデータフォルダーにコピーします。数秒かかる場合があります。
+1. TrueDiv がカタログと読み取りモデルをデータフォルダーにコピーします。ディスクが低速な場合は数分かかることがあります。
 2. `Client.txt` を探します。見つからない場合は、ダッシュボードにファイルの選び方が表示されます。
 3. **プレイ中のリーグを確認してください。** アイテムの相場はリーグごとに異なります。確認するまでは、利益は確定値として表示されません。空でないサーバーの一覧から使用中のリーグが外れると、再選択するまで新しいマップには有効なリーグがありません。終了済みのマップには記録済みのリーグと価格が保持されます。
 4. 入場コストを差し引くには、戦略を設定してください。
@@ -123,6 +124,49 @@ TrueDiv のコードが行う通信は次のとおりです。
 暫定の Div/h では、`~` はマップ内の時間が 5～10 分であること、`—` は時間が短すぎることを示します。
 
 「確定」は、TrueDiv が確認を要する点を検出しなかったという意味です。**正しさを保証するものではありません。** 似たアイテムを取り違えても、読み取り機能が気づかないことがあります。
+
+<a name="troubleshooting"></a>
+
+## トラブルシューティング
+
+### Client.txt やリーグが見つからない
+
+- **Epic Games または別の場所にインストールした場合。** Epic Games Launcher のライブラリでゲームのメニューを開き、管理画面からインストール先を表示します。別の場所を指定した場合は、そのフォルダーを開きます。TrueDiv の **ファイルを選択** で、その中の `logs\Client.txt` を選びます。ログがまだ作成されていない場合は、Path of Exile 2 を一度起動してください。 [Epic Games サポート](https://www.epicgames.com/help/c-32735058/c-36403860/a13310297?lang=en-US)
+- **リーグ。** 価格の取得元にリーグが掲載されると、選択画面に表示されます。始めるために別のリーグを選ばないでください。TrueDiv の使用中にリーグが追加されたら、お知らせからリーグの選択画面を開けます。
+
+### Windows にブロックされた、またはエンジンが起動しない
+
+- **Windows N。** Windows の設定で **オプション機能** を検索して **Media Feature Pack** を追加します。Windows を再起動してから TrueDiv を開いてください。 [Windows 10・11 N 向けの Microsoft の手順](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-list-for-windows-n-editions)
+- **SmartScreen、スマート アプリ コントロール、ウイルス対策ソフト。** インストーラーと実行ファイルにはコード署名がありません。公式リリースページから入手してください。SmartScreen の警告で **詳細情報 → 実行** が選べる場合は、配布元を確認してから実行してください。Windows 11 のスマート アプリ コントロールは署名のないアプリをブロックする場合があり、アプリ単位の例外はありません。ウイルス対策ソフトで隔離された場合は保護履歴を確認し、誤検知が疑われるときは製品の提供元に報告してください。 [TrueDiv リリース](https://github.com/NatanB4/truediv/releases/latest)、[Microsoft のアプリとブラウザーの制御ガイド](https://support.microsoft.com/en-gb/windows/security/windows-security/app-browser-control-in-the-windows-security-app)、[スマート アプリ コントロールの FAQ](https://support.microsoft.com/en-gb/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
+
+### データベースの復旧とアプリデータの修復
+
+TrueDiv を終了します。以下の `C:\Apps\TrueDiv` を実際のインストール先に置き換え、引用符を残します。
+必要な操作の行を実行してください。既定のデータフォルダーは `%APPDATA%\TrueDiv` です。別のフォルダーを使う場合は、
+絶対パスを `--user-data-dir "D:\TrueDiv Data"` で指定するか、`TRUEDIV_USER_DATA_DIR` を設定します。
+
+- `db-status` はデータベースを確認し、復元できるバックアップを一覧表示します。
+- `restore` は互換性のある最新のバックアップを復元します。別のバックアップを使う場合はファイル名を指定します。
+- `new-db` は現在のデータベースを退避します。次回の起動時に新しいデータベースを作成できます。
+- `repair` はデータフォルダーにある同梱のカタログ、アイコン、モデルを確認して修復します。
+
+**コマンド プロンプト（cmd.exe）**
+
+```bat
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" db-status
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" restore
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" new-db
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" repair
+```
+
+**PowerShell**
+
+```powershell
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' db-status
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' restore
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' new-db
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' repair
+```
 
 <a name="known-limits"></a>
 

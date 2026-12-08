@@ -97,6 +97,8 @@ export default {
   'dashboard.clientLogSetup.clientTxtStillEmpty': 'O Client.txt ainda está vazio',
   'dashboard.clientLogSetup.clientTxtStillEmptyOpenGame': 'O Client.txt continua vazio. Abra o jogo uma vez e confira de novo.',
   'dashboard.clientLogSetup.fileExistsButGameHasnT': 'O arquivo existe, mas o jogo ainda não escreveu nele. Abra o jogo uma vez e volte aqui.',
+  'dashboard.clientLogSetup.epicOrCustom':
+    'Na Epic Games, abra a pasta do jogo em Biblioteca → … → Gerenciar. Se mudou o local da instalação, abra a pasta que escolheu. Selecione logs\\Client.txt em Escolher arquivo.',
   'dashboard.clientLogSetup.gggClient': 'Cliente da GGG',
   'dashboard.clientLogSetup.hereClick': 'Aqui, clique em',
   'dashboard.clientLogSetup.libraryRightClick': 'Na biblioteca, clique com o botão direito em',
@@ -468,7 +470,7 @@ export default {
   'dashboard.releaseNotice.available': 'O TrueDiv {version} está disponível',
   'dashboard.releaseNotice.open': 'Abrir versões',
   'dashboard.serviceNotice.dismiss': 'Dispensar aviso',
-  'dashboard.leagueDialog.waitForYourLeague': "Sua liga aparece aqui assim que a fonte de preços a listar. Não escolha outra liga para começar.",
+  'dashboard.leagueDialog.waitForYourLeague': 'Sua liga aparece aqui assim que a fonte de preços a listar. Não escolha outra liga para começar.',
   'dashboard.newLeagueNotice.available': '{league} está na lista. Você pode trocar para ela no seletor de ligas.',
   'dashboard.newLeagueNotice.choose': 'Escolher liga',
 };

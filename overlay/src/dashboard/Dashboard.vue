@@ -66,7 +66,10 @@ function dismissRelease() {
 }
 const leagueNotice = newLeagueNotice(localStorage);
 const offeredLeague = ref(null);
-watch(() => live.league, (league) => (offeredLeague.value = leagueNotice.observe(league)));
+watch(
+  () => live.league,
+  (league) => (offeredLeague.value = leagueNotice.observe(league)),
+);
 function dismissLeagueNotice() {
   leagueNotice.dismiss();
   offeredLeague.value = leagueNotice.observe(live.league);

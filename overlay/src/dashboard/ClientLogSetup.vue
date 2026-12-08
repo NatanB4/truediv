@@ -101,6 +101,7 @@ const secondary = 'h-8 px-4 rounded-md bg-white/[0.06] hover:bg-white/10 text-sl
           </ol>
         </div>
       </div>
+      <p>{{ t('dashboard.clientLogSetup.epicOrCustom') }}</p>
       <p v-if="install" class="text-amber-200">
         {{ t('dashboard.clientLogSetup.weFoundGame') }} <span class="break-all">{{ install }}</span>{{
           t('dashboard.clientLogSetup.butWithoutClientTxtOpenGame')

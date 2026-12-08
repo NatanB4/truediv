@@ -414,3 +414,11 @@ test("dashboard: o que mostrar para cada estado do Client.txt", () => {
   assert.match(clientLogState({ path: "a", exists: true, size: 0, source: "saved" }).text, /abra o jogo/);
   assert.match(clientLogState({ path: "a", exists: true, size: 5, source: "env" }).text, /TRUEDIV_CLIENT_LOG/);
 });
+
+
+test("finds the default Epic Games Path of Exile 2 log without registry entries", async () => {
+  const clientLog = "C:\\Program Files\\Epic Games\\PathOfExile2\\logs\\Client.txt";
+  const fs = fakeFs({ [clientLog]: { mtimeMs: 5 } });
+  const result = await detectClientLog({ fs, readRegistry: registry({}), drives: ["C:\\"] });
+  assert.equal(result.path, clientLog);
+});

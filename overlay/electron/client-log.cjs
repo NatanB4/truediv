@@ -22,6 +22,7 @@ const DRIVES = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => `${letter}:\
 const DRIVE_DIRS = [
   ['Program Files (x86)', 'Steam', 'steamapps', 'common', GAME],
   ['Program Files', 'Steam', 'steamapps', 'common', GAME],
+  ['Program Files', 'Epic Games', 'PathOfExile2'],
   ['SteamLibrary', 'steamapps', 'common', GAME],
   ['Steam', 'steamapps', 'common', GAME],
   ['Games', 'SteamLibrary', 'steamapps', 'common', GAME],

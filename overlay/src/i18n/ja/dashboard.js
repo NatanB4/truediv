@@ -97,6 +97,8 @@ export default {
   'dashboard.clientLogSetup.clientTxtStillEmpty': 'Client.txt はまだ空です',
   'dashboard.clientLogSetup.clientTxtStillEmptyOpenGame': 'Client.txt はまだ空です。ゲームを一度起動して再確認してください。',
   'dashboard.clientLogSetup.fileExistsButGameHasnT': 'ファイルはありますが、ゲームはまだ書き込んでいません。ゲームを一度起動してからここに戻ってください。',
+  'dashboard.clientLogSetup.epicOrCustom':
+    'Epic Games では、ライブラリのゲームメニュー（…）から管理画面を開き、インストール先を表示します。別の場所にインストールした場合は、そのフォルダーを開きます。「ファイルを選択」で logs\\Client.txt を指定してください。',
   'dashboard.clientLogSetup.gggClient': 'GGG クライアント',
   'dashboard.clientLogSetup.hereClick': 'ここでクリック：',
   'dashboard.clientLogSetup.libraryRightClick': 'ライブラリで右クリック：',
@@ -470,7 +472,7 @@ export default {
   'dashboard.releaseNotice.available': 'TrueDiv {version} が利用できます',
   'dashboard.releaseNotice.open': 'リリースを開く',
   'dashboard.serviceNotice.dismiss': 'お知らせを閉じる',
-  'dashboard.leagueDialog.waitForYourLeague': "価格の取得元にリーグが掲載されると、ここに表示されます。始めるために別のリーグを選ばないでください。",
+  'dashboard.leagueDialog.waitForYourLeague': '価格の取得元にリーグが掲載されると、ここに表示されます。始めるために別のリーグを選ばないでください。',
   'dashboard.newLeagueNotice.available': '「{league}」が一覧に追加されました。リーグの選択画面から切り替えられます。',
   'dashboard.newLeagueNotice.choose': 'リーグを選ぶ',
 };
