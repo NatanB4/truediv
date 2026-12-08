@@ -218,7 +218,7 @@ const askClear = (event) => canClear.value && request('captures_clear', {}, even
       <div
         v-if="dialog"
         class="flex flex-wrap items-center gap-2 rounded-md bg-rose-500/10 ring-1 ring-rose-400/30 px-3 py-2"
-        role="alertdialog"
+        role="group"
         :aria-label="dialog.title"
         :aria-describedby="bodyId"
         @keydown.esc.stop="closeDialog"
