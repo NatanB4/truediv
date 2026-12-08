@@ -468,4 +468,7 @@ export default {
   'dashboard.releaseNotice.available': 'O TrueDiv {version} está disponível',
   'dashboard.releaseNotice.open': 'Abrir versões',
   'dashboard.serviceNotice.dismiss': 'Dispensar aviso',
+  'dashboard.leagueDialog.waitForYourLeague': "Sua liga aparece aqui assim que a fonte de preços a listar. Não escolha outra liga para começar.",
+  'dashboard.newLeagueNotice.available': '{league} está na lista. Você pode trocar para ela no seletor de ligas.',
+  'dashboard.newLeagueNotice.choose': 'Escolher liga',
 };

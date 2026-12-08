@@ -470,4 +470,7 @@ export default {
   'dashboard.releaseNotice.available': 'TrueDiv {version} が利用できます',
   'dashboard.releaseNotice.open': 'リリースを開く',
   'dashboard.serviceNotice.dismiss': 'お知らせを閉じる',
+  'dashboard.leagueDialog.waitForYourLeague': "価格の取得元にリーグが掲載されると、ここに表示されます。始めるために別のリーグを選ばないでください。",
+  'dashboard.newLeagueNotice.available': '「{league}」が一覧に追加されました。リーグの選択画面から切り替えられます。',
+  'dashboard.newLeagueNotice.choose': 'リーグを選ぶ',
 };

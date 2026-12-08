@@ -472,4 +472,7 @@ export default {
   'dashboard.releaseNotice.available': 'TrueDiv {version} is available',
   'dashboard.releaseNotice.open': 'Open releases',
   'dashboard.serviceNotice.dismiss': 'Dismiss notice',
+  'dashboard.leagueDialog.waitForYourLeague': "Your league appears here as soon as the price source lists it. Don't pick another league to get started.",
+  'dashboard.newLeagueNotice.available': '{league} is now listed. You can switch to it in the league dialog.',
+  'dashboard.newLeagueNotice.choose': 'Choose league',
 };

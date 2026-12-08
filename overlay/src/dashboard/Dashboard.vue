@@ -10,6 +10,7 @@ import ItemDetail from './ItemDetail.vue';
 import LeagueBanner from './LeagueBanner.vue';
 import ServiceNotice from './ServiceNotice.vue';
 import { availableRelease, DISMISSED_VERSION } from './releaseNotice.js';
+import { newLeagueNotice } from './newLeagueNotice.js';
 import { version } from '../../package.json';
 import LeagueChip from './LeagueChip.vue';
 import LeagueTabs from './LeagueTabs.vue';
@@ -62,6 +63,17 @@ function dismissRelease() {
   if (!release.value) return;
   dismissedRelease.value = release.value;
   localStorage.setItem(DISMISSED_VERSION, dismissedRelease.value);
+}
+const leagueNotice = newLeagueNotice(localStorage);
+const offeredLeague = ref(null);
+watch(() => live.league, (league) => (offeredLeague.value = leagueNotice.observe(league)));
+function dismissLeagueNotice() {
+  leagueNotice.dismiss();
+  offeredLeague.value = leagueNotice.observe(live.league);
+}
+function openNewLeague() {
+  showLeague.value = true;
+  dismissLeagueNotice();
 }
 const sessions = useSessions(api, live);
 // Refs at the top for the template: selected session, list, and whether the selection is active.
@@ -303,6 +315,13 @@ connect({
       :action="t('dashboard.releaseNotice.open')"
       @action="api.openLatestRelease()"
       @dismiss="dismissRelease"
+    />
+    <ServiceNotice
+      v-if="offeredLeague"
+      :text="t('dashboard.newLeagueNotice.available', { league: offeredLeague.name })"
+      :action="t('dashboard.newLeagueNotice.choose')"
+      @action="openNewLeague"
+      @dismiss="dismissLeagueNotice"
     />
     <!-- Current league without player confirmation, or session with maps from more than one league. -->
     <LeagueBanner

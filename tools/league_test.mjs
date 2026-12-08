@@ -237,3 +237,23 @@ test('a release appears only when newer than both the running and dismissed vers
     assert.equal(availableRelease(invalid, '1.1.15'), null);
   }
 });
+
+
+test('the league notice offers unseen ids once, including after restart and relisting', async () => {
+  const { newLeagueNotice } = await import('../overlay/src/dashboard/newLeagueNotice.js');
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const makeList = (list, ...ids) => ({ list, id: 'Standard', available: ids.map((id) => ({ id, name: id })) });
+  const first = newLeagueNotice(storage);
+  assert.equal(first.observe(makeList('unavailable')), null);
+  assert.equal(first.observe(makeList('cached', 'Standard', 'Hardcore')), null);
+  assert.equal(first.observe(makeList('ok', 'Standard', 'Aldur', 'Hardcore', 'Aldur HC')).id, 'Aldur');
+  assert.equal(first.observe(makeList('ok', 'Aldur', 'Aldur HC')).id, 'Aldur');
+
+  const reopened = newLeagueNotice(storage);
+  assert.equal(reopened.observe(makeList('ok', 'Aldur', 'Aldur HC')).id, 'Aldur HC');
+  reopened.dismiss();
+  assert.equal(reopened.observe(makeList('ok', 'Aldur', 'Aldur HC')), null);
+  assert.equal(reopened.observe(makeList('empty')), null);
+  assert.equal(reopened.observe(makeList('ok', 'Standard', 'Hardcore', 'Aldur', 'Aldur HC')), null);
+});
