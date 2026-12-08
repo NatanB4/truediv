@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from urllib.error import HTTPError
@@ -15,6 +16,7 @@ from truediv.price_feed import RefreshResult
 
 @pytest.mark.parametrize(("code", "appearance", "category", "expected"), [
     (404, 400, None, 600),
+    (503, 400, None, 600),
     (503, 5000, "UniqueWeapons", 5100),
 ])
 def test_local_failure_keeps_the_probe_running(tmp_path, monkeypatch, code, appearance, category, expected):
@@ -40,7 +42,7 @@ def test_local_failure_keeps_the_probe_running(tmp_path, monkeypatch, code, appe
             return super().fetch(route, **params)
 
     status = run_collector(tmp_path, LocalFailure(), clock)
-    assert cycles == ([0, 600, 4200, 7800] if code == 404 else [0, 3600, 5100, 8700])
+    assert cycles == ([0, 600, 4200, 7800] if appearance == 400 else [0, 3600, 5100, 8700])
     assert launches[0] == expected
     app = price_server.application(tmp_path, collector_alive=lambda: True, cycle_status=lambda: status)
     found = json.loads(request(app, "/status.json")[2])
@@ -122,7 +124,8 @@ def fail(*args, **kwargs):
 waitress.create_server = lambda *args, **kwargs: Server()
 price_server.Collector.run = fail
 price_server.main()
-""", mode], capture_output=True, timeout=10, check=False)
+""", mode], stdin=subprocess.DEVNULL, capture_output=True, timeout=10, check=False,
+                            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert result.returncode == 1
     assert "Thread de coleta encerrou inesperadamente" in result.stderr.decode("utf-8")
     if mode == "base_exception":

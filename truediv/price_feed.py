@@ -17,7 +17,7 @@ from .price_leagues import DEFAULT_GRACE_SECONDS, read_index, retained_rows, val
 from .price_leagues import league_key as league_key
 from .price_market import EXCHANGE_ROUTE, Category, category_plan, exchange_rates, market_rows
 from .price_range import SOURCE_EXCHANGE, ExchangeRange, widen
-from .price_storage import read_json, write_json
+from .price_storage import PublicationError, read_json, write_json
 from .run_check import sound_unit
 
 _ROOT = "https://poe.ninja/poe2/api/economy"
@@ -153,15 +153,11 @@ def _usable_market_quote(quote: dict, at: datetime) -> bool:
             and bool(quote_age.price(quote["value_divine"])) and quote_age.counts(quote_age.parse(quote["fetched_at"]), at))
 
 
-def _network_down(error: Exception) -> bool:
-    """A list error that indicates a source-wide failure."""
+def _market_unreachable(error: Exception) -> bool:
+    """Whether a market attempt ended in a transport error or HTTP 5xx."""
     if isinstance(error, HTTPError):
-        return rate_limited(error) or 500 <= error.code < 600
-    return _transport_down(error)
-
-
-def _transport_down(error: Exception) -> bool:
-    return isinstance(error, (OSError, HTTPException)) and not isinstance(error, HTTPError)
+        return 500 <= error.code < 600
+    return isinstance(error, (OSError, HTTPException))
 
 
 def _error_code(error: Exception) -> str:
@@ -187,7 +183,7 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
     (`/prices.json?league=`) and shows the index list for the player to choose from.
     Leagueless `prices.json` (first in the list) remains only for older clients.
     Keep collecting other leagues after local failures and preserve published prices.
-    Return source-wide failures for scheduling and local failures for diagnostics.
+    Report league errors for diagnostics and cycle failures for scheduling.
 
     `selection`: `auto` (all leagues listed by the source) or comma-separated names.
     `extras`: extra catalog entries (see extra_catalog.py). They supply art and dimensions
@@ -201,19 +197,17 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
     categories = category_plan(extra_categories)
     auto = selection.strip() == "auto"
     if auto and listed is None:
-        try:
-            listed = source.leagues()
-        except _ERRORS as error:
-            if not _network_down(error):
-                raise
-            return RefreshResult("", None, 0, 0, None, False, retry_error=error)
+        listed = source.leagues()
     leagues = targets(source, selection, listed)
-    retained = retained_rows(read_index(directory)["leagues"], listed, quote_age.now(), grace_seconds) if auto else []
+    previous = read_index(directory)["leagues"]
+    retained = retained_rows(previous, listed, quote_age.now(), grace_seconds) if auto else []
+    (directory / "leagues").mkdir(parents=True, exist_ok=True)
     snapshots: dict[str, tuple[dict, int]] = {}
     failed = []
     league_errors = {}
-    transport_failures = []
-    retry_error = None
+    consecutive_outages = 0
+    outage_threshold = min(2, len(leagues))
+    source_error = unexpected_error = None
     waiting: set[str] = set()
     pending = [kind.name for kind in categories]
 
@@ -231,34 +225,42 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
         except WaitingForData:
             failed.append(league)
             waiting.add(league)
-        except _ERRORS as error:
+        except PublicationError:
+            raise
+        except Exception as error:
             failed.append(league)
             if rate_limited(error):
-                retry_error = error
+                source_error = error
             else:
                 details["error"] = _error_code(error)
                 _LOG.warning("Liga %s sem coleta neste ciclo (%s)", league, details["error"])
+                # An exhausted league re-raises a recorded market error. Other exceptions
+                # need a retry after the remaining leagues have had their turn.
+                if unexpected_error is None and not any(error is market_error for market_error in errors.values()):
+                    unexpected_error = error
         if errors:
             details["categories"] = {kind: _error_code(error) for kind, error in errors.items()}
-            if len(errors) == len(categories) and all(map(_transport_down, errors.values())):
-                transport_failures.append(next(iter(errors.values())))
         if details:
             league_errors[league] = details
-        if retry_error is not None:
+        if len(errors) == len(categories) and all(map(_market_unreachable, errors.values())):
+            consecutive_outages += 1
+            if consecutive_outages == outage_threshold:
+                source_error = next(iter(errors.values()))
+        else:
+            consecutive_outages = 0
+        if source_error is not None:
             break
-    if len(transport_failures) == len(leagues):
-        retry_error = transport_failures[0]
     publish_index()
     primary = leagues[0]["id"]
     snapshot, item_count = snapshots.get(primary, ({}, 0))
     previous_league = None
     changed = False
-    if snapshot and retry_error is None:
+    if snapshot and source_error is None:
         current_path = directory / "prices.json"
         previous_league = read_json(current_path, {}).get("league")
         changed = _publish_legacy(directory, primary, current_path, snapshot, money_arts)
     return RefreshResult(primary, previous_league, len(snapshot.get("quotes", {})), item_count, snapshot.get("fetched_at"),
-                         changed, tuple(snapshots), tuple(failed), retry_error, league_errors)
+                         changed, tuple(snapshots), tuple(failed), source_error or unexpected_error, league_errors)
 
 
 def _publish_legacy(directory: Path, primary: str, current_path: Path, snapshot: dict,
@@ -281,9 +283,7 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
                     categories: tuple[Category, ...],
                     publish_index: Callable[[], None], errors: dict[str, Exception]) -> tuple[dict, int]:
     """Collects a league and saves its snapshot and the catalog. Returns the snapshot and the catalog's item count."""
-    leagues = directory / "leagues"
-    leagues.mkdir(parents=True, exist_ok=True)
-    league_path = leagues / f"{league_key(league)}.json"
+    league_path = directory / "leagues" / f"{league_key(league)}.json"
     old = read_json(league_path, {"quotes": {}, "fetched_at": None})
     catalog_path = directory / "catalog.json"
     catalog = read_json(catalog_path, {"schema_version": 1, "items": {}})

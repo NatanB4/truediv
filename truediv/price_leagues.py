@@ -9,6 +9,7 @@ from . import quote_age
 from .price_storage import read_json, write_json
 
 DEFAULT_GRACE_SECONDS = 24 * 3600
+MAX_LISTED_IDS = 50
 _LOG = logging.getLogger(__name__)
 
 
@@ -26,7 +27,7 @@ def read_index(directory: Path) -> dict:
         index = read_json(directory / "leagues.json", {"leagues": []})
         if not isinstance(index, dict) or not isinstance(index.get("leagues"), list):
             raise ValueError("formato inválido")
-    except (OSError, ValueError, RecursionError) as error:
+    except (ValueError, RecursionError) as error:
         _LOG.warning("Ignorando leagues.json inválido (%s)", type(error).__name__)
         return {"leagues": []}
     rows = [row for row in index["leagues"] if isinstance(row, dict) and valid_league(row.get("id"))]
@@ -70,5 +71,5 @@ def write_index(directory: Path, leagues: list[dict], waiting: set[str], pending
     index = {"schema_version": 1, "source": "poe.ninja", "leagues": rows + retained}
     if listed is not None:
         # A reorder at the collection cap should not look like a new league to the probe.
-        index["listed_ids"] = [row["id"] for row in listed]
+        index["listed_ids"] = [row["id"] for row in listed[:MAX_LISTED_IDS]]
     write_json(directory / "leagues.json", index)

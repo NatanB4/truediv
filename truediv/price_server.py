@@ -16,7 +16,7 @@ from .currency_exchange import CurrencyExchange
 from .extra_catalog import fetch_repoe_uniques, load_extras, repoe_uniques
 from .price_collector import PROBE_SECONDS, Collector
 from .price_feed import MAX_LEAGUES, PoeNinja, _ERRORS, refresh
-from .price_leagues import DEFAULT_GRACE_SECONDS, league_key, read_index, valid_league
+from .price_leagues import DEFAULT_GRACE_SECONDS, MAX_LISTED_IDS, league_key, read_index, valid_league
 from .price_market import category_plan
 from .price_storage import read_json
 from .trade_static import TradeStatic
@@ -87,15 +87,15 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
         target = directory / path[1:]
         leagues = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True).get("league", [])
         row = None
-        if path == "/prices.json" and leagues:
-            if len(leagues) == 1 and valid_league(leagues[0]):
-                row = _listed_league(directory, leagues[0])
-            if row is None:
-                start_response("404 Not Found", [("Cache-Control", "no-store")])
-                return [b""]
-            target = directory / "leagues" / f"{league_key(row['id'])}.json"
         cache_control = "public, max-age=300"
         try:
+            if path == "/prices.json" and leagues:
+                if len(leagues) == 1 and valid_league(leagues[0]):
+                    row = _listed_league(directory, leagues[0])
+                if row is None:
+                    start_response("404 Not Found", [("Cache-Control", "no-store")])
+                    return [b""]
+                target = directory / "leagues" / f"{league_key(row['id'])}.json"
             payload = target.read_bytes()
         except FileNotFoundError:
             cache_control = "no-store"
@@ -103,6 +103,10 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
                 start_response("503 Service Unavailable", [("Cache-Control", cache_control)])
                 return [b""]
             payload = _waiting_body(row)
+        except OSError as error:
+            _LOG.warning("Arquivo de preços indisponível (%s)", type(error).__name__)
+            start_response("503 Service Unavailable", [("Cache-Control", "no-store")])
+            return [b""]
         else:
             if row is not None and row.get("status") not in {"ok", "partial"}:
                 snapshot = json.loads(payload)
@@ -156,7 +160,7 @@ def probe_leagues(source: PoeNinja, directory: Path) -> list[dict] | None:
     known = {row["id"] for row in index["leagues"]}
     previous_ids = index.get("listed_ids")
     if isinstance(previous_ids, list):
-        known.update(league for league in previous_ids if valid_league(league))
+        known.update(league for league in previous_ids[:MAX_LISTED_IDS] if valid_league(league))
     if any(row["id"] not in known for row in listed[:MAX_LEAGUES]):
         return listed
     return None

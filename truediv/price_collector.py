@@ -65,25 +65,24 @@ class Collector:
     def _cycle(self, collect: Callable, listed: list[dict] | None) -> Exception | None:
         self._status = {**self._status, "last_cycle_started": self.now().isoformat()}
         started = self.clock()
-        source_error = None
+        cycle_error = None
         league_errors = {}
-        ok = False
         try:
             result = collect(listed)
             league_errors = result.league_errors
-            source_error = result.retry_error
-            if source_error is not None:
-                self._probe_failed = True  # The cycle already logs the first traceback in this outage.
-                raise source_error
-            ok = True
-        except Exception:
+            if result.retry_error is not None:
+                raise result.retry_error
+        except Exception as error:
+            cycle_error = error
+            self._probe_failed = True  # The cycle already logs the first traceback in this outage.
             _LOG.exception("Coleta falhou | duração=%.1fs", self.clock() - started)
+        ok = cycle_error is None
         self._status = {
             **self._status, "last_cycle_finished": self.now().isoformat(), "last_cycle_ok": ok,
             "consecutive_failures": 0 if ok else self._status["consecutive_failures"] + 1,
             "league_errors": league_errors,
         }
-        return source_error
+        return cycle_error
 
     def _between_cycles(self, wait: Callable[[float], bool], deadline: float,
                         probe: Callable | None, *, can_collect: bool) -> tuple[bool, list[dict] | None]:

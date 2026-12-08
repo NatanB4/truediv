@@ -16,7 +16,7 @@ categoria do câmbio. Use `stash:NomeDaCategoria` para a rota de itens do baú.
 Separe as entradas por vírgula, com até 16 categorias adicionais. Os nomes
 começam com uma letra ASCII e têm até 64 letras ASCII ou algarismos.
 
-Após uma falha geral da fonte, a primeira tentativa ocorre em 300 segundos. O
+Após uma falha do ciclo, a primeira tentativa ocorre em 300 segundos. O
 intervalo dobra a cada falha consecutiva, até `TRUEDIV_REFRESH_SECONDS`.
 Em caso de HTTP 429 do poe.ninja, o servidor espera também o prazo informado em
 `Retry-After` (segundos ou data HTTP), limitado ao intervalo configurado.
@@ -24,11 +24,12 @@ Em caso de HTTP 429 do poe.ninja, o servidor espera também o prazo informado em
 Em modo automático, a cada 300 segundos entre coletas o servidor consulta só
 a lista de ligas, com uma tentativa e sem seguir redirecionamentos. Um ID novo
 entre as oito primeiras ligas antecipa a próxima coleta, que reaproveita a
-lista recebida. `listed_ids` em `/leagues.json` registra os IDs da última lista
-usada para coleta, inclusive os que ficaram abaixo do limite. A ordem desses
-IDs e o estado `waiting_for_data` seguem o intervalo normal de coleta. O recuo
-por falha geral da fonte tem prioridade sobre a antecipação. Um HTTP 429 da
-fonte pausa também as sondagens durante o prazo de espera.
+lista recebida. O campo aditivo `listed_ids` em `/leagues.json` é de uso interno
+e guarda até os 50 primeiros IDs da última lista usada para coleta, inclusive
+IDs abaixo do limite de coleta. A reordenação dos IDs conhecidos e o estado
+`waiting_for_data` seguem o intervalo normal. Durante o recuo, uma sondagem
+pode consultar a lista, mas a próxima coleta espera pelo prazo agendado. Um
+HTTP 429 da fonte pausa também as sondagens durante o prazo de espera.
 
 Com o intervalo padrão, uma lista estável e sem categorias extras, três ligas
 geram cerca de **81 requisições por hora ao poe.ninja**. São 69 consultas de
@@ -67,18 +68,22 @@ código 1 para acionar a política de reinício. Em
 `last_cycle_started` e `last_cycle_finished` são horários UTC, com valor
 nulo até o primeiro início ou fim. `last_cycle_ok` indica o resultado do
 último ciclo concluído e `consecutive_failures` conta as falhas consecutivas
-do ciclo. HTTP 429 do poe.ninja, HTTP 5xx ou falha de transporte na lista de
-ligas, e falha de transporte em todas as categorias de todas as ligas
-consultadas contam como falha do ciclo e acionam o recuo. Um erro inesperado
-que interrompe a coleta também torna `last_cycle_ok` falso e segue o intervalo
-normal com sondagens habilitadas.
+do ciclo. O ciclo falha se o poe.ninja retornar HTTP 429 ou se a lista de
+ligas não puder ser obtida ou validada, como em caso de HTTP 4xx ou 5xx, erro de
+transporte ou lista vazia. Na coleta de mercados, o ciclo para com falha após
+duas ligas consecutivas em que todos os mercados deram erro de transporte ou
+HTTP 5xx. Se houver uma única liga a coletar, basta a falha de todos os seus
+mercados. Exceções que interrompem o ciclo também acionam o recuo.
 
 `league_errors` registra as falhas locais do último ciclo, com o ID da liga
 como chave. Cada entrada pode ter `error` para a falha da liga e
 `categories` com códigos por categoria, como `{"UniqueWeapons": "HTTP 503"}`.
-O mapa vazio indica que o ciclo não registrou falhas locais. Uma falha local
-mantém o agendamento normal e as sondagens ativas. Uma liga em
-`waiting_for_data` pode aparecer em um ciclo saudável e sem erros locais.
+O mapa vazio indica que o ciclo não registrou erros por liga. Falhas de
+mercado isoladas, incluindo uma única liga indisponível entre ligas saudáveis,
+mantêm o agendamento normal e as sondagens ativas. Se uma exceção inesperada
+interromper uma liga, o coletor registra o erro, passa pelas demais ligas e
+agenda a nova tentativa com recuo. Uma liga em `waiting_for_data` pode
+aparecer em um ciclo saudável e sem erros locais.
 
 O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
 com as ligas coletadas (data e quantidade de cotações de cada uma) e
@@ -87,6 +92,12 @@ pelo nome: quem escolhe é o jogador, na dashboard. O `/prices.json` sem liga
 mantém o último snapshot completo até a primeira liga da lista ter um snapshot
 completo. A resposta desse endpoint mantém o formato dos clientes antigos.
 Os arquivos têm `ETag`.
+
+Um índice com JSON inválido ou estrutura inválida é tratado como vazio e
+reescrito na próxima publicação. Se o volume impedir a leitura de um índice
+existente, o ciclo falha, o índice e os horários `missing_since` são
+preservados e as solicitações que dependem do índice recebem HTTP 503 enquanto
+a leitura estiver indisponível.
 
 As cotações incluem `listing_count` quando há contagem de anúncios. No snapshot
 por liga, `volume_divine` mede o volume informado pelo poe.ninja em Orbes Divinos.
