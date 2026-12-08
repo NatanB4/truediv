@@ -92,6 +92,10 @@ MESSAGES = {
         "Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox)"
         " ou o antivírus na pasta do banco e tente de novo."
     ),
+    "engine.recovery.migration_backup_invalid": (
+        "A cópia de segurança exigida para atualizar o banco falhou na verificação de integridade. "
+        "A atualização do banco foi interrompida. Reinicie o TrueDiv para tentar novamente."
+    ),
     "engine.recovery.missing_with_copy": (
         "O banco está ausente ou tem 0 bytes. Para recuperar os dados, feche o TrueDiv e restaure a cópia compatível mais recente.\n"
         "{restore_command}\n\nPara começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}"

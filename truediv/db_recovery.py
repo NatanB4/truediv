@@ -125,6 +125,8 @@ def _read_table(db: sqlite3.Connection, name: str) -> None:
 def _isolated_read_damage(db: sqlite3.Connection, stream: BinaryIO) -> bool:
     """Allow startup if only reading payloads fail. Map reopening handles those readings individually."""
     db.execute("BEGIN")
+    if db_schema.pending(db) or db_schema.missing_v18_columns(db):
+        return False  # Schema changes require an intact backup of the entire database.
     results = [text for (text,) in db.execute(f"PRAGMA quick_check({db_read_damage.CHECK_LIMIT})")]
     if not db_read_damage.belongs_to_reads(db, stream, results):
         return False
@@ -364,6 +366,14 @@ def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = Fa
         text = say(code, new_command=new_command)
     return {"type": "db_problem", "kind": state, **text,
             "latest_backup": _backup_info(latest) if latest else None, "backups": [_backup_info(item) for item in backups]}
+
+
+def migration_backup_problem(db_path: Path) -> dict:
+    """Report corruption when confirmed, or the failed verification of the backup itself."""
+    return problem(db_path) or {
+        "type": "db_problem", "kind": "backup_integrity", "latest_backup": None, "backups": [],
+        **say("engine.recovery.migration_backup_invalid"),
+    }
 
 
 def _move_group(source: Path, target: Path) -> None:

@@ -38,7 +38,7 @@ test('loot exclusion and restoration notices localize both the stable item ID an
 
 test('the overlay registers each exported engine code with the same fields and the exact Portuguese template', () => {
   const expected = Object.keys(codes).sort();
-  assert.equal(expected.length, 250);
+  assert.equal(expected.length, 251);
   for (const { code: locale, complete, catalog } of languageRegistry) {
     const actual = Object.keys(catalog)
       .filter((key) => key.startsWith('engine.'))

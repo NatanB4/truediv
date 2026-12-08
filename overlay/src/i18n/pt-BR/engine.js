@@ -212,6 +212,8 @@ export default {
     'Não foi possível concluir a operação no banco. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
   'engine.recovery.inaccessible':
     'Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
+  'engine.recovery.migration_backup_invalid':
+    'A cópia de segurança exigida para atualizar o banco falhou na verificação de integridade. A atualização do banco foi interrompida. Reinicie o TrueDiv para tentar novamente.',
   'engine.recovery.newer_with_copy':
     'O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv ou feche o app antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}',
   'engine.recovery.newer_without_copy':

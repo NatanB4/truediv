@@ -7,7 +7,8 @@ import sqlite3
 
 import pytest
 
-from truediv import db_read_damage, db_schema, engine_start
+from test_db_recovery import _run_engine_main
+from truediv import db_backup, db_read_damage, db_recovery, db_schema, engine_start
 
 
 def damaged_database(path, *, payload=True, freelist=False, orphan=False, schema=18, repair=False):
@@ -93,3 +94,40 @@ def test_page_accounting_damage_refuses_startup_without_writing(tmp_path, payloa
         engine_start.open_store(path)
     assert refused.value.sqlite_errorname == "SQLITE_CORRUPT"
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(("schema", "repair"), [(17, False), (18, True)])
+def test_read_damage_before_schema_work_opens_recovery(tmp_path, monkeypatch, capsys, schema, repair):
+    path = tmp_path / "truediv.db"
+    before = damaged_database(path, schema=schema, repair=repair)
+    code, lines = _run_engine_main(tmp_path, path, monkeypatch, capsys)
+    assert code == db_recovery.DB_PROBLEM_EXIT
+    assert [line["kind"] for line in lines if line["type"] == "db_problem"] == ["corrupt"]
+    assert path.read_bytes() == before
+    assert not db_backup.folder_for(path).exists()
+
+
+@pytest.mark.parametrize("schema", [17, 18])
+def test_failed_pre_migration_backup_integrity_opens_recovery_without_migrating(tmp_path, monkeypatch, capsys, schema):
+    path = tmp_path / "truediv.db"
+    damaged_database(path, payload=False, schema=schema)
+    cost_json = '{"lines": [], "total": Infinity}'
+    if schema == 18:
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE runs SET cost_json = ?", (cost_json,))
+
+    def failed_check(backup_path, until=None):
+        assert backup_path.suffix == ".partial"
+        raise db_backup.BackupDamaged("synthetic integrity check failure", schema)
+
+    monkeypatch.setattr(db_backup, "_check", failed_check)
+    code, lines = _run_engine_main(tmp_path, path, monkeypatch, capsys)
+    assert code == db_recovery.DB_PROBLEM_EXIT
+    problems = [line for line in lines if line["type"] == "db_problem"]
+    assert [line["kind"] for line in problems] == ["backup_integrity"]
+    assert problems[0]["code"] == "engine.recovery.migration_backup_invalid"
+    assert db_recovery.diagnose(path) == {"state": "ok", "schema": schema}
+    assert list(db_backup.folder_for(path).iterdir()) == []
+    if schema == 18:
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute("SELECT DISTINCT cost_json FROM runs").fetchall() == [(cost_json,)]

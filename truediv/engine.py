@@ -425,12 +425,15 @@ def main() -> int:
         return engine.exit_code  # RESTART_EXIT after restoring the database.
     except KeyboardInterrupt:
         return 0
-    except (NewerSchemaError, sqlite3.DatabaseError) as error:
+    except (NewerSchemaError, sqlite3.DatabaseError, engine_start.MigrationBackupDamaged) as error:
         if startup_problem is None and held(error):  # The only exception is a reading already confirmed at startup.
             return DB_BUSY_EXIT  # Another program has it open. Electron waits and tries again.
         # F6: database does not open (corrupt or from a newer app). Exit without looping. Electron stops restarting on
         # DB_PROBLEM_EXIT and shows recovery instructions (db_recovery: restore the backup or start a new database).
-        found = startup_problem or db_recovery.problem(args.db)
+        if isinstance(error, engine_start.MigrationBackupDamaged):
+            found = db_recovery.migration_backup_problem(args.db)
+        else:
+            found = startup_problem or db_recovery.problem(args.db)
         if not running:
             engine_start.note(args.db, f"O motor não subiu: {type(error).__name__}\n{stack(error)}")
         if found is None:

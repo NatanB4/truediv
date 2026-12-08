@@ -216,6 +216,8 @@ export default {
     'データベースの操作を完了できませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
   'engine.recovery.inaccessible':
     'データベースに安全にアクセスできませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
+  'engine.recovery.migration_backup_invalid':
+    'データベースの更新に必要なバックアップの整合性チェックに失敗しました。データベースの更新を中止しました。TrueDiv を再起動して、もう一度お試しください。',
   'engine.recovery.newer_with_copy':
     'このデータベースは新しいバージョンの TrueDiv で作成されました。そのバージョンをインストールするか、TrueDiv を終了してからコマンドを実行してください。現在のデータベースは保持されます。\n\n{at} のバックアップを復元するには、お使いの端末に対応する行を実行してください。\n{restore_command}\n\n新しいデータベースを作成するには、お使いの端末に対応する行を実行してください。\n{new_command}',
   'engine.recovery.newer_without_copy':

@@ -213,6 +213,8 @@ export default {
     'Could not finish the database operation. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
   'engine.recovery.inaccessible':
     'Could not safely access the database. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
+  'engine.recovery.migration_backup_invalid':
+    'The backup required to update the database failed its integrity check. The database update stopped. Restart TrueDiv to try again.',
   'engine.recovery.newer_with_copy':
     'This database was created by a newer version of TrueDiv. Install that version or close TrueDiv before running a command. Your current database is kept.\n\nTo restore the {at} backup, use the line for your terminal.\n{restore_command}\n\nTo start a new database, use the line for your terminal.\n{new_command}',
   'engine.recovery.newer_without_copy':

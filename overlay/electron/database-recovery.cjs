@@ -12,7 +12,7 @@ function createDatabaseRecovery({ supervisor, launch, run, dialog, window, quitt
   async function recover(action) {
     if (busy || quitting() || typeof action !== 'string' || !Object.hasOwn(ACTIONS, action)) return refused;
     const problem = supervisor.recoveryProblem();
-    if (!problem || (action === 'restore' && !problem.backups?.length)) return refused;
+    if (!problem || problem.kind === 'backup_integrity' || (action === 'restore' && !problem.backups?.length)) return refused;
     const parent = window();
     if (!parent || parent.isDestroyed()) return refused;
     busy = true;

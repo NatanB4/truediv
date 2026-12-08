@@ -78,6 +78,7 @@ def test_engine_codes_and_literal_calls_match_catalog():
         "engine.price.awaiting_snapshot",
         "engine.price.confirmation_failed",
         "engine.recovery.data_folder",
+        "engine.recovery.migration_backup_invalid",
         "engine.recovery.missing_with_copy",
         "engine.recovery.missing_without_copy",
     }

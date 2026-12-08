@@ -15,7 +15,10 @@ const titles = {
 </script>
 
 <template>
-  <section v-if="recovery?.problem.value" class="flex flex-col gap-2 text-[12px]">
+  <p v-if="recovery?.problem.value?.kind === 'backup_integrity'" role="alert" class="text-[12px]">
+    {{ t('engine.recovery.migration_backup_invalid') }}
+  </p>
+  <section v-else-if="recovery?.problem.value" class="flex flex-col gap-2 text-[12px]">
     <p role="alert">{{ t(titles[recovery.problem.value.kind]) }}</p>
     <div class="flex flex-wrap items-center gap-2">
       <button v-if="recovery.problem.value.kind === 'newer'" type="button" :class="pill(true)" @click="recovery.openRelease">
