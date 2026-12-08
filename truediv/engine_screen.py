@@ -131,8 +131,7 @@ class ScreenMixin:
         """A query or write failed. Retry failed writes after `DB_RETRY_SECONDS`. If the database is locked,
         leave it alone until then, since every query would wait for the lock."""
         self._next_write = self.mono() + DB_RETRY_SECONDS
-        if classify(error) is Trouble.BUSY:
-            self._db_quiet_until = self._next_write
+        self._db_quiet_until = self._next_write if classify(error) is Trouble.BUSY else 0.0
 
     def db_recovered(self) -> None:
         """A write succeeded, ending the interval."""
@@ -143,6 +142,10 @@ class ScreenMixin:
     def db_quiet(self) -> bool:
         return self.mono() < self._db_quiet_until
 
+    def _queued_write_is_locked(self) -> bool:
+        # Backoff controls when to try again. Only a write result resolves a known block on queued work.
+        return bool(self._db_quiet_until and getattr(self, "_write_failed", False))
+
     # State.
     def keep_first_state(self) -> None:
         """At startup with the database newly open, get its share of the first state in case it locks first."""
@@ -152,7 +155,7 @@ class ScreenMixin:
             self._undo()  # First state uses empty-database values.
 
     def _state(self, now: datetime) -> dict:
-        state = {**self._memory_fields(now), **self._db_fields(now), "db_busy": False}
+        state = {**self._memory_fields(now), **self._db_fields(now), "db_busy": self._queued_write_is_locked()}
         if not (self._strategy is not None and self._strategy.changed):  # There is a pending tablet count write. Keep that count.
             self._strategy = KnownStrategy(self.store)
         return state
@@ -177,7 +180,7 @@ class ScreenMixin:
         """State without touching the database: in-memory values over the last complete state or empty-database values."""
         with self._known_levels():
             state = {**(self._last_state or self._empty_fields(now)), **self._memory_fields(now), **self._memory_runs(now),
-                     "db_busy": self.db_quiet() or self._screen_trouble is Trouble.BUSY}
+                     "db_busy": self.db_quiet() or self._queued_write_is_locked() or self._screen_trouble is Trouble.BUSY}
             if self.session_id is None:
                 state["session_info"] = None
             return state

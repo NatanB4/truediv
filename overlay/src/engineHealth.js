@@ -35,7 +35,10 @@ const DB_WAIT_TITLE = {
 // Issue invalidating the on-screen figures, or null. `live`: engine state with `alive`, `health`;
 // `engineStatus`: latest engine_status from the main process; `engineDetail`: its message (an engine that
 // fails to start or gives up restarting tells the player what to do); `lastStateAt`: ms of the latest state.
-export function engineProblem({ alive, health, engineStatus, engineReason, engineDetail, dbWait, lastStateAt, restartPending, silent }, now = Date.now()) {
+export function engineProblem(
+  { alive, health, engineStatus, engineReason, engineDetail, dbWait, dbBusy, lastStateAt, restartPending, silent },
+  now = Date.now(),
+) {
   if (engineStatus === 'stopped')
     return {
       kind: 'stopped',
@@ -52,6 +55,7 @@ export function engineProblem({ alive, health, engineStatus, engineReason, engin
       detail: `${t('engineUi.health.figuresBelowMayBeOutDate')} ${t('dashboard.recovery.frozenMap')}`,
     };
   }
+  if (dbBusy) return { kind: 'db_wait', title: t('engineUi.health.databaseUse'), detail: t('engine.error.db_busy') };
   const log = health?.log;
   if (alive && log && !log.ok) {
     return { kind: 'log', title: LOG_PROBLEM[log.status] || t('engineUi.health.clientTxtInaccessible'), detail: log.path || '' };

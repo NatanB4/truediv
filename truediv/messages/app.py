@@ -1,5 +1,5 @@
 MESSAGES = {
-    "engine.command.db_busy": "Banco travado por outro programa; nada foi alterado, tente de novo.",
+    "engine.command.db_busy": "O banco está travado por outro programa. Tente este pedido de novo quando o banco for liberado.",
     "engine.command.failed": "Não foi possível concluir isso agora. O detalhe ficou no truediv.log.",
     "engine.command.number_out_of_range": "Pedido com número fora da faixa; nada foi alterado.",
     "engine.command.period_invalid": "Período inválido.",
@@ -9,8 +9,8 @@ MESSAGES = {
     "engine.data.retention_invalid": "Escolha uma retenção da lista.",
     "engine.demo.simulated": "Modo demo: dados simulados.",
     "engine.error.db_busy": (
-        "O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele "
-        "liberar; feche o programa que abriu o banco."
+        "Outro programa está usando o banco. O TrueDiv tenta gravar as leituras que ainda tem em memória quando o banco for "
+        "liberado. Se a volta não pôde ser confirmada, o mapa fica incompleto."
     ),
     "engine.error.db_corrupt": (
         "O banco do TrueDiv tem uma parte ilegível. Feche e abra o TrueDiv: se ele não abrir, a tela oferece a "

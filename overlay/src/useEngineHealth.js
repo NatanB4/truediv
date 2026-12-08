@@ -34,6 +34,7 @@ export function useEngineHealth(live, { onRecovered = () => {} } = {}) {
         engineReason: status.value.reason,
         engineDetail: status.value.detail,
         dbWait: status.value.dbWait,
+        dbBusy: status.value.ready && live.db_busy === true,
         silent: silent.value,
         lastStateAt: lastStateAt.value,
         restartPending: status.value.restartPending && !silent.value,

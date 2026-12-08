@@ -140,7 +140,7 @@ function health(t) {
   const feed = (...messages) => {
     for (const message of messages) {
       view.onMessage(message);
-      if (message.type === 'state') live.alive = true;
+      if (message.type === 'state') Object.assign(live, message, { alive: true });
     }
   };
   return { ...view, feed, calls };
@@ -160,6 +160,18 @@ test('a replacement engine keeps the restarting banner until its first state', a
   assert.match(view.problem.value?.detail ?? '', /reiniciando/i);
   await h.last().say({ type: 'state', location: 'hideout' });
   view.feed(h.sent.at(-1));
+  assert.equal(view.problem.value, null);
+});
+
+test('the database lock banner survives the footer timeout and clears on the first unlocked state', (t) => {
+  const view = health(t);
+  view.feed({ type: 'engine_status', seq: 1, status: 'running' });
+  for (let second = 0; second < 40; second++) {
+    view.feed({ type: 'state', db_busy: true, db_pending: 1 });
+    mock.timers.tick(1000);
+    assert.equal(view.problem.value?.kind, 'db_wait');
+  }
+  view.feed({ type: 'state', db_busy: false, db_pending: 0 });
   assert.equal(view.problem.value, null);
 });
 

@@ -369,7 +369,11 @@
       "engine_guard.py:35"
     ],
     "params": {},
-    "message": "Banco travado por outro programa; nada foi alterado, tente de novo."
+    "message": "Banco travado por outro programa; nada foi alterado, tente de novo.",
+    "revision": {
+      "message": "O banco está travado por outro programa. Tente este pedido de novo quando o banco for liberado.",
+      "reason": "Name the specific command that needs retrying while the database is locked."
+    }
   },
   "engine.command.failed": {
     "sources": [
@@ -935,7 +939,11 @@
       "engine_guard.py:33"
     ],
     "params": {},
-    "message": "O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele liberar; feche o programa que abriu o banco."
+    "message": "O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele liberar; feche o programa que abriu o banco.",
+    "revision": {
+      "message": "Outro programa está usando o banco. O TrueDiv tenta gravar as leituras que ainda tem em memória quando o banco for liberado. Se a volta não pôde ser confirmada, o mapa fica incompleto.",
+      "reason": "Describe pending readings accurately when a map return could not be verified."
+    }
   },
   "engine.error.db_corrupt": {
     "sources": [

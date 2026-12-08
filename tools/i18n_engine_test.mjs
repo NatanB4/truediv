@@ -38,7 +38,7 @@ test('loot exclusion and restoration notices localize both the stable item ID an
 
 test('the overlay registers each exported engine code with the same fields and the exact Portuguese template', () => {
   const expected = Object.keys(codes).sort();
-  assert.equal(expected.length, 248);
+  assert.equal(expected.length, 250);
   for (const { code: locale, complete, catalog } of languageRegistry) {
     const actual = Object.keys(catalog)
       .filter((key) => key.startsWith('engine.'))
@@ -149,9 +149,9 @@ test('five real engine messages render in the dashboard and stay translated when
     [
       event('error', 'command.db_busy'),
       [
-        'Banco travado por outro programa; nada foi alterado, tente de novo.',
-        'Another program has locked the database. Nothing changed. Try again.',
-        '別のプログラムがデータベースをロックしています。変更はありません。再試行してください。',
+        'O banco está travado por outro programa. Tente este pedido de novo quando o banco for liberado.',
+        'Another program has locked the database. Retry this request when the database is available.',
+        '別のプログラムがデータベースをロックしています。ロックが解除されたら、この操作を再試行してください。',
       ],
     ],
     [event('notice', 'stats.hideout_paused'), ['Tempo no Refúgio pausado.', 'Time in the Hideout is paused.', '隠れ家での時間計測を一時停止しました。']],

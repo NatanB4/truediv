@@ -217,7 +217,7 @@
   },
   "engine.command.db_busy": {
     "params": [],
-    "pt-BR": "Banco travado por outro programa; nada foi alterado, tente de novo."
+    "pt-BR": "O banco está travado por outro programa. Tente este pedido de novo quando o banco for liberado."
   },
   "engine.command.failed": {
     "params": [],
@@ -453,7 +453,7 @@
   },
   "engine.error.db_busy": {
     "params": [],
-    "pt-BR": "O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele liberar; feche o programa que abriu o banco."
+    "pt-BR": "Outro programa está usando o banco. O TrueDiv tenta gravar as leituras que ainda tem em memória quando o banco for liberado. Se a volta não pôde ser confirmada, o mapa fica incompleto."
   },
   "engine.error.db_corrupt": {
     "params": [],

@@ -70,7 +70,7 @@ export default {
     'The item catalog was not found. Map time and deaths are still tracked, with no loot or prices. Close and reopen TrueDiv. If the problem persists, reinstall it (your maps are kept).',
   'engine.catalog.unavailable':
     'The item catalog could not be opened now (permissions, disk or antivirus). Map time and deaths are still tracked, with no loot or prices. Close and reopen TrueDiv. If the problem persists, reinstall it (your maps are kept).',
-  'engine.command.db_busy': 'Another program has locked the database. Nothing changed. Try again.',
+  'engine.command.db_busy': 'Another program has locked the database. Retry this request when the database is available.',
   'engine.command.failed': 'Could not complete the action now. Details are in truediv.log.',
   'engine.command.number_out_of_range': 'A number in the request is out of range. Nothing changed.',
   'engine.command.period_invalid': 'Invalid period.',
@@ -129,7 +129,7 @@ export default {
   'engine.data.retention_invalid': 'Choose a retention period from the list.',
   'engine.demo.simulated': 'Demo mode: simulated data.',
   'engine.error.db_busy':
-    'Another program has locked the TrueDiv database. Captured data is held and will be saved when the database is available. Close the program that opened the database.',
+    'Another program is using the database. TrueDiv retries saving readings still in memory once it can write again. If the return could not be verified, the map stays incomplete.',
   'engine.error.db_corrupt':
     'Part of the TrueDiv database is unreadable. Close and reopen TrueDiv. If it does not open, the screen will offer the latest backup. Nothing was deleted.',
   'engine.error.db_unavailable':
