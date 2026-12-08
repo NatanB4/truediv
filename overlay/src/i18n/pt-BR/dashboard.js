@@ -1,4 +1,18 @@
 export default {
+  'dashboard.recovery.corrupt': 'O banco de dados do TrueDiv está corrompido e não abriu.',
+  'dashboard.recovery.newer': 'Este banco de dados foi criado por uma versão mais nova do TrueDiv. Instale a versão mais recente para abri-lo.',
+  'dashboard.recovery.getLatest': 'Baixar a versão mais recente do TrueDiv',
+  'dashboard.recovery.restoreLatest': 'Restaurar a cópia mais recente',
+  'dashboard.recovery.startEmpty': 'Começar um banco de dados vazio',
+  'dashboard.recovery.confirmRestore':
+    'O TrueDiv vai substituir o banco de dados ativo pela cópia compatível mais recente. Se o arquivo atual existir, ele será guardado na pasta de cópias com um nome datado. Após reiniciar o motor, apenas os dados da cópia serão exibidos.',
+  'dashboard.recovery.confirmEmpty':
+    'O TrueDiv vai começar sem mapas, sessões ou estratégias salvas. Se o arquivo atual existir, ele será guardado na pasta de cópias com um nome datado. O motor vai reiniciar.',
+  'dashboard.recovery.compatibleBackups': 'Cópias de segurança compatíveis',
+  'dashboard.recovery.noCompatibleBackups': 'Não há cópia de segurança compatível.',
+  'dashboard.recovery.terminal': 'Comandos de recuperação para o terminal',
+  'dashboard.recovery.working': 'Preparando um banco de dados novo…',
+  'dashboard.recovery.failed': 'Não foi possível concluir a recuperação. Tente novamente ou use os comandos do terminal abaixo.',
   'dashboard.priceReliability.heading': 'Confirmações de preço',
   'dashboard.priceReliability.scope':
     'Cada confirmação vale para a fonte e o valor em Div da cotação em uso para o item e a liga. Uma fonte ou um valor em Div diferente encerra a confirmação. Se a cotação ficar indisponível, a confirmação fica suspensa até a mesma cotação voltar.',

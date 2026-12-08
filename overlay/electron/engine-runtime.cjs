@@ -82,6 +82,13 @@ function engineLaunch(app, { root, demo, clientLog }) {
   return { command: path.join(process.resourcesPath, 'engine', 'truediv-engine.exe'), args, cwd };
 }
 
+function recoveryLaunch(app, root, action) {
+  const spec = engineLaunch(app, { root });
+  const db = path.join(spec.cwd, 'data', 'truediv.db');
+  const args = app.isPackaged ? [action, '--db', db] : ['-u', '-m', 'truediv.db_recovery', '--db', db, action === 'new-db' ? 'new' : 'restore'];
+  return { ...spec, args };
+}
+
 // The packaged app has no console: engine stderr goes to logs\engine.log in the data folder
 // (rotate to .1 before each write that would exceed 2 MB, F13). In development, it still goes to the console.
 function engineLogger(app) {
@@ -142,4 +149,14 @@ function createLineParser(log, now = Date.now) {
   };
 }
 
-module.exports = { LOG_LINE_MAX, LOG_MAX_BYTES, createLineParser, engineLaunch, dataFolders, engineLogger, ignoreRemoteDebugging, useDataFolder };
+module.exports = {
+  LOG_LINE_MAX,
+  LOG_MAX_BYTES,
+  createLineParser,
+  engineLaunch,
+  recoveryLaunch,
+  dataFolders,
+  engineLogger,
+  ignoreRemoteDebugging,
+  useDataFolder,
+};

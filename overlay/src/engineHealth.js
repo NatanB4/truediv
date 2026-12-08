@@ -80,6 +80,7 @@ export function engineStatusStep(previous, message, now) {
     code,
     gaveUp: stopped && restartIn === null && code !== DB_PROBLEM_EXIT && message.reason !== 'media',
     dbProblem: stopped && code === DB_PROBLEM_EXIT,
+    recovery: stopped && code === DB_PROBLEM_EXIT ? (message.recovery ?? null) : null,
     reason: stopped && typeof message.reason === 'string' ? message.reason : null,
     seq: message.seq,
     ready: !stopped && !otherRun && Boolean(previous?.ready),

@@ -9,6 +9,7 @@ const ANY_WINDOW = ['overlay', 'dashboard'];
 const CHANNELS = {
   'engine-command': ANY_WINDOW, // each command still has its own rule in engine-commands.cjs
   'engine-restart': DASHBOARD,
+  'database-recovery': DASHBOARD,
   'open-dashboard': ANY_WINDOW,
   'show-overlay': DASHBOARD,
   'overlay-visible': ANY_WINDOW, // the overlay only hides

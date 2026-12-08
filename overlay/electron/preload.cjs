@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('truediv', {
   chooseClientLog: () => ipcRenderer.invoke('choose-client-log'),
   // Engine that has given up restarting: "Try again" on the dashboard (supervisor.restart).
   restartEngine: () => ipcRenderer.send('engine-restart'),
+  recoverDatabase: (action) => ipcRenderer.invoke('database-recovery', action),
   // Client.txt: path in use and whether it exists, "Search again", and notification on change (electron/client-log-setup.cjs).
   clientLogStatus: () => ipcRenderer.invoke('client-log-status'),
   findClientLog: () => ipcRenderer.invoke('find-client-log'),

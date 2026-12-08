@@ -1,4 +1,18 @@
 export default {
+  'dashboard.recovery.corrupt': 'TrueDiv のデータベースが破損しているため開けませんでした。',
+  'dashboard.recovery.newer': 'このデータベースは新しいバージョンの TrueDiv で作成されました。開くには最新版をインストールしてください。',
+  'dashboard.recovery.getLatest': 'TrueDiv の最新版を入手',
+  'dashboard.recovery.restoreLatest': '最新のバックアップを復元',
+  'dashboard.recovery.startEmpty': '空のデータベースで開始',
+  'dashboard.recovery.confirmRestore':
+    '使用中のデータベースを、互換性のある最新のバックアップに置き換えます。現在のファイルがある場合は、日付付きの名前でバックアップフォルダーに保存します。エンジンの再起動後はバックアップに含まれるデータが表示されます。',
+  'dashboard.recovery.confirmEmpty':
+    '保存済みのマップ、セッション、戦略がない状態で開始します。現在のファイルがある場合は、日付付きの名前でバックアップフォルダーに保存します。エンジンは再起動します。',
+  'dashboard.recovery.compatibleBackups': '互換性のあるバックアップ',
+  'dashboard.recovery.noCompatibleBackups': '互換性のあるバックアップがありません。',
+  'dashboard.recovery.terminal': 'ターミナルで復旧するコマンド',
+  'dashboard.recovery.working': '新しいデータベースを準備中…',
+  'dashboard.recovery.failed': 'データベースの復旧を完了できませんでした。再試行するか、下のターミナルコマンドを使ってください。',
   'dashboard.priceReliability.heading': '価格の確認',
   'dashboard.priceReliability.scope':
     '確認は、そのアイテムとリーグで使用されている価格の取得元と div 建ての金額に適用されます。取得元か div 建ての金額が変わると確認は解除されます。価格を取得できない間は確認が一時停止し、同じ価格情報が戻ると再開します。',

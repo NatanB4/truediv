@@ -16,6 +16,7 @@ import LeagueChip from './LeagueChip.vue';
 import LeagueTabs from './LeagueTabs.vue';
 import MapDrops from './MapDrops.vue';
 import DashboardStartup from './DashboardStartup.vue';
+import { DATABASE_RECOVERY, useDatabaseRecovery } from './useDatabaseRecovery.js';
 import { useEngineHealth } from '../useEngineHealth.js';
 import { ENGINE_WAIT, footerText, guideAllowed, trackingStatus, waitText } from '../engineTexts.js';
 import { useDashboardEngineEvents } from './useDashboardEngineEvents.js';
@@ -225,6 +226,7 @@ const engine = useEngineHealth(live, {
   },
 });
 provide(ENGINE_WAIT, (loading) => waitText(engine.status.value, loading));
+provide(DATABASE_RECOVERY, useDatabaseRecovery(api, engine.status));
 const backupUnavailable = computed(() => {
   const { status, dbWait } = engine.status.value;
   return status === 'stopped' || dbWait ? engine.problem.value?.detail : null;

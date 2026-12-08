@@ -1,4 +1,18 @@
 export default {
+  'dashboard.recovery.corrupt': 'The TrueDiv database is corrupt and could not be opened.',
+  'dashboard.recovery.newer': 'This database was created by a newer version of TrueDiv. Install the latest release to open it.',
+  'dashboard.recovery.getLatest': 'Get the latest TrueDiv release',
+  'dashboard.recovery.restoreLatest': 'Restore the latest backup',
+  'dashboard.recovery.startEmpty': 'Start a new empty database',
+  'dashboard.recovery.confirmRestore':
+    'TrueDiv will replace the active database with the latest compatible backup. If the current database file exists, TrueDiv will keep it in the backups folder under a dated name. Only the data in the backup will appear after the engine restarts.',
+  'dashboard.recovery.confirmEmpty':
+    'TrueDiv will start with no saved maps, sessions or strategies. If the current database file exists, TrueDiv will keep it in the backups folder under a dated name. The engine will restart.',
+  'dashboard.recovery.compatibleBackups': 'Compatible backups',
+  'dashboard.recovery.noCompatibleBackups': 'No compatible backup is available.',
+  'dashboard.recovery.terminal': 'Recovery commands for the terminal',
+  'dashboard.recovery.working': 'Preparing a new database…',
+  'dashboard.recovery.failed': 'Database recovery could not finish. Try again or use the terminal commands below.',
   'dashboard.priceReliability.heading': 'Price confirmations',
   'dashboard.priceReliability.scope':
     'Each confirmation applies to the source and Divine value of the quote in use for that item and league. A different source or Divine value expires it. If the quote becomes unavailable, the confirmation pauses until the same quote returns.',

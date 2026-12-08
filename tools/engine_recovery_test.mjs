@@ -1,6 +1,8 @@
 // Engine recovery: the real useEngineHealth mounted without a display and what the dashboard requests again.
 // Run: node --test tools/engine_recovery_test.mjs
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { mock, test } from 'node:test';
 import { askAgain } from '../overlay/src/dashboard/engineRecovered.js';
 import { initialLive } from '../overlay/src/dashboard/liveState.js';
@@ -8,7 +10,121 @@ import { useSessions } from '../overlay/src/dashboard/sessions.js';
 import { useRunHistory } from '../overlay/src/dashboard/useRunHistory.js';
 import { STALE_MS } from '../overlay/src/engineHealth.js';
 import { useEngineHealth } from '../overlay/src/useEngineHealth.js';
+import { DATABASE_RECOVERY, useDatabaseRecovery } from '../overlay/src/dashboard/useDatabaseRecovery.js';
+import { component, mount as mountDom, vue } from './click_dom.mjs';
+import { setLanguage } from '../overlay/src/i18n/index.js';
 import { tick, supervised, giveUp, crashes, mount, reactive, ref } from './engine_exit_kit.mjs';
+
+const require = createRequire(import.meta.url);
+const { createDatabaseRecovery } = require('../overlay/electron/database-recovery.cjs');
+const { recoveryLaunch } = require('../overlay/electron/engine-runtime.cjs');
+
+test('the recovery button confirms once, runs the packaged CLI directly and restarts after success', async (t) => {
+  setLanguage('en');
+  t.after(() => setLanguage('pt-BR'));
+  const oldWindow = globalThis.window;
+  globalThis.window = { truediv: {} };
+  t.after(() => (globalThis.window = oldWindow));
+  const motor = supervised();
+  const backup = { name: 'truediv-20261208-142500-daily.db', at: '2026-12-08T14:25:00Z' };
+  await motor.last().say({ type: 'db_problem', kind: 'corrupt', message: 'CLI fallback', backups: [backup] });
+  motor.last().die(76);
+  const status = vue.ref(motor.statuses().at(-1));
+  let answer, finish, invocation;
+  const confirms = [];
+  const folder = path.resolve('synthetic TrueDiv data');
+  const recovery = createDatabaseRecovery({
+    supervisor: motor.supervisor,
+    launch: (action) => ({ command: 'truediv-engine.exe', args: [action, '--db', path.join(folder, 'data', 'truediv.db')], cwd: folder }),
+    run: (...args) => {
+      finish = args.pop();
+      invocation = args;
+    },
+    dialog: { showMessageBox: (_parent, options) => (confirms.push(options), new Promise((resolve) => (answer = resolve))) },
+    window: () => ({ isDestroyed: () => false }),
+    quitting: () => false,
+    log: () => {},
+  });
+  const Settings = await component('dashboard/BackupsSection.vue');
+  const Banner = await component('dashboard/DashboardStartup.vue');
+  const Harness = {
+    setup() {
+      vue.provide(DATABASE_RECOVERY, useDatabaseRecovery({ recoverDatabase: recovery.recover }, status));
+      return () => [vue.h(Banner, { engine: { status }, live: {} }), vue.h(Settings)];
+    },
+  };
+  const page = mountDom(() => vue.h(Harness));
+  t.after(page.unmount);
+  const restore = page.button('Restore the latest backup');
+  assert.equal(restore.length, 2, 'banner and Settings');
+  assert.equal(page.find((el) => el.tag === 'time').props.datetime, backup.at);
+  await page.click(restore[0]);
+  await page.click(restore[1]);
+  assert.equal(confirms.length, 1);
+  assert.equal(confirms[0].defaultId, confirms[0].cancelId);
+  assert.equal(invocation, undefined);
+  answer({ response: 1 });
+  await tick();
+  assert.deepEqual(invocation.slice(0, 2), ['truediv-engine.exe', ['restore', '--db', path.join(folder, 'data', 'truediv.db')]]);
+  assert.equal(invocation[2].shell ?? false, false);
+  assert.equal(motor.procs.length, 1);
+  assert.deepEqual(await recovery.recover('new-db'), { status: 'refused' });
+  assert.ok(restore.every((button) => button.disabled));
+  finish(null);
+  await tick();
+  assert.equal(motor.procs.length, 2);
+});
+
+test('a newer database with no compatible backup offers the release and requires confirmation to start empty', async (t) => {
+  setLanguage('en');
+  t.after(() => setLanguage('pt-BR'));
+  const View = await component('dashboard/DatabaseRecovery.vue');
+  const motor = supervised();
+  await motor.last().say({ type: 'db_problem', kind: 'newer', message: 'CLI fallback', backups: [] });
+  motor.last().die(76);
+  const status = vue.ref(motor.statuses().at(-1));
+  let opened = 0;
+  let confirms = 0;
+  const recovery = createDatabaseRecovery({
+    supervisor: motor.supervisor,
+    dialog: { showMessageBox: () => (++confirms, { response: 0 }) },
+    window: () => ({ isDestroyed: () => false }),
+    quitting: () => false,
+    launch: () => assert.fail('cancel must not launch a recovery command'),
+  });
+  const Harness = {
+    setup() {
+      vue.provide(DATABASE_RECOVERY, useDatabaseRecovery({ recoverDatabase: recovery.recover, openLatestRelease: () => ++opened }, status));
+      return () => vue.h(View);
+    },
+  };
+  const page = mountDom(() => vue.h(Harness));
+  t.after(page.unmount);
+  assert.equal(page.button('Restore the latest backup').length, 0);
+  await page.click(page.button('Get the latest TrueDiv release')[0]);
+  assert.equal(opened, 1);
+  assert.equal(confirms, 0);
+  await page.click(page.button('Start a new empty database')[0]);
+  assert.equal(confirms, 1);
+  assert.equal(motor.procs.length, 1);
+});
+
+test('packaged recovery uses the same executable and explicit user data folder as the engine', () => {
+  const previous = process.resourcesPath;
+  process.resourcesPath = path.resolve('synthetic program');
+  try {
+    const folder = path.resolve('.delegar/tmp/qa3-node-profile');
+    const spec = recoveryLaunch({ isPackaged: true, getPath: () => folder }, '.', 'new-db');
+    assert.deepEqual(spec, {
+      command: path.join(process.resourcesPath, 'engine', 'truediv-engine.exe'),
+      args: ['new-db', '--db', path.join(folder, 'data', 'truediv.db')],
+      cwd: folder,
+    });
+  } finally {
+    if (previous === undefined) delete process.resourcesPath;
+    else process.resourcesPath = previous;
+  }
+});
 
 // ---------- Real composable (useEngineHealth) ----------
 

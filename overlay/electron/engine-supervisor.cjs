@@ -70,6 +70,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   let quitting = false;
   let timer = null;
   let dbProblem = null; // message from the engine's last `db_problem`
+  let recoveryStopped = false;
   let seq = 0; // engine_status order: the UI ignores any older than the one it already has
 
   // `reason` (stopped): 'start' failed to start, 'crash' crashed, 'database' cannot open, 'busy' in use. The dashboard uses it to build the message.
@@ -79,7 +80,8 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
     const { code, params, message = MESSAGES.database } = dbProblem ?? {};
     const engineMessage = typeof code === 'string' ? { code, params, message } : null;
     // engine_status uses code for the process's numeric exit code.
-    status({ status: 'stopped', code: DB_PROBLEM_EXIT, restart_in: null, reason: 'database', message, ...(engineMessage && { engineMessage }) });
+    const recovery = dbProblem && { kind: dbProblem.kind, backups: dbProblem.backups ?? [] };
+    status({ status: 'stopped', code: DB_PROBLEM_EXIT, restart_in: null, reason: 'database', message, recovery, ...(engineMessage && { engineMessage }) });
     send({ type: 'log', ...(engineMessage ?? { message }) });
   }
 
@@ -116,6 +118,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
       return;
     }
     if (code === DB_PROBLEM_EXIT) {
+      recoveryStopped = true;
       waiting = false;
       log(`banco não abre (código ${code}); sem reinício até reabrir o app`);
       databaseStopped();
@@ -156,6 +159,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   function start() {
     if (quitting || child) return;
     dbProblem = null;
+    recoveryStopped = false;
     latest = null; // from here on, a late line from the previous engine does not represent this attempt
     let proc;
     try {
@@ -221,6 +225,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   return {
     start,
     current: () => child,
+    recoveryProblem: () => (recoveryStopped && !child && !quitting ? dbProblem : null),
     // The engine that accepts commands now, or null: if stopped, exiting, or with the pipe closed, the command would be lost.
     accepting: () => (child && !child.leaving() && child.stdin?.writable ? child : null),
     // Switching Client.txt: stop this engine and start another immediately, without counting a failure. Returns false if Windows denied

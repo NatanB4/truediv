@@ -268,6 +268,10 @@ def _command(frozen: bool, name: str, db: Path) -> str:
     return shell_commands(Path(sys.executable), words, db)
 
 
+def _backup_info(item: db_backup.Backup) -> dict:
+    return {"name": item.path.name, "at": item.at.astimezone().isoformat(), "kind": item.kind}
+
+
 def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = False) -> dict | None:
     """`db_problem` message for a database that cannot open. None if it opens or its status is unknown (locked,
     permission denied, disk error). In those cases, the error follows the normal path, with traceback and restart."""
@@ -286,7 +290,7 @@ def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = Fa
         code = "engine.recovery.newer_without_copy" if state == "newer" else "engine.recovery.corrupt_without_copy"
         text = say(code, new_command=new_command)
     return {"type": "db_problem", "kind": state, **text,
-            "latest_backup": {"name": latest.path.name, "at": latest.at.isoformat(), "kind": latest.kind} if latest else None}
+            "latest_backup": _backup_info(latest) if latest else None, "backups": [_backup_info(item) for item in backups]}
 
 
 def _move_group(source: Path, target: Path) -> None:
