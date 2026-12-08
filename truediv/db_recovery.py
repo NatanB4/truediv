@@ -40,9 +40,10 @@ import sqlite3
 import sys
 import time
 from tempfile import TemporaryDirectory
+from typing import BinaryIO
 
 from truediv.messages import MessageText, message_text, say
-from truediv import db_backup, db_busy, db_schema, engine_lock, price_reliability, retention, wire
+from truediv import db_backup, db_busy, db_read_damage, db_schema, engine_lock, price_reliability, retention, wire
 from truediv.db_schema import NewerSchemaError, SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
@@ -121,8 +122,12 @@ def _read_table(db: sqlite3.Connection, name: str) -> None:
         db.text_factory = str
 
 
-def _isolated_read_damage(db: sqlite3.Connection) -> bool:
+def _isolated_read_damage(db: sqlite3.Connection, stream: BinaryIO) -> bool:
     """Allow startup if only reading payloads fail. Map reopening handles those readings individually."""
+    db.execute("BEGIN")
+    results = [text for (text,) in db.execute(f"PRAGMA quick_check({db_read_damage.CHECK_LIMIT})")]
+    if not db_read_damage.belongs_to_reads(db, stream, results):
+        return False
     tables = {name for (name,) in db.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND rootpage > 0")}
     if "inventory_reads" not in tables:
@@ -139,9 +144,6 @@ def _isolated_read_damage(db: sqlite3.Connection) -> bool:
         for _ in db.execute(f"SELECT id FROM inventory_reads {index}"):
             pass
     for name in sorted(tables - {"inventory_reads"}):
-        quoted = name.replace("'", "''")
-        if db.execute(f"PRAGMA quick_check('{quoted}')").fetchone()[0] != "ok":
-            return False
         _read_table(db, name)
     return True
 
@@ -168,8 +170,9 @@ def check_before_write(path: Path) -> None:
     # Some VFS read locks appear as damaged pages in the checks above.
     blocked = _probe(path)
     if blocked is None:
-        with _unlocked(path) as readable, closing(_readonly(readable)) as db:
-            if _isolated_read_damage(db):
+        # Close the raw file after SQLite releases its read lock (closing a descriptor can release POSIX locks).
+        with _unlocked(path) as readable, readable.open("rb") as stream, closing(_readonly(readable)) as db:
+            if _isolated_read_damage(db, stream):
                 return
     error = sqlite3.OperationalError("Não foi possível conferir o banco antes de gravar.")
     error.sqlite_errorname = ("SQLITE_CORRUPT" if blocked is None else
