@@ -26,7 +26,7 @@ from truediv.messages import message_text, say
 from truediv import capture_status as status
 from truediv.db_trouble import disk_full, passes
 from truediv.engine_guard import DB_BUSY, DISK_FULL, stack
-from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, GameExited, LoginConnecting, is_map
+from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, GameExited, is_map
 from truediv.runs import Location
 from truediv.windows_capture import WindowsInventory
 
@@ -151,9 +151,8 @@ class LoopMixin:
         It takes the conservative path (`RunTracker.lost_track`, coordinator's decision in F8) instead of
         continuing with an invalid baseline or return. Failure to read when leaving the Hideout dirties the baseline
         (which never becomes loot), and the event goes on to the tracker."""
-        if isinstance(event, (GameExited, LoginConnecting)):
-            self.log("Processo do jogo encerrado." if isinstance(event, GameExited) else "Log do jogo: LoginConnecting",
-                     show=False)
+        if isinstance(event, GameExited):
+            self.log("Processo do jogo encerrado.", show=False)
             self._focus_wait = self._return_image = self.capture_status = None
             self._reset_passive()
         elif not isinstance(event, Death):
@@ -177,7 +176,7 @@ class LoopMixin:
         if hideout_reload:
             self._focus_wait = self._return_image = None
             self._reset_passive()
-        reason = ("hideout_reload" if hideout_reload else "login" if isinstance(event, LoginConnecting) else
+        reason = ("hideout_reload" if hideout_reload else
                   "other_area" if self.tracker.location is Location.OTHER else "map_exit")
         self._track_base(reason)
 

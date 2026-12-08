@@ -3,9 +3,8 @@
 import os
 
 from truediv.log_watcher import (
-    REPLAY_MAX_BYTES, STARTUP_MAX_BYTES, AreaGenerated, AreaLoaded, ClientTail, HideoutArrival, LoginConnecting,
+    REPLAY_MAX_BYTES, STARTUP_MAX_BYTES, AreaGenerated, AreaLoaded, ClientTail, HideoutArrival,
 )
-from truediv.runs import Location, RunTracker, Stack
 
 PREFIX = "2026/11/23 05:08:09 123794375 2caa22f9 [DEBUG Client 34116] "
 MAP = [
@@ -60,25 +59,6 @@ def test_startup_does_not_look_past_the_history_limit(tmp_path):
     assert tail.watcher.area is None and tail.drain() == []
     _append(path, *MAP, *HIDEOUT)
     assert tail.poll() == ARRIVAL
-
-def test_login_connection_inside_map_ends_the_entry_without_a_return(tmp_path):
-    path = tmp_path / "Client.txt"
-    _append(path, *HIDEOUT)
-    tail = ClientTail(path)
-    tracker = RunTracker()
-    tracker.resume(*tail.watcher.area, tail.watcher.loaded_at)
-    tracker.snapshot({"divine": Stack(1, 1.0)})
-    login = "Connecting to login server at 192.0.2.10:20481"
-    _append(path, *MAP, f"#Synthetic: {login}", login, *HIDEOUT)
-    assert tail.poll() is None
-    events = tail.drain()
-    assert [type(event) for event in events] == [AreaGenerated, AreaLoaded, LoginConnecting, AreaGenerated, AreaLoaded]
-    for event in events:
-        tracker.feed(event)
-    assert tracker.location is Location.HIDEOUT and not tracker.pending
-    assert not tracker.last_inventory_fresh
-    assert tracker.snapshot({"divine": Stack(20, 1.0)}) is None
-    assert tracker.runs[0].loot == {} and tracker.runs[0].missing_segments == 1
 
 
 def test_truncated_log_keeps_transition_in_progress(tmp_path):

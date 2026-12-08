@@ -142,6 +142,9 @@ without noticing.
 
 ## Troubleshooting
 
+- TrueDiv does not yet detect character switches when you log out inside a map. Log out from the Hideout when switching characters, or open the inventory in the new character’s Hideout before entering the next map.
+- Restarting the game inside a map and re-entering the same map counts two maps and charges the map cost twice. This behavior also occurred in 1.1.14.
+
 ### Client.txt or league missing
 
 - **Epic Games or a custom install.** In the Epic Games Launcher, open the game’s menu from **Library**, choose **Manage**, and open its install folder. For a custom install, open the folder you chose. In TrueDiv, click **Choose file** and select `logs\Client.txt` inside that folder. Open Path of Exile 2 once if it has yet to create the log. [Epic Games support](https://www.epicgames.com/help/c-32735058/c-36403860/a13310297?lang=en-US)

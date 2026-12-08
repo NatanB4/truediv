@@ -20,7 +20,7 @@ from truediv import coverage
 from truediv.area_classification import AreaKind, classify_area
 from truediv.costs import RunCost
 from truediv.log_watcher import (
-    AreaGenerated, AreaLoaded, Death, GameExited, LogEvent, LoginConnecting, is_hideout, is_map, stays_inside,
+    AreaGenerated, AreaLoaded, Death, GameExited, LogEvent, is_hideout, is_map, stays_inside,
 )
 # Inventory calculations live in loot_diff.py and Stack and Inventory live in quotes.py. Import from here or there.
 from truediv.loot_diff import Spot, counted, gained, held, inventory_from, lost, merge, value_of  # noqa: F401
@@ -97,7 +97,7 @@ class RunTracker(RunInventoryMixin):
             self._closed_entries, self._closed_known = None, False
 
     def feed(self, event: LogEvent) -> None:
-        if isinstance(event, (GameExited, LoginConnecting)):
+        if isinstance(event, GameExited):
             at = max(self.since or event.at, event.at)
             self.close_session(at + self.clock_shift)
             self.lost_track()

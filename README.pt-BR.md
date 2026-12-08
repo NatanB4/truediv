@@ -139,6 +139,9 @@ parecido sem perceber.
 
 ## Solução de problemas
 
+- O TrueDiv ainda não detecta a troca de personagem quando você sai da conta dentro de um mapa. Para trocar, saia da conta no Refúgio ou abra o inventário no Refúgio do novo personagem antes do próximo mapa.
+- Reiniciar o jogo dentro de um mapa e entrar de novo no mesmo mapa registra dois mapas e desconta o custo duas vezes. Isso já acontecia na versão 1.1.14.
+
 ### Client.txt ou liga ausente
 
 - **Epic Games ou instalação personalizada.** Na Biblioteca do Inicializador da Epic Games, abra o menu do jogo, escolha **Gerenciar** e abra a pasta de instalação. Se instalou em outro local, abra a pasta que escolheu. No TrueDiv, clique em **Escolher arquivo** e selecione `logs\Client.txt` nessa pasta. Abra o Path of Exile 2 uma vez se o arquivo ainda não existir. [Suporte da Epic Games](https://www.epicgames.com/help/c-32735058/c-36403860/a13310297?lang=en-US)

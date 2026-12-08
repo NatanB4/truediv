@@ -15,7 +15,7 @@ from typing import Callable
 
 from truediv.area_classification import AreaKind, classify_area, is_town as is_town
 from truediv.log_clock import LogClock
-from truediv.log_phrases import death_name, login_connecting
+from truediv.log_phrases import death_name
 
 _LOG = logging.getLogger(__name__)
 
@@ -79,14 +79,7 @@ class GameExited:
     at: datetime
 
 
-@dataclass(frozen=True)
-class LoginConnecting:
-    """The client is connecting to the login server within the same process."""
-
-    at: datetime
-
-
-LogEvent = AreaGenerated | AreaLoaded | Death | GameExited | LoginConnecting
+LogEvent = AreaGenerated | AreaLoaded | Death | GameExited
 
 
 @dataclass(frozen=True)
@@ -154,11 +147,6 @@ class AreaWatcher:
             self.__init__()
             self.pid = pid
         self.first_at, self.last_at = self.first_at or at, at
-
-        if login_connecting(message):
-            self.area = self.scene = self.instance = self.map_origin = self.arrival = self.loaded_at = None
-            self.loaded = self._entering = False
-            return LoginConnecting(at)
 
         area = _AREA.fullmatch(message)
         if area is not None and max(int(area[1]), int(area[3])) > MAX_INTEGER:
