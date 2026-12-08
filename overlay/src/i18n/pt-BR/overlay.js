@@ -56,6 +56,8 @@ export default {
   'electron.engineSupervisor.engineStoppedSeveralTimesRowClose': 'O motor parou várias vezes seguidas. Feche e abra o TrueDiv; se continuar, reinstale.',
   'electron.engineSupervisor.truedivDatabaseCurrentlyUnavailableUseAnother':
     'O banco do TrueDiv está indisponível agora (em uso por outro programa ou sem acesso). O TrueDiv tenta de novo e volta sozinho.',
+  'electron.engineSupervisor.mediaFeaturePack':
+    'O TrueDiv precisa dos componentes de mídia do Windows. Abra Configurações, pesquise por Recursos opcionais e adicione o Media Feature Pack. Reinicie o Windows e abra o TrueDiv de novo.',
   'electron.engineSupervisor.truedivDatabaseWonTOpenClose': 'O banco do TrueDiv não abre. Feche o TrueDiv e consulte a recuperação do banco no README.',
   'electron.engineWatchdog.engineOpenButStoppedRespondingFigures':
     'O motor está aberto, mas parou de responder. Os números podem estar velhos. Se continuar, feche e abra o TrueDiv.',

@@ -198,3 +198,30 @@ def test_repair_from_program_folder_never_creates_data_there(entry, tmp_path, mo
         assert code == 2 and messages[-1]["code"] == "engine.recovery.data_folder"
     else:
         assert code == 0 and (appdata / "TrueDiv" / "data" / "cache" / "icons" / "a.png").is_file()
+
+
+@pytest.mark.parametrize("missing_media", [False, True])
+def test_cv2_import_failure_uses_dedicated_exit_only_for_missing_windows_media(entry, monkeypatch, missing_media):
+    import ctypes
+
+    def import_failure(name):
+        assert name == "cv2"
+        raise ImportError("simulated native dependency failure")
+
+    def load_system_dll(name, winmode):
+        assert winmode == 0x800
+        if name == "mfplat.dll" and missing_media:
+            error = OSError("simulated missing DLL")
+            error.winerror = 126
+            raise error
+
+    entry.patch(engine_entry, "import_module", import_failure)
+    monkeypatch.setattr(ctypes, "WinDLL", load_system_dll, raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    if missing_media:
+        code, messages = entry.run(*ENGINE)
+        assert code == engine_entry.MEDIA_FEATURE_PACK_EXIT and not messages
+        assert entry.locks == []
+    else:
+        with pytest.raises(ImportError, match="simulated native dependency failure"):
+            entry.run(*ENGINE)

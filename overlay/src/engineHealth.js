@@ -35,9 +35,14 @@ const DB_WAIT_TITLE = {
 // Issue invalidating the on-screen figures, or null. `live`: engine state with `alive`, `health`;
 // `engineStatus`: latest engine_status from the main process; `engineDetail`: its message (an engine that
 // fails to start or gives up restarting tells the player what to do); `lastStateAt`: ms of the latest state.
-export function engineProblem({ alive, health, engineStatus, engineDetail, dbWait, lastStateAt, restartPending }, now = Date.now()) {
+export function engineProblem({ alive, health, engineStatus, engineReason, engineDetail, dbWait, lastStateAt, restartPending }, now = Date.now()) {
   if (engineStatus === 'stopped')
-    return { kind: 'stopped', title: t('engineUi.health.engineStopped'), detail: engineDetail || t('engineUi.health.restartingEngine') };
+    return {
+      kind: 'stopped',
+      title: t('engineUi.health.engineStopped'),
+      detail: engineDetail || t('engineUi.health.restartingEngine'),
+      ...(engineReason === 'media' && { showDetail: true }),
+    };
   if (dbWait) return dbWait;
   if (restartPending) return { kind: 'stopped', title: t('engineUi.health.engineStopped'), detail: t('engineUi.health.restartingEngine') };
   if (alive && lastStateAt && now - lastStateAt > STALE_MS) {
@@ -68,11 +73,12 @@ export function engineStatusStep(previous, message, now) {
   const next = {
     status: message.status,
     get detail() {
+      if (message.reason === 'media') return t('electron.engineSupervisor.mediaFeaturePack');
       return engineMessageText(message.engineMessage ?? message) || null;
     },
     restartAt: stopped && restartIn !== null ? now + restartIn * 1000 : null,
     code,
-    gaveUp: stopped && restartIn === null && code !== DB_PROBLEM_EXIT,
+    gaveUp: stopped && restartIn === null && code !== DB_PROBLEM_EXIT && message.reason !== 'media',
     dbProblem: stopped && code === DB_PROBLEM_EXIT,
     reason: stopped && typeof message.reason === 'string' ? message.reason : null,
     seq: message.seq,

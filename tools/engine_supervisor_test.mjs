@@ -283,3 +283,18 @@ test("código 76 mantém o código e os parâmetros da mensagem do banco", async
   assert.deepEqual(status.engineMessage, engineMessage);
   assert.deepEqual(h.sent.findLast((event) => event.type === "log"), { type: "log", ...engineMessage });
 });
+
+
+test("Windows media dependency exit stops retries and sends the installation instructions", () => {
+  const h = harness();
+  h.supervisor.start();
+  h.last().emit("spawn");
+  h.last().emit("exit", 78);
+  assert.equal(h.clock.pending, null);
+  const status = h.statuses().at(-1);
+  assert.equal(status.status, "stopped");
+  assert.equal(status.reason, "media");
+  assert.equal(status.restart_in, null);
+  assert.equal(status.message, MESSAGES.media);
+  assert.match(status.message, /Media Feature Pack/);
+});

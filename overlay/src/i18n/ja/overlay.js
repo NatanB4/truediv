@@ -59,6 +59,8 @@ export default {
     'エンジンが繰り返し停止しました。TrueDiv を閉じて開き直してください。続く場合は再インストールしてください。',
   'electron.engineSupervisor.truedivDatabaseCurrentlyUnavailableUseAnother':
     'TrueDiv のデータベースは現在利用できません（別のプログラムが使用中、またはアクセスできません）。TrueDiv は再試行し、自動で復帰します。',
+  'electron.engineSupervisor.mediaFeaturePack':
+    'TrueDiv には Windows のメディア機能が必要です。設定で「オプション機能」を検索し、Media Feature Pack を追加してください。Windows を再起動してから TrueDiv を開いてください。',
   'electron.engineSupervisor.truedivDatabaseWonTOpenClose':
     'TrueDiv のデータベースを開けません。TrueDiv を終了し、README のデータベースの復旧手順を参照してください。',
   'electron.engineWatchdog.engineOpenButStoppedRespondingFigures':

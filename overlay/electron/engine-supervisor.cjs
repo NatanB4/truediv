@@ -12,6 +12,8 @@ const DB_PROBLEM_EXIT = 76;
 // Database in use by another program or inaccessible (truediv/db_busy.py: DB_BUSY_EXIT): currently unavailable, never an engine
 // crash. Wait and retry until it opens, without giving up. The engine starts at most once every BASE_DELAY_MS.
 const DB_BUSY_EXIT = 77;
+// OpenCV needs Windows media DLLs (tools/packaging/engine_entry.py).
+const MEDIA_FEATURE_PACK_EXIT = 78;
 const MAX_BUSY_DELAY_MS = 15000;
 const BASE_DELAY_MS = 3000;
 const MAX_DELAY_MS = 60000;
@@ -41,6 +43,9 @@ const MESSAGES = {
   },
   get database() {
     return t('electron.engineSupervisor.truedivDatabaseWonTOpenClose');
+  },
+  get media() {
+    return t('electron.engineSupervisor.mediaFeaturePack');
   },
 };
 
@@ -114,6 +119,12 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
       waiting = false;
       log(`banco não abre (código ${code}); sem reinício até reabrir o app`);
       databaseStopped();
+      return;
+    }
+    if (code === MEDIA_FEATURE_PACK_EXIT) {
+      waiting = false;
+      log(`motor sem as DLLs de mídia do Windows (código ${code})`);
+      status({ status: 'stopped', code, restart_in: null, reason: 'media', message: MESSAGES.media });
       return;
     }
     const stable = started && now() - startedAt >= STABLE_MS;

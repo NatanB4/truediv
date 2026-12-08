@@ -31,6 +31,7 @@ export function useEngineHealth(live, { onRecovered = () => {} } = {}) {
         alive: live.alive,
         health: live.health,
         engineStatus: status.value.status,
+        engineReason: status.value.reason,
         engineDetail: status.value.detail,
         dbWait: status.value.dbWait,
         lastStateAt: lastStateAt.value,

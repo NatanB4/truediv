@@ -3,6 +3,7 @@
 // Run: node --test tools/engine_exit_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setLanguage } from '../overlay/src/i18n/index.js';
 import { createClickGuard } from '../overlay/src/dashboard/clickGuard.js';
 import { useSessionPrompt } from '../overlay/src/dashboard/useSessionPrompt.js';
 import { ENGINE_UNKNOWN, engineMessageStep, engineProblem, startupChecks } from '../overlay/src/engineHealth.js';
@@ -339,4 +340,24 @@ test('um clique por resposta; o motor que cai no meio solta a trava e a resposta
   assert.ok(!p.view.value.proceed.locked && !p.view.value.fresh.locked, 'o botão volta a parecer disponível');
   p.proceed();
   assert.deepEqual(p.emitted.at(-1), ['answer', 'continue', false]);
+});
+
+
+test('the permanent Windows media stop keeps its instructions in all languages', () => {
+  const { next: state } = engineMessageStep(ENGINE_UNKNOWN, { type: 'engine_status', status: 'stopped', code: 78, reason: 'media', seq: 1 }, 0);
+  const messages = new Set();
+  try {
+    for (const locale of ['en', 'pt-BR', 'ja']) {
+      setLanguage(locale);
+      const problem = engineProblem({ engineStatus: state.status, engineReason: state.reason, engineDetail: state.detail });
+      assert.equal(engineDown(state), true);
+      assert.equal(problem.showDetail, true);
+      assert.match(problemText(problem, state), /Media Feature Pack/);
+      assert.equal(sessionPromptView(state).retry, null);
+      messages.add(problem.detail);
+    }
+    assert.equal(messages.size, 3);
+  } finally {
+    setLanguage('pt-BR');
+  }
 });

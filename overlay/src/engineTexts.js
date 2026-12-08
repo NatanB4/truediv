@@ -105,7 +105,7 @@ const gaveUpOther = () => t('engineUi.status.engineStopped', { tryFirst: tryFirs
 const gaveUpText = (state) => GAVE_UP[state.reason] || gaveUpOther();
 
 // Engine stopped for good (gave up or the database will not open): nothing is on its way, so "Loading…" would be false.
-export const engineDown = (state) => Boolean(state.gaveUp || state.dbProblem);
+export const engineDown = (state) => Boolean(state.gaveUp || state.dbProblem || state.reason === 'media');
 
 export const engineStartingText = () => t('engineUi.status.preparingEngine');
 
@@ -139,6 +139,7 @@ function sessionPromptText(state) {
   if (state.ready) return '';
   if (state.dbProblem)
     return t('engineUi.status.leavePromptClick', { value1: state.detail || t('engineUi.status.truedivDatabaseWonTOpen'), leave: LABELS.leave });
+  if (state.reason === 'media') return state.detail;
   if (state.gaveUp) return gaveUpText(state);
   if (state.reason === 'busy') return t('engineUi.status.chooseEngineResponds', { detail: state.detail });
   if (state.status === 'stopped') return t('engineUi.status.engineRestartingChooseResponds');

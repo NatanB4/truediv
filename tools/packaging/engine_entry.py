@@ -14,6 +14,7 @@ in the program directory. Before launching, sync the package seed (catalog, icon
 """
 
 import argparse
+from importlib import import_module
 import json
 import os
 from pathlib import Path
@@ -36,6 +37,9 @@ DB_MODES = {"db-status": "status", "restore": "restore", "new-db": "new"}
 ANNOUNCE_MIN = 20  # less than this copies in an instant
 FREE_MIN = 2 * 1024 * 1024  # less free space than this: the copy failed for lack of space
 SEED_FULL = message_text("engine.seed.disk_full")
+MEDIA_FEATURE_PACK_EXIT = 78  # overlay/electron/engine-supervisor.cjs
+_SYSTEM32_ONLY = 0x800  # LOAD_LIBRARY_SEARCH_SYSTEM32
+_DLL_NOT_FOUND = 126
 
 
 def _program_folder() -> Path | None:
@@ -169,6 +173,18 @@ def _repair(target: Path) -> int:
     return 0 if report and not report.bad_bundle and not report.errors else 1
 
 
+def _missing_media_dll() -> bool:
+    import ctypes
+
+    for dll in ("mf.dll", "mfplat.dll", "mfreadwrite.dll"):
+        try:
+            ctypes.WinDLL(dll, winmode=_SYSTEM32_ONLY)
+        except OSError as error:
+            if error.winerror == _DLL_NOT_FOUND:
+                return True
+    return False
+
+
 def main() -> int:
     _reconfigure_streams()
     mode, sys.argv = (sys.argv[1] if len(sys.argv) > 1 else ""), [sys.argv[0], *sys.argv[2:]]
@@ -185,6 +201,12 @@ def main() -> int:
     except (OSError, ValueError, RuntimeError):
         _say({"type": "error", **say("engine.recovery.data_folder")})
         return 2
+    try:
+        import_module("cv2")
+    except ImportError as error:
+        if sys.platform != "win32" or isinstance(error, ModuleNotFoundError) or not _missing_media_dll():
+            raise
+        return MEDIA_FEATURE_PACK_EXIT
     trouble = _prepare()
     from truediv import dev_seed
 
