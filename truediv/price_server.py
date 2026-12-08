@@ -15,9 +15,10 @@ from . import app_version, community_prices, label_intake, net_guard
 from .currency_exchange import CurrencyExchange
 from .extra_catalog import fetch_repoe_uniques, load_extras, repoe_uniques
 from .price_collector import PROBE_SECONDS, Collector
-from .price_feed import MAX_LEAGUES, PoeNinja, _ERRORS, _read, league_key, refresh, valid_league
-from .price_leagues import DEFAULT_GRACE_SECONDS
+from .price_feed import MAX_LEAGUES, PoeNinja, _ERRORS, refresh
+from .price_leagues import DEFAULT_GRACE_SECONDS, league_key, read_index, valid_league
 from .price_market import category_plan
+from .price_storage import read_json
 from .trade_static import TradeStatic
 
 _REPOE_SECONDS = 24 * 3600  # Game data changes per patch. One query per day is enough.
@@ -37,9 +38,7 @@ _LOG = logging.getLogger(__name__)
 
 
 def _listed_league(directory: Path, league: str) -> dict | None:
-    index = _read(directory / "leagues.json", {})
-    return next((row for row in index.get("leagues", [])
-                 if isinstance(row, dict) and row.get("id") == league), None)
+    return next((row for row in read_index(directory)["leagues"] if row["id"] == league), None)
 
 
 def _waiting_body(row: dict) -> bytes:
@@ -144,7 +143,7 @@ class Extras:
             except _ERRORS as error:  # Without RePoE, keep the last successful result.
                 _LOG.warning("RePoE indisponível (%s)", type(error).__name__)
         if self.repoe:
-            items = _read(self.directory / "catalog.json", {"items": {}})["items"].values()
+            items = read_json(self.directory / "catalog.json", {"items": {}})["items"].values()
             known = {i["name"] for i in items if i.get("source") not in {"repoe", "manual"}}
             rows += repoe_uniques(self.repoe, known | {r["name"] for r in rows})
         return rows
@@ -153,11 +152,13 @@ class Extras:
 def probe_leagues(source: PoeNinja, directory: Path) -> list[dict] | None:
     """Use the same eligible leagues as a full auto collection, reusing the probe response on a trigger."""
     listed = source.leagues(probe=True)
-    current = {row["id"]: row for row in _read(directory / "leagues.json", {}).get("leagues", [])}
-    for row in listed[:MAX_LEAGUES]:
-        previous = current.get(row["id"])
-        if previous is None or (previous.get("status") == "waiting_for_data" and row.get("has_data")):
-            return listed
+    index = read_index(directory)
+    known = {row["id"] for row in index["leagues"]}
+    previous_ids = index.get("listed_ids")
+    if isinstance(previous_ids, list):
+        known.update(league for league in previous_ids if valid_league(league))
+    if any(row["id"] not in known for row in listed[:MAX_LEAGUES]):
+        return listed
     return None
 
 
@@ -175,13 +176,15 @@ def main() -> None:
         raise SystemExit(str(error)) from error
     try:
         interval = int(os.environ.get("TRUEDIV_REFRESH_SECONDS") or "3600")
-        grace_seconds = int(os.environ.get("TRUEDIV_LEAGUE_GRACE_SECONDS") or DEFAULT_GRACE_SECONDS)
+        grace_seconds = int(os.environ.get("TRUEDIV_LEAGUE_GRACE_SECONDS", "").strip() or DEFAULT_GRACE_SECONDS)
         port = int(os.environ.get("PORT") or "8080")
     except ValueError:
         raise SystemExit("TRUEDIV_REFRESH_SECONDS, TRUEDIV_LEAGUE_GRACE_SECONDS e PORT exigem números inteiros.") from None
     user_agent = os.environ.get("TRUEDIV_USER_AGENT", "").strip() or app_version.USER_AGENT
-    if not selection or not PROBE_SECONDS <= interval <= TIMEOUT_MAX or grace_seconds <= 0 or not 1 <= port <= 65535:
-        raise SystemExit("Confira TRUEDIV_LEAGUE, TRUEDIV_REFRESH_SECONDS, TRUEDIV_LEAGUE_GRACE_SECONDS e PORT.")
+    if not selection or not PROBE_SECONDS <= interval <= TIMEOUT_MAX or not 1 <= port <= 65535:
+        raise SystemExit("Confira TRUEDIV_LEAGUE, TRUEDIV_REFRESH_SECONDS e PORT.")
+    if grace_seconds < interval:
+        raise SystemExit("TRUEDIV_LEAGUE_GRACE_SECONDS deve ser maior ou igual a TRUEDIV_REFRESH_SECONDS.")
     directory.mkdir(parents=True, exist_ok=True)
     proxy_hops = net_guard.load_proxy_hops(os.environ)
     salt = community_prices.load_salt(os.environ)
@@ -201,7 +204,9 @@ def main() -> None:
         _LOG.info("Coleta iniciada | seleção=%s", selection)
         result = refresh(source, selection, directory, extras(), trade, exchange, extra_categories=extra_categories,
                          listed=listed, grace_seconds=grace_seconds)
-        if result.previous_league and result.previous_league != result.league:
+        if result.retry_error is not None:
+            return result
+        if result.changed and result.previous_league and result.previous_league != result.league:
             _LOG.info("Liga alterada | anterior=%s | atual=%s", result.previous_league, result.league)
         _LOG.info(
             "Coleta concluída | ligas=%s | sem coleta=%s | primeira=%s | status=%s | cotações=%s | itens=%s"
@@ -214,7 +219,18 @@ def main() -> None:
 
     def run_collector():
         probe = (lambda: probe_leagues(source, directory)) if selection == "auto" else None
-        collector.run(collect, stop.wait, probe)
+        try:
+            collector.run(collect, stop.wait, probe)
+        except BaseException:
+            if stop.is_set():
+                return
+            _LOG.exception("Thread de coleta encerrou inesperadamente")
+        else:
+            if stop.is_set():
+                return
+            _LOG.error("Thread de coleta encerrou inesperadamente")
+        # A thread's SystemExit would leave Waitress alive and prevent a platform restart.
+        os._exit(1)
 
     def shutdown(_signum, _frame):
         stop.set()

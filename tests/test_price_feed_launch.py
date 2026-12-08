@@ -124,8 +124,8 @@ def test_currency_is_served_while_the_first_unique_request_is_still_pending(tmp_
 
     query = urlencode({"league": LEAGUE})
     source = LaunchMarket()
-    with pytest.raises(ValueError, match="cotações"):
-        refresh(source, LEAGUE, tmp_path)
+    result = refresh(source, LEAGUE, tmp_path)
+    assert result.failed == (LEAGUE,) and not result.league_errors
     assert snapshot_of(app, LEAGUE)[1]["status"] == "waiting_for_data"
     assert request(app, "/prices.json", query=query)[1]["Cache-Control"] == "no-store"
     assert request(app, "/prices.json", query=query, method="HEAD")[2] == b""
@@ -343,24 +343,23 @@ def test_a_league_without_data_does_not_block_the_others(tmp_path):
     refresh(source, "auto", tmp_path)
     assert snapshot_of(app, "Runes of Aldur")[0] == "503 Service Unavailable"
     source.offline.clear()
-    # Failure in the first league neither deletes nor replaces published data; its error is raised again.
+    # A wait in the first league preserves its published snapshot.
     source.no_data = {"Forbidden Rites"}
-    with pytest.raises(ValueError, match="moedas"):
-        refresh(source, "auto", tmp_path)
+    assert refresh(source, "auto", tmp_path).failed == ("Forbidden Rites",)
     assert json.loads((tmp_path / "prices.json").read_bytes())["league"] == "Forbidden Rites"
     assert [row["quotes"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [3, 3]
 
 
-def test_network_failure_probes_other_categories_before_stopping_the_cycle(tmp_path):
+def test_transport_failure_is_source_wide_when_every_league_is_unreachable(tmp_path):
     source = Economy()
     refresh(source, "auto", tmp_path)
     source.calls.clear()
     source.offline = set(source.listed)
-    with pytest.raises(OSError):
-        refresh(source, "auto", tmp_path)
+    result = refresh(source, "auto", tmp_path)
+    assert isinstance(result.retry_error, OSError)
     assert source.calls[0] == ("Forbidden Rites", "Currency")
     assert ("Forbidden Rites", "Runes") in source.calls
-    assert {league for league, _ in source.calls} == {"Forbidden Rites"}
+    assert {league for league, _ in source.calls} == set(source.listed)
     assert [row["quotes"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [3, 3]
 
 
@@ -369,8 +368,9 @@ def test_a_currency_endpoint_failure_does_not_stop_other_leagues(tmp_path):
     first, second = source.listed
     source.no_data.add(first)
     source.unavailable.add((first, "Currency"))
-    with pytest.raises(ValueError, match="Exalted/Divine"):
-        refresh(source, "auto", tmp_path)
+    result = refresh(source, "auto", tmp_path)
+    assert result.retry_error is None
+    assert result.league_errors[first]["categories"] == {"Currency": "OSError"}
     app = application(tmp_path)
     assert snapshot_of(app, first)[0] == "503 Service Unavailable"
     assert value_of(snapshot_of(app, second)[1], "unique:ring") == pytest.approx(0.4)

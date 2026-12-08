@@ -60,8 +60,7 @@ def test_named_prices_match_shared_contract(tmp_path, launch_categories, case):
         price_feed.refresh(market, LEAGUE, tmp_path, exchange=exchange)
         price_feed.refresh(market, "Another League", tmp_path, exchange=exchange)
     elif case in {"waiting_for_data", "unavailable"}:
-        with pytest.raises(ValueError):
-            price_feed.refresh(market, LEAGUE, tmp_path, exchange=exchange)
+        assert price_feed.refresh(market, LEAGUE, tmp_path, exchange=exchange).failed == (LEAGUE,)
     else:
         price_feed.refresh(market, LEAGUE, tmp_path, exchange=exchange)
 

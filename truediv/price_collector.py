@@ -8,7 +8,7 @@ from typing import Callable
 from urllib.error import HTTPError
 
 from . import quote_age
-from .price_feed import WaitingForData, rate_limited
+from .price_feed import rate_limited
 
 PROBE_SECONDS = 300
 _LOG = logging.getLogger(__name__)
@@ -31,9 +31,10 @@ class Collector:
         self.interval = interval
         self.clock = clock
         self.now = now
+        self._probe_failed = False
         self._status = {
             "last_cycle_started": None, "last_cycle_finished": None,
-            "last_cycle_ok": None, "consecutive_failures": 0,
+            "last_cycle_ok": None, "consecutive_failures": 0, "league_errors": {},
         }
 
     def status(self) -> dict:
@@ -64,21 +65,25 @@ class Collector:
     def _cycle(self, collect: Callable, listed: list[dict] | None) -> Exception | None:
         self._status = {**self._status, "last_cycle_started": self.now().isoformat()}
         started = self.clock()
-        error = None
+        source_error = None
+        league_errors = {}
+        ok = False
         try:
             result = collect(listed)
-            if result.retry_error is not None:
-                raise result.retry_error
-        except WaitingForData:
-            _LOG.info("A primeira liga da lista ainda não tem cotações")
-        except Exception as failure:
-            error = failure
+            league_errors = result.league_errors
+            source_error = result.retry_error
+            if source_error is not None:
+                self._probe_failed = True  # The cycle already logs the first traceback in this outage.
+                raise source_error
+            ok = True
+        except Exception:
             _LOG.exception("Coleta falhou | duração=%.1fs", self.clock() - started)
         self._status = {
-            **self._status, "last_cycle_finished": self.now().isoformat(), "last_cycle_ok": error is None,
-            "consecutive_failures": self._status["consecutive_failures"] + 1 if error is not None else 0,
+            **self._status, "last_cycle_finished": self.now().isoformat(), "last_cycle_ok": ok,
+            "consecutive_failures": 0 if ok else self._status["consecutive_failures"] + 1,
+            "league_errors": league_errors,
         }
-        return error
+        return source_error
 
     def _between_cycles(self, wait: Callable[[float], bool], deadline: float,
                         probe: Callable | None, *, can_collect: bool) -> tuple[bool, list[dict] | None]:
@@ -98,10 +103,15 @@ class Collector:
             delay = PROBE_SECONDS
             try:
                 listed = probe()
+                self._probe_failed = False
                 if listed and can_collect:
                     return False, listed
             except Exception as error:
-                _LOG.exception("Sondagem de ligas falhou")
+                if self._probe_failed:
+                    _LOG.warning("Sondagem de ligas falhou (%s)", type(error).__name__)
+                else:
+                    _LOG.exception("Sondagem de ligas falhou")
+                    self._probe_failed = True
                 if rate_limited(error):
                     delay = min(self.interval, max(PROBE_SECONDS, _retry_after(error, self.now())))
                     deadline = max(deadline, self.clock() + delay)

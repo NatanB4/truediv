@@ -67,6 +67,7 @@ def test_source_exception_is_logged_and_the_next_cycle_collects(tmp_path, monkey
         "last_cycle_finished": "2026-11-27T12:05:00+00:00",
         "last_cycle_ok": True,
         "consecutive_failures": 0,
+        "league_errors": {},
     }
 
 
@@ -103,6 +104,7 @@ def test_failed_cycle_is_visible_in_status_while_health_stays_up(tmp_path, monke
         "last_cycle_finished": "2026-11-27T12:00:00+00:00",
         "last_cycle_ok": False,
         "consecutive_failures": 1,
+        "league_errors": {},
     }
 
 
@@ -164,13 +166,13 @@ def test_failed_cycles_back_off_up_to_the_interval_and_reset_after_success(tmp_p
 
     class FlakyMarket(Market):
         def fetch(self, route, **params):
-            if params.get("type") == "Currency":
+            if route == "leagues" and params.get("retry", True):
                 attempts.append(clock.seconds)
                 if len(attempts) in {1, 2, 3, 4, 6}:
                     raise HTTPError("https://example.com", 503, "synthetic outage", {}, None)
             return super().fetch(route, **params)
 
-    status = run_collector(tmp_path, FlakyMarket(), clock, selection="Standard", interval=1200)
+    status = run_collector(tmp_path, FlakyMarket(), clock, interval=1200)
     assert attempts == [0, 300, 900, 2100, 3300, 4500, 4800, 6000]
     assert status["last_cycle_ok"] is True
     assert status["consecutive_failures"] == 0
@@ -214,28 +216,28 @@ def test_rate_limited_probe_resumes_after_retry_after(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(("change", "expected"), [
-    ("new", [0, 600]), ("ready", [0, 600]), ("unchanged", [0]), ("still_waiting", [0]),
+    ("new", [0, 600, 4200, 7800]), ("flagged_waiting", [0, 3600, 7200]),
+    ("unchanged", [0, 3600, 7200]), ("still_waiting", [0, 3600, 7200]),
 ])
 def test_probes_collect_only_when_the_league_list_has_news(tmp_path, monkeypatch, change, expected):
-    clock = Clock(901)
+    clock = Clock(10800)
     monkeypatch.setattr(quote_age, "now", clock.now)
     league_requests, cycles = [], []
 
     class LaunchMarket(Market):
         def fetch(self, route, **params):
-            ready = clock.seconds >= 600 and change == "ready"
             if route == "leagues":
                 league_requests.append(clock.seconds)
                 name = "New League" if clock.seconds >= 600 and change == "new" else "First League"
-                return [{"id": name, **({"hasData": True} if ready else {})}], self.fetched
+                return [{"id": name, "hasData": True} if change == "flagged_waiting" else {"id": name}], self.fetched
             if params["type"] == "Currency":
                 cycles.append(clock.seconds)
-            if change in {"ready", "still_waiting"} and not ready:
+            if change in {"flagged_waiting", "still_waiting"}:
                 return {"items": [], "lines": []}, self.fetched
             return super().fetch(route, **params)
 
     run_collector(tmp_path, LaunchMarket(), clock)
-    assert league_requests == [0, 300, 600, 900]
+    assert league_requests == list(range(0, 10800, 300))
     assert cycles == expected
     if change == "new":
         assert request(price_server.application(tmp_path), "/prices.json", query="league=New+League")[0] == "200 OK"
