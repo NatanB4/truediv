@@ -72,6 +72,7 @@ def test_engine_codes_and_literal_calls_match_catalog():
             assert code in MESSAGES, f"{path}:{node.lineno}"
             assert {kw.arg for kw in node.keywords} == set(parameters(code)), f"{path}:{node.lineno}"
     assert used == set(MESSAGES) == set(LEGACY) | {
+        "engine.capture.key_paused",
         "engine.data.previews_unavailable",
         "engine.quality.cell_quantity_confirmed",
         "engine.price.awaiting_snapshot",

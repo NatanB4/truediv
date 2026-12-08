@@ -55,6 +55,7 @@ export default {
   'engine.capture.key_disabled': 'インベントリキーの送信は無効です。',
   'engine.capture.key_invalid': 'キーが無効です。変更はありません。',
   'engine.capture.key_not_allowed': 'そのキーは使用できません。アルファベット、数字、または F1～F12 を使用してください。',
+  'engine.capture.key_paused': 'マップから戻った際にインベントリを2回続けて確認できなかったため、キーの自動入力を一時停止しました。',
   'engine.capture.left_hideout': '読み取りの前にエリアが変わったため、読み取りをスキップしました（{elapsed} ms）。',
   'engine.capture.no_focus': 'ゲームが非アクティブになったため、読み取りをスキップしました（{elapsed} ms）。',
   'engine.capture.no_icons': 'インベントリのキャプチャを完了できませんでした（{elapsed} ms）。',

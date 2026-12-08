@@ -115,5 +115,7 @@ class InventoryKeyMixin:
         self.store.set_setting("inventory_key", name)
         self.health.inventory_key = name
         self._apply_inventory_key()
+        if name is not None:
+            self._unconfirmed_returns = 0
         self.log(message_text("engine.capture.key_confirmed", key=name) if name else message_text("engine.capture.key_disabled"))
         self.publish(force=True)

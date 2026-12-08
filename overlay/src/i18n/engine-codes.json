@@ -175,6 +175,10 @@
     "params": [],
     "pt-BR": "Tecla não permitida. Use uma letra, um número ou F1–F12."
   },
+  "engine.capture.key_paused": {
+    "params": [],
+    "pt-BR": "Envio da tecla pausado após duas voltas sem confirmar o inventário."
+  },
   "engine.capture.left_hideout": {
     "params": ["elapsed"],
     "pt-BR": "Captura ignorada: a área mudou antes da captura. ({elapsed} ms)"

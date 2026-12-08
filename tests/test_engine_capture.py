@@ -6,9 +6,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from test_capture import ARRIVAL as CAPTURE_ARRIVAL
+from test_capture import CLOSED, Clock, FULL, Game
 from truediv import engine_capture
-from truediv.capture import Capture, Outcome
+from truediv.capture import Capture, Outcome, capture_grid
 from truediv.engine_capture import CaptureMixin, _Passive
+from truediv.engine_health import InventoryKeyMixin
+from truediv.layout import inventory_is_open
 from truediv.log_watcher import AreaGenerated, AreaLoaded, HideoutArrival
 from truediv.read_quality import Assessment, Quality
 from truediv.runs import RunTracker, Stack
@@ -51,7 +55,7 @@ class _Tail:
         return None
 
 
-class FakeEngine(CaptureMixin):
+class FakeEngine(CaptureMixin, InventoryKeyMixin):
     """Only the parts of `Engine` capture uses. The grid read comes from the screen color."""
 
     def __init__(self):
@@ -60,9 +64,11 @@ class FakeEngine(CaptureMixin):
         self._passive = _Passive()
         self.reader = self.out = None
         self.reads = 0
+        self.logs = []
 
     def log(self, message, *, show=True):
-        pass
+        if show:
+            self.logs.append(message)
 
     def _read_grid(self, frame):
         self.reads += 1
@@ -135,6 +141,66 @@ def test_passive_read_after_same_hideout_reload_restores_base_for_next_map(engin
     map_and_back(engine, monkeypatch, 1, B)
     assert engine.tracker.current.loot == {"chaos": Stack(10, 0.1)}
     assert engine.tracker.current.missing_segments == 0
+
+
+@pytest.mark.parametrize(("recovery", "grab_error"), [("passive", False), ("settings", False), ("passive", True)])
+def test_four_unconfirmed_returns_send_two_keys_then_resume_after_recovery(engine, monkeypatch, recovery, grab_error):
+    clock = engine.clock = Clock()
+    frame = FULL.copy()
+    frame[0, 0, 0] = 200
+    game = engine.desktop = Game(clock, loading=((0.0, CLOSED),))
+    blind = grab_error
+    grab = game.grab_grid
+
+    def grab_grid(window):
+        frame = grab(window)
+        if blind and game.open:
+            raise OSError("Synthetic capture failure after opening")
+        return frame
+
+    game.grab_grid = grab_grid
+    engine.tail.watcher = SimpleNamespace(pid=CAPTURE_ARRIVAL.pid)
+    monkeypatch.setattr(engine_capture.time, "monotonic", clock)
+    monkeypatch.setattr(engine_capture, "inventory_is_open", inventory_is_open)
+    monkeypatch.setattr(engine_capture, "capture_grid", lambda *args: capture_grid(*args, clock=clock, sleep=clock.sleep))
+
+    def back(seed):
+        at = T0 + timedelta(minutes=seed)
+        engine.tracker.feed(AreaGenerated(at, "MapIceCave", seed))
+        engine.tracker.feed(AreaLoaded(at, "MapIceCave", seed))
+        engine.tracker.feed(AreaGenerated(at, HIDEOUT, 1))
+        engine.tracker.feed(AreaLoaded(at, HIDEOUT, 1))
+        arrival = HideoutArrival(CAPTURE_ARRIVAL.pid, "MapIceCave", seed)
+        engine.tail.poll = lambda: arrival
+        engine._on_arrival(arrival, game)
+
+    engine.tracker.snapshot(INVENTORIES[10], T0)
+    for seed in range(1, 5):
+        back(seed)
+        assert game.open is (seed <= 2)
+        game.open = False  # Player closes the inventory that the frozen capture could not see.
+    assert [opened for _, opened in game.keys] == [False, False]
+    assert not game.open
+    assert sum("pausado" in message for message in engine.logs) == 1
+
+    blind = False
+    game.loading = ((0.0, frame),)
+    if recovery == "passive":
+        game.open, game.opened_at = True, clock()
+        for _ in range(2):
+            clock.sleep(0.2)
+            engine._passive_check(game)
+        assert game.open and len(game.keys) == 2
+        game.open = False
+    else:
+        engine.store = SimpleNamespace(set_setting=lambda *_: None)
+        engine.health = SimpleNamespace(inventory_key="I")
+        engine._desktop = game
+        engine.set_inventory_key("I", True)
+
+    back(5)
+    assert [opened for _, opened in game.keys] == [False, False, False, True]
+    assert not game.open
 
 
 def test_same_grid_without_drop_is_zero_loot_with_fresh_base(engine, monkeypatch):

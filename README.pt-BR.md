@@ -34,7 +34,7 @@ O que ele lê no seu PC:
 
 | Fonte | Para quê |
 |---|---|
-| `Client.txt`, só leitura | entrada e saída de mapa, tempo e morte. O arquivo também contém o chat; o TrueDiv só aproveita as linhas de área, carregamento e morte |
+| `Client.txt`, só leitura | entrada e saída de mapa, tempo e morte. O TrueDiv usa linhas de área, carregamento, morte e conexão ao servidor de login |
 | Tela, só a área da grade do inventário | os itens. No Refúgio, com o jogo em foco, essa área é conferida cerca de 10 vezes por segundo, para notar quando você abre o inventário |
 | Registro do Windows e pastas comuns, só leitura | achar o `Client.txt`. Você também pode escolher o arquivo à mão |
 
@@ -45,6 +45,9 @@ O que ele lê no seu PC:
 Se você confirmar a tecla nas Configurações, o TrueDiv passa a **enviá-la sozinho** na volta do mapa ao Refúgio: uma
 vez para abrir o inventário e outra para fechar o que ele abriu. Só com o jogo em foco e sem essa tecla nem um
 modificador pressionado. Se o inventário já estiver aberto, nada é enviado. Só aceita letra, número ou F1 a F12.
+
+Se o inventário não puder ser confirmado depois do envio da tecla em duas voltas de mapa, o TrueDiv pausa o envio
+automático. Abra o inventário para uma leitura passiva ou confirme a tecla nas Configurações para retomar.
 
 ### Risco
 

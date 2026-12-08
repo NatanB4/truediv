@@ -14,7 +14,7 @@ import numpy as np
 
 from truediv.messages import message_text
 from truediv import capture_log, capture_status as status, covered_read, return_view
-from truediv.capture import STABLE_DELTA, Outcome, capture_grid, cell_delta, save_capture, signature
+from truediv.capture import STABLE_DELTA, CaptureInterrupted, Outcome, capture_grid, cell_delta, save_capture, signature
 from truediv.capture_art import art_report, cell_art
 from truediv.capture_tooltip import covered_tooltip_cells
 from truediv.db_trouble import disk_full
@@ -41,6 +41,7 @@ PASSIVE_MIN_READ_GAP = 0.6  # Only for rereading the same partial grid.
 # After TrueDiv closes the inventory it opened, the closing fade still looks like an open grid.
 # Passive reading ignores those frames until it sees the closed grid or this time elapses.
 CLOSE_QUIET_SECONDS = 1.0
+UNCONFIRMED_RETURNS_LIMIT = 2
 CAPTURE_FAILED = message_text("engine.capture.failed")
 IMAGE_UNSAVED = message_text("engine.capture.image_unsaved")
 IMAGE_FULL = message_text("engine.capture.image_disk_full")
@@ -57,6 +58,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
     capture_status: dict | None = None  # `state.capture`
     capture_log_path: Path | None = None  # Attempt JSONL (Engine puts it beside the database).
     _return_image: return_view.PartialReturn | None = None
+    _unconfirmed_returns = 0
 
     def _set_capture(self, phase: str, at: datetime, quick: bool = False, **fields) -> None:
         """Updates `state.capture` and publishes immediately because return capture blocks the loop (`quick`: skips reading the database)."""
@@ -78,6 +80,11 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         self._start_reading_return()
         self._return_image = None  # Image from the previous partial return does not apply to this return.
         self._focus_wait = None
+        if self._unconfirmed_returns >= UNCONFIRMED_RETURNS_LIMIT:
+            self._passive = _Passive()
+            self._db_seen(False)
+            self._set_capture("pending", _now(), base_at=self.tracker.entry_base_at)
+            return
         if not desktop.focused_window(arrival.pid):
             self._passive = _Passive()  # As after capture, the passive reader rereads even the pre-map grid.
             self._db_seen(False)
@@ -97,6 +104,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             # After returning from a map, even if capture failed, passive reading must reread
             # even an unchanged pre-map grid (recovers a missed return or confirms a baseline).
             self._passive = _Passive()
+            self._observe_inventory_key(capture.attempts, capture.seen_open)
             # TrueDiv opened and closed the inventory, so the closing fade is not user input. If a keypress opened no grid,
             # there is no closure to ignore (and the passive reader needs to see the first opening).
             if capture.attempts and capture.seen_open:
@@ -140,7 +148,17 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
                 return
             self.log(f"Volta não lida: {type(error).__name__}\n{stack(error)}", show=False)
             self.log(DISK_FULL if disk_full(error) else CAPTURE_FAILED)
+            if isinstance(error, CaptureInterrupted):
+                self._observe_inventory_key(error.attempts, error.seen_open)
             self._return_failed(status.READ_ERROR, capture)  # It did not reach the tracker, so the entry remains pending.
+
+    def _observe_inventory_key(self, attempts: int, seen_open: bool) -> None:
+        if seen_open:
+            self._unconfirmed_returns = 0
+        elif attempts:
+            self._unconfirmed_returns += 1
+            if self._unconfirmed_returns == UNCONFIRMED_RETURNS_LIMIT:
+                self.log(message_text("engine.capture.key_paused"))
 
     def _revelation(self, run, loot: Inventory) -> dict:
         return self.payloads.revelation(run, loot, self.store.loot_revelation_reference(run),
@@ -308,6 +326,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
 
     def _passive_read(self, frame: np.ndarray, current: np.ndarray, now: float) -> None:
         state = self._passive
+        self._unconfirmed_returns = 0
         result, extras, ms = self._read_grid(frame)
         quality = self._assess(frame, result)
         if self.tracker.pending:

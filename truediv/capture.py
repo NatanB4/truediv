@@ -19,6 +19,7 @@ import time
 from typing import Callable, Protocol
 
 import cv2
+from mss.exception import ScreenShotError
 import numpy as np
 
 from truediv.messages import MESSAGES
@@ -133,6 +134,15 @@ class InventoryWindow(Protocol):
     def toggle(self, pid: int, window: int) -> bool: ...
 
 
+class CaptureInterrupted(OSError):
+    """A capture error carrying the input and visibility observed before the interruption."""
+
+    def __init__(self, error: Exception, attempts: int, seen_open: bool) -> None:
+        super().__init__(str(error))
+        self.attempts = attempts
+        self.seen_open = seen_open
+
+
 class _Failure(Exception):
     def __init__(self, outcome: Outcome):
         self.outcome = outcome
@@ -149,7 +159,7 @@ class _Run:
         self.ours = ours  # TrueDiv sent the open keypress and did not see the inventory close.
         # A keypress with no grid at all (open chat, another game window) would turn another keypress
         # into a letter in chat. The next attempt only waits for a delayed opening, without a keypress.
-        self.unanswered = False
+        self.unanswered = ours
         self.watched = False
         self.seen = False  # A frame from this return showed the grid open.
         self.timings: dict[str, float] = {}
@@ -348,7 +358,11 @@ def capture_grid(
     sleep: Callable[[float], None] = time.sleep,
 ) -> Capture:
     """`ours`: resuming a capture that left the grid opened by TrueDiv open (`Capture.left_open`)."""
-    return _Run(desktop, arrival, still_in_hideout, clock, sleep, ours).capture()
+    run = _Run(desktop, arrival, still_in_hideout, clock, sleep, ours)
+    try:
+        return run.capture()
+    except (ScreenShotError, ValueError, OSError) as error:
+        raise CaptureInterrupted(error, run.keys, run.seen) from error
 
 
 def signature(frame: np.ndarray) -> np.ndarray:

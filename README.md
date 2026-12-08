@@ -35,7 +35,7 @@ What it reads on your PC:
 
 | Source | Purpose |
 |---|---|
-| `Client.txt`, read-only | entering and leaving maps, time and deaths. The file also holds chat; TrueDiv only uses the area, loading and death lines |
+| `Client.txt`, read-only | entering and leaving maps, time and deaths. TrueDiv uses area, loading, death and login-server connection lines |
 | The screen, only the inventory grid area | the items. In the Hideout, with the game focused, that area is checked about 10 times per second to notice when you open the inventory |
 | Windows registry and common folders, read-only | finding `Client.txt`. You can also pick the file yourself |
 
@@ -46,6 +46,9 @@ What it reads on your PC:
 If you confirm the key in Settings, TrueDiv will **send it on its own** when you return from a map to the Hideout: once
 to open the inventory and once to close what it opened. Only with the game focused and with neither that key nor a
 modifier held down. If the inventory is already open, nothing is sent. It only accepts a letter, a digit or F1 to F12.
+
+If the inventory stays unconfirmed after a keypress on two map returns, TrueDiv pauses automatic keypresses.
+Open the inventory for a passive read or confirm the key again in Settings to resume.
 
 ### Risk
 
