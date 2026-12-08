@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased / 1.1.15
+
+- Depois de reconectar ao jogo ou viajar entre Refúgios, abra o inventário antes do próximo mapa para registrar uma nova base. Isso evita contar como drops itens de outro personagem ou de uma troca durante a visita. / After reconnecting to the game or travelling between Hideouts, open your inventory before the next map to record a new baseline. This prevents items from another character or a trade during the visit from being counted as drops.
+
 ## v1.1.14
 
 - Na revisão de uma pilha, digite um número inteiro de 1 a 9999. Algarismos de largura inteira, como １２, também são aceitos. Um valor fora da faixa é recusado com uma mensagem. Antes, a revisão aceitava quantidades muito grandes. / When reviewing a stack, enter a whole number from 1 to 9999. You can also use full-width digits such as １２. A value outside that range is refused with a message. Previously, review accepted very large counts.

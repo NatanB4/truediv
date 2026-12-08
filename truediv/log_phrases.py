@@ -48,6 +48,12 @@ def _pattern(phrase: str) -> re.Pattern:
 
 
 _DEATHS = tuple(_pattern(phrase) for phrases in DEATH_PHRASES.values() for phrase in phrases)
+_LOGIN = re.compile(r"Connecting to login server at (?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):[0-9]{1,5}")
+
+
+def login_connecting(message: str) -> bool:
+    """Matches the engine's login connection line, excluding game-server connections and player chat."""
+    return message.startswith("Connecting to login server at ") and _LOGIN.fullmatch(message) is not None
 
 
 def death_name(message: str) -> str | None:

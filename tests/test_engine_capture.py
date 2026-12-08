@@ -122,6 +122,21 @@ def test_hideout_back_to_last_passive_grid_is_read_again(engine, monkeypatch):
     assert second.missing_segments == 0 and second.stale_baseline_entries == []
 
 
+def test_passive_read_after_same_hideout_reload_restores_base_for_next_map(engine, monkeypatch):
+    engine.tracker.feed(AreaGenerated(T0, HIDEOUT, 1))
+    engine.tracker.feed(AreaLoaded(T0, HIDEOUT, 1))
+    passive(engine, A)
+    engine._leave_hideout()
+    engine.tracker.feed(AreaGenerated(T0, HIDEOUT, 1))
+    engine.tracker.feed(AreaLoaded(T0, HIDEOUT, 1))
+    assert not engine.tracker.last_inventory_fresh
+    passive(engine, A)  # Same visible grid as before the reload.
+    assert engine.reads == 2 and engine.tracker.last_inventory_fresh
+    map_and_back(engine, monkeypatch, 1, B)
+    assert engine.tracker.current.loot == {"chaos": Stack(10, 0.1)}
+    assert engine.tracker.current.missing_segments == 0
+
+
 def test_same_grid_without_drop_is_zero_loot_with_fresh_base(engine, monkeypatch):
     passive(engine, A)
     map_and_back(engine, monkeypatch, 1, A)  # nothing dropped
