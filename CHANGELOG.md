@@ -5,6 +5,7 @@
 - Depois de reconectar ao jogo ou viajar entre Refúgios, abra o inventário antes do próximo mapa para registrar uma nova base. Isso evita contar como drops itens de outro personagem ou de uma troca durante a visita. / After reconnecting to the game or travelling between Hideouts, open your inventory before the next map to record a new baseline. This prevents items from another character or a trade during the visit from being counted as drops.
 - Se o TrueDiv enviar a tecla do inventário em duas voltas de mapa sem confirmar o inventário, ele pausa o envio e avisa uma vez. A leitura passiva ou a confirmação da tecla nas configurações reativa o envio. / If TrueDiv sends the inventory key on two map returns without confirming the inventory, it pauses keypresses and tells you once. A passive read or confirming the key in Settings resumes automatic keypresses.
 - Se o inventário for lido em um tamanho de grade ainda não validado, o lucro calculado com essas quantidades aparece como estimado (~). / When the inventory is read at an unvalidated grid size, profit calculated from those counts is marked as estimated (~).
+- Ao iniciar, o TrueDiv consulta até 8 MB do fim do Client.txt para recuperar a última área registrada mesmo após longos períodos sem mudar de área. / At startup, TrueDiv checks up to 8 MB at the end of Client.txt to recover the last logged area after long periods without changing areas.
 
 ## v1.1.14
 

@@ -2,7 +2,9 @@
 
 import os
 
-from truediv.log_watcher import REPLAY_MAX_BYTES, AreaGenerated, AreaLoaded, ClientTail, HideoutArrival, LoginConnecting
+from truediv.log_watcher import (
+    REPLAY_MAX_BYTES, STARTUP_MAX_BYTES, AreaGenerated, AreaLoaded, ClientTail, HideoutArrival, LoginConnecting,
+)
 from truediv.runs import Location, RunTracker, Stack
 
 PREFIX = "2026/11/23 05:08:09 123794375 2caa22f9 [DEBUG Client 34116] "
@@ -38,6 +40,26 @@ def test_missing_log_at_start_waits_and_then_reads(tmp_path):
     _append(path, *HIDEOUT)
     assert tail.poll() == ARRIVAL
 
+
+def test_startup_recovers_hideout_beyond_the_normal_replay_window(tmp_path):
+    path = tmp_path / "Client.txt"
+    _append(path, *MAP, *HIDEOUT, *(["#Synthetic: hello"] * (REPLAY_MAX_BYTES // 50)))
+    assert path.stat().st_size > REPLAY_MAX_BYTES
+    tail = ClientTail(path)
+    assert tail.watcher.loaded and tail.watcher.area == ("HideoutRemidusMonastery_", 1)
+    assert tail.poll() is None and tail.drain() == []
+    _append(path, *MAP, *HIDEOUT)
+    assert tail.poll() == ARRIVAL
+    assert [type(event) for event in tail.drain()] == [AreaGenerated, AreaLoaded, AreaGenerated, AreaLoaded]
+
+
+def test_startup_does_not_look_past_the_history_limit(tmp_path):
+    path = tmp_path / "Client.txt"
+    path.write_bytes(_lines(*HIDEOUT).encode() + b"x" * STARTUP_MAX_BYTES + b"\n")
+    tail = ClientTail(path)
+    assert tail.watcher.area is None and tail.drain() == []
+    _append(path, *MAP, *HIDEOUT)
+    assert tail.poll() == ARRIVAL
 
 def test_login_connection_inside_map_ends_the_entry_without_a_return(tmp_path):
     path = tmp_path / "Client.txt"
