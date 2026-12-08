@@ -465,4 +465,7 @@ export default {
   'dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime': 'O TrueDiv não recebeu a confirmação do relatório a tempo.',
   'dashboard.viewTabs.statistics': 'Estatísticas',
   'dashboard.viewTabs.view': 'Vista',
+  'dashboard.releaseNotice.available': 'O TrueDiv {version} está disponível',
+  'dashboard.releaseNotice.open': 'Abrir versões',
+  'dashboard.serviceNotice.dismiss': 'Dispensar aviso',
 };

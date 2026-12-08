@@ -52,6 +52,7 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
                 exchange: Callable[[], dict] | None = None, labels: Callable | None = None):
     community = community or community_prices.disabled
     labels = labels or label_intake.disabled
+    latest_app = app_version.release_version(app_version.APP_VERSION)
 
     def serve(environ, start_response):
         method = environ["REQUEST_METHOD"]
@@ -103,6 +104,9 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
                 if "status" not in snapshot or snapshot["status"] == "ready":
                     # Files on a Railway volume can predate this response contract.
                     payload = json.dumps({**snapshot, "status": "ok"}, ensure_ascii=False).encode()
+        if path == "/leagues.json" and latest_app is not None:
+            index = json.loads(payload)
+            payload = json.dumps({**index, "latest_app": latest_app}, ensure_ascii=False).encode()
         etag = '"' + sha256(payload).hexdigest() + '"'
         headers = [("ETag", etag), ("Cache-Control", cache_control)]
         if environ.get("HTTP_IF_NONE_MATCH") == etag:

@@ -335,3 +335,15 @@ def test_the_loop_of_a_feed_waits_what_the_feed_asks(tmp_path, monkeypatch):
         client._run()
         waited.append(None)
     assert [seconds for seconds in waited if seconds is not None] == [900, 60]
+
+
+@pytest.mark.parametrize("latest", ["1.1.16", "2.0.0-rc.1", "1.1", 123, "01.2.3"])
+def test_league_index_retains_only_a_stable_app_version(tmp_path, monkeypatch, latest):
+    listed = {"schema_version": 1, "leagues": [], "latest_app": latest}
+    monkeypatch.setattr(feed_http, "urlopen", lambda request, timeout: Response(json.dumps(listed).encode(), '"v1"'))
+    client = LeagueIndexClient(URL, tmp_path)
+    assert client.fetch() == "updated"
+    expected = {"schema_version": 1, "leagues": []}
+    if latest == "1.1.16":
+        expected["latest_app"] = latest
+    assert client.take() == expected and LeagueIndexClient(URL, tmp_path).cached() == expected

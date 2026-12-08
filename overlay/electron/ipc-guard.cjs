@@ -31,6 +31,7 @@ const CHANNELS = {
   'find-client-log': DASHBOARD,
   'choose-client-log': DASHBOARD,
   'save-support-bundle': DASHBOARD,
+  'open-latest-release': DASHBOARD,
   'reading-report-preview': ANY_WINDOW,
   'reading-report-confirm': ANY_WINDOW,
   'save-csv': DASHBOARD,

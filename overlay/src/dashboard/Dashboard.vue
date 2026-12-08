@@ -8,6 +8,9 @@ import MascotGuide from './MascotGuide.vue';
 import { guideSessionReady } from '../mascot-visibility.js';
 import ItemDetail from './ItemDetail.vue';
 import LeagueBanner from './LeagueBanner.vue';
+import ServiceNotice from './ServiceNotice.vue';
+import { availableRelease, DISMISSED_VERSION } from './releaseNotice.js';
+import { version } from '../../package.json';
 import LeagueChip from './LeagueChip.vue';
 import LeagueTabs from './LeagueTabs.vue';
 import MapDrops from './MapDrops.vue';
@@ -53,6 +56,13 @@ const uiSettings = useSettings();
 bindUiSound(uiSettings);
 const reducedMotion = computed(() => uiSettings.value.motion === 'reduced');
 const live = reactive(initialLive());
+const dismissedRelease = ref(localStorage.getItem(DISMISSED_VERSION));
+const release = computed(() => availableRelease(live.league?.latest_app, version, dismissedRelease.value));
+function dismissRelease() {
+  if (!release.value) return;
+  dismissedRelease.value = release.value;
+  localStorage.setItem(DISMISSED_VERSION, dismissedRelease.value);
+}
 const sessions = useSessions(api, live);
 // Refs at the top for the template: selected session, list, and whether the selection is active.
 const { choice: sessionChoice, isActive: sessionActive, others: otherSessions } = sessions;
@@ -287,6 +297,13 @@ connect({
     />
     <!-- Capture failure, pending return, and stale baseline: full-width banner with the reason and what to do. -->
     <CaptureStatus class="shrink-0" :capture="live.capture" :stale="captureStale" variant="banner" />
+    <ServiceNotice
+      v-if="release"
+      :text="t('dashboard.releaseNotice.available', { version: release })"
+      :action="t('dashboard.releaseNotice.open')"
+      @action="api.openLatestRelease()"
+      @dismiss="dismissRelease"
+    />
     <!-- Current league without player confirmation, or session with maps from more than one league. -->
     <LeagueBanner
       :league="live.league"

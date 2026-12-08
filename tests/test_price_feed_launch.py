@@ -418,3 +418,19 @@ def test_source_league_list_is_validated():
     for broken in ([], {"id": "A"}, [{"name": "sem id"}]):
         with pytest.raises(ValueError, match="ligas"):
             Source(broken).leagues()
+
+
+def test_league_index_advertises_deployed_app_version_and_updates_etag(tmp_path, monkeypatch):
+    refresh(Market(), "auto", tmp_path)
+    index = json.loads((tmp_path / "leagues.json").read_bytes())
+
+    monkeypatch.setattr(price_server.app_version, "APP_VERSION", "1.1.15-dev")
+    status, headers, original = request(application(tmp_path), "/leagues.json")
+    assert status == "200 OK" and json.loads(original) == index
+
+    monkeypatch.setattr(price_server.app_version, "APP_VERSION", "1.1.16")
+    server = application(tmp_path)
+    status, change, advertised = request(server, "/leagues.json", etag=headers["ETag"])
+    assert status == "200 OK" and change["ETag"] != headers["ETag"]
+    assert json.loads(advertised) == {**index, "schema_version": 1, "latest_app": "1.1.16"}
+    assert request(server, "/leagues.json", etag=change["ETag"])[0].startswith("304")

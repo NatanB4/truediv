@@ -93,6 +93,7 @@ Connections made by TrueDiv's code:
 - **Third-party library:** the unique reader uses Microsoft's ONNX Runtime. Its documentation says official builds ship
   with technical telemetry on by default. TrueDiv does not turn it off yet, and we have not verified whether anything is
   sent in this version. `TRUEDIV_PRICE_FEED_URL=off` does not change that.
+- **Update notice:** the existing price-server request for the league list (`/leagues.json`) can also report the latest TrueDiv version. The app makes no extra request. Opening the release page is optional and uses your browser.
 
 ## Requirements
 

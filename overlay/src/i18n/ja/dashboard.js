@@ -467,4 +467,7 @@ export default {
   'dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime': 'TrueDiv は期限内にレポートの確認を受信できませんでした。',
   'dashboard.viewTabs.statistics': '統計',
   'dashboard.viewTabs.view': '表示',
+  'dashboard.releaseNotice.available': 'TrueDiv {version} が利用できます',
+  'dashboard.releaseNotice.open': 'リリースを開く',
+  'dashboard.serviceNotice.dismiss': 'お知らせを閉じる',
 };

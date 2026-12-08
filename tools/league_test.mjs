@@ -225,3 +225,15 @@ test('PC novo, sem liga: a marca do mapa não diz que ele é antigo, e a verific
   assert.equal(row({ ...chosen, prices: { loaded: false } }).detail, 'Ainda sem as cotações do poe.ninja desta liga.');
   assert.equal(row({ ...chosen, prices: { loaded: true } }).detail, 'É desta liga que vêm as cotações.');
 });
+
+
+test('a release appears only when newer than both the running and dismissed versions', async () => {
+  const { availableRelease } = await import('../overlay/src/dashboard/releaseNotice.js');
+  assert.equal(availableRelease('1.1.16', '1.1.15'), '1.1.16');
+  assert.equal(availableRelease('1.1.16', '1.1.15', '1.1.16'), null);
+  assert.equal(availableRelease('1.1.17', '1.1.15', '1.1.18'), null);
+  assert.equal(availableRelease('1.10.0', '1.1.15', '1.9.99'), '1.10.0');
+  for (const invalid of [undefined, '1.1.15', '1.1.16-rc.1', '1.1.16\n', 116, '01.1.16']) {
+    assert.equal(availableRelease(invalid, '1.1.15'), null);
+  }
+});

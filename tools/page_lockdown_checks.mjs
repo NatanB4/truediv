@@ -91,7 +91,7 @@ test("toda página que o app criar: sem janela nova, sem sair do app, sem webvie
   assert.equal(request("data:image/png;base64,AA=="), false);
 });
 
-test("só o relato de leitura tem acesso à abertura controlada pelo processo principal", () => {
+test("only the guarded external-link path can open a URL in the default browser", () => {
   const folder = new URL("../overlay/electron/", import.meta.url);
   for (const name of fs.readdirSync(folder)) {
     const text = fs.readFileSync(new URL(name, folder), "utf-8").replace(/\/\/.*$/gm, "");
@@ -497,4 +497,18 @@ test("pastas de dados: a do jogador no app instalado, a do repositório no desen
   assert.deepEqual(dataFolders({ isPackaged: true, getPath: () => link }, "C:/repo"), [path.join(link, "data"), path.join(real, "data")]);
   assert.deepEqual(dataFolders({ isPackaged: false, getPath: () => link }, path.join(home, "nada")), [path.join(home, "nada", "data")]);
   fs.rmSync(home, { recursive: true, force: true });
+});
+
+test("the release action only opens the exact latest TrueDiv release URL", async () => {
+  const { LATEST_RELEASE } = require("../overlay/electron/page-lockdown.cjs");
+  const { openAllowedExternal } = reports();
+  assert.equal(allowedUrl(LATEST_RELEASE, APP_ROOT, "win32"), false);
+  assert.equal(LATEST_RELEASE, "https://github.com/NatanB4/truediv/releases/latest");
+  const opened = [];
+  const shell = { openExternal: async (url) => opened.push(url) };
+  for (const url of [LATEST_RELEASE + "?x=1", LATEST_RELEASE + "/", LATEST_RELEASE + "#section", "https://example.com"]) {
+    assert.equal(await openAllowedExternal(shell, url, "release"), false);
+  }
+  assert.equal(await openAllowedExternal(shell, LATEST_RELEASE, "release"), true);
+  assert.deepEqual(opened, [LATEST_RELEASE]);
 });

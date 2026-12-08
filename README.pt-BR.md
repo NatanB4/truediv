@@ -92,6 +92,7 @@ Conexões feitas pelo código do TrueDiv:
 - **Biblioteca de terceiros:** o leitor de únicos usa o ONNX Runtime, da Microsoft. A documentação dele diz que as
   versões oficiais trazem telemetria técnica ligada por padrão. O TrueDiv ainda não a desliga, e não verificamos se algo
   é enviado nesta versão. `TRUEDIV_PRICE_FEED_URL=off` não muda isso.
+- **Aviso de atualização:** a mesma consulta à lista de ligas no servidor de preços (`/leagues.json`) pode informar a versão mais recente do TrueDiv. O app não faz uma consulta extra. Você pode abrir a página de versões no navegador.
 
 ## Requisitos
 

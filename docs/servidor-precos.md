@@ -16,6 +16,8 @@ categoria do câmbio. Use `stash:NomeDaCategoria` para a rota de itens do baú.
 Separe as entradas por vírgula, com até 16 categorias adicionais. Os nomes
 começam com uma letra ASCII e têm até 64 letras ASCII ou algarismos.
 
+O índice pode incluir `latest_app` com a versão estável do código implantado (`MAJOR.MINOR.PATCH`). O campo é opcional, mantém `schema_version` em 1 e é ignorado por clientes antigos.
+
 O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
 com as ligas coletadas (data e quantidade de cotações de cada uma) e
 `/prices.json?league=<id>` com o snapshot de uma liga. O app sempre pede a liga

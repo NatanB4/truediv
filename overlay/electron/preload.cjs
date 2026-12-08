@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('truediv', {
   },
   command: (cmd, extra) => ipcRenderer.send('engine-command', cmd, extra),
   openDashboard: () => ipcRenderer.send('open-dashboard'),
+  openLatestRelease: () => ipcRenderer.invoke('open-latest-release'),
   showOverlay: () => ipcRenderer.send('show-overlay'),
   placeOverlay: (corner) => ipcRenderer.send('overlay-corner', corner),
   onHighContrast: (callback) => {

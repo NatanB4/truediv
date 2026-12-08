@@ -469,4 +469,7 @@ export default {
   'dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime': 'TrueDiv did not receive confirmation for the report in time.',
   'dashboard.viewTabs.statistics': 'Statistics',
   'dashboard.viewTabs.view': 'View',
+  'dashboard.releaseNotice.available': 'TrueDiv {version} is available',
+  'dashboard.releaseNotice.open': 'Open releases',
+  'dashboard.serviceNotice.dismiss': 'Dismiss notice',
 };
