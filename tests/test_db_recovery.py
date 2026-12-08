@@ -1,6 +1,7 @@
 """Database that will not open (F6): the engine exits without looping and says what to do. Recovery commands restore
 the backup or start a new database, without ever deleting the old one."""
 
+from contextlib import closing
 from datetime import datetime
 import json
 from pathlib import Path
@@ -111,6 +112,20 @@ def test_engine_exits_without_a_loop_and_tells_the_player_what_to_do(tmp_path, m
     assert code == db_recovery.DB_PROBLEM_EXIT  # Electron does not restart for this code
     problem = next(line for line in lines if line["type"] == "db_problem")
     assert problem["kind"] == damage and "restore" in problem["message"]
+
+
+def test_startup_diagnosis_preserves_a_database_with_damaged_data_pages(tmp_path, monkeypatch, capsys):
+    db, _ = _good_db_with_backup(tmp_path)
+    with closing(sqlite3.connect(db)) as conn:
+        root = conn.execute("SELECT rootpage FROM sqlite_master WHERE name = 'runs'").fetchone()[0]
+        page_size = conn.execute("PRAGMA page_size").fetchone()[0]
+    raw = bytearray(db.read_bytes())
+    start = (root - 1) * page_size
+    raw[start:start + page_size] = bytes(page_size)
+    db.write_bytes(raw)
+    code, _ = _run_engine_main(tmp_path, db, monkeypatch, capsys)
+    assert code == db_recovery.DB_PROBLEM_EXIT
+    assert db.read_bytes() == raw
 
 
 def test_restore_puts_the_latest_copy_back_and_keeps_the_corrupted_db(tmp_path):

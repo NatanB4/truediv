@@ -30,7 +30,7 @@ JSON line and exits with 0 (done), 1 (not done), or 2 (TrueDiv open).
 
 import argparse
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 import os
 from pathlib import Path
@@ -43,7 +43,7 @@ from tempfile import TemporaryDirectory
 
 from truediv.messages import MessageText, message_text, say
 from truediv import db_backup, db_busy, engine_lock, price_reliability, retention, wire
-from truediv.db_schema import SCHEMA_VERSION
+from truediv.db_schema import NewerSchemaError, SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
 
@@ -114,6 +114,29 @@ def _read_payloads(db: sqlite3.Connection) -> None:
             pass
 
 
+def _readonly(path: Path) -> sqlite3.Connection:
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1.0)
+
+
+def check_before_write(path: Path) -> None:
+    """Validate an existing database before the engine's first write, including the write-access probe."""
+    if not path.exists():
+        return
+    with _unlocked(path) as readable, closing(_readonly(readable)) as db:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version > SCHEMA_VERSION:
+            raise NewerSchemaError(f"banco no esquema {version}; este app conhece até o {SCHEMA_VERSION}")
+        if db.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok":
+            _read_payloads(db)
+            return
+    # Some VFS read locks appear as damaged pages in the check above.
+    blocked = _probe(path)
+    error = sqlite3.OperationalError("Não foi possível conferir o banco antes de gravar.")
+    error.sqlite_errorname = ("SQLITE_CORRUPT" if blocked is None else
+                              "SQLITE_BUSY" if blocked["code"] == _LOCKED.fields["code"] else "SQLITE_CANTOPEN")
+    raise error
+
+
 def _unknown(error: BaseException) -> dict:
     locked = isinstance(error, BlockingIOError) or classify(error) is Trouble.BUSY
     return {"state": "unknown", "schema": None, "error": getattr(error, "sqlite_errorname", None) or type(error).__name__,
@@ -135,11 +158,11 @@ def _diagnose_once(db_path: Path, verify_read: bool) -> tuple[dict, bool]:
     read_error = False
     try:
         with _unlocked(db_path) as readable:
-            db = sqlite3.connect(f"file:{readable.as_posix()}?mode=ro", uri=True, timeout=1.0)
+            db = _readonly(readable)
             try:
                 schema = int(db.execute("PRAGMA user_version").fetchone()[0])
                 result = db.execute("PRAGMA quick_check").fetchone()[0]
-                if verify_read and result == "ok" and schema <= SCHEMA_VERSION:
+                if result == "ok" and schema <= SCHEMA_VERSION:
                     _read_payloads(db)
             finally:
                 db.close()
@@ -177,7 +200,7 @@ def _unlocked(db_path: Path) -> Iterator[Path]:
     """The actual database to check. A copy is read only after an interrupted write. If another program is using the
     database, the accompanying `-journal` belongs to that program and the read reports that it is busy."""
     try:
-        db = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=1.0)
+        db = _readonly(db_path)
         try:
             db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
         finally:

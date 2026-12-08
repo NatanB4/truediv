@@ -23,7 +23,7 @@ import time
 from typing import TypeVar
 
 from truediv.messages import message_text
-from truediv import db_schema
+from truediv import db_recovery, db_schema
 from truediv.db_backup import BackupBusy, BackupError
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
@@ -85,6 +85,7 @@ class OneCopyStore(RunStore):
 
 def open_store(path: Path, copies: list[Path] | None = None) -> RunStore:
     """Database for which writing has already been verified. `copies`: backups already made on this startup."""
+    db_recovery.check_before_write(path)
     prove_writable(path)
     return OneCopyStore(path, [] if copies is None else copies)
 

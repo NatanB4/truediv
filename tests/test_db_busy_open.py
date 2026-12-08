@@ -169,14 +169,26 @@ def test_bad_sector_offers_recovery_after_consecutive_failures(db, monkeypatch, 
     first_errors = [read] * 7 + [interruption] if interruption else []
     errors = iter(first_errors + [read] * 8)
     connect = sqlite3.connect
+    database_uri = db.resolve().as_uri() + "?mode=ro"
+    checking = False
+    check = db_recovery.check_before_write
+
+    def check_startup(path):
+        nonlocal checking
+        checking = True
+        try:
+            check(path)
+        finally:
+            checking = False
 
     def damaged(path, *args, **kwargs):
-        if path == db or path == f"file:{db.as_posix()}?mode=ro":
+        if path == database_uri:
             error = sqlite3.OperationalError("disk I/O error")
-            error.sqlite_errorname = next(errors) if path == db else read
+            error.sqlite_errorname = next(errors) if checking else read
             raise error
         return connect(path, *args, **kwargs)
 
+    monkeypatch.setattr(db_recovery, "check_before_write", check_startup)
     monkeypatch.setattr(sqlite3, "connect", damaged)
     before = _files(db)
     expected_waits = len(first_errors) + 7
