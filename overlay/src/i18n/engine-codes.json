@@ -817,11 +817,11 @@
   },
   "engine.seed.first_time": {
     "params": ["files"],
-    "pt-BR": "Preparando os dados pela primeira vez ({files} arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
+    "pt-BR": "Preparando os dados pela primeira vez ({files} arquivos). Mantenha o TrueDiv aberto."
   },
   "engine.seed.updating": {
     "params": ["files"],
-    "pt-BR": "Atualizando os dados do TrueDiv ({files} arquivos). Pode levar um minuto; ele abre sozinho em seguida."
+    "pt-BR": "Atualizando os dados do TrueDiv ({files} arquivos). Mantenha o TrueDiv aberto."
   },
   "engine.session.activated": {
     "params": [],

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
-const { SILENT_MS, STARTING_MS, MESSAGE: SILENT_MESSAGE, createEngineWatchdog } = createRequire(import.meta.url)('../overlay/electron/engine-watchdog.cjs');
+const { FIRST_COPY_MS, SILENT_MS, STARTING_MS, MESSAGE: SILENT_MESSAGE, createEngineWatchdog } = createRequire(import.meta.url)('../overlay/electron/engine-watchdog.cjs');
 
 const fakeWindow = () => {
   const received = [];
@@ -166,4 +166,38 @@ test('relógio do Windows que volta para trás não desconta silêncio', () => {
   h.clock.fn();
   h.pass(2000);
   assert.equal(h.sent[0]?.type, 'engine_silent');
+});
+
+
+test('the first-run watchdog counts 300 seconds from the copy start', () => {
+  const h = watched();
+  h.watchdog.start();
+  h.pass(STARTING_MS - 1000);
+  h.watchdog.heard('preparing', { first: true, done: false });
+  h.pass(FIRST_COPY_MS - 2000);
+  h.watchdog.heard('log');
+  h.pass(1000);
+  assert.equal(h.watchdog.silent(), false);
+  h.pass(1000);
+  assert.equal(h.watchdog.silent(), true);
+});
+
+test('the normal startup and steady watchdog limits still apply after a copy and on later starts', () => {
+  const h = watched();
+  h.watchdog.start();
+  h.watchdog.heard('preparing', { first: true, done: false });
+  h.pass(FIRST_COPY_MS - 1000);
+  h.watchdog.heard('preparing', { done: true });
+  h.pass(STARTING_MS - 1000);
+  assert.equal(h.watchdog.silent(), false);
+  h.pass(1000);
+  assert.equal(h.watchdog.silent(), true);
+  h.watchdog.heard('state');
+  h.pass(SILENT_MS);
+  assert.equal(h.watchdog.silent(), true);
+
+  h.watchdog.start();
+  h.watchdog.heard('preparing', { first: false, done: false });
+  h.pass(STARTING_MS);
+  assert.equal(h.watchdog.silent(), true);
 });

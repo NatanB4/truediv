@@ -106,25 +106,26 @@ def sync_user_data(repair: bool = False, *, target: Path | None = None) -> seed_
     return report
 
 
-def announce(manifest: dict | None, target: Path) -> int:
-    """Before copying: count missing or changed files. Many files can hold up startup for up to a minute, and the
-    overlay is notified (D12): `preparing` for the screen, and `log`, which every screen already shows. Only checks names and the stamp."""
+def announce(manifest: dict | None, target: Path) -> int | None:
+    """Signal the watchdog before the first seed copy. Show a player message for larger copies."""
     if manifest is None:
-        return 0
+        return None
     stamps = seed_sync._load_state(target / seed_sync.STATE_NAME)["files"]
     try:
         missing = set(seed_sync.missing_entries(manifest, target))
     except OSError:  # directory that cannot be listed: the copy reports the failure
-        return 0
+        return None
     changed = {rel for rel, entry in manifest["files"].items() if rel not in missing and isinstance(stamps.get(rel), dict)
                and stamps[rel].get("owner") != "engine" and isinstance(entry, dict)
                and stamps[rel].get("sha256") != entry.get("sha256")}
     count, first = len(missing) + len(changed), not stamps
-    if count < ANNOUNCE_MIN:
-        return 0
-    text = say("engine.seed.first_time", files=count) if first else say("engine.seed.updating", files=count)
+    show = count >= ANNOUNCE_MIN
+    if not first and not show:
+        return None
+    text = say("engine.seed.first_time" if first else "engine.seed.updating", files=count) if show else {}
     _say({"type": "preparing", "done": False, "first": first, "files": count, **text})
-    _say({"type": "log", **text})
+    if show:
+        _say({"type": "log", **text})
     return count
 
 
@@ -144,7 +145,7 @@ def _prepare() -> MessageText | None:
     finally:
         lock.release()
     failed = len(report.errors) if report else 0
-    if count:
+    if count is not None:
         _say({"type": "preparing", "done": True, "files": count, "failed": failed})
     if not failed:
         return None

@@ -233,8 +233,8 @@ export default {
   'engine.seed.disk_full': 'ディスクの空き容量がないため、TrueDiv のデータの準備を完了できませんでした。空き容量を確保して TrueDiv を開き直してください。',
   'engine.seed.files_failed':
     'TrueDiv のファイルを {files} 件準備できませんでした。一部のアイテムを認識できない可能性があります。TrueDiv を開き直してください。',
-  'engine.seed.first_time': '初回起動のデータを準備しています（ファイル {files} 件）。1 分ほどかかる場合があります。準備が終わると TrueDiv が自動で開きます。',
-  'engine.seed.updating': 'TrueDiv のデータを更新しています（ファイル {files} 件）。1 分ほどかかる場合があります。更新が終わると TrueDiv が自動で開きます。',
+  'engine.seed.first_time': '初回起動のデータを準備しています（ファイル {files} 件）。コピー中は TrueDiv を開いたままにしてください。',
+  'engine.seed.updating': 'TrueDiv のデータを更新しています（ファイル {files} 件）。コピー中は TrueDiv を開いたままにしてください。',
   'engine.session.activated': 'セッションをアクティブにしました。次のインベントリ読み取りが基準になります。',
   'engine.session.command_unknown': 'セッションコマンドが不明です。',
   'engine.session.continued': '前回のセッションを再開しました。',

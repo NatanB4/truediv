@@ -40,13 +40,8 @@ MESSAGES = {
     "engine.seed.files_failed": (
         "{files} arquivos do TrueDiv não foram preparados: alguns itens podem não ser reconhecidos. Abra de novo."
     ),
-    "engine.seed.first_time": (
-        "Preparando os dados pela primeira vez ({files} arquivos). Pode levar um minuto; o TrueDiv abre sozinho em "
-        "seguida."
-    ),
-    "engine.seed.updating": (
-        "Atualizando os dados do TrueDiv ({files} arquivos). Pode levar um minuto; ele abre sozinho em seguida."
-    ),
+    "engine.seed.first_time": "Preparando os dados pela primeira vez ({files} arquivos). Mantenha o TrueDiv aberto.",
+    "engine.seed.updating": "Atualizando os dados do TrueDiv ({files} arquivos). Mantenha o TrueDiv aberto.",
     "engine.startup.already_running": "Outro motor do TrueDiv já está rodando. Este fecha sem enviar teclas.",
     "engine.startup.failed": (
         "Não foi possível iniciar a captura. Confira o Client.txt, o cache e a sessão do Windows. O detalhe ficou "

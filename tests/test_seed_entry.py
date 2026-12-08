@@ -89,7 +89,7 @@ def test_first_opening_says_it_is_preparing_before_it_copies(entry):
     seen, real = [], seed_sync.atomic_copy
     entry.patch(seed_sync, "atomic_copy", lambda *args, **kw: seen.append(list(entry.said)) or real(*args, **kw))
     code, lines = entry.run(*ENGINE)
-    text = "Preparando os dados pela primeira vez (3 arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
+    text = "Preparando os dados pela primeira vez (3 arquivos). Mantenha o TrueDiv aberto."
     assert code == 0 and types(lines) == ["preparing", "log", "preparing", "motor subiu"]
     assert lines[0] == {
         "type": "preparing", "done": False, "first": True, "files": 3,
@@ -120,8 +120,7 @@ def test_new_version_says_it_is_updating(entry):
     assert code == 0 and lines[0] == {
         "type": "preparing", "done": False, "first": False, "files": 2,
         "code": "engine.seed.updating", "params": {"files": 2},
-        "message": ("Atualizando os dados do TrueDiv (2 arquivos). Pode levar um minuto; "
-        "ele abre sozinho em seguida.")
+        "message": "Atualizando os dados do TrueDiv (2 arquivos). Mantenha o TrueDiv aberto."
     }
 
 
@@ -225,3 +224,11 @@ def test_cv2_import_failure_uses_dedicated_exit_only_for_missing_windows_media(e
     else:
         with pytest.raises(ImportError, match="simulated native dependency failure"):
             entry.run(*ENGINE)
+
+
+def test_small_first_seed_copy_still_signals_the_watchdog_without_a_player_warning(entry):
+    entry.patch(engine_entry, "ANNOUNCE_MIN", 20)
+    code, lines = entry.run(*ENGINE)
+    assert code == 0 and types(lines) == ["preparing", "preparing", "motor subiu"]
+    assert lines[0] == {"type": "preparing", "done": False, "first": True, "files": 3}
+    assert lines[1]["done"] is True
