@@ -16,6 +16,48 @@ categoria do câmbio. Use `stash:NomeDaCategoria` para a rota de itens do baú.
 Separe as entradas por vírgula, com até 16 categorias adicionais. Os nomes
 começam com uma letra ASCII e têm até 64 letras ASCII ou algarismos.
 
+Após uma falha na coleta, a primeira tentativa ocorre em 300 segundos. O
+intervalo dobra a cada falha consecutiva, até `TRUEDIV_REFRESH_SECONDS`.
+Em caso de HTTP 429 do poe.ninja, o servidor espera também o prazo informado em
+`Retry-After` (segundos ou data HTTP), limitado ao intervalo configurado.
+
+Em modo automático, a cada 300 segundos entre coletas o servidor consulta só
+a lista de ligas, com uma tentativa e sem seguir redirecionamentos. Uma liga nova entre as oito coletadas
+antecipa a próxima coleta e reaproveita a lista recebida. O mesmo ocorre para
+uma liga em `waiting_for_data` quando a lista informa explicitamente
+`hasData: true`. Se a lista só identifica a liga que já está em espera,
+a coleta segue o intervalo configurado.
+O recuo por falha tem prioridade sobre a antecipação, e um HTTP 429 pausa
+também as sondagens durante o prazo de espera.
+
+Por réplica e por hora contínua, o teto conservador em modo automático é de
+**11.280 tentativas ao poe.ninja** e **11.342 tentativas externas no total**.
+São até 12 coletas, cada uma com 3 tentativas para a lista e até 3 por categoria
+(8 ligas × 39 categorias), mais 12 sondagens. As demais fontes somam até 62
+tentativas (RePoE, trade static e Currency Exchange). Com `N` ligas fixadas,
+o teto é `1.404 × N + 62` tentativas externas por hora. Incluindo o limite
+de redirecionamentos do urllib nas requisições que os seguem, o teto
+conservador de requisições HTTP é de 464.542 em modo automático e
+`41 × (1.404 × N + 62)` com ligas fixadas. Reinícios iniciam uma nova coleta.
+
+Uma liga que sai de uma lista automática válida continua publicada com o
+último snapshot por 24 horas a partir da primeira ausência confirmada.
+`TRUEDIV_LEAGUE_GRACE_SECONDS` aceita um número inteiro positivo e tem padrão
+de 86400. O campo aditivo `missing_since` em `/leagues.json` registra esse
+horário em UTC e persiste no volume. Uma lista vazia, indisponível ou sem
+nenhuma liga em comum com o índice anterior não remove ligas. Uma liga que
+volta a aparecer perde a marca de ausência. Nomes fixados em
+`TRUEDIV_LEAGUE` são publicados conforme a lista configurada.
+
+`/health` responde 200 enquanto a thread de coleta estiver viva, inclusive
+durante falhas temporárias da fonte, e 503 se a thread encerrar. Em
+`/status.json`, `collector_alive` indica se a thread está viva.
+`last_cycle_started` e `last_cycle_finished` são horários UTC, com valor
+nulo até o primeiro início ou fim. `last_cycle_ok` indica o resultado do
+último ciclo concluído e `consecutive_failures` volta a zero após um ciclo
+sem falhas. A ausência confirmada de cotações pode resultar em
+`waiting_for_data` com a coleta saudável.
+
 O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
 com as ligas coletadas (data e quantidade de cotações de cada uma) e
 `/prices.json?league=<id>` com o snapshot de uma liga. O app sempre pede a liga

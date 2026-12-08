@@ -47,7 +47,7 @@ def test_legacy_switch_waits_for_the_new_leagues_complete_snapshot(tmp_path):
     source.unavailable.clear()
     updated = refresh(source, "auto", tmp_path)
     assert (updated.league, updated.previous_league) == ("New League", "First League")
-    assert request(app, "/prices.json", query="league=First+League")[0] == "404 Not Found"
+    assert request(app, "/prices.json", query="league=First+League")[2] == original_named
     assert json.loads(original_named)["status"] == "ok"
     current = json.loads(request(app, "/prices.json")[2])
     assert current["league"] == "New League"
@@ -211,7 +211,7 @@ def test_configured_and_known_categories_collect_new_ids_independently(tmp_path,
             pass
 
     stop = price_server.Event()
-    monkeypatch.setattr(stop, "wait", lambda _: stop.set())
+    monkeypatch.setattr(stop, "wait", lambda _: stop.set() or True)
     monkeypatch.setattr(price_server, "Event", lambda: stop)
     monkeypatch.setattr(price_server, "Thread", SingleCycle)
     monkeypatch.setattr(price_server, "PoeNinja", lambda _: LaunchMarket())

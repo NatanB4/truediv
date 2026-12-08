@@ -3,7 +3,7 @@
 from datetime import datetime
 from dataclasses import dataclass
 from hashlib import sha256
-from http.client import IncompleteRead
+from http.client import HTTPException
 import json
 import logging
 from pathlib import Path
@@ -11,16 +11,17 @@ import time
 from typing import Callable
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 from . import quote_age
 from .atomic_file import write_atomic as _atomic_write
+from .price_leagues import DEFAULT_GRACE_SECONDS, retained_rows
 from .price_market import EXCHANGE_ROUTE, Category, category_plan, exchange_rates, market_rows
 from .price_range import SOURCE_EXCHANGE, ExchangeRange, widen
 from .run_check import sound_unit
 
 _ROOT = "https://poe.ninja/poe2/api/economy"
-_ERRORS = (OSError, IncompleteRead, ValueError, KeyError, TypeError, OverflowError, RecursionError)
+_ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, OverflowError, RecursionError)
 # Leagues per collection in `auto` mode: each costs ~23 calls to the source once per cycle.
 MAX_LEAGUES = 8
 _LOG = logging.getLogger(__name__)
@@ -50,12 +51,17 @@ def _read(path: Path, default: dict) -> dict:
         return default
 
 
+class _NoProbeRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class PoeNinja:
     def __init__(self, user_agent: str) -> None:
         self.user_agent = user_agent
         self.responses: dict[str, tuple[str | None, object, str]] = {}
 
-    def fetch(self, route: str, **params) -> tuple[object, str]:
+    def fetch(self, route: str, *, retry: bool = True, **params) -> tuple[object, str]:
         url = f"{_ROOT}/{route}"
         if params:
             url += "?" + urlencode(params)
@@ -64,10 +70,11 @@ class PoeNinja:
         if previous and previous[0]:
             headers["If-None-Match"] = previous[0]
         request = Request(url, headers=headers)
-        for retry in (0.5, 1.0, None):
+        open_request = urlopen if retry else build_opener(_NoProbeRedirect()).open
+        for delay in ((0.5, 1.0, None) if retry else (None,)):
             time.sleep(0.15)
             try:
-                with urlopen(request, timeout=10) as response:
+                with open_request(request, timeout=10) as response:
                     data = json.load(response)
                     fetched = quote_age.now().isoformat()
                     self.responses[url] = (response.headers.get("ETag"), data, fetched)
@@ -76,32 +83,37 @@ class PoeNinja:
                 error.close()
                 if error.code == 304 and previous:
                     return previous[1], previous[2]
-                if retry is None or not 500 <= error.code < 600:
+                if delay is None or not 500 <= error.code < 600:
                     raise
-            except (OSError, IncompleteRead):
-                if retry is None:
+            except (OSError, HTTPException):
+                if delay is None:
                     raise
-            time.sleep(retry)
+            time.sleep(delay)
         raise AssertionError("HTTP retry loop exhausted")
 
-    def leagues(self) -> list[dict]:
-        """Leagues currently listed by the source, in its order: `[{"id", "name"}]`."""
-        listed, _ = self.fetch("leagues")
+    def leagues(self, *, probe: bool = False) -> list[dict]:
+        """Source-ordered leagues with an optional explicit market readiness hint."""
+        listed, _ = self.fetch("leagues", retry=False) if probe else self.fetch("leagues")
         found: dict[str, dict] = {}
         for row in listed if isinstance(listed, list) else []:
             league = row.get("id") if isinstance(row, dict) else None
             if valid_league(league) and league not in found:
                 name = row.get("name")
                 found[league] = {"id": league, "name": name if isinstance(name, str) and name.strip() else league}
+                if row.get("hasData") is True:
+                    found[league]["has_data"] = True
         if not found:
             raise ValueError("A fonte não informou as ligas atuais")
         return list(found.values())
 
 
-def targets(source: PoeNinja, selection: str) -> list[dict]:
+def targets(source: PoeNinja, selection: str, listed: list[dict] | None = None) -> list[dict]:
     """Leagues to collect: `auto` = all leagues listed by the source, otherwise the supplied comma-separated names."""
     if selection.strip() == "auto":
-        listed = source.leagues()
+        if listed is None:
+            listed = source.leagues()
+        if not listed:
+            raise ValueError("A fonte não informou as ligas atuais")
         if len(listed) > MAX_LEAGUES:
             _LOG.warning("A fonte lista %s ligas; coletando as %s primeiras", len(listed), MAX_LEAGUES)
         return listed[:MAX_LEAGUES]
@@ -146,6 +158,7 @@ class RefreshResult:
     changed: bool
     collected: tuple[str, ...] = ()  # Leagues with new snapshots in this cycle.
     failed: tuple[str, ...] = ()
+    retry_error: Exception | None = None
 
 
 def _category_dates(quotes: dict, items: dict) -> dict:
@@ -168,8 +181,12 @@ def _usable_market_quote(quote: dict, at: datetime) -> bool:
 def _network_down(error: Exception) -> bool:
     """Network or source-wide failure (rather than a league-specific one). The other leagues would hit the same error."""
     if isinstance(error, HTTPError):
-        return error.code == 429 or error.code >= 500
-    return isinstance(error, (OSError, IncompleteRead))
+        return rate_limited(error) or 500 <= error.code < 600
+    return isinstance(error, (OSError, HTTPException))
+
+
+def rate_limited(error: Exception | None) -> bool:
+    return isinstance(error, HTTPError) and error.code == 429
 
 
 class WaitingForData(ValueError):
@@ -179,7 +196,8 @@ class WaitingForData(ValueError):
 def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict] = (),
             money_arts: Callable[[str], list[dict]] | None = None,
             exchange: Callable[[str, float], dict[str, ExchangeRange]] | None = None, *,
-            extra_categories: str = "") -> RefreshResult:
+            extra_categories: str = "", listed: list[dict] | None = None,
+            grace_seconds: int = DEFAULT_GRACE_SECONDS) -> RefreshResult:
     """Collects each requested league and publishes one snapshot per league and the `leagues.json` index.
 
     The server does not choose anyone's league. The app requests its own by name
@@ -198,30 +216,47 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
     `extra_categories`: comma-separated route/category pairs, added to the built-in categories.
     """
     categories = category_plan(extra_categories)
-    leagues = targets(source, selection)
+    auto = selection.strip() == "auto"
+    if auto and listed is None:
+        listed = source.leagues()
+    leagues = targets(source, selection, listed)
+    retained = (retained_rows(_read(directory / "leagues.json", {}), listed, leagues, quote_age.now(), grace_seconds)
+                if auto else [])
     snapshots: dict[str, tuple[dict, int]] = {}
     errors: dict[str, Exception] = {}
+    retry_error = None
     waiting: set[str] = set()
     pending = [kind.name for kind in categories]
 
     def publish_index():
-        _write_index(directory, leagues, waiting, pending)
+        _write_index(directory, leagues, waiting, pending, retained)
 
     for league in leagues:
         try:
-            snapshots[league["id"]] = _refresh_league(source, league["id"], directory, extras, exchange,
-                                                      categories, publish_index)
+            snapshot, item_count, market_error = _refresh_league(
+                source, league["id"], directory, extras, exchange, categories, publish_index,
+            )
+            snapshots[league["id"]] = snapshot, item_count
+            retry_error = retry_error or market_error
         except _ERRORS as error:
             errors[league["id"]] = error
             _LOG.warning("Liga %s sem coleta neste ciclo (%s)", league["id"], type(error).__name__)
+            if rate_limited(error):
+                publish_index()
+                raise
             if isinstance(error, WaitingForData):
                 waiting.add(league["id"])
+            else:
+                retry_error = retry_error or error
             if _network_down(error):
                 break  # Missing leagues keep the previous snapshot.
     publish_index()
     primary = leagues[0]["id"]
     if primary in errors:
-        raise errors[primary]
+        error = errors[primary]
+        if isinstance(error, WaitingForData) and retry_error is not None:
+            raise retry_error
+        raise error
     snapshot, item_count = snapshots[primary]
     catalog_path = directory / "catalog.json"
     arts = money_arts(primary) if money_arts else []
@@ -237,10 +272,10 @@ def refresh(source: PoeNinja, selection: str, directory: Path, extras: list[dict
                             for key, row in snapshot["quotes"].items()}
         changed = _write(current_path, legacy)
     return RefreshResult(primary, previous_league, len(snapshot["quotes"]), item_count, snapshot["fetched_at"],
-                         changed, tuple(snapshots), tuple(errors))
+                         changed, tuple(snapshots), tuple(errors), retry_error)
 
 
-def _write_index(directory: Path, leagues: list[dict], waiting: set[str], pending: list[str]) -> None:
+def _write_index(directory: Path, leagues: list[dict], waiting: set[str], pending: list[str], retained: list[dict]) -> None:
     """`leagues.json`: requested leagues in source order, with the date and size of each snapshot
     (null `fetched_at` means listed but not quoted yet)."""
     rows = []
@@ -254,12 +289,13 @@ def _write_index(directory: Path, leagues: list[dict], waiting: set[str], pendin
         elif not row["quotes"] and league_id in waiting:
             row.update(status="waiting_for_data", pending_categories=pending)
         rows.append(row)
-    _write(directory / "leagues.json", {"schema_version": 1, "source": "poe.ninja", "leagues": rows})
+    _write(directory / "leagues.json", {"schema_version": 1, "source": "poe.ninja", "leagues": rows + retained})
 
 
 def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list[dict],
                     exchange: Callable[[str, float], dict[str, ExchangeRange]] | None,
-                    categories: tuple[Category, ...], publish_index: Callable[[], None]) -> tuple[dict, int]:
+                    categories: tuple[Category, ...],
+                    publish_index: Callable[[], None]) -> tuple[dict, int, Exception | None]:
     """Collects a league and saves its snapshot and the catalog. Returns the snapshot and the catalog's item count."""
     leagues = directory / "leagues"
     leagues.mkdir(parents=True, exist_ok=True)
@@ -292,6 +328,8 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
             factor = conversion[0] if conversion else None
             new_items, new_quotes, all_priced_items_invalid = market_rows(data, category, factor, fetched)
         except _ERRORS as error:
+            if rate_limited(error):
+                raise  # Respect the source's cooldown before sending another request.
             _LOG.warning("Categoria %s indisponível (%s)", category.name, type(error).__name__)
             errors[category.name] = error
             continue
@@ -341,7 +379,7 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
     snapshot = _snapshot(league, newest, rates[1], rate_fetched_at, quotes, items, pending)
     _write(catalog_path, {**catalog, "items": items})
     _write(league_path, snapshot)
-    return snapshot, len(items)
+    return snapshot, len(items), next((error for error in errors.values() if _network_down(error)), None)
 
 
 def _add_extras(items: dict, quotes: dict, extras: list[dict], newest: str) -> None:

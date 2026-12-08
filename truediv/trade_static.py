@@ -12,7 +12,7 @@ parties and serves the same data used by the trade site. Therefore:
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from http.client import IncompleteRead
+from http.client import HTTPException
 import json
 import logging
 from pathlib import Path
@@ -31,7 +31,7 @@ FAILURE_BACKOFF_SECONDS = 3 * 3600  # Error without Retry-After (e.g. Cloudflare
 MAX_BYTES = 4 * 1024 * 1024
 MIN_ENTRIES = 100  # The endpoint contains ~770 entries. Far fewer indicates a broken response.
 STATE_FILE = "trade_static.json"
-_ERRORS = (OSError, IncompleteRead, ValueError, KeyError, TypeError)
+_ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError)
 _LOG = logging.getLogger(__name__)
 
 
@@ -54,15 +54,21 @@ class Response:
 
 def http_get(url: str, headers: dict[str, str]) -> Response:
     request = Request(url, headers=headers)
-    try:
-        with urlopen(request, timeout=30) as response:
-            body = response.read(MAX_BYTES + 1)
-            return Response(response.status, body, dict(response.headers))
-    except HTTPError as error:
+    for delay in (0.5, 1.0, None):
         try:
-            return Response(error.code, b"", dict(error.headers or {}))
-        finally:
-            error.close()
+            with urlopen(request, timeout=30) as response:
+                body = response.read(MAX_BYTES + 1)
+                return Response(response.status, body, dict(response.headers))
+        except HTTPError as error:
+            try:
+                return Response(error.code, b"", dict(error.headers or {}))
+            finally:
+                error.close()
+        except (OSError, HTTPException):
+            if delay is None:
+                raise
+            time.sleep(delay)
+    raise AssertionError("HTTP retry loop exhausted")
 
 
 def rate_limit_wait(headers: dict[str, str]) -> float:
@@ -100,10 +106,14 @@ def money_arts(static: dict) -> list[dict]:
         raise ValueError("trade2 static sem 'result'")
     rows, seen = [], set()
     for group in groups:
+        if not isinstance(group, dict):
+            raise ValueError("grupo inválido do trade2 static")
         category, entries = group.get("id"), group.get("entries")
         if not isinstance(category, str) or not isinstance(entries, list):
             raise ValueError("grupo do trade2 static sem id/entries")
         for entry in entries:
+            if not isinstance(entry, dict):
+                raise ValueError("entrada inválida do trade2 static")
             item_id, name, image = entry.get("id"), entry.get("text"), entry.get("image")
             if not (isinstance(item_id, str) and isinstance(name, str)):
                 raise ValueError("entrada do trade2 static sem id/text")

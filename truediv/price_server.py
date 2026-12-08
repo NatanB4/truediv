@@ -3,19 +3,20 @@
 from hashlib import sha256
 import json
 from typing import Callable
-from datetime import UTC, datetime, timedelta
 import logging
 import os
 from pathlib import Path
 import signal
-from threading import Event, Thread
+from threading import TIMEOUT_MAX, Event, Thread
 from time import monotonic
 from urllib.parse import parse_qs
 
 from . import app_version, community_prices, label_intake, net_guard
 from .currency_exchange import CurrencyExchange
 from .extra_catalog import fetch_repoe_uniques, load_extras, repoe_uniques
-from .price_feed import PoeNinja, _ERRORS, _read, league_key, refresh, valid_league
+from .price_collector import PROBE_SECONDS, Collector
+from .price_feed import MAX_LEAGUES, PoeNinja, _ERRORS, _read, league_key, refresh, valid_league
+from .price_leagues import DEFAULT_GRACE_SECONDS
 from .price_market import category_plan
 from .trade_static import TradeStatic
 
@@ -49,7 +50,8 @@ def _waiting_body(row: dict) -> bytes:
 
 
 def application(directory: Path, diagnostics: Callable[[], dict] | None = None, community: Callable | None = None,
-                exchange: Callable[[], dict] | None = None, labels: Callable | None = None):
+                exchange: Callable[[], dict] | None = None, labels: Callable | None = None, *,
+                collector_alive: Callable[[], bool] | None = None, cycle_status: Callable[[], dict] | None = None):
     community = community or community_prices.disabled
     labels = labels or label_intake.disabled
 
@@ -64,12 +66,17 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
             start_response("405 Method Not Allowed", [("Allow", "GET, HEAD")])
             return [b""]
         if path == "/health":
-            start_response("200 OK", [("Content-Type", "text/plain")])
-            return [b"ok\n"] if method == "GET" else []
-        if path == "/status.json" and diagnostics is not None:  # Diagnostics without access to logs.
-            found = {"trade_static": diagnostics()}
+            alive = collector_alive is None or collector_alive()
+            start_response("200 OK" if alive else "503 Service Unavailable", [("Content-Type", "text/plain")])
+            return [b"ok\n" if alive else b"collector unavailable\n"] if method == "GET" else []
+        if path == "/status.json" and (diagnostics is not None or collector_alive is not None):
+            found = {"trade_static": diagnostics()} if diagnostics is not None else {}
             if exchange is not None:  # Shows whether Railway can download GGG's Currency Exchange.
                 found["currency_exchange"] = exchange()
+            if cycle_status is not None:
+                found.update(cycle_status())
+            if collector_alive is not None:
+                found["collector_alive"] = collector_alive()
             body = json.dumps(found, ensure_ascii=False).encode()
             start_response("200 OK", [("Content-Type", "application/json; charset=utf-8"),
                                       ("Cache-Control", "no-store"), ("Content-Length", str(len(body)))])
@@ -143,6 +150,17 @@ class Extras:
         return rows
 
 
+def probe_leagues(source: PoeNinja, directory: Path) -> list[dict] | None:
+    """Use the same eligible leagues as a full auto collection, reusing the probe response on a trigger."""
+    listed = source.leagues(probe=True)
+    current = {row["id"]: row for row in _read(directory / "leagues.json", {}).get("leagues", [])}
+    for row in listed[:MAX_LEAGUES]:
+        previous = current.get(row["id"])
+        if previous is None or (previous.get("status") == "waiting_for_data" and row.get("has_data")):
+            return listed
+    return None
+
+
 def main() -> None:
     from waitress import create_server
 
@@ -155,11 +173,15 @@ def main() -> None:
         category_plan(extra_categories)
     except ValueError as error:
         raise SystemExit(str(error)) from error
+    try:
+        interval = int(os.environ.get("TRUEDIV_REFRESH_SECONDS") or "3600")
+        grace_seconds = int(os.environ.get("TRUEDIV_LEAGUE_GRACE_SECONDS") or DEFAULT_GRACE_SECONDS)
+        port = int(os.environ.get("PORT") or "8080")
+    except ValueError:
+        raise SystemExit("TRUEDIV_REFRESH_SECONDS, TRUEDIV_LEAGUE_GRACE_SECONDS e PORT exigem números inteiros.") from None
     user_agent = os.environ.get("TRUEDIV_USER_AGENT", "").strip() or app_version.USER_AGENT
-    interval = int(os.environ.get("TRUEDIV_REFRESH_SECONDS", "3600"))
-    port = int(os.environ.get("PORT", "8080"))
-    if not selection or interval < 300 or not 1 <= port <= 65535:
-        raise SystemExit("Confira TRUEDIV_LEAGUE, TRUEDIV_REFRESH_SECONDS e PORT.")
+    if not selection or not PROBE_SECONDS <= interval <= TIMEOUT_MAX or grace_seconds <= 0 or not 1 <= port <= 65535:
+        raise SystemExit("Confira TRUEDIV_LEAGUE, TRUEDIV_REFRESH_SECONDS, TRUEDIV_LEAGUE_GRACE_SECONDS e PORT.")
     directory.mkdir(parents=True, exist_ok=True)
     proxy_hops = net_guard.load_proxy_hops(os.environ)
     salt = community_prices.load_salt(os.environ)
@@ -171,40 +193,39 @@ def main() -> None:
     trade = TradeStatic(directory)  # Official GGG currency catalog: once per day and on league changes.
     exchange = CurrencyExchange(directory)  # Currency ranges: official Currency Exchange, once per hour.
     stop = Event()
-    http = create_server(application(directory, trade.status, community, exchange.status, labels), host="0.0.0.0",
-                         port=port, **SERVER_OPTIONS)
+    collector = Collector(interval)
     _LOG.info("Feed iniciado | seleção=%s | intervalo=%ss | porta=%s", selection, interval, port)
 
-    def collect():
-        while not stop.is_set():
-            started = monotonic()
-            _LOG.info("Coleta iniciada | seleção=%s", selection)
-            try:
-                result = refresh(source, selection, directory, extras(), trade, exchange,
-                                 extra_categories=extra_categories)
-                if result.previous_league and result.previous_league != result.league:
-                    _LOG.info("Liga alterada | anterior=%s | atual=%s", result.previous_league, result.league)
-                _LOG.info(
-                    "Coleta concluída | ligas=%s | sem coleta=%s | primeira=%s | status=%s | cotações=%s | itens=%s"
-                    " | snapshot=%s | duração=%.1fs",
-                    len(result.collected), ", ".join(result.failed) or "nenhuma", result.league,
-                    "atualizado" if result.changed else "sem mudanças",
-                    result.quote_count, result.item_count, result.fetched_at, monotonic() - started,
-                )
-            except _ERRORS:
-                _LOG.exception("Coleta falhou | último snapshot preservado | duração=%.1fs", monotonic() - started)
-            if not stop.is_set():
-                next_run = datetime.now(UTC) + timedelta(seconds=interval)
-                _LOG.info("Próxima coleta | horário=%s | em=%ss", next_run.isoformat(timespec="seconds"), interval)
-            stop.wait(interval)
+    def collect(listed):
+        started = monotonic()
+        _LOG.info("Coleta iniciada | seleção=%s", selection)
+        result = refresh(source, selection, directory, extras(), trade, exchange, extra_categories=extra_categories,
+                         listed=listed, grace_seconds=grace_seconds)
+        if result.previous_league and result.previous_league != result.league:
+            _LOG.info("Liga alterada | anterior=%s | atual=%s", result.previous_league, result.league)
+        _LOG.info(
+            "Coleta concluída | ligas=%s | sem coleta=%s | primeira=%s | status=%s | cotações=%s | itens=%s"
+            " | snapshot=%s | duração=%.1fs",
+            len(result.collected), ", ".join(result.failed) or "nenhuma", result.league,
+            "atualizado" if result.changed else "sem mudanças",
+            result.quote_count, result.item_count, result.fetched_at, monotonic() - started,
+        )
+        return result
+
+    def run_collector():
+        probe = (lambda: probe_leagues(source, directory)) if selection == "auto" else None
+        collector.run(collect, stop.wait, probe)
 
     def shutdown(_signum, _frame):
         stop.set()
         raise KeyboardInterrupt  # Waitress handles this in its own loop: stop the dispatcher and close sockets.
 
+    worker = Thread(target=run_collector, daemon=True)
+    app = application(directory, trade.status, community, exchange.status, labels,
+                      collector_alive=lambda: worker.is_alive(), cycle_status=collector.status)
+    http = create_server(app, host="0.0.0.0", port=port, **SERVER_OPTIONS)
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
-    worker = Thread(target=collect, daemon=True)
     worker.start()
     try:
         http.run()
