@@ -9,6 +9,8 @@ const recovery = inject(DATABASE_RECOVERY, null);
 const titles = {
   corrupt: 'dashboard.recovery.corrupt',
   newer: 'dashboard.recovery.newer',
+  missing: 'dashboard.recovery.missing',
+  empty: 'dashboard.recovery.empty',
 };
 </script>
 

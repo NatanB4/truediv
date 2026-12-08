@@ -344,7 +344,11 @@ def main() -> int:
         background_logs: queue.SimpleQueue[str] = queue.SimpleQueue()
         route_logging(background_logs.put)  # Log database startup notices to truediv.log from the start.
 
-        def build() -> Engine:
+        def build() -> Engine | None:
+            nonlocal startup_problem
+            startup_problem = db_recovery.missing_problem(args.db)
+            if startup_problem is not None:
+                return None
             store, engine = engine_start.open_store(args.db, copies), None  # Wait here, before setting up the engine.
             try:
                 engine = Engine(args.client_log, args.cache, args.out, args.db, emit, feeds.price_feed, feeds.uniques,
@@ -376,6 +380,9 @@ def main() -> int:
 
         engine = engine_start.open_when_possible(build, emit, commands, refuses=refuses)
         if engine is None:
+            if startup_problem is not None:
+                emit(startup_problem)
+                return db_recovery.DB_PROBLEM_EXIT
             return 0  # The overlay closed while the database could not open. Nothing was read or written.
         engine.commands = commands
         closing = [("a lista de ligas e as cotações", feed.stop.set) for feed in (

@@ -1463,6 +1463,10 @@
       "at": "2026-12-03T23:10:00-03:00",
       "new_command": "python -m truediv.db_recovery new",
       "restore_command": "python -m truediv.db_recovery restore"
+    },
+    "revision": {
+      "message": "O banco do TrueDiv está corrompido e não abre. Feche o TrueDiv antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de 03/12 23:10, use a linha correspondente ao seu terminal.\npython -m truediv.db_recovery restore\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\npython -m truediv.db_recovery new",
+      "reason": "Part 2 gives distinct Command Prompt and PowerShell commands with absolute paths."
     }
   },
   "engine.recovery.corrupt_without_copy": {
@@ -1472,7 +1476,11 @@
     "params": {
       "new_command": "python -m truediv.db_recovery new"
     },
-    "message": "O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado."
+    "message": "O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado.",
+    "revision": {
+      "message": "O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Feche o TrueDiv antes de começar um banco novo. O banco atual fica guardado.\npython -m truediv.db_recovery new",
+      "reason": "Part 2 gives distinct Command Prompt and PowerShell commands with absolute paths."
+    }
   },
   "engine.recovery.disk_full": {
     "sources": [
@@ -1517,6 +1525,10 @@
       "at": "2026-12-03T23:10:00-03:00",
       "new_command": "python -m truediv.db_recovery new",
       "restore_command": "python -m truediv.db_recovery restore"
+    },
+    "revision": {
+      "message": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv ou feche o app antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de 03/12 23:10, use a linha correspondente ao seu terminal.\npython -m truediv.db_recovery restore\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\npython -m truediv.db_recovery new",
+      "reason": "Part 2 gives distinct Command Prompt and PowerShell commands with absolute paths."
     }
   },
   "engine.recovery.newer_without_copy": {
@@ -1526,7 +1538,11 @@
     "params": {
       "new_command": "python -m truediv.db_recovery new"
     },
-    "message": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Não há cópia que este app consiga abrir. Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado."
+    "message": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Não há cópia que este app consiga abrir. Para começar um banco novo: \"python -m truediv.db_recovery new\". O banco atual fica guardado, nunca é apagado.",
+    "revision": {
+      "message": "O banco do TrueDiv é de uma versão mais nova do app. Não há cópia que este app consiga abrir. Instale a versão mais nova do TrueDiv ou feche o app antes de começar um banco novo. O banco atual fica guardado.\npython -m truediv.db_recovery new",
+      "reason": "Part 2 gives distinct Command Prompt and PowerShell commands with absolute paths."
+    }
   },
   "engine.recovery.no_copy": {
     "sources": [
@@ -1639,7 +1655,11 @@
     "params": {
       "files": 4
     },
-    "message": "Preparando os dados pela primeira vez (4 arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
+    "message": "Preparando os dados pela primeira vez (4 arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida.",
+    "revision": {
+      "message": "Preparando os dados pela primeira vez (4 arquivos). Mantenha o TrueDiv aberto.",
+      "reason": "Part 2 gives the initial seed copy a longer startup budget without promising a one-minute finish."
+    }
   },
   "engine.seed.updating": {
     "sources": [
@@ -1648,7 +1668,11 @@
     "params": {
       "files": 4
     },
-    "message": "Atualizando os dados do TrueDiv (4 arquivos). Pode levar um minuto; ele abre sozinho em seguida."
+    "message": "Atualizando os dados do TrueDiv (4 arquivos). Pode levar um minuto; ele abre sozinho em seguida.",
+    "revision": {
+      "message": "Atualizando os dados do TrueDiv (4 arquivos). Mantenha o TrueDiv aberto.",
+      "reason": "Part 2 avoids a fixed one-minute estimate when updating seed data."
+    }
   },
   "engine.session.activated": {
     "sources": [

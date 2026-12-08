@@ -5,7 +5,7 @@
     truediv-engine.exe repair                       "Reparar dados" (with TrueDiv closed): verify the seed against its hash
     truediv-engine.exe db-status                    database status and restorable copies (F6)
     truediv-engine.exe restore [NAME]               restore the newest restorable copy (or the named one)
-    truediv-engine.exe new-db                       save the current database and start a new one on the next launch
+    truediv-engine.exe new-db                       save the current database and prepare a new empty one
 
 Packaged Electron launches this executable with the user data directory (%APPDATA%\\TrueDiv) as the
 working directory, so the engine's relative paths (`data/cache`, `data/truediv.db`, `data/models`...) resolve there, never

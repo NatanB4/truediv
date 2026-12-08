@@ -1,5 +1,9 @@
 // Mirrors engine-codes.json, checked in tools/i18n_engine_test.mjs.
 export default {
+  'engine.recovery.missing_with_copy':
+    'O banco está ausente ou tem 0 bytes. Para recuperar os dados, feche o TrueDiv e restaure a cópia compatível mais recente.\n{restore_command}\n\nPara começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}',
+  'engine.recovery.missing_without_copy':
+    'O banco está ausente ou tem 0 bytes e nenhuma cópia pode ser aberta por esta versão. Para começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}',
   'engine.price.confirmation_failed': 'Não foi possível atualizar a confirmação de preço.',
   'engine.data.previews_unavailable': 'Não foi possível acessar as prévias de leitura. Tente apagar as capturas novamente.',
   'engine.backup.copied': 'Cópia feita: {filename}.',

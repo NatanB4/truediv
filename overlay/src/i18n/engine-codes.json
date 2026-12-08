@@ -751,6 +751,14 @@
     "params": [],
     "pt-BR": "Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
   },
+  "engine.recovery.missing_with_copy": {
+    "params": ["restore_command", "new_command"],
+    "pt-BR": "O banco está ausente ou tem 0 bytes. Para recuperar os dados, feche o TrueDiv e restaure a cópia compatível mais recente.\n{restore_command}\n\nPara começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}"
+  },
+  "engine.recovery.missing_without_copy": {
+    "params": ["new_command"],
+    "pt-BR": "O banco está ausente ou tem 0 bytes e nenhuma cópia pode ser aberta por esta versão. Para começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}"
+  },
   "engine.recovery.newer_with_copy": {
     "params": ["at", "restore_command", "new_command"],
     "pt-BR": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv ou feche o app antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}"

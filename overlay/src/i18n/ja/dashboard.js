@@ -1,4 +1,6 @@
 export default {
+  'dashboard.recovery.missing': 'データベースのファイルが見つかりません。新しく始める前にバックアップを確認してください。',
+  'dashboard.recovery.empty': 'データベースのファイルが 0 バイトです。新しく始める前にバックアップを確認してください。',
   'dashboard.recovery.corrupt': 'TrueDiv のデータベースが破損しているため開けませんでした。',
   'dashboard.recovery.newer': 'このデータベースは新しいバージョンの TrueDiv で作成されました。開くには最新版をインストールしてください。',
   'dashboard.recovery.getLatest': 'TrueDiv の最新版を入手',

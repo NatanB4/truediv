@@ -1,4 +1,8 @@
 export default {
+  'engine.recovery.missing_with_copy':
+    'データベースのファイルが見つからないか、0 バイトです。データを復旧するには TrueDiv を閉じ、互換性のある最新のバックアップを復元してください。\n{restore_command}\n\n空のデータベースで始めるには TrueDiv を閉じ、このコマンドを実行してください。\n{new_command}',
+  'engine.recovery.missing_without_copy':
+    'データベースのファイルが見つからないか、0 バイトです。このバージョンで開けるバックアップがありません。空のデータベースで始めるには TrueDiv を閉じ、このコマンドを実行してください。\n{new_command}',
   'engine.price.confirmation_failed': '価格の確認を更新できませんでした。',
   'engine.data.previews_unavailable': '読み取りプレビューにアクセスできませんでした。キャプチャの削除を再試行してください。',
   'engine.backup.copied': 'バックアップを作成しました：{filename}。',

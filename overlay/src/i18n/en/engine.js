@@ -1,4 +1,8 @@
 export default {
+  'engine.recovery.missing_with_copy':
+    'The database file is missing or has zero bytes. To recover your data, close TrueDiv and restore the latest compatible backup.\n{restore_command}\n\nTo start an empty database, close TrueDiv and run this command.\n{new_command}',
+  'engine.recovery.missing_without_copy':
+    'The database file is missing or has zero bytes, and this version cannot open any backups. To start an empty database, close TrueDiv and run this command.\n{new_command}',
   'engine.price.confirmation_failed': 'Could not update the price confirmation.',
   'engine.data.previews_unavailable': 'Could not access the reading previews. Try deleting the screenshots again.',
   'engine.backup.copied': 'Backup created: {filename}.',

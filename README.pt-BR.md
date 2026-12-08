@@ -151,13 +151,17 @@ parecido sem perceber.
 
 ### Recuperar o banco ou reparar os dados do app
 
+Se o banco não abrir, estiver ausente ou tiver 0 bytes com cópias disponíveis, use o aviso de recuperação ou **Configurações → Cópias de segurança**. Ao fazer a troca, o TrueDiv guarda o arquivo anterior com um nome datado. Se o banco for de uma versão mais nova do TrueDiv, o aviso oferece o link para a versão mais recente.
+
+Para usar o terminal:
+
 Feche o TrueDiv. Nos exemplos abaixo, substitua `C:\Apps\TrueDiv` pela pasta de instalação e mantenha as aspas.
 Execute a linha da operação que você precisa. Por padrão, os comandos usam `%APPDATA%\TrueDiv`. Para outra pasta de dados,
 acrescente `--user-data-dir "D:\TrueDiv Data"` com o caminho absoluto ou defina `TRUEDIV_USER_DATA_DIR`.
 
 - `db-status` verifica o banco e lista as cópias restauráveis.
 - `restore` restaura a cópia compatível mais recente. Você pode passar o nome do arquivo para escolher outra cópia.
-- `new-db` guarda o banco atual para o TrueDiv começar um novo na próxima abertura.
+- `new-db` guarda o banco atual e prepara um banco vazio para a próxima abertura.
 - `repair` verifica e repara o catálogo, os ícones e os modelos que vêm com o app na pasta de dados.
 
 **Prompt de Comando (cmd.exe)**

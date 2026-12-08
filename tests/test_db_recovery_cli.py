@@ -200,7 +200,8 @@ def test_command_still_recovers_real_corruption(tmp_path, run_command, command):
     if command == "restore":
         assert result["restored"] == copy.name and _setting(db, "marca") == "da-copia"
     else:
-        assert not db.exists()
+        assert db_recovery.diagnose(db)["state"] == "ok"
+        assert _setting(db, "marca") is None
 
 
 @pytest.mark.parametrize("command", COMMANDS)
@@ -232,4 +233,5 @@ def test_packaged_recovery_uses_user_data_regardless_of_working_directory(
     elif command == "restore":
         assert result["restored"] == copy.name and _setting(db, "marca") == "da-copia"
     else:
-        assert result["saved"] and not db.exists()
+        assert result["saved"] and db_recovery.diagnose(db)["state"] == "ok"
+        assert _setting(db, "marca") is None

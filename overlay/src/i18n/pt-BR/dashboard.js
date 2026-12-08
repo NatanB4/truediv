@@ -1,4 +1,6 @@
 export default {
+  'dashboard.recovery.missing': 'O arquivo do banco de dados está ausente. Confira as cópias antes de começar de novo.',
+  'dashboard.recovery.empty': 'O arquivo do banco de dados tem 0 bytes. Confira as cópias antes de começar de novo.',
   'dashboard.recovery.corrupt': 'O banco de dados do TrueDiv está corrompido e não abriu.',
   'dashboard.recovery.newer': 'Este banco de dados foi criado por uma versão mais nova do TrueDiv. Instale a versão mais recente para abri-lo.',
   'dashboard.recovery.getLatest': 'Baixar a versão mais recente do TrueDiv',

@@ -13,7 +13,7 @@ TrueDiv closed:
   and this app recognizes. Candidates include the engine's daily, `pre_migration`, and `pre_restore` backups and
   the database preserved by `new-db` (or another recovery) if it opens. Without this, anyone running `new-db`
   by mistake would lose everything since the last daily backup.
-- `new-db` lets the engine create a new database on the next launch.
+- `new-db` prepares an empty database for the next engine launch.
 - In both cases, the database that cannot open is preserved at `data/backups/truediv-<data>-set_aside-<motivo>.db` (with its
   `-wal`/`-shm`/`-journal` alongside it) and never deleted. Backup rotation leaves those files alone.
 - For a healthy database, `restore` uses the usual path (`db_backup.restore`, which saves the current database as
@@ -42,7 +42,7 @@ import time
 from tempfile import TemporaryDirectory
 
 from truediv.messages import MessageText, message_text, say
-from truediv import db_backup, db_busy, engine_lock, price_reliability, retention, wire
+from truediv import db_backup, db_busy, db_schema, engine_lock, price_reliability, retention, wire
 from truediv.db_schema import NewerSchemaError, SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
@@ -185,6 +185,8 @@ def diagnose(db_path: Path, *, verify_read: bool = False) -> dict:
     """Database diagnosis. With `verify_read`, retries a read failure with probes before and after."""
     if not db_path.exists():
         return {"state": "missing", "schema": None}
+    if db_path.stat().st_size == 0:
+        return (_probe(db_path) if verify_read else None) or {"state": "empty", "schema": None}
     found, read_error = _diagnose_once(db_path, verify_read)
     if not read_error:
         return found
@@ -206,7 +208,7 @@ def _unlocked(db_path: Path) -> Iterator[Path]:
         finally:
             db.close()
     except sqlite3.OperationalError as error:
-        if classify(error) is not Trouble.UNAVAILABLE:
+        if classify(error) is not Trouble.UNAVAILABLE or not _half_written(db_path):
             raise
         with _settled(db_path) as readable:
             yield readable
@@ -237,8 +239,12 @@ def _verify(path: Path) -> None:
 
 def restorable(db_path: Path) -> list[db_backup.Backup]:
     """Backups that open and that this app recognizes, newest first."""
+    return _restorable(copies(db_path))
+
+
+def _restorable(candidates: list[db_backup.Backup]) -> list[db_backup.Backup]:
     found = []
-    for item in copies(db_path):
+    for item in candidates:
         try:
             _verify(item.path)
         except db_backup.BackupError:
@@ -270,6 +276,30 @@ def _command(frozen: bool, name: str, db: Path) -> str:
 
 def _backup_info(item: db_backup.Backup) -> dict:
     return {"name": item.path.name, "at": item.at.astimezone().isoformat(), "kind": item.kind}
+
+
+def missing_problem(db_path: Path) -> dict | None:
+    """Pause before creating a database when its history may be recoverable from local copies."""
+    try:
+        if db_path.stat().st_size:
+            return None
+        state = "empty"
+    except FileNotFoundError:
+        state = "missing"
+    except OSError:
+        return None  # Normal startup handles unavailable files.
+    candidates = copies(db_path)
+    if not candidates:
+        return None
+    backups = _restorable(candidates)
+    frozen = bool(getattr(sys, "frozen", False))
+    new_command = _command(frozen, "new", db_path)
+    if backups:
+        text = say("engine.recovery.missing_with_copy", restore_command=_command(frozen, "restore", db_path), new_command=new_command)
+    else:
+        text = say("engine.recovery.missing_without_copy", new_command=new_command)
+    return {"type": "db_problem", "kind": state, **text,
+            "latest_backup": _backup_info(backups[0]) if backups else None, "backups": [_backup_info(item) for item in backups]}
 
 
 def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = False) -> dict | None:
@@ -312,7 +342,7 @@ def _move_group(source: Path, target: Path) -> None:
 def set_aside(db_path: Path, reason: str, now: datetime | None = None) -> Path | None:
     """Moves the database and its SQLite sidecar files to `backups/` under a new name. Nothing is deleted.
     If the swap fails partway through, everything returns to its original location."""
-    if not db_path.exists():
+    if not any(db_path.with_name(db_path.name + suffix).exists() for suffix in ("", *SIDE_FILES)):
         return None
     now = now or datetime.now()
     folder = db_backup.folder_for(db_path)
@@ -388,7 +418,7 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None)
         return {"restored": chosen.path.name, "saved": saved.name, "previous_state": state}
     if state == "newer":
         _finish_write(db_path)
-    aside = set_aside(db_path, state, now) if state != "missing" else None
+    aside = set_aside(db_path, state, now)
     try:
         _copy_into(chosen.path, db_path)
     except BaseException:  # On any failure, expected or unexpected, the app is never left without a database.
@@ -415,6 +445,28 @@ def start_fresh(db_path: Path, now: datetime | None = None) -> dict:
     return {"saved": aside.name if aside else None, "previous_state": state}
 
 
+def _new_database(db_path: Path) -> dict:
+    """Build a valid empty database independently, then preserve the old one and publish the new one."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="truediv-new-", dir=db_path.parent) as folder:
+        staged = Path(folder) / db_path.name
+        with closing(sqlite3.connect(staged)) as db:
+            db_schema.migrate(db)
+        with staged.open("rb+") as stream:
+            os.fsync(stream.fileno())
+        result = start_fresh(db_path)
+        try:
+            if sys.platform == "win32":
+                staged.rename(db_path)  # Windows rename refuses to overwrite an unexpected file.
+            else:
+                os.link(staged, db_path)
+        except OSError:
+            if result["saved"] and not db_path.exists():
+                _move_group(db_backup.folder_for(db_path) / result["saved"], db_path)
+            raise
+    return result
+
+
 def _report_failure(db_path: Path, error: Exception) -> MessageText:
     if not isinstance(error, _RecoveryRefusal) or error.__cause__ is not None:
         note(db_path, f"Falha no comando de recuperação do banco.\n{stack(error)}")
@@ -434,7 +486,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="estado do banco e cópias restauráveis")
     restore_cmd = sub.add_parser("restore", help="restaura a cópia mais nova restaurável (ou a do nome)")
     restore_cmd.add_argument("name", nargs="?")
-    sub.add_parser("new", help="guarda o banco atual e começa um novo na próxima abertura")
+    sub.add_parser("new", help="guarda o banco atual e prepara um banco vazio")
     args = parser.parse_args(argv)
 
     def out(payload: dict) -> None:
@@ -453,7 +505,7 @@ def main(argv: list[str] | None = None) -> int:
             out({**status, "app_schema": SCHEMA_VERSION,
                  "backups": [{"name": b.path.name, "kind": b.kind, "at": b.at.isoformat()} for b in restorable(args.db)]})
             return 0
-        result = restore(args.db, args.name) if args.command == "restore" else start_fresh(args.db)
+        result = restore(args.db, args.name) if args.command == "restore" else _new_database(args.db)
     except (db_backup.BackupError, sqlite3.Error, OSError) as error:
         out({"ok": False, **_report_failure(args.db, error).fields})
         return 1

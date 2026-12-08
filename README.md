@@ -154,13 +154,17 @@ without noticing.
 
 ### Recover the database or repair app data
 
+When the database will not open, or is missing or zero bytes with backups available, use the recovery banner or **Settings → Backups**. TrueDiv keeps the previous file under a dated name when replacing it. For a database from a newer TrueDiv version, the banner links to the latest release.
+
+To use the terminal instead:
+
 Close TrueDiv. In the examples below, replace `C:\Apps\TrueDiv` with your installation folder and keep the quotes.
 Run the line for the operation you need. The commands use `%APPDATA%\TrueDiv` by default. For a custom data folder, add
 `--user-data-dir "D:\TrueDiv Data"` with its absolute path, or set `TRUEDIV_USER_DATA_DIR`.
 
 - `db-status` checks the database and lists restorable copies.
 - `restore` restores the most recent compatible copy. You can pass a backup filename to choose a different copy.
-- `new-db` saves the current database so TrueDiv can start a fresh one on the next launch.
+- `new-db` saves the current database and prepares an empty one for the next launch.
 - `repair` checks and repairs the bundled catalog, icons and models in the data folder.
 
 **Command Prompt (cmd.exe)**

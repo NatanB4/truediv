@@ -1,4 +1,6 @@
 export default {
+  'dashboard.recovery.missing': 'The database file is missing. Check the backups before starting over.',
+  'dashboard.recovery.empty': 'The database file is zero bytes. Check the backups before starting over.',
   'dashboard.recovery.corrupt': 'The TrueDiv database is corrupt and could not be opened.',
   'dashboard.recovery.newer': 'This database was created by a newer version of TrueDiv. Install the latest release to open it.',
   'dashboard.recovery.getLatest': 'Get the latest TrueDiv release',
