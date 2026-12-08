@@ -1,6 +1,7 @@
 """The launch rehearsal runs offline through the dashboard's engine protocol."""
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,7 +18,8 @@ def rehearsal(request):
         pytest.skip("The dashboard IPC bridge needs Node")
     result = subprocess.run(
         [sys.executable, "-m", "tools.rehearsal_day11", request.param],
-        cwd=ROOT, capture_output=True, encoding="utf-8", timeout=100, check=False,
+        cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=100, check=False,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     assert result.returncode in (0, 1) and result.stdout.strip(), result.stderr
     return request.param, json.loads(result.stdout)

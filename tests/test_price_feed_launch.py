@@ -47,7 +47,7 @@ def test_legacy_switch_waits_for_the_new_leagues_complete_snapshot(tmp_path):
     source.unavailable.clear()
     updated = refresh(source, "auto", tmp_path)
     assert (updated.league, updated.previous_league) == ("New League", "First League")
-    assert request(app, "/prices.json", query="league=First+League")[0] == "404 Not Found"
+    assert request(app, "/prices.json", query="league=First+League")[2] == original_named
     assert json.loads(original_named)["status"] == "ok"
     current = json.loads(request(app, "/prices.json")[2])
     assert current["league"] == "New League"
@@ -124,8 +124,8 @@ def test_currency_is_served_while_the_first_unique_request_is_still_pending(tmp_
 
     query = urlencode({"league": LEAGUE})
     source = LaunchMarket()
-    with pytest.raises(ValueError, match="cotações"):
-        refresh(source, LEAGUE, tmp_path)
+    result = refresh(source, LEAGUE, tmp_path)
+    assert result.failed == (LEAGUE,) and not result.league_errors
     assert snapshot_of(app, LEAGUE)[1]["status"] == "waiting_for_data"
     assert request(app, "/prices.json", query=query)[1]["Cache-Control"] == "no-store"
     assert request(app, "/prices.json", query=query, method="HEAD")[2] == b""
@@ -211,7 +211,7 @@ def test_configured_and_known_categories_collect_new_ids_independently(tmp_path,
             pass
 
     stop = price_server.Event()
-    monkeypatch.setattr(stop, "wait", lambda _: stop.set())
+    monkeypatch.setattr(stop, "wait", lambda _: stop.set() or True)
     monkeypatch.setattr(price_server, "Event", lambda: stop)
     monkeypatch.setattr(price_server, "Thread", SingleCycle)
     monkeypatch.setattr(price_server, "PoeNinja", lambda _: LaunchMarket())
@@ -343,24 +343,23 @@ def test_a_league_without_data_does_not_block_the_others(tmp_path):
     refresh(source, "auto", tmp_path)
     assert snapshot_of(app, "Runes of Aldur")[0] == "503 Service Unavailable"
     source.offline.clear()
-    # Failure in the first league neither deletes nor replaces published data; its error is raised again.
+    # A wait in the first league preserves its published snapshot.
     source.no_data = {"Forbidden Rites"}
-    with pytest.raises(ValueError, match="moedas"):
-        refresh(source, "auto", tmp_path)
+    assert refresh(source, "auto", tmp_path).failed == ("Forbidden Rites",)
     assert json.loads((tmp_path / "prices.json").read_bytes())["league"] == "Forbidden Rites"
     assert [row["quotes"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [3, 3]
 
 
-def test_network_failure_probes_other_categories_before_stopping_the_cycle(tmp_path):
+def test_transport_failure_is_source_wide_when_every_league_is_unreachable(tmp_path):
     source = Economy()
     refresh(source, "auto", tmp_path)
     source.calls.clear()
     source.offline = set(source.listed)
-    with pytest.raises(OSError):
-        refresh(source, "auto", tmp_path)
+    result = refresh(source, "auto", tmp_path)
+    assert isinstance(result.retry_error, OSError)
     assert source.calls[0] == ("Forbidden Rites", "Currency")
     assert ("Forbidden Rites", "Runes") in source.calls
-    assert {league for league, _ in source.calls} == {"Forbidden Rites"}
+    assert {league for league, _ in source.calls} == set(source.listed)
     assert [row["quotes"] for row in json.loads((tmp_path / "leagues.json").read_bytes())["leagues"]] == [3, 3]
 
 
@@ -369,8 +368,9 @@ def test_a_currency_endpoint_failure_does_not_stop_other_leagues(tmp_path):
     first, second = source.listed
     source.no_data.add(first)
     source.unavailable.add((first, "Currency"))
-    with pytest.raises(ValueError, match="Exalted/Divine"):
-        refresh(source, "auto", tmp_path)
+    result = refresh(source, "auto", tmp_path)
+    assert result.retry_error is None
+    assert result.league_errors[first]["categories"] == {"Currency": "OSError"}
     app = application(tmp_path)
     assert snapshot_of(app, first)[0] == "503 Service Unavailable"
     assert value_of(snapshot_of(app, second)[1], "unique:ring") == pytest.approx(0.4)
@@ -434,3 +434,17 @@ def test_league_index_advertises_deployed_app_version_and_updates_etag(tmp_path,
     assert status == "200 OK" and change["ETag"] != headers["ETag"]
     assert json.loads(advertised) == {**index, "schema_version": 1, "latest_app": "1.1.16"}
     assert request(server, "/leagues.json", etag=change["ETag"])[0].startswith("304")
+
+
+def test_league_index_serves_schema_one_while_a_malformed_index_waits_for_rebuild(tmp_path, monkeypatch):
+    monkeypatch.setattr(price_server.app_version, "APP_VERSION", "1.1.16")
+    path = tmp_path / "leagues.json"
+    path.write_bytes(b'{"leagues":')
+    server = application(tmp_path)
+    status, _, body = request(server, "/leagues.json")
+    assert status == "200 OK"
+    assert json.loads(body) == {"schema_version": 1, "leagues": [], "latest_app": "1.1.16"}
+    refresh(Market(), "auto", tmp_path)
+    status, _, body = request(server, "/leagues.json")
+    assert status == "200 OK"
+    assert json.loads(body)["leagues"]
