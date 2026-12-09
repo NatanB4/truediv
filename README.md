@@ -69,7 +69,9 @@ In the installed app, under `%APPDATA%\TrueDiv`. Running from source, the engine
 - **Captures:** the image of the grid read on your return is saved to disk and, by default, **kept with no time limit**.
   Under Settings › Data (Configurações › Dados) you can choose a limit or delete them. Capture protection, on by default,
   keeps the limit and session deletion from erasing them: turn it off if you want them erased.
-- **Database:** not encrypted.
+- **Database:** stores map history and inventory counts used in stack review. For a pending stack, enter the number in
+  each cell shown from before entering the map or on return. Once all counts for that item are confirmed, only the
+  increase counts as loot. Deleting a session also removes its review evidence. The database is not encrypted.
 - **Uninstalling does not delete** `%APPDATA%\TrueDiv`. Delete the folder yourself if you want.
 - **Problem report:** a file you generate and review. The app does not send it to anyone.
 

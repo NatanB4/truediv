@@ -68,7 +68,10 @@ No app instalado, em `%APPDATA%\TrueDiv`. Rodando do código, o motor grava em `
 - **Capturas:** a imagem da grade lida na volta do mapa fica em disco e, por padrão, **guardada sem prazo**. Em
   Configurações › Dados dá para escolher um prazo ou apagar. A proteção das capturas, ligada por padrão, impede que o
   prazo e a exclusão de sessão as apaguem: desligue-a se quiser que apaguem.
-- **Banco:** não é criptografado.
+- **Banco:** guarda o histórico dos mapas e as contagens do inventário usadas na revisão de pilhas. Para uma pilha
+  pendente, informe a quantidade em cada célula mostrada, da base ou da volta do mapa. Depois de confirmar todas as
+  contagens do item, só o aumento entra no loot. Excluir a sessão também remove os dados de revisão do banco.
+  O banco não é criptografado.
 - **Desinstalar não apaga** `%APPDATA%\TrueDiv`. Apague a pasta você mesmo se quiser.
 - **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém.
 
