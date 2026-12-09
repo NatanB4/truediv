@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased / 1.1.15
+## v1.1.15
 
 - A versão 1.1.15 atualiza o formato do banco de dados. O TrueDiv faz um backup antes da atualização e nunca apaga o arquivo do banco. Para voltar à versão 1.1.14, restaure o backup feito antes da atualização. Isso descarta os mapas registrados desde então. / Version 1.1.15 updates the database format. TrueDiv makes a backup first and never deletes the database file. Going back to 1.1.14 requires restoring the backup from before the update. This discards maps recorded since then.
 - Se o banco não abrir, restaure a cópia mais recente ou confirme a criação de um banco vazio no aviso do painel ou em Configurações → Cópias de segurança. O arquivo anterior é guardado com data. Para bancos de versões mais novas, o aviso oferece o link da versão mais recente e só permite restaurar uma cópia compatível. / If the database cannot open, restore the latest backup or confirm starting an empty database from the dashboard banner or Settings → Backups. TrueDiv keeps the previous file under a dated name. For databases from newer versions, the banner links to the latest release and offers restore only when a compatible backup exists.
