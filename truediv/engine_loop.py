@@ -121,8 +121,8 @@ class LoopMixin:
         """Windows clock jumped with a map open. It stays on its own timeline. Without a map, use the new time.
         Returns the jump that stopped applying (events already read have the old time)."""
         times = self.tail.times
-        runs = self.tracker.runs  # The map closed with the app can still be reentered. Its clock jump waits.
-        waits = bool(runs) and runs[-1] is self._resumed_run
+        runs = self.tracker.runs  # A closed map can still be reentered. Its clock jump waits.
+        waits = bool(runs) and (runs[-1] is self._resumed_run or self.tracker._closed_for_restart)
         released = times.release() if self.tracker.current is None and not waits else timedelta(0)
         self.tracker.clock_shift = times.shift
         return released

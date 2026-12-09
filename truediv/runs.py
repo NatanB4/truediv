@@ -8,8 +8,8 @@ Without passing through the Hideout, the entry continues in the map instance, in
 Loot for that entry spans the pre-map baseline through the return to the Hideout. A town is not a subarea (stash
 and vendor), so it still invalidates the return like any other area.
 
-A map closed with the session (app closed using X) and seen again in the same instance (same area and seed)
-within `REENTRY_WINDOW` continues the run without charging the strategy again or using another tablet use.
+A map closed with the app or on game exit and seen again in the same instance (same area and seed) within
+`REENTRY_WINDOW` continues the run without charging the strategy again or using another tablet use.
 Entries Client.txt shows while the app was closed are left unread (`replayed`).
 """
 
@@ -30,8 +30,7 @@ from truediv.run_level import LiveLevels
 from truediv.run_model import Location, ReturnRead, Run  # noqa: F401 - Run data lives in run_model.py.
 
 
-# A map that closes with the engine (app closed or crashed) and is seen again within this window stays open
-# because its instance still exists. Also applies to a map left open by a crash (engine_quality.OPEN_RUN_KEPT).
+# A map closed by the engine or a game exit can continue if its instance is seen again within this window.
 REENTRY_WINDOW = timedelta(minutes=30)
 
 
@@ -56,6 +55,7 @@ class RunTracker(RunInventoryMixin):
         # Also records whether the history read on startup reaches the closing time (`replayed`).
         self._closed_entries: int | None = 0
         self._closed_known = False
+        self._closed_for_restart = False
         # Profit level for each map ("firm", "~", or "?"), for rates. The engine links cells to review.
         self.levels = LiveLevels()
         self.unreadable = 0  # Recorded session maps that cannot be summed and never reached `runs`.
@@ -95,15 +95,19 @@ class RunTracker(RunInventoryMixin):
         self.session_started = self.runs[0].started_at if self.runs else None
         if not self.runs or self.runs[-1] is not previous_last:
             self._closed_entries, self._closed_known = None, False
+            self._closed_for_restart = False
 
     def feed(self, event: LogEvent) -> None:
         if isinstance(event, GameExited):
             at = max(self.since or event.at, event.at)
+            # The OS can report the same exit before the log shows the new PID. Keep the first close time.
+            if self.current is not None:
+                self._closed_for_restart = True
             self.close_session(at + self.clock_shift)
             self.lost_track()
             self.area, self.since = None, at
             self._heading, self._died = None, False
-            self._closed_entries, self._closed_known = None, False
+            self._closed_entries, self._closed_known = (0 if self._closed_for_restart else None), False
             return
         if isinstance(event, AreaGenerated):
             inside = self._inside(event.area, event.seed)
@@ -164,9 +168,10 @@ class RunTracker(RunInventoryMixin):
             if run and (run.area, run.seed) == (event.area, event.seed):
                 run.entries += 1
             elif run is None and (closed := self._closed_map(event.area, event.seed, event.at)) is not None:
-                run = self._reopen(closed)  # App closed and reopened between reentries. Same map.
+                run = self._reopen(closed)
                 run.entries += 1
             else:
+                self._closed_for_restart = False
                 if run:
                     run.ended_at = event.at
                 league, confirmed = self.league()
@@ -209,13 +214,13 @@ class RunTracker(RunInventoryMixin):
         self._closed_known = since is not None and since <= run.ended_at
 
     def _closed_map(self, area: str, seed: int, at: datetime) -> Run | None:
-        """The session's last map, if it closed with the app (or during a session switch) and the same `area`/`seed`
+        """The session's last map, if it closed with the app, on game exit or during a session switch and the same `area`/`seed`
         instance is seen again within `REENTRY_WINDOW` of closing, without another map in between. The deadline starts
         at closure, so time with the app closed that counts in the map window is bounded by it."""
         run = self.runs[-1] if self.runs and self.current is None else None
         if run is None or run.ended_at is None or (run.area, run.seed) != (area, seed) or self._closed_entries is None:
             return None
-        if run.league is not None and run.league != self.league()[0]:  # League switched. Another character means a new map.
+        if (self._closed_for_restart or run.league is not None) and run.league != self.league()[0]:
             return None
         return run if timedelta(0) <= at - run.ended_at <= REENTRY_WINDOW else None
 
@@ -226,6 +231,7 @@ class RunTracker(RunInventoryMixin):
         run.entries += self._closed_entries or 0
         run.missing_segments += self._closed_entries or 0
         self._closed_entries, self._closed_known = 0, False
+        self._closed_for_restart = False
         return run
 
     def _replayed_at(self, run: Run | None, at: datetime) -> datetime:
