@@ -167,6 +167,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         self._open_sessions()  # May replace the tracker with the maps from the resumed session.
         self._tag_session()
         self._apply_initial_location()
+        self._restore_relog_capture()
         self.keep_first_state()
 
     def _feed_category(self, key: str, uniques: UniqueCatalog | None) -> str | None:
@@ -284,7 +285,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
                 guard.run("gravação da volta", self._persist)
             elif self._focus_wait is not None:  # Return waiting for the game to regain focus, including passive readings.
                 guard.run("espera do foco", self._focus_tick, desktop)
-            elif self.tracker.location is Location.HIDEOUT:
+            elif self.tracker.location is Location.HIDEOUT or self.tracker.relog_town:
                 guard.run("leitura passiva", self._passive_check, desktop)
             guard.run("arte monetária", self._money_arts_tick)
             busy = self.tracker.location in {Location.MAP, Location.LOADING}

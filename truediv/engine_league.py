@@ -130,12 +130,14 @@ class LeagueMixin:
         # Switch all in-memory state before touching the database. A write failure partway through must not leave the new league
         # using the old league's quotes, baseline, or open map.
         # First selection with an unread return. Because the return is from the same character, carry it over (league_return.py).
-        carried = previous is None and self.tracker.pending
+        carried = previous is None and self.tracker.pending and not self.tracker.awaiting_character
         if not carried:
             self.tracker.close_session(_now())  # The open map belongs to the previous league. Close it and flag its entry without a return.
         tracker = self._fresh_tracker(keep_capture=carried)  # Inventory from another league cannot serve as a baseline.
         tracker.runs, tracker.session_started = self.tracker.runs, self.tracker.session_started
         tracker.version = self.tracker.version + 1
+        if self.tracker._closed_for_restart:
+            tracker._closed_entries = None  # A game restart cannot reuse a run from the previous league, even if unrecorded.
         if carried:
             carry(self.tracker, tracker)
         self.tracker = tracker

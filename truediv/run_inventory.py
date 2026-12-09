@@ -14,16 +14,31 @@ the next map qualifies as the return only if the engine saw everything that happ
 (`inventory_moved` and engine_proof.py). If the player enters the next map or closes the session
 without that reading, the flag and the loot already read remain.
 
+A return read after reconnecting from a map supplies the next baseline immediately. Its loot waits for the
+same map instance to load, using the original reading and its evidence once the character is confirmed.
+
 `stale_baseline_entries` comes from runs saved before this rule. New runs do not use it.
 """
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 
 from truediv import consumption_review, return_view as view
 from truediv.league_return import without_quotes
 from truediv.loot_diff import Spot, gained, held, lost, merge
 from truediv.quotes import Inventory
 from truediv.run_model import Location, ReturnRead, Run
+
+
+@dataclass(frozen=True)
+class RelogReturn:
+    """An inventory read whose character was confirmed by loading the same instance."""
+
+    back: ReturnRead | None
+    loot: Inventory | None
+    visible_loot: Inventory | None
 
 
 class RunInventoryMixin:
@@ -48,6 +63,13 @@ class RunInventoryMixin:
         self._awaiting_return = False  # Entry that left the map and has not had its return read.
         self._return_clean = True  # No other area visit or visible inventory change since leaving the map.
         self._partial_loot: Inventory | None = None  # Visible loot from a return already flagged in missing_segments.
+        self.relog_at: datetime | None = None
+        self.relog_logged_at: datetime | None = None
+        self._relog_subarea: tuple[str, int] | None = None
+        self._held_read_clean: bool | None = None  # None until a full grid was observed or invalidated by another login.
+        self._held_read: Callable[[], Inventory | None] | None = None
+        self.held_read_ref: object | None = None
+        self._held_visible: tuple[Inventory, bool] | None = None
         self.last_failure: tuple[datetime, str] | None = None  # Last unread return and the reason.
         self.unclassified_transition: tuple[datetime, str] | None = None  # Time and area ID of the pending interruption.
         self.carried: Run | None = None  # Map without a league whose return carried over from the first choice (league_return.py).
@@ -134,6 +156,25 @@ class RunInventoryMixin:
         self._partial_loot = None
         self._awaiting_return = False
         self.unclassified_transition = None
+        self._clear_relog()
+
+    def _clear_relog(self) -> None:
+        self.relog_at = self._held_read = self.held_read_ref = self._held_visible = None
+        self.relog_logged_at = self._relog_subarea = self._held_read_clean = None
+
+    def _resolve_relog(self, same_instance: bool) -> RelogReturn | None:
+        """The next completed map load decides whether this read was from the character who left the map."""
+        if not same_instance or not self.has_held_return:
+            self._abandon_pending()
+            return None
+        run = self.current
+        self.last_return = None
+        visible = self._add_visible_return(run, *self._held_visible) if self._held_visible is not None else None
+        loot = self._held_read() if self._held_read is not None else visible
+        back = self.last_return
+        self._awaiting_return, self._partial_loot = False, None
+        self._clear_relog()
+        return RelogReturn(back, loot, visible)
 
     def credit_visible_return(self, inventory: Inventory, pieces: list[view.Piece],
                               covered: view.Cells, spots: tuple[Spot, ...], *, estimated_counts: bool = False
@@ -142,7 +183,7 @@ class RunInventoryMixin:
         run = self.current
         if self.unclassified_transition is not None:
             return None
-        if not self._awaiting_return or run is None or self._partial_loot is not None:
+        if not self._awaiting_return or run is None or self._partial_loot is not None or self.has_held_return:
             return None
         loot = {}
         if self._return_clean and self._entry_baseline is not None and self._entry_pieces is not None:
@@ -155,6 +196,12 @@ class RunInventoryMixin:
             pending_after = view.pending_quantities(piece for piece in pieces if not piece.cells & covered)
             pending = pending_before | pending_after
             loot = gained(*held(before, before_spots, after, after_spots), pending=pending)
+        if self.awaiting_character:
+            self._held_visible = (loot, estimated_counts)
+            return None
+        return self._add_visible_return(run, loot, estimated_counts)
+
+    def _add_visible_return(self, run: Run, loot: Inventory, estimated_counts: bool) -> Inventory:
         self._partial_loot = without_quotes(loot) if run is self.carried else loot
         if loot:
             run.estimated_counts |= estimated_counts
@@ -191,59 +238,39 @@ class RunInventoryMixin:
             self.last_inventory_fresh = False
             self.version += 1
             return None
-        loot = entry_loot = None
+        loot = None
         quantities = pending_quantities or {}
         run = self.current if self._awaiting_return else None
         if self.unclassified_transition is not None:
             # An observed grid after the detour can seed the next map, but cannot serve as return evidence.
             self._abandon_pending()
         elif run is not None:
-            base = self._entry_baseline if self._return_clean and not return_lost else None
             seen, seen_spots = (return_view, return_spots) if return_view is not None else (inventory, spots)
             seen_quantities = (return_quantities or {}) if return_view is not None else quantities
-            pending, before_cells = {}, {}
-            after_cells = (return_pending_cells if return_view is not None else pending_cells) or {}
-            return_stacks = None if return_lost or seen_quantities.keys() - after_cells.keys() else {
-                key: (seen[key].quantity if key in seen else 0, after_cells.get(key, ()))
-                for key in dict.fromkeys((*seen, *seen_quantities))
-            }
-            if base is None:
-                if self._partial_loot is None:
-                    run.missing_segments += 1
-            else:
-                run.estimated_counts |= estimated_counts or return_estimated_counts
-                pending = self._entry_pending_quantities | seen_quantities
-                before_cells = view.pending_cells(self._entry_pieces or ()) if pending else {}
-                loot = gained(*held(base, self._entry_spots, seen, seen_spots), pending=pending)
-                if pending and ref is None:  # No reading that can be saved to retain review.
-                    run.missing_segments += 1
-                loot = without_quotes(loot) if run is self.carried else loot
-                if self._partial_loot is None:
-                    run.add_loot(loot)
-                    entry_loot = loot
-                else:
-                    run.loot, entry_loot, loot = view.reconcile_loot(run.loot, self._partial_loot, loot)
-                    run.missing_segments -= 1
-                    run.tooltip_partial_segments -= int(bool(self._partial_loot))
-            self.last_return = ReturnRead(run, run.entries, self._entry_baseline_ref if base is not None else None,
-                                          base is not None, entry_loot or {}, self._entered_at,
-                                          self.entry_base_at if base is not None else None, pending, before_cells,
-                                          return_stacks, return_estimated_counts)
-            self._consumption_ref = seen if self._return_clean and not return_lost else None
-            self._consumption_estimated_counts = self._consumption_ref is not None and (
-                estimated_counts or (return_view is not None and return_estimated_counts))
-            self._consumption_spots = seen_spots
-            self._consumption_pending_quantities = seen_quantities
-            self._consumption_pending_cells = (return_pending_cells if return_view is not None else pending_cells) or {}
-            self._consumption_read_ref = ref if return_view is None else None
+            cells = (return_pending_cells if return_view is not None else pending_cells) or {}
+            clean = self._return_clean and not return_lost
+            composite = return_view is not None
+            estimated = estimated_counts or return_estimated_counts
+            consumption_estimated = estimated_counts or (composite and return_estimated_counts)
+            if not self.awaiting_character:
+                loot = self._credit_return(run, ref, seen, seen_spots, seen_quantities, cells, clean,
+                                           composite, estimated, consumption_estimated,
+                                           return_lost, return_estimated_counts)
+            elif self._held_read is None:
+                # Further reads can update the baseline without changing this observation or its visual evidence.
+                self._held_read = partial(self._credit_return, run, ref, seen, seen_spots, seen_quantities, cells,
+                                          clean, composite, estimated, consumption_estimated,
+                                          return_lost, return_estimated_counts)
+                self.held_read_ref = ref
+                self._held_read_clean = clean and self._entry_baseline is not None
         elif self._consumption_ref is None and not self.runs:
             self._consumption_ref, self._consumption_spots = inventory, spots  # First grid in the session.
             self._consumption_estimated_counts = estimated_counts
             self._consumption_pending_quantities = quantities
             self._consumption_pending_cells = pending_cells or {}
             self._consumption_read_ref = ref
-        self._awaiting_return = False
-        self._partial_loot = None
+        if not self.awaiting_character:
+            self._awaiting_return, self._partial_loot = False, None
         self.last_failure = None
         self.unclassified_transition = None
         self.last_inventory, self._last_ref, self._last_spots = inventory, ref, spots
@@ -255,9 +282,51 @@ class RunInventoryMixin:
         if self.first_inventory_at is None:
             self.first_inventory_at = at or datetime.now(UTC)
         self.version += 1
-        if run is not None and run is self.carried:  # After resolving the return, close the map without a league.
+        if run is not None and run is self.carried and not self.awaiting_character:
             self.carried = None
             self.close_session(at or datetime.now(UTC))
+        return loot
+
+    def _credit_return(self, run: Run, ref: object | None, seen: Inventory, seen_spots: tuple[Spot, ...],
+                       quantities: dict[str, str], cells: consumption_review.PendingCells, clean: bool,
+                       composite: bool, estimated_counts: bool, consumption_estimated: bool,
+                       return_lost: bool, return_estimated_counts: bool) -> Inventory | None:
+        """Use the same entry baseline and loot calculation for an immediate or confirmed return."""
+        base = self._entry_baseline if clean else None
+        loot = entry_loot = None
+        pending, before_cells = {}, {}
+        return_stacks = None if return_lost or quantities.keys() - cells.keys() else {
+            key: (seen[key].quantity if key in seen else 0, cells.get(key, ()))
+            for key in dict.fromkeys((*seen, *quantities))
+        }
+        if base is None:
+            if self._partial_loot is None:
+                run.missing_segments += 1
+        else:
+            run.estimated_counts |= estimated_counts
+            pending = self._entry_pending_quantities | quantities
+            before_cells = view.pending_cells(self._entry_pieces or ()) if pending else {}
+            loot = gained(*held(base, self._entry_spots, seen, seen_spots), pending=pending)
+            if pending and ref is None:  # No reading that can be saved to retain review.
+                run.missing_segments += 1
+            loot = without_quotes(loot) if run is self.carried else loot
+            if self._partial_loot is None:
+                run.add_loot(loot)
+                entry_loot = loot
+            else:
+                run.loot, entry_loot, loot = view.reconcile_loot(run.loot, self._partial_loot, loot)
+                run.missing_segments -= 1
+                run.tooltip_partial_segments -= int(bool(self._partial_loot))
+        self.last_return = ReturnRead(run, run.entries, self._entry_baseline_ref if base is not None else None,
+                                      base is not None, entry_loot or {}, self._entered_at,
+                                      self.entry_base_at if base is not None else None, pending, before_cells,
+                                      return_stacks, return_estimated_counts)
+        self._consumption_ref = seen if clean else None
+        self._consumption_estimated_counts = clean and consumption_estimated
+        self._consumption_spots = seen_spots
+        self._consumption_pending_quantities = quantities
+        self._consumption_pending_cells = cells
+        self._consumption_read_ref = None if composite else ref
         return loot
 
     def return_failed(self, at: datetime, reason: str) -> None:
@@ -295,8 +364,29 @@ class RunInventoryMixin:
         return self._awaiting_return and self.current is not None
 
     @property
+    def awaiting_character(self) -> bool:
+        return self.pending and self.relog_at is not None
+
+    @property
+    def has_held_return(self) -> bool:
+        return self._held_read is not None or self._held_visible is not None
+
+    @property
+    def has_complete_held_return(self) -> bool:
+        return self._held_read is not None
+
+    @property
+    def relog_can_confirm(self) -> bool | None:
+        """Whether a held return can still be confirmed, or None while no grid has been read."""
+        if self._held_read_clean is not None:
+            return self._held_read_clean
+        if self._held_visible is not None:
+            return self._return_clean and self._entry_baseline is not None
+        return None
+
+    @property
     def return_provable(self) -> bool:
-        """A complete Hideout reading can still close the pending return with loot."""
+        """The visual evidence still supports the return, independently of the relog check."""
         return self.pending and self._return_clean
 
     @property

@@ -146,6 +146,8 @@ export default {
   'overlay.capture.captureIncomplete': 'a leitura veio incompleta',
   'overlay.capture.capturePending': 'Leitura pendente: {what}',
   'overlay.capture.unclassifiedArea': 'Área não classificada',
+  'overlay.capture.relogReturn': 'Volta aguardando o mesmo mapa',
+  'overlay.capture.relogReturnDetail': 'Após entrar de novo no jogo, volte à mesma instância do mapa para confirmar o personagem dessa leitura do inventário.',
   'overlay.capture.returnPassedThroughUnclassifiedArea': 'a volta passou por uma área não classificada',
   'overlay.capture.unclassifiedAreaPendingDetail':
     'Uma área não classificada interrompeu o mapa. O loot desta entrada fica incompleto. Em um Refúgio reconhecido, abra o inventário para preparar a base do próximo mapa.',

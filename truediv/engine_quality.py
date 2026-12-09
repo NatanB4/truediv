@@ -3,6 +3,7 @@ manually selected baselines, and confidence badges for each map and the session.
 
 from dataclasses import replace
 from datetime import datetime, timedelta
+import json
 from pathlib import Path
 import sqlite3
 import unicodedata
@@ -15,6 +16,7 @@ from truediv.consumption_review import read_evidence
 from truediv.cost_desk import SUGGESTION, suggested_cost
 from truediv.coverage import RunState, in_seal
 from truediv.engine_guard import message_for, validation_message
+from truediv.engine_late import HELD_RELOG_SETTING
 from truediv.engine_run_review import LABEL_UPLOAD, RunReviewMixin
 from truediv.engine_start import waits
 from truediv.label_format import MAX_QUANTITY
@@ -34,6 +36,23 @@ OPEN_RUN_KEPT = REENTRY_WINDOW
 
 def _key(run: Run) -> RunKey:
     return run.started_at.isoformat(), run.seed
+
+
+def _reentered_after_held_read(raw: str | None, run: Run, loaded: datetime | None) -> bool:
+    """A load logged after the held entry's login is a new entry. Both timestamps come directly from Client.txt."""
+    if raw is None or loaded is None:
+        return False
+    try:
+        started, seed, entry, missing, at = json.loads(raw)
+        if (started, seed, entry) != (*_key(run), run.entries) or type(missing) is not int or not 0 <= missing < entry:
+            return False
+        if loaded <= datetime.fromisoformat(at):
+            return False
+    except (TypeError, ValueError):
+        return False
+    run.missing_segments = max(run.missing_segments, missing + 1)
+    run.entries += 1
+    return True
 
 
 def cell_reply_fields(command: str, message: dict) -> dict:
@@ -69,10 +88,14 @@ class QualityMixin(RunReviewMixin):
         watcher = self.tail.watcher
         # In a map subarea, the instance (the map) indicates where the player is (log_watcher.is_subarea).
         here = (getattr(watcher, "instance", None) or watcher.area) if watcher.loaded else None
-        if keep and here == (run.area, run.seed):
-            return
         was, checked = (run.missing_segments, run.ended_at), False
         try:
+            if keep and here == (run.area, run.seed):
+                if opening and _reentered_after_held_read(self.store.setting(HELD_RELOG_SETTING), run,
+                                                         getattr(watcher, "loaded_at", None)):
+                    checked = True
+                    self.store.save(run, session_id)
+                return
             entries = self.quality.entries(_key(run))
             based = sum(1 for e in entries if e.base_kind is not BaseKind.NONE or e.manual_read_id is not None)
             if run.entries - based - run.missing_segments > 0 and all(e.entry != run.entries for e in entries):
@@ -127,7 +150,8 @@ class QualityMixin(RunReviewMixin):
             trusted = reliability.confirmed(league, label.item_id) if reliability is not None else None
             value = float("inf") if label.damaged else describe(label.lot, trusted)["firm_divine"]
             unverified_firm[label.item_id] = unverified_firm.get(label.item_id, 0.0) + value
-        return confidence(payload["loot"], missing=payload.get("missing_segments", int(unread)),
+        relog = payload.get("state") == RunState.WAITING and self.tracker.awaiting_character
+        return confidence(payload["loot"], missing=payload.get("missing_segments", int(unread)) + int(relog),
                           tooltip_partial=payload.get("tooltip_partial_segments", 0), damaged=bool(payload.get("damaged")),
                           stale=len(payload["stale_entries"]), pending=counts.get(CellStatus.PENDING, 0),
                           dismissed=counts.get(CellStatus.DISMISSED, 0), manual_base=key in manual,

@@ -1,7 +1,7 @@
 // Text while waiting for game focus on return (overlay/src/capture.js). Run: node --test tools/capture_view_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { captureAlert, captureView, reasonOf } from '../overlay/src/capture.js';
+import { captureAlert, captureView, reasonOf, REASONS } from '../overlay/src/capture.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import { reactionCandidates } from '../overlay/src/mascot-reactions.js';
 import { useOverlayPointer } from '../overlay/src/useOverlayPointer.js';
@@ -71,6 +71,36 @@ test('the first reading after a resumed map explains the missing baseline in eac
     const view = captureView({ phase: 'base', reason: 'base_lost_on_restart' });
     assert.equal(view.tone, 'warn');
     assert.match(view.detail, expected);
+  }
+});
+
+test('a relog return waits for the same map to confirm the character in each language', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, title, confirmation] of [
+    ['pt-BR', 'Volta aguardando o mesmo mapa', /mesma instância do mapa para confirmar o personagem/],
+    ['en', 'Return waiting for the same map', /same map instance to confirm the character/],
+    ['ja', '同じマップへの再入場を待機中', /同じマップインスタンスに再入場してキャラクターを確認/],
+  ]) {
+    setLanguage(locale);
+    const capture = { phase: 'pending', reason: 'relog_return', return_pending: true };
+    const view = captureView(capture);
+    assert.deepEqual(REASONS.relog_return, [title, view.detail]);
+    assert.equal(view.short, title);
+    assert.match(view.detail, confirmation);
+    assert.equal(view.action, undefined);
+    assert.equal(captureAlert(capture), true);
+  }
+});
+
+test('an unconfirmed held return makes no promise or request for another reading', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const locale of ['pt-BR', 'en', 'ja']) {
+    setLanguage(locale);
+    const capture = { phase: 'pending', reason: 'return_unproven', return_pending: true };
+    const view = captureView(capture);
+    assert.equal(view.short, REASONS.return_unproven[0]);
+    assert.equal(view.action, undefined);
+    assert.equal(captureAlert(capture), true);
   }
 });
 

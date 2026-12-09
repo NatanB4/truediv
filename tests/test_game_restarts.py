@@ -94,3 +94,61 @@ def test_engine_game_restart_reuses_the_database_row_and_session(tmp_path, os_ex
         assert engine.store.db.execute("SELECT rowid, session_id, entries, missing_segments FROM runs").fetchall() == [
             (*row, 2, 1),
         ]
+
+
+def test_engine_keeps_the_map_clock_until_the_restarted_game_reenters(tmp_path):
+    log = ClientLog(tmp_path / "Client.txt")
+    engine = Engine(log.path, tmp_path / "cache", tmp_path / "captures", tmp_path / "runs.db",
+                    lambda _: None, offline=True)
+    jump = timedelta(0)
+    engine.tail.times = LogClock(lambda: log.at + jump, lambda: (log.at - log.start).total_seconds(), live=True)
+
+    def poll():
+        engine.tail.poll()
+        engine._feed_log()
+
+    with closing(engine.store):
+        log.visit(MAP)
+        poll()
+        run = engine.tracker.current
+        jump = timedelta(hours=1)
+        poll()
+        log.at += jump
+        engine.tail.times.mono = lambda: (log.at - log.start - jump).total_seconds()
+        engine.tail.times.wall = lambda: log.at
+        log.pid += 1
+        log.visit(HIDEOUT)
+        poll()
+        assert engine.tracker.current is None and run.missing_segments == 1
+        poll()  # No new events. The old timeline stays available even though the run is closed.
+        assert engine.tail.times.shift == jump
+        log.visit(MAP)
+        poll()
+        assert engine.tracker.current is run and run.entries == 2
+
+
+def test_switching_leagues_during_a_game_restart_blocks_reopening_an_unscoped_map(tmp_path):
+    log = ClientLog(tmp_path / "Client.txt")
+    engine = Engine(log.path, tmp_path / "cache", tmp_path / "captures", tmp_path / "runs.db",
+                    lambda _: None, offline=True)
+    engine.tail.times = LogClock(lambda: log.at, lambda: (log.at - log.start).total_seconds(), live=True)
+
+    def poll():
+        engine.tail.poll()
+        engine._feed_log()
+
+    with closing(engine.store):
+        engine.league.set_available([{"id": "Synthetic League", "name": "Synthetic League"}], log.at)
+        log.visit(MAP)
+        poll()
+        run = engine.tracker.current
+        assert run.league is None
+        log.pid += 1
+        log.visit(HIDEOUT)
+        poll()
+        engine._choose_league("Synthetic League", False)
+        log.visit(MAP)
+        poll()
+        assert [(r.league, r.entries, r.missing_segments) for r in engine.tracker.runs] == [
+            (None, 1, 1), ("Synthetic League", 1, 0),
+        ]

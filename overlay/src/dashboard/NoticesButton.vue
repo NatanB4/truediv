@@ -86,6 +86,8 @@ const ACTIONS = {
   },
 };
 function hint(item) {
+  if (item.phase === 'pending' && item.reason === 'relog_return') return todo(item.reason);
+  if (item.phase === 'pending' && item.reason === 'return_unproven') return '';
   if (item.phase === 'failed') return t('dashboard.noticesButton.nextCaptureHint', { value1: t('dashboard.noticesButton.openInventoryHideout') });
   const tooltip = tooltipView(item);
   if (tooltip) return tooltip.detail;

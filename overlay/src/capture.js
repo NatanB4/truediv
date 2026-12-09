@@ -81,6 +81,9 @@ export const REASONS = {
   get return_unproven() {
     return [t('overlay.capture.returnItemsUnconfirmed'), t('overlay.capture.keepInventoryStillReturningMap')];
   },
+  get relog_return() {
+    return [t('overlay.capture.relogReturn'), t('overlay.capture.relogReturnDetail')];
+  },
   get unclassified_transition() {
     return [t('overlay.capture.returnPassedThroughUnclassifiedArea'), ''];
   },
@@ -240,6 +243,14 @@ export function captureView(capture, { stale = false } = {}) {
     };
   }
   if (capture.phase === 'pending') {
+    if (capture.reason === 'relog_return') {
+      const { what, todo } = reasonOf(capture);
+      return { tone: 'warn', text: what, short: what, detail: todo };
+    }
+    if (capture.reason === 'return_unproven') {
+      const { what } = reasonOf(capture);
+      return { tone: 'warn', text: what, short: what, detail: what };
+    }
     if (capture.reason === 'unclassified_transition') {
       const { what } = reasonOf(capture);
       return {

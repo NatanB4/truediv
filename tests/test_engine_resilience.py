@@ -334,10 +334,10 @@ def test_return_capture_that_breaks_before_the_read_leaves_the_entry_pending(tmp
 def test_unexpected_error_while_writing_the_evidence_marks_the_entry_like_a_disk_error(tmp_path, monkeypatch):
     engine = _engine_at_the_return(tmp_path)
 
-    def broken(*args):
+    def broken(*args, **kwargs):
         raise RuntimeError("defeito na conferência")
 
-    monkeypatch.setattr(engine, "_add_unidentified", broken)
+    monkeypatch.setattr(engine.picks, "add_pieces", broken)
     _read_the_return(engine)
     run = engine.tracker.runs[-1]
     assert run.missing_segments == 1  # without the evidence, the entry cannot remain marked as read

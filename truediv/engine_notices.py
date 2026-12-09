@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 import sqlite3
 
+from truediv.capture_status import RELOG_RETURN, RETURN_UNPROVEN, capture_state
 from truediv.capture_health import health
 from truediv.payloads import display_area
 from truediv.quality_store import CellStatus, RunKey
@@ -13,12 +14,27 @@ NOTICE_COMMANDS = {"capture_health", "notice_dismiss"}
 class NoticesMixin:
     """Uses `notices` (NoticeDesk), `tracker`, `quality`, `sessions`, `session_id`, `capture_log_path`, and `emit`."""
 
+    def _restore_relog_capture(self) -> None:
+        """The engine restarted before the last return's character could be confirmed."""
+        run = self.tracker.runs[-1] if self.tracker.runs else None
+        if run is None or not run.missing_segments:
+            return
+        key = run.started_at.isoformat(), run.seed
+        at = self.notices.pending_relog_at(self.session_id, key)
+        if at is not None:
+            self.capture_status = capture_state("failed", at, reason=RETURN_UNPROVEN)
+            self._capture_run_key = key
+
     def _notices_state(self) -> dict:
         """Observes the current capture phase and builds the active session's inbox."""
         runs = self.tracker.runs
         last = runs[-1] if runs else None
         key = (last.started_at.isoformat(), last.seed) if last else None
-        self.notices.observe(self.capture_status, key, self.session_id)
+        capture = self.capture_status
+        capture_key = getattr(self, "_capture_run_key", None)
+        if (capture or {}).get("phase") == "pending" and capture.get("reason") in {RELOG_RETURN, RETURN_UNPROVEN}:
+            capture = self._visible_capture(datetime.now(UTC))
+        self.notices.observe(capture, capture_key or key, self.session_id)
         waiting = self.tracker.current if self.tracker.pending else None
         current = self.tracker.current
         by_key = {}
@@ -27,6 +43,8 @@ class NoticesMixin:
             closed = r is not current and r is not waiting
             by_key[run_key] = {"name": display_area(r.area), "missing": r.missing_segments,
                                "at": r.started_at.astimezone(UTC).isoformat(), "pending": r is waiting, "open": not closed,
+                               "relog_reason": ((capture or {}).get("reason") if r is waiting and
+                                                self.tracker.relog_can_confirm is not None else None),
                                # Choosing a baseline requires a closed map and its stored return reading.
                                "can_rebase": closed and self._has_entries(run_key)}
         counts = self.quality.counts()

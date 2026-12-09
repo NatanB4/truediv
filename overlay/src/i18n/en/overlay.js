@@ -149,6 +149,8 @@ export default {
   'overlay.capture.captureIncomplete': 'the capture was incomplete',
   'overlay.capture.capturePending': 'Capture pending: {what}',
   'overlay.capture.unclassifiedArea': 'Unclassified area',
+  'overlay.capture.relogReturn': 'Return waiting for the same map',
+  'overlay.capture.relogReturnDetail': 'After logging in again, re-enter the same map instance to confirm the character for this inventory reading.',
   'overlay.capture.returnPassedThroughUnclassifiedArea': 'the return passed through an unclassified area',
   'overlay.capture.unclassifiedAreaPendingDetail':
     'An unclassified area interrupted the map. Loot for this entry stays incomplete. In a recognized Hideout, open your inventory to set the baseline for the next map.',

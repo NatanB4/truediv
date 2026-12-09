@@ -256,6 +256,9 @@ class ScreenMixin:
         tracker, capture = self.tracker, self.capture_status or {}
         location = tracker.location
         art_reload = capture_view.ITEM_ART_RELOAD if getattr(self, "_item_art_reload", False) else None
+        if tracker.awaiting_character and tracker.relog_can_confirm is not None:
+            reason = capture_view.RELOG_RETURN if tracker.relog_can_confirm else capture_view.RETURN_UNPROVEN
+            return capture_view.capture_state("pending", tracker.relog_at, return_pending=True, reason=reason)
         entering = location is Location.LOADING and tracker._heading is not None and is_map(tracker._heading[0])
         if tracker._in_map or entering:
             base_at = tracker.entry_base_at if tracker._in_map else tracker.baseline_at
@@ -282,6 +285,8 @@ class ScreenMixin:
             return capture
         if art_reload and not tracker.last_inventory_fresh:
             pending = capture_view.capture_state("pending", tracker.since or now, reason=art_reload)
+        elif capture.get("phase") == "failed" and getattr(self, "_capture_run_key", None) and not tracker.last_inventory_fresh:
+            pending = capture
         elif capture.get("phase") == "pending" and not capture.get("return_pending"):
             pending = capture
         elif tracker.last_inventory_fresh:

@@ -12,6 +12,7 @@ tablet counts saved later. If no strategy has been read, cost goes in as "unquot
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 import sqlite3
 
 import numpy as np
@@ -30,6 +31,7 @@ from truediv.unknown_cells import UnknownCell, new_in_map, save_crop, unknown_ce
 
 LATE_KEPT = 300  # Readings waiting for the database. Above this limit, discard the oldest passive readings that no map uses.
 COST_UNREAD = "Custo não lido (banco travado)"
+HELD_RELOG_SETTING = "held_relog_return"  # Last held entry identity, for crash recovery when its map is already loaded again.
 
 
 @dataclass(eq=False)  # Identity is the grid's `ref` in the tracker.
@@ -124,6 +126,8 @@ class LateReadsMixin:
         except sqlite3.Error as error:
             self._db_failed("gravação da leitura", error)
             return self._keep_late(read)
+        if self.tracker.awaiting_character and not self.tracker.has_complete_held_return:
+            return read  # Retain the grid's review data until its character is confirmed.
         return read.id
 
     def _insert_read(self, read: LateRead) -> None:
@@ -133,9 +137,10 @@ class LateReadsMixin:
                 slots.setdefault(cell.pending_item_id, []).append((cell.row, cell.col))
         read.id = self.quality.add_read(read.at, read.source, read.session_id, read.inventory,
                                         quantities=read.quantities, slots=slots, estimated_counts=read.estimated_counts)
+        keep = ref_id(self.tracker.entry_base_ref) if self.tracker.awaiting_character else None
         if getattr(self, "picks", None) is not None:
-            self._keep_unidentified(read.id, read.pieces)  # Unidentified uniques from this reading (UniquesMixin).
-        self.recent_unknowns.keep(read.id, read.cells)
+            self._keep_unidentified(read.id, read.pieces, keep=keep)
+        self.recent_unknowns.keep(read.id, read.cells, keep=keep)
         self._grid_heights = {read.id: read.grid_height}  # Only the latest reading matters.
 
     def _keep_late(self, read: LateRead) -> LateRead:
@@ -143,7 +148,8 @@ class LateReadsMixin:
         queue.append(read)
         if len(queue) > LATE_KEPT:
             tracker = self.tracker
-            used = {id(ref) for ref in (read, tracker._last_ref, tracker._baseline_ref, tracker._entry_baseline_ref)}
+            used = {id(ref) for ref in (read, tracker._last_ref, tracker._baseline_ref, tracker._entry_baseline_ref,
+                                       tracker.held_read_ref)}
             used |= {id(late.back.base_ref) for late in queue if late.back is not None}
             spare = next((late for late in queue if late.back is None and id(late) not in used), None)
             if spare is not None:
@@ -160,18 +166,20 @@ class LateReadsMixin:
         if ref is None or back is None:
             return
         fresh = self._fresh_cells(ref, back, reconstruction)
-        if isinstance(ref, LateRead):  # Goes in with the reading on the next write (`_persist`).
-            ref.back, ref.fresh, ref.unnamed = back, tuple(fresh), tuple(self._fresh_unnamed(ref, back))
+        unnamed = self._fresh_unnamed(ref, back)
+        if isinstance(ref, LateRead) and ref in self._late_reads:
+            ref.back, ref.fresh, ref.unnamed = back, tuple(fresh), tuple(unnamed)
             return
+        read_id = ref_id(ref)
+        height = ref.grid_height if isinstance(ref, LateRead) else self._grid_height(read_id)
         try:
-            self._write_return(ref, back, fresh, self._grid_height(ref),
-                               lambda linked: self._add_unidentified(ref, linked), lambda: self._save_run(back.run))
+            self._write_return(read_id, back, fresh, height, partial(self._add_unidentified, unnamed),
+                               lambda: self._save_run(back.run))
         except Exception as error:  # noqa: BLE001 - Handle expected database, disk, or data errors and log unexpected errors with a stack trace (F8).
             if passes(error):
-                unnamed = tuple(self._fresh_unnamed(ref, back))
                 self._db_failed("conferência da volta", error)
                 self._keep_late(LateRead(datetime.now().astimezone(), "volta", self.session_id, {}, [], (),
-                                         self._grid_height(ref), ref, back, tuple(fresh), unnamed))
+                                         height, read_id, back, tuple(fresh), tuple(unnamed)))
             else:
                 self._evidence_lost(back, error)
             return
@@ -290,6 +298,10 @@ class LateReadsMixin:
         if cells:
             self.quality.wrote((back.run.started_at.isoformat(), back.run.seed), len(cells))
 
+    def _add_unidentified(self, pieces, back: ReturnRead) -> None:
+        key = (back.run.started_at.isoformat(), back.run.seed)
+        self.picks.add_pieces(key, back.entry, list(pieces), commit=False)
+
     def _save_run(self, run: Run) -> None:
         """Saves the map and anything in the open transaction with it (committed by `RunStore.save`)."""
         self._save_reviewable_run(run, self.session_id)
@@ -354,9 +366,8 @@ class LateReadsMixin:
         if late.back is None:
             return
         back = late.back
-        key = (back.run.started_at.isoformat(), back.run.seed)
         self._write_return(late.id, back, late.fresh, late.grid_height,
-                           lambda linked: self.picks.add_pieces(key, linked.entry, list(late.unnamed), commit=False),
+                           partial(self._add_unidentified, late.unnamed),
                            lambda: self._save_reviewable_run(back.run, late.session_id))
 
     def _late_cells(self, key: RunKey) -> int:
