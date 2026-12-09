@@ -24,6 +24,11 @@ def valid_league(league: object) -> bool:
 
 
 def read_index(directory: Path, *, require_file: bool = False) -> dict:
+    return read_index_health(directory, require_file=require_file)[0]
+
+
+def read_index_health(directory: Path, *, require_file: bool = False) -> tuple[dict, bool]:
+    """Read the index and report whether any part of the file was malformed."""
     try:
         index = json.loads((directory / "leagues.json").read_bytes())
         if not isinstance(index, dict) or not isinstance(index.get("leagues"), list):
@@ -31,14 +36,15 @@ def read_index(directory: Path, *, require_file: bool = False) -> dict:
     except FileNotFoundError:
         if require_file:
             raise
-        return {"leagues": []}
+        return {"leagues": []}, False
     except (ValueError, RecursionError) as error:
         _LOG.warning("Ignorando leagues.json inválido (%s)", type(error).__name__)
-        return {"leagues": []}
+        return {"leagues": []}, True
     rows = [row for row in index["leagues"] if isinstance(row, dict) and valid_league(row.get("id"))]
-    if len(rows) != len(index["leagues"]):
+    malformed = len(rows) != len(index["leagues"])
+    if malformed:
         _LOG.warning("Ignorando linhas sem id válido em leagues.json")
-    return {**index, "leagues": rows}
+    return {**index, "leagues": rows}, malformed
 
 
 def retained_rows(previous: list[dict], listed: list[dict],

@@ -163,6 +163,20 @@ def test_unreadable_index_preserves_grace_and_returns_503(tmp_path, monkeypatch,
     assert request(app, "/prices.json", query="league=First+League")[0] == "200 OK"
 
 
+@pytest.mark.parametrize(("payload", "cache"), [
+    (b'{"leagues":[', "no-store"),
+    (b'{"leagues":{}}', "no-store"),
+    (b'{"leagues":[{"name":"missing id"}]}', "no-store"),
+    (b'{"leagues":[]}', "public, max-age=300"),
+])
+def test_only_malformed_empty_league_indexes_bypass_cache(tmp_path, payload, cache):
+    (tmp_path / "leagues.json").write_bytes(payload)
+    status, headers, body = request(price_server.application(tmp_path), "/leagues.json")
+    assert status == "200 OK"
+    assert headers["Cache-Control"] == cache
+    assert json.loads(body)["leagues"] == []
+
+
 def test_listed_ids_stays_bounded_in_source_order(tmp_path):
     listed = [{"id": f"League {i}", "name": f"League {i}"} for i in range(54)]
     refresh(Market(), "auto", tmp_path, listed=listed)

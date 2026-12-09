@@ -16,7 +16,7 @@ from .currency_exchange import CurrencyExchange
 from .extra_catalog import fetch_repoe_uniques, load_extras, repoe_uniques
 from .price_collector import PROBE_SECONDS, Collector
 from .price_feed import MAX_LEAGUES, PoeNinja, _ERRORS, refresh
-from .price_leagues import DEFAULT_GRACE_SECONDS, MAX_LISTED_IDS, league_key, read_index, valid_league
+from .price_leagues import DEFAULT_GRACE_SECONDS, MAX_LISTED_IDS, league_key, read_index, read_index_health, valid_league
 from .price_market import category_plan
 from .price_storage import read_json
 from .trade_static import TradeStatic
@@ -98,7 +98,9 @@ def application(directory: Path, diagnostics: Callable[[], dict] | None = None, 
                     return [b""]
                 target = directory / "leagues" / f"{league_key(row['id'])}.json"
             if path == "/leagues.json":
-                index = read_index(directory, require_file=True)
+                index, malformed = read_index_health(directory, require_file=True)
+                if malformed and not index["leagues"]:
+                    cache_control = "no-store"
                 index["schema_version"] = 1
                 if latest_app is not None:
                     index["latest_app"] = latest_app

@@ -94,6 +94,7 @@ Connections made by TrueDiv's code:
   with technical telemetry on by default. TrueDiv does not turn it off yet, and we have not verified whether anything is
   sent in this version. `TRUEDIV_PRICE_FEED_URL=off` does not change that.
 - **Update notice:** the existing price-server request for the league list (`/leagues.json`) can also report the latest TrueDiv version in `latest_app`. The app makes no extra request. Opening the release page is optional and uses your browser.
+  If a malformed league index leaves the list empty, the server sends `Cache-Control: no-store` so the next request can get the corrected list.
 
 ## Requirements
 

@@ -93,6 +93,7 @@ Conexões feitas pelo código do TrueDiv:
   versões oficiais trazem telemetria técnica ligada por padrão. O TrueDiv ainda não a desliga, e não verificamos se algo
   é enviado nesta versão. `TRUEDIV_PRICE_FEED_URL=off` não muda isso.
 - **Aviso de atualização:** a mesma consulta à lista de ligas no servidor de preços (`/leagues.json`) pode informar a versão mais recente do TrueDiv em `latest_app`. O app não faz uma consulta extra. Você pode abrir a página de versões no navegador.
+  Se um índice de ligas inválido deixar a lista vazia, o servidor envia `Cache-Control: no-store` para que a próxima consulta possa receber a lista corrigida.
 
 ## Requisitos
 
