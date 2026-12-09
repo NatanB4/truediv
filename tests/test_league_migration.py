@@ -138,19 +138,19 @@ def test_migration_is_idempotent_on_a_database_that_already_has_the_columns(tmp_
     assert rows(store.path, "runs", "league") == [("Runes of Aldur",)]
 
 
-def test_opening_version_18_repairs_missing_count_columns_once(tmp_path):
+def test_opening_version_19_repairs_missing_count_columns_once(tmp_path):
     path = tmp_path / "truediv.db"
     store = RunStore(path)
     store.save(Run(1, "MapPit", 7, T0), None)
     for table in ("runs", "inventory_reads"):
         store.db.execute(f"ALTER TABLE {table} DROP COLUMN estimated_counts")
     store.db.commit()
-    assert db_schema.version(store.db) == 18
+    assert db_schema.version(store.db) == 19
     store.close()
 
     for _ in range(2):
         store = RunStore(path)
-        assert db_schema.version(store.db) == 18
+        assert db_schema.version(store.db) == 19
         assert rows(path, "runs", "seed, estimated_counts") == [(7, 0)]
         assert rows(path, "inventory_reads", "estimated_counts") == []
         store.close()
