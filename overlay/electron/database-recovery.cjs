@@ -41,7 +41,7 @@ function createDatabaseRecovery({ supervisor, launch, run, dialog, window, quitt
       if (response !== 1 || quitting() || supervisor.recoveryProblem() !== problem) return { status: 'cancelled' };
       const { command, args, cwd } = launch(action);
       const result = await new Promise((resolve) => {
-        run(command, args, { cwd, windowsHide: true, timeout: 120000, maxBuffer: 65536 }, (error, stdout) => resolve({ error, stdout }));
+        run(command, args, { cwd, windowsHide: true, timeout: 600_000, maxBuffer: 65536 }, (error, stdout) => resolve({ error, stdout }));
       });
       if (result.error) {
         log(`Falha ao recuperar o banco: ${result.error.code ?? result.error.name}`);

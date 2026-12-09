@@ -186,6 +186,25 @@ def test_restore_skips_copies_that_do_not_open_or_are_newer(tmp_path):
     assert db_recovery.restore(db, now=NOW)["restored"] == good.name
 
 
+def test_restore_with_no_name_stops_after_the_first_verified_copy(tmp_path, monkeypatch):
+    db, good = _good_db_with_backup(tmp_path)
+    older = good.with_name("truediv-20261128-090000-daily.db")
+    older.write_bytes(good.read_bytes())
+    bad = good.with_name("truediv-20261128-110000-daily.db")
+    bad.write_bytes(b"invalid synthetic backup")
+    _corrupt(db)
+    verified = []
+    verify = db_recovery._verify
+
+    def record(path):
+        verified.append(path.name)
+        verify(path)
+
+    monkeypatch.setattr(db_recovery, "_verify", record)
+    assert db_recovery.restore(db, now=NOW)["restored"] == good.name
+    assert verified == [bad.name, good.name]
+
+
 def test_restore_of_a_healthy_db_uses_the_usual_pre_restore_copy(tmp_path):
     db, copy = _good_db_with_backup(tmp_path)
     result = db_recovery.restore(db, copy.name, now=datetime(2026, 11, 28, 11, 0, 0))

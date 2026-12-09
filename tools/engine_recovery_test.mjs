@@ -80,6 +80,7 @@ test('the recovery button confirms once, runs the packaged CLI directly and rest
   await tick();
   assert.deepEqual(invocation.slice(0, 2), ['truediv-engine.exe', ['restore', '--db', path.join(folder, 'data', 'truediv.db')]]);
   assert.equal(invocation[2].shell ?? false, false);
+  assert.equal(invocation[2].timeout, 600_000);
   assert.equal(motor.procs.length, 1);
   assert.deepEqual(await recovery.recover('new-db'), { status: 'refused' });
   assert.ok(restore.every((button) => button.disabled));

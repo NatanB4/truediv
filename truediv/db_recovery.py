@@ -288,18 +288,16 @@ def _verify(path: Path) -> None:
 
 def restorable(db_path: Path) -> list[db_backup.Backup]:
     """Backups that open and that this app recognizes, newest first."""
-    return _restorable(copies(db_path))
+    return list(_restorable(copies(db_path)))
 
 
-def _restorable(candidates: list[db_backup.Backup]) -> list[db_backup.Backup]:
-    found = []
+def _restorable(candidates: list[db_backup.Backup]) -> Iterator[db_backup.Backup]:
     for item in candidates:
         try:
             _verify(item.path)
         except db_backup.BackupError:
             continue
-        found.append(item)
-    return found
+        yield item
 
 
 def shell_commands(executable: Path, words: list[str], db: Path | None = None) -> str:
@@ -340,7 +338,7 @@ def missing_problem(db_path: Path) -> dict | None:
     candidates = copies(db_path)
     if not candidates:
         return None
-    backups = _restorable(candidates)
+    backups = list(_restorable(candidates))
     frozen = bool(getattr(sys, "frozen", False))
     new_command = _command(frozen, "new", db_path)
     if backups:
@@ -467,7 +465,7 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None,
         except db_backup.BackupError as error:
             raise _RecoveryRefusal(message_text("engine.recovery.copy_unreadable")) from error
     else:
-        chosen = next(iter(restorable(db_path)), None)
+        chosen = next(_restorable(copies(db_path)), None)
         if chosen is None:
             raise _RecoveryRefusal(message_text("engine.recovery.no_copy"))
     state = _known_state(db_path, require_problem=require_problem)
