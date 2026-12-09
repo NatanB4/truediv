@@ -87,3 +87,42 @@ def test_rebasing_an_old_unmarked_label_recalculates_its_gain(review_world):
     world.surfaces(run, 3)
     world.send(cmd="run_base_reset", **_key(run), entry=1)
     world.surfaces(run, 4)
+
+
+def _assert_unproven(world, run):
+    row = world.surfaces(run, 0, "unknown", firm=0)
+    assert row["confidence"]["reasons"] == [{"code": "stack_unverified", "count": 1}]
+
+
+def test_complete_labels_cannot_prove_a_gain_if_a_return_cell_is_missing(review_world):
+    world = review_world
+    run = world.play([(0, 0, 2)], [(0, 1, None), (0, 2, None)])
+    cell, _ = world.review(run)["cells"]
+    db = world.engine.store.db
+    db.execute("DELETE FROM settings WHERE key = ?", (f"review_cells:{cell['id']}",))
+    db.commit()
+    confirm(world, cell, 5)
+    _assert_unproven(world, run)
+
+
+def test_old_pending_base_without_review_slots_cannot_prove_a_gain(review_world):
+    world = review_world
+    old = _older_base(world, pending=True)
+    run = world.play([(0, 0, 2)], [(0, 1, None)])
+    _choose_base(world, run, old)
+    cell, = world.review(run)["cells"]
+    assert cell["stack_side"] == "return"
+    confirm(world, cell, 5)
+    _assert_unproven(world, run)
+
+
+def test_saved_count_group_cannot_use_a_different_active_base(review_world):
+    world = review_world
+    alternate = _older_base(world, quantity=4)
+    run = world.play([(0, 0, 2)], [(0, 1, None)])
+    cell, = world.review(run)["cells"]
+    db = world.engine.store.db
+    db.execute("UPDATE inventory_reads SET manual_read_id = ? WHERE run_seed = ?", (alternate, run.seed))
+    db.commit()
+    confirm(world, cell, 5)
+    _assert_unproven(world, run)
