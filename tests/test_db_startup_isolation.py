@@ -11,7 +11,7 @@ from test_db_recovery import _run_engine_main
 from truediv import db_backup, db_read_damage, db_recovery, db_schema, engine_start
 
 
-def damaged_database(path, *, payload=True, freelist=False, orphan=False, schema=18, repair=False):
+def damaged_database(path, *, payload=True, freelist=False, orphan=False, schema=db_schema.SCHEMA_VERSION, repair=False):
     with closing(sqlite3.connect(path)) as db:
         db.execute("PRAGMA page_size = 4096")
         db_schema.migrate(db, db_schema.MIGRATIONS[:schema])
