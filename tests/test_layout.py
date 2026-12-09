@@ -10,7 +10,7 @@ import pytest
 from test_vision import FakeCatalog, _make_fake_icons, _render_inventory
 from truediv import vision
 from truediv.contracts import GridRect
-from truediv.layout import grid_rect_for, grid_rect_for_image, inventory_is_open
+from truediv.layout import grid_rect_for, grid_rect_for_image, inventory_is_open, stack_counts_validated
 from truediv.windows_capture import WindowsInventory
 
 
@@ -25,6 +25,30 @@ from truediv.windows_capture import WindowsInventory
 ])
 def test_grid_rect_scales_by_height_from_the_right(size: tuple[int, int], expected: GridRect) -> None:
     assert grid_rect_for(*size) == expected
+
+
+@pytest.mark.parametrize(("width", "height", "validated"), [
+    (630, 262, True), (840, 349, True), (1260, 524, True),
+    (629, 262, False), (631, 262, False), (630, 261, False), (630, 263, False),
+    (839, 349, False), (840, 350, False), (1259, 524, False), (1260, 525, False),
+])
+def test_only_exact_grid_sizes_have_validated_stack_counts(width, height, validated):
+    frame = np.zeros((height, width, 3), np.uint8)
+    assert stack_counts_validated(frame) is validated
+
+
+@pytest.mark.parametrize(("client", "crop", "validated"), [
+    ((1920, 1080), (630, 262), True), ((2560, 1440), (840, 349), True), ((3840, 2160), (1260, 524), True),
+    ((1920, 1079), (629, 262), False), ((1920, 1081), (631, 262), False),
+])
+def test_live_inventory_crop_uses_exact_grid_dimensions(client, crop, validated):
+    desktop = WindowsInventory.__new__(WindowsInventory)
+    desktop._client = lambda _: (*client, 100, 90)
+    desktop.screen = types.SimpleNamespace(grab=lambda bounds: np.zeros((bounds["height"], bounds["width"], 4), np.uint8))
+    rect = grid_rect_for(*client)
+    frame = desktop.grab_grid(1)
+    assert (rect.width, rect.height) == crop == (frame.shape[1], frame.shape[0])
+    assert stack_counts_validated(frame) is validated
 
 
 @pytest.mark.parametrize("size", [(100, 1080), (1920, 0), (1920, 8)])

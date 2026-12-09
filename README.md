@@ -102,7 +102,8 @@ Connections made by TrueDiv's code:
 - Windows 10 or 11 (64-bit x64). Allow 3 GB of free disk space for installation.
 - On Windows N, install the Media Feature Pack from Optional features.
 - Path of Exile 2 with an accessible `Client.txt` and the inventory visible, in its normal position. The grid is calibrated
-  for 1920×1080 and scaled by window height.
+  for 1920×1080 and scaled by window height. Stack counts are validated at client heights of 1080, 1440 and 2160 pixels.
+  Readings at other heights can produce estimated stack counts.
 - The interface is in Portuguese (Brazil), English and Japanese. The Japanese text has not been reviewed by a native
   speaker yet.
 
