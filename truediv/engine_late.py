@@ -163,10 +163,9 @@ class LateReadsMixin:
         if isinstance(ref, LateRead):  # Goes in with the reading on the next write (`_persist`).
             ref.back, ref.fresh, ref.unnamed = back, tuple(fresh), tuple(self._fresh_unnamed(ref, back))
             return
-        back = replace(back, base_ref=ref_id(back.base_ref))
         try:
             self._write_return(ref, back, fresh, self._grid_height(ref),
-                               lambda: self._add_unidentified(ref, back), lambda: self._save_run(back.run))
+                               lambda linked: self._add_unidentified(ref, linked), lambda: self._save_run(back.run))
         except Exception as error:  # noqa: BLE001 - Handle expected database, disk, or data errors and log unexpected errors with a stack trace (F8).
             if passes(error):
                 unnamed = tuple(self._fresh_unnamed(ref, back))
@@ -255,7 +254,12 @@ class LateReadsMixin:
         return self._new_unidentified(pieces(ref), pieces(back.base_ref), back)
 
     def _write_return(self, read_id: int, back: ReturnRead, fresh, grid_height: int, unnamed, save) -> None:
+        base_id = ref_id(back.base_ref)
+        lost_base = isinstance(back.base_ref, LateRead) and base_id is None
+        back = replace(back, base_ref=base_id)
         self.quality.link_return(read_id, back, commit=False)
+        if base_id is None:
+            fresh = [cell for cell in fresh if cell.stack_side != stack_review.BASE]
         # The existing integer field stores 0 for a pending quantity. Review receives it as null.
         cells = []
         for index, cell in enumerate(fresh):
@@ -273,8 +277,16 @@ class LateReadsMixin:
                                                                 if cell.confidence_only),
                                       stack_sides=[cell.stack_side for cell in fresh], base_read_id=back.base_ref)
         if getattr(self, "picks", None) is not None:
-            unnamed()
-        save()
+            unnamed(back)
+        # A discarded delayed baseline could still have supplied quantities to the in-memory return.
+        back.run.missing_segments += int(lost_base)
+        try:
+            save()
+        except BaseException:
+            back.run.missing_segments -= int(lost_base)
+            raise
+        if lost_base:
+            self.tracker.version += 1
         if cells:
             self.quality.wrote((back.run.started_at.isoformat(), back.run.seed), len(cells))
 
@@ -341,10 +353,10 @@ class LateReadsMixin:
             self._insert_read(late)
         if late.back is None:
             return
-        back = replace(late.back, base_ref=ref_id(late.back.base_ref))
+        back = late.back
         key = (back.run.started_at.isoformat(), back.run.seed)
         self._write_return(late.id, back, late.fresh, late.grid_height,
-                           lambda: self.picks.add_pieces(key, back.entry, list(late.unnamed), commit=False),
+                           lambda linked: self.picks.add_pieces(key, linked.entry, list(late.unnamed), commit=False),
                            lambda: self._save_reviewable_run(back.run, late.session_id))
 
     def _late_cells(self, key: RunKey) -> int:

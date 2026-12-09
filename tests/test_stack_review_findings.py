@@ -9,6 +9,7 @@ from test_quality import _key
 from test_runs import T0
 from test_stack_cell_counts import review_world as review_world
 from truediv import engine_late
+from truediv.engine_late import LateRead
 from truediv.quotes import Stack
 from truediv.read_quality import Assessment, Quality
 
@@ -158,3 +159,39 @@ def test_reconstructed_return_survives_failure_to_extract_original_crops(review_
     cell, = world.review(run)["cells"]
     assert (cell["status"], cell["stack_side"], cell["image"]) == ("pending", "return", None)
     world.surfaces(run, 0, "unknown", firm=0)
+
+
+@pytest.mark.parametrize("return_pending", [True, False], ids=["return-and-base-rows", "base-only-rows"])
+def test_lost_delayed_base_leaves_the_return_reviewable(review_world, monkeypatch, return_pending):
+    world = review_world
+    engine = world.engine
+    alternate = _older_base(world, quantity=2)
+    engine.publish(force=True)
+    with monkeypatch.context() as patch:
+        patch.setattr(engine, "db_quiet", lambda: True)
+        world.read(-5, [(0, 0, None)])
+        base = engine.tracker._last_ref
+        assert isinstance(base, LateRead) and base.id is None
+        world.enter(0)
+        world.return_to_hideout(600)
+        world.read(600, [(0, 1, None if return_pending else 8)], "volta")
+
+    insert = engine._insert_read
+
+    def insert_read(read):
+        if read is base:
+            raise ValueError("synthetic lost delayed baseline")
+        insert(read)
+
+    monkeypatch.setattr(engine, "_insert_read", insert_read)
+    run = world.finish()
+    entry, = world.review(run)["entries"]
+    assert entry["base_read_id"] is None
+    cells = world.review(run)["cells"]
+    assert [cell["stack_side"] for cell in cells] == (["return"] if return_pending else [])
+    world.surfaces(run, 0, "unknown", firm=0)
+    if return_pending:
+        confirm(world, cells[0], 5)
+        world.surfaces(run, 0, "unknown", firm=0)
+    _choose_base(world, run, alternate)
+    world.surfaces(run, 3 if return_pending else 6)
