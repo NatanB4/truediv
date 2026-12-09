@@ -84,6 +84,8 @@ Conexões feitas pelo código do TrueDiv:
 | Só quando você sugere um preço | servidor do TrueDiv | item, preço, tipo da sugestão, liga e um id aleatório desta instalação |
 | Só com o envio de rótulos **ligado**, e só do item que você rotular | servidor do TrueDiv | recorte da célula em 64×64 pixels, item, quantidade, versão do catálogo, resolução, origem da leitura e o id aleatório |
 
+- **Catálogo oficial de moedas:** ícones que faltam e falhas ao baixar o catálogo têm novas tentativas depois de 5, 15 e
+  60 minutos e, depois, uma vez por dia.
 - **Envio de rótulos: opcional e desligado por padrão.** Só liga com o seu aceite e desliga quando você quiser. Nunca vai
   o print inteiro, nome de conta ou de personagem. O que já foi enviado fica no servidor.
 - **Endereço IP:** todo servidor vê o IP de quem se conecta. Nos rótulos, o servidor do TrueDiv não grava o IP. Na
@@ -100,7 +102,8 @@ Conexões feitas pelo código do TrueDiv:
 - Windows 10 ou 11 de 64 bits (x64). Reserve 3 GB livres para a instalação.
 - No Windows N, instale o Media Feature Pack pelos Recursos opcionais.
 - Path of Exile 2 com o `Client.txt` acessível e o inventário visível, na posição normal. A grade é calibrada em
-  1920×1080 e ajustada pela altura da janela.
+  1920×1080 e ajustada pela altura da janela. A contagem das pilhas é validada com a janela do jogo em 1080, 1440 e
+  2160 pixels de altura. Em outras alturas, a contagem das pilhas pode sair estimada.
 - Interface em português (Brasil), inglês e japonês. O japonês ainda não foi revisado por um falante nativo.
 
 ## Instalação
@@ -124,6 +127,9 @@ Baixe o instalador na [última release](https://github.com/NatanB4/truediv/relea
 
 Se você entrar em uma área não classificada durante um mapa, o TrueDiv mostra a volta como pendente e o loot daquela entrada fica
 incompleto. A próxima leitura em um Refúgio reconhecido serve apenas como base para a próxima entrada.
+
+Ícones novos de itens passam a valer no Refúgio, depois da leitura da volta. Quando o TrueDiv avisar que baixou ícones
+novos, abra o inventário no Refúgio para uma leitura nova antes da próxima entrada.
 
 ## O que significam firme, `~` e `?`
 
