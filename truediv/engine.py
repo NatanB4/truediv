@@ -346,7 +346,7 @@ def main() -> int:
         background_logs: queue.SimpleQueue[str] = queue.SimpleQueue()
         route_logging(background_logs.put)  # Log database startup notices to truediv.log from the start.
 
-        def build() -> Engine | None:
+        def build() -> "Engine | None":
             nonlocal startup_problem
             startup_problem = db_recovery.missing_problem(args.db)
             if startup_problem is not None:
