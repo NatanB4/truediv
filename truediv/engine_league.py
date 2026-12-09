@@ -50,6 +50,7 @@ class LeagueMixin:
             self.log("TRUEDIV_PRICE_FEED_LEAGUE não é um nome de liga válido e foi ignorada.", show=False)
         self.league_index = index
         listed = index.cached() if index else None
+        self.latest_app = listed.get("latest_app") if listed else None
         if listed:
             self.league.set_available(listed["leagues"], None)
             self.league.save_retirement()
@@ -83,6 +84,7 @@ class LeagueMixin:
         index = self.league_index
         listed = index.take() if index else None
         if listed is not None:
+            self.latest_app = listed.get("latest_app")
             self.league.set_available(listed["leagues"], _now(), index.observed_order)
             self.tracker.version += 1
         self.league.save_retirement()
@@ -177,7 +179,7 @@ class LeagueMixin:
         asked = self.price_feed is None or index is None or index.last_status is not None  # While offline, there is nothing to wait for.
         failed = index is not None and index.last_status == FAILED
         return {**self.league.state(), "list": self.league.list_state(asked, failed), "session": self._session_leagues(),
-                "unconfirmed_maps": earlier}
+                "unconfirmed_maps": earlier, "latest_app": self.latest_app}
 
     def _stats_state(self, now: datetime) -> dict:
         """`state.stats`: active session stats using only maps from the current league."""

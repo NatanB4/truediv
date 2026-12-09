@@ -73,9 +73,12 @@ def repoe_uniques(payload: dict, known_names: set[str]) -> list[dict]:
     """RePoE uniques whose names are not in the catalog yet."""
     out = []
     for row in payload.values():
+        if not isinstance(row, dict):
+            continue
         name = str(row.get("name", "")).strip()
-        dds = (row.get("visual_identity") or {}).get("dds_file")
-        if not name or name in known_names or not dds or row.get("is_alternate_art"):
+        art = row.get("visual_identity")
+        dds = art.get("dds_file") if isinstance(art, dict) else None
+        if not name or name in known_names or not isinstance(dds, str) or not dds or row.get("is_alternate_art"):
             continue
         try:
             out.append(validate({

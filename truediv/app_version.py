@@ -20,5 +20,13 @@ def read_app_version(package: Path = APP_PACKAGE) -> str | None:
     return None
 
 
+def release_version(value: object) -> str | None:
+    """Only stable MAJOR.MINOR.PATCH versions may be advertised to installed apps."""
+    pattern = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
+    if isinstance(value, str) and len(value) <= 128 and re.fullmatch(pattern, value):
+        return value
+    return None
+
+
 APP_VERSION = read_app_version()
 USER_AGENT = f"TrueDiv/{APP_VERSION or 'unknown'} (+https://github.com/NatanB4/truediv)"

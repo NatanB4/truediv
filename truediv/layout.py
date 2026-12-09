@@ -13,10 +13,22 @@ INVENTORY_RECT = GridRect(1272, 591, 630, 262)
 _REFERENCE_WIDTH = 1920
 _REFERENCE_HEIGHT = 1080
 _RIGHT_GAP = _REFERENCE_WIDTH - INVENTORY_RECT.left - INVENTORY_RECT.width
+_DIVIDER_SEARCH = 4  # Pixels at the reference 1080p grid size.
 _DIVIDER_CONTRAST = 12
 _DIVIDER_COVERAGE = 0.40
 _MIN_COL_DIVIDERS = 8
 _MIN_ROW_DIVIDERS = 2
+_VALIDATED_GRID_SIZES = ((630, 262), (840, 349), (1260, 524))
+
+
+def stack_counts_validated(frame: np.ndarray) -> bool:
+    """Whether the capture dimensions match a grid size checked with native game art."""
+    height, width = frame.shape[:2]
+    for known_width, known_height in _VALIDATED_GRID_SIZES:
+        tolerance = round(_DIVIDER_SEARCH * known_width / INVENTORY_RECT.width)
+        if abs(width - known_width) <= tolerance and abs(height - known_height) <= tolerance:
+            return True
+    return False
 
 
 def grid_rect_for(width: int, height: int) -> GridRect:
@@ -95,7 +107,8 @@ def inventory_horizontal_shift(frame_bgr: np.ndarray, margin: int) -> int:
         return 0
     left = margin + shift
     rows = _visible_dividers(
-        gray[:, left : left + width].T, INVENTORY_RECT.rows, round(4 * scale), flank, _DIVIDER_CONTRAST, _DIVIDER_COVERAGE,
+        gray[:, left : left + width].T, INVENTORY_RECT.rows, round(_DIVIDER_SEARCH * scale), flank,
+        _DIVIDER_CONTRAST, _DIVIDER_COVERAGE,
     )
     return shift if rows >= _MIN_ROW_DIVIDERS else 0
 
@@ -112,7 +125,7 @@ def inventory_is_open(grid_bgr: np.ndarray, *, thumbnail: bool = False) -> bool:
         if gray.shape[::-1] != size:
             method = cv2.INTER_AREA if gray.shape[1] > size[0] else cv2.INTER_LINEAR
             gray = cv2.resize(gray, size, interpolation=method)
-        search, flank, contrast, coverage = 4, 3, _DIVIDER_CONTRAST, _DIVIDER_COVERAGE
+        search, flank, contrast, coverage = _DIVIDER_SEARCH, 3, _DIVIDER_CONTRAST, _DIVIDER_COVERAGE
         min_cols, min_rows = _MIN_COL_DIVIDERS, _MIN_ROW_DIVIDERS
     gray = gray.astype(np.int16)
     return (

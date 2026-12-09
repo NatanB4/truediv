@@ -56,8 +56,9 @@ export default {
   'electron.engineSupervisor.engineStoppedSeveralTimesRowClose': 'O motor parou várias vezes seguidas. Feche e abra o TrueDiv; se continuar, reinstale.',
   'electron.engineSupervisor.truedivDatabaseCurrentlyUnavailableUseAnother':
     'O banco do TrueDiv está indisponível agora (em uso por outro programa ou sem acesso). O TrueDiv tenta de novo e volta sozinho.',
-  'electron.engineSupervisor.truedivDatabaseWonTOpenClose':
-    'O banco do TrueDiv não abre. Feche o TrueDiv e restaure a última cópia (truediv-engine.exe restore).',
+  'electron.engineSupervisor.mediaFeaturePack':
+    'O TrueDiv precisa dos componentes de mídia do Windows. Abra Configurações, pesquise por Recursos opcionais e adicione o Media Feature Pack. Reinicie o Windows e abra o TrueDiv de novo.',
+  'electron.engineSupervisor.truedivDatabaseWonTOpenClose': 'O banco do TrueDiv não abre. Feche o TrueDiv e consulte a recuperação do banco no README.',
   'electron.engineWatchdog.engineOpenButStoppedRespondingFigures':
     'O motor está aberto, mas parou de responder. Os números podem estar velhos. Se continuar, feche e abra o TrueDiv.',
   'electron.main.couldAccessDocumentsFolderCheckAvailable': 'Não foi possível acessar a pasta Documentos. Verifique se ela está disponível e tente de novo.',
@@ -200,6 +201,8 @@ export default {
   'overlay.capture.openInventoryHideout': 'abra o inventário no Refúgio',
   'overlay.capture.openInventoryHideout3': '{none} · abra o inventário no Refúgio',
   'overlay.capture.openInventoryHideoutBeforeEntering': 'abra o inventário no Refúgio antes de entrar',
+  'overlay.capture.newItemArtDownloaded': 'Novos ícones de itens foram baixados.',
+  'overlay.capture.openInventoryForFreshReading': 'Abra o inventário no Refúgio para começar o próximo mapa com uma leitura nova.',
   'overlay.capture.openInventoryHideoutBeforeNextMap': 'abra o inventário no Refúgio antes do próximo mapa',
   'overlay.capture.openInventoryHideoutConfirmKeySettings': 'abra o inventário no Refúgio ou confirme a tecla nas Configurações',
   'overlay.capture.openInventoryHideoutNextReturn': 'abra o inventário no Refúgio na próxima volta',

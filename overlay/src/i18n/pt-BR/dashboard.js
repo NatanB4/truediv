@@ -1,4 +1,23 @@
 export default {
+  'dashboard.recovery.interrupted': 'Uma restauração anterior do banco deixou um arquivo temporário e pode não ter sido concluída.',
+  'dashboard.recovery.restartEngine': 'Reiniciar o motor',
+  'dashboard.recovery.frozenMap': 'Um mapa jogado enquanto o motor estava sem resposta pode não ter sido registrado.',
+  'dashboard.recovery.missing': 'O arquivo do banco de dados está ausente. Confira as cópias antes de começar de novo.',
+  'dashboard.recovery.empty': 'O arquivo do banco de dados tem 0 bytes. Confira as cópias antes de começar de novo.',
+  'dashboard.recovery.corrupt': 'O banco de dados do TrueDiv está corrompido e não abriu.',
+  'dashboard.recovery.newer': 'Este banco de dados foi criado por uma versão mais nova do TrueDiv. Instale a versão mais recente para abri-lo.',
+  'dashboard.recovery.getLatest': 'Baixar a versão mais recente do TrueDiv',
+  'dashboard.recovery.restoreLatest': 'Restaurar a cópia mais recente',
+  'dashboard.recovery.startEmpty': 'Começar um banco de dados vazio',
+  'dashboard.recovery.confirmRestore':
+    'O TrueDiv vai substituir o banco de dados ativo pela cópia compatível mais recente. Se o arquivo atual existir, ele será guardado na pasta de cópias com um nome datado. Após reiniciar o motor, apenas os dados da cópia serão exibidos.',
+  'dashboard.recovery.confirmEmpty':
+    'O TrueDiv vai começar sem mapas, sessões ou estratégias salvas. Se o arquivo atual existir, ele será guardado na pasta de cópias com um nome datado. O motor vai reiniciar.',
+  'dashboard.recovery.compatibleBackups': 'Cópias de segurança compatíveis',
+  'dashboard.recovery.noCompatibleBackups': 'Não há cópia de segurança compatível.',
+  'dashboard.recovery.terminal': 'Comandos de recuperação para o terminal',
+  'dashboard.recovery.working': 'Preparando um banco de dados novo…',
+  'dashboard.recovery.failed': 'Não foi possível concluir a recuperação. Tente novamente ou use os comandos do terminal abaixo.',
   'dashboard.priceReliability.heading': 'Confirmações de preço',
   'dashboard.priceReliability.scope':
     'Cada confirmação vale para a fonte e o valor em Div da cotação em uso para o item e a liga. Uma fonte ou um valor em Div diferente encerra a confirmação. Se a cotação ficar indisponível, a confirmação fica suspensa até a mesma cotação voltar.',
@@ -97,6 +116,8 @@ export default {
   'dashboard.clientLogSetup.clientTxtStillEmpty': 'O Client.txt ainda está vazio',
   'dashboard.clientLogSetup.clientTxtStillEmptyOpenGame': 'O Client.txt continua vazio. Abra o jogo uma vez e confira de novo.',
   'dashboard.clientLogSetup.fileExistsButGameHasnT': 'O arquivo existe, mas o jogo ainda não escreveu nele. Abra o jogo uma vez e volte aqui.',
+  'dashboard.clientLogSetup.epicOrCustom':
+    'Na Epic Games, abra a pasta do jogo em Biblioteca → … → Gerenciar. Se mudou o local da instalação, abra a pasta que escolheu. Selecione logs\\Client.txt em Escolher arquivo.',
   'dashboard.clientLogSetup.gggClient': 'Cliente da GGG',
   'dashboard.clientLogSetup.hereClick': 'Aqui, clique em',
   'dashboard.clientLogSetup.libraryRightClick': 'Na biblioteca, clique com o botão direito em',
@@ -155,6 +176,8 @@ export default {
   'dashboard.inventoryKeySection.inventoryKey': 'Tecla do inventário',
   'dashboard.inventoryKeySection.key': 'Tecla',
   'dashboard.inventoryKeySection.saveKey': 'Salvar tecla',
+  'dashboard.inventoryKeySection.paused':
+    '. O envio automático da tecla está pausado. Para reativar, abra o inventário no Refúgio e aguarde a leitura ou confirme a tecla nas Configurações.',
   'dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn': '. O TrueDiv abre e fecha o inventário com ela na volta do mapa.',
   'dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads': 'Não confirmada: o TrueDiv não envia tecla e só lê o inventário quando você o abre.',
   'dashboard.inventoryKeySection.useLetterNumberF1F12': 'Use uma letra, um número ou F1–F12.',
@@ -465,4 +488,10 @@ export default {
   'dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime': 'O TrueDiv não recebeu a confirmação do relatório a tempo.',
   'dashboard.viewTabs.statistics': 'Estatísticas',
   'dashboard.viewTabs.view': 'Vista',
+  'dashboard.releaseNotice.available': 'O TrueDiv {version} está disponível',
+  'dashboard.releaseNotice.open': 'Abrir versões',
+  'dashboard.serviceNotice.dismiss': 'Dispensar aviso',
+  'dashboard.leagueDialog.waitForYourLeague': 'Sua liga aparece aqui assim que a fonte de preços a listar. Não escolha outra liga para começar.',
+  'dashboard.newLeagueNotice.available': '{league} está na lista. Você pode trocar para ela no seletor de ligas.',
+  'dashboard.newLeagueNotice.choose': 'Escolher liga',
 };

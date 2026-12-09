@@ -148,6 +148,11 @@ CONFIDENCE_WARNINGS = {
             '古い基準を使った入場 {n} 件',
         ),
     },
+    "estimated_counts": {
+        "en": ("Stack counts were read at an inventory size that has yet to be validated",) * 2,
+        "pt-BR": ("As quantidades das pilhas foram lidas em um tamanho de inventário ainda não validado",) * 2,
+        "ja": ("未検証のインベントリサイズでスタックの個数を読み取りました",) * 2,
+    },
     "damaged": {
         "en": (
             '{n} map with an unreadable saved field: profit is counted, other figures may change',

@@ -28,7 +28,9 @@ def entry(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(engine_entry, "_say", lambda message: (said.append(message["type"]), say(message)))
     monkeypatch.setattr(engine, "main", lambda: locks.append("motor") or print('{"type": "motor subiu"}') or 0)
 
-    def run(*args):
+    def run(*args, user_data_dir=tmp_path):
+        if user_data_dir is not None and args[0] in {"repair", "--repair"}:
+            args += ("--user-data-dir", str(user_data_dir))
         monkeypatch.setattr(sys, "argv", ["truediv-engine.exe", *args])
         code = engine_entry.main()
         return code, [json.loads(line) for line in capsys.readouterr().out.splitlines()]
@@ -88,7 +90,7 @@ def test_first_opening_says_it_is_preparing_before_it_copies(entry):
     seen, real = [], seed_sync.atomic_copy
     entry.patch(seed_sync, "atomic_copy", lambda *args, **kw: seen.append(list(entry.said)) or real(*args, **kw))
     code, lines = entry.run(*ENGINE)
-    text = "Preparando os dados pela primeira vez (3 arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
+    text = "Preparando os dados pela primeira vez (3 arquivos). Mantenha o TrueDiv aberto."
     assert code == 0 and types(lines) == ["preparing", "log", "preparing", "motor subiu"]
     assert lines[0] == {
         "type": "preparing", "done": False, "first": True, "files": 3,
@@ -119,8 +121,7 @@ def test_new_version_says_it_is_updating(entry):
     assert code == 0 and lines[0] == {
         "type": "preparing", "done": False, "first": False, "files": 2,
         "code": "engine.seed.updating", "params": {"files": 2},
-        "message": ("Atualizando os dados do TrueDiv (2 arquivos). Pode levar um minuto; "
-        "ele abre sozinho em seguida.")
+        "message": "Atualizando os dados do TrueDiv (2 arquivos). Mantenha o TrueDiv aberto."
     }
 
 
@@ -179,3 +180,55 @@ def test_second_engine_does_not_touch_the_files_the_first_one_is_reading(entry):
 def test_lock_is_free_again_before_the_engine_takes_it(entry):
     entry.run(*ENGINE)
     assert entry.locks == ["hold", "release", "motor"]
+
+
+@pytest.mark.parametrize("override_in_program", [False, True])
+def test_repair_from_program_folder_never_creates_data_there(entry, tmp_path, monkeypatch, override_in_program):
+    program, appdata = tmp_path / "program", tmp_path / "appdata"
+    program.mkdir()
+    monkeypatch.chdir(program)
+    monkeypatch.setenv("APPDATA", str(appdata))
+    entry.patch(engine_entry, "_program_folder", lambda: program)
+    command = ("repair", "--user-data-dir", str(program / "nested")) if override_in_program else ("repair",)
+
+    code, messages = entry.run(*command, user_data_dir=None)
+    assert list(program.iterdir()) == []
+    if override_in_program:
+        assert code == 2 and messages[-1]["code"] == "engine.recovery.data_folder"
+    else:
+        assert code == 0 and (appdata / "TrueDiv" / "data" / "cache" / "icons" / "a.png").is_file()
+
+
+@pytest.mark.parametrize("missing_media", [False, True])
+def test_cv2_import_failure_uses_dedicated_exit_only_for_missing_windows_media(entry, monkeypatch, missing_media):
+    import ctypes
+
+    def import_failure(name):
+        assert name == "cv2"
+        raise ImportError("simulated native dependency failure")
+
+    def load_system_dll(name, winmode):
+        assert winmode == 0x800
+        if name == "mfplat.dll" and missing_media:
+            error = OSError("simulated missing DLL")
+            error.winerror = 126
+            raise error
+
+    entry.patch(engine_entry, "import_module", import_failure)
+    monkeypatch.setattr(ctypes, "WinDLL", load_system_dll, raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    if missing_media:
+        code, messages = entry.run(*ENGINE)
+        assert code == engine_entry.MEDIA_FEATURE_PACK_EXIT and not messages
+        assert entry.locks == []
+    else:
+        with pytest.raises(ImportError, match="simulated native dependency failure"):
+            entry.run(*ENGINE)
+
+
+def test_small_first_seed_copy_still_signals_the_watchdog_without_a_player_warning(entry):
+    entry.patch(engine_entry, "ANNOUNCE_MIN", 20)
+    code, lines = entry.run(*ENGINE)
+    assert code == 0 and types(lines) == ["preparing", "preparing", "motor subiu"]
+    assert lines[0] == {"type": "preparing", "done": False, "first": True, "files": 3}
+    assert lines[1]["done"] is True

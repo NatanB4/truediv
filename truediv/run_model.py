@@ -63,6 +63,7 @@ class Run:
     consumption_pending: bool = False  # A consumption quantity difference was excluded.
     consumption_reviews: dict[int, tuple[QuantityReview, ...]] = field(default_factory=dict, repr=False, compare=False)
     tooltip_partial_segments: int = 0  # Of the entries counted in missing_segments, those that already have visible loot.
+    estimated_counts: bool = False  # At least one grid used in the count was read at an unvalidated size.
 
     @property
     def counted_loot(self) -> Inventory:

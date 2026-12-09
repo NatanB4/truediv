@@ -1,6 +1,7 @@
 """Database that will not open (F6): the engine exits without looping and says what to do. Recovery commands restore
 the backup or start a new database, without ever deleting the old one."""
 
+from contextlib import closing
 from datetime import datetime
 import json
 from pathlib import Path
@@ -66,23 +67,53 @@ def test_recovery_advice_sends_an_iso_backup_date_with_timezone(tmp_path, damage
 
     advice = db_recovery.problem(db, frozen=True)
     assert advice["params"]["at"] == NOW.astimezone().isoformat()
-    assert f"cópia de {NOW:%d/%m %H:%M}," in advice["message"]
+    assert f"cópia de {NOW:%d/%m %H:%M}" in advice["message"]
 
 
-def test_newer_db_is_diagnosed_and_the_message_says_to_install_the_newer_app(tmp_path):
+def test_newer_db_is_diagnosed_and_the_message_says_to_install_the_newer_app(tmp_path, monkeypatch):
     db, copy = _good_db_with_backup(tmp_path)
     _newer(db)
     with pytest.raises(NewerSchemaError):
         RunStore(db)
+    exe = tmp_path / "Program Files" / "TrueDiv's Tools" / "truediv-engine.exe"
+    monkeypatch.setattr(sys, "executable", str(exe))
     found = db_recovery.problem(db, frozen=True)
     assert found["kind"] == "newer" and "Instale a versão mais nova" in found["message"]
-    assert "truediv-engine.exe restore" in found["message"] and "truediv-engine.exe new-db" in found["message"]
+    quoted_ps = str(exe).replace("'", "''")
+    for key, command in (("restore_command", "restore"), ("new_command", "new-db")):
+        assert found["params"][key].splitlines() == [
+            "cmd.exe", f'"{exe}" {command} --db "{db}"',
+            "PowerShell", f"& '{quoted_ps}' {command} --db '{db}'",
+        ]
     assert found["latest_backup"]["name"] == copy.name
 
 
 def test_problem_is_none_for_a_healthy_db(tmp_path):
     db, _ = _good_db_with_backup(tmp_path)
     assert db_recovery.problem(db) is None
+
+
+@pytest.mark.parametrize("notice", ["unable to get the page", "error code=266"])
+def test_transient_page_read_error_is_unknown_without_lock_verification(tmp_path, monkeypatch, notice):
+    db, _ = _good_db_with_backup(tmp_path)
+    readonly = db_recovery._readonly
+
+    with closing(readonly(db)) as connection:
+        connection.execute("CREATE TEMP TABLE diagnostic (text)")
+        connection.executemany("INSERT INTO diagnostic VALUES (?)", [
+            ("*** in database main ***\nTree 10 page 50 cell 0: invalid page number 80",),
+            (f"Tree 10 page 50: {notice}",),
+        ])
+
+        def execute(sql):
+            if sql == "PRAGMA quick_check":
+                return connection.execute("SELECT text FROM diagnostic ORDER BY rowid")
+            return connection.execute(sql)
+
+        monkeypatch.setattr(db_recovery, "_readonly", lambda path: SimpleNamespace(execute=execute, close=lambda: None))
+        found = db_recovery.diagnose(db)
+        assert found["state"] == "unknown" and found["code"] == "engine.recovery.busy"
+        assert db_recovery.problem(db) is None
 
 
 def _run_engine_main(tmp_path, db, monkeypatch, capsys) -> tuple[int, list[dict]]:
@@ -104,6 +135,20 @@ def test_engine_exits_without_a_loop_and_tells_the_player_what_to_do(tmp_path, m
     assert code == db_recovery.DB_PROBLEM_EXIT  # Electron does not restart for this code
     problem = next(line for line in lines if line["type"] == "db_problem")
     assert problem["kind"] == damage and "restore" in problem["message"]
+
+
+def test_startup_diagnosis_preserves_a_database_with_damaged_data_pages(tmp_path, monkeypatch, capsys):
+    db, _ = _good_db_with_backup(tmp_path)
+    with closing(sqlite3.connect(db)) as conn:
+        root = conn.execute("SELECT rootpage FROM sqlite_master WHERE name = 'runs'").fetchone()[0]
+        page_size = conn.execute("PRAGMA page_size").fetchone()[0]
+    raw = bytearray(db.read_bytes())
+    start = (root - 1) * page_size
+    raw[start:start + page_size] = bytes(page_size)
+    db.write_bytes(raw)
+    code, _ = _run_engine_main(tmp_path, db, monkeypatch, capsys)
+    assert code == db_recovery.DB_PROBLEM_EXIT
+    assert db.read_bytes() == raw
 
 
 def test_restore_puts_the_latest_copy_back_and_keeps_the_corrupted_db(tmp_path):
@@ -141,10 +186,41 @@ def test_restore_skips_copies_that_do_not_open_or_are_newer(tmp_path):
     assert db_recovery.restore(db, now=NOW)["restored"] == good.name
 
 
+def test_restore_with_no_name_stops_after_the_first_verified_copy(tmp_path, monkeypatch):
+    db, good = _good_db_with_backup(tmp_path)
+    older = good.with_name("truediv-20261128-090000-daily.db")
+    older.write_bytes(good.read_bytes())
+    bad = good.with_name("truediv-20261128-110000-daily.db")
+    bad.write_bytes(b"invalid synthetic backup")
+    _corrupt(db)
+    verified = []
+    verify = db_recovery._verify
+
+    def record(path):
+        verified.append(path.name)
+        verify(path)
+
+    monkeypatch.setattr(db_recovery, "_verify", record)
+    assert db_recovery.restore(db, now=NOW)["restored"] == good.name
+    assert verified == [bad.name, good.name]
+
+
 def test_restore_of_a_healthy_db_uses_the_usual_pre_restore_copy(tmp_path):
     db, copy = _good_db_with_backup(tmp_path)
     result = db_recovery.restore(db, copy.name, now=datetime(2026, 11, 28, 11, 0, 0))
     assert result["previous_state"] == "ok" and "pre_restore" in result["saved"]
+
+
+@pytest.mark.parametrize("action", ["restore", "new"])
+def test_dashboard_recovery_refuses_a_now_healthy_database(tmp_path, monkeypatch, capsys, action):
+    db, copy = _good_db_with_backup(tmp_path)
+    before = db.read_bytes(), copy.read_bytes()
+    monkeypatch.setattr(engine_lock, "hold", lambda: SimpleNamespace(release=lambda: None))
+    assert db_recovery.main(["--db", str(db), action, "--require-problem"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is False and result["code"] == "engine.recovery.healthy"
+    assert (db.read_bytes(), copy.read_bytes()) == before
+    assert list(copy.parent.iterdir()) == [copy]
 
 
 def test_restore_without_any_usable_copy_changes_nothing(tmp_path):

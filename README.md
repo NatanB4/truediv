@@ -35,7 +35,7 @@ What it reads on your PC:
 
 | Source | Purpose |
 |---|---|
-| `Client.txt`, read-only | entering and leaving maps, time and deaths. The file also holds chat; TrueDiv only uses the area, loading and death lines |
+| `Client.txt`, read-only | entering and leaving maps, time and deaths. TrueDiv uses area, loading, death and login-server connection lines |
 | The screen, only the inventory grid area | the items. In the Hideout, with the game focused, that area is checked about 10 times per second to notice when you open the inventory |
 | Windows registry and common folders, read-only | finding `Client.txt`. You can also pick the file yourself |
 
@@ -46,6 +46,9 @@ What it reads on your PC:
 If you confirm the key in Settings, TrueDiv will **send it on its own** when you return from a map to the Hideout: once
 to open the inventory and once to close what it opened. Only with the game focused and with neither that key nor a
 modifier held down. If the inventory is already open, nothing is sent. It only accepts a letter, a digit or F1 to F12.
+
+If the inventory stays unconfirmed after a keypress on two map returns, TrueDiv pauses automatic keypresses.
+Open the inventory for a passive read or confirm the key again in Settings to resume.
 
 ### Risk
 
@@ -90,10 +93,13 @@ Connections made by TrueDiv's code:
 - **Third-party library:** the unique reader uses Microsoft's ONNX Runtime. Its documentation says official builds ship
   with technical telemetry on by default. TrueDiv does not turn it off yet, and we have not verified whether anything is
   sent in this version. `TRUEDIV_PRICE_FEED_URL=off` does not change that.
+- **Update notice:** the existing price-server request for the league list (`/leagues.json`) can also report the latest TrueDiv version in `latest_app`. The app makes no extra request. Opening the release page is optional and uses your browser.
+  If a malformed league index leaves the list empty, the server sends `Cache-Control: no-store` so the next request can get the corrected list.
 
 ## Requirements
 
-- 64-bit Windows (x64).
+- Windows 10 or 11 (64-bit x64). Allow 3 GB of free disk space for installation.
+- On Windows N, install the Media Feature Pack from Optional features.
 - Path of Exile 2 with an accessible `Client.txt` and the inventory visible, in its normal position. The grid is calibrated
   for 1920×1080 and scaled by window height.
 - The interface is in Portuguese (Brazil), English and Japanese. The Japanese text has not been reviewed by a native
@@ -110,7 +116,7 @@ Get the installer from the [latest release](https://github.com/NatanB4/truediv/r
 
 ## First run
 
-1. TrueDiv copies the catalog and the reader models to the data folder. This may take a few seconds.
+1. TrueDiv copies the catalog and the reader models to the data folder. On a slow disk, this can take several minutes.
 2. It looks for `Client.txt`. If it cannot find it, the dashboard shows how to pick the file.
 3. **Confirm your league.** Each league is its own economy; until you confirm, profit is not shown as firm. If the server removes your league from a non-empty list,
    new maps have no valid league until you choose one. Closed maps retain their original prices and league.
@@ -134,6 +140,54 @@ On the provisional Div/h, `~` is 5 to 10 minutes of map time, and `—` means to
 
 "Firm" means TrueDiv saw nothing to check. **It is not a guarantee:** the reader may take one item for a similar one
 without noticing.
+
+## Troubleshooting
+
+- TrueDiv does not yet detect character switches when you log out inside a map. Log out from the Hideout when switching characters, or open the inventory in the new character’s Hideout before entering the next map.
+- Restarting the game inside a map and re-entering the same map counts two maps and charges the map cost twice. This behavior also occurred in 1.1.14.
+
+### Client.txt or league missing
+
+- **Epic Games or a custom install.** In the Epic Games Launcher, open the game’s menu from **Library**, choose **Manage**, and open its install folder. For a custom install, open the folder you chose. In TrueDiv, click **Choose file** and select `logs\Client.txt` inside that folder. Open Path of Exile 2 once if it has yet to create the log. [Epic Games support](https://www.epicgames.com/help/c-32735058/c-36403860/a13310297?lang=en-US)
+- **League.** Your league appears in the league dialog as soon as the price source lists it. Don’t pick another league to get started. If it appears while you are using TrueDiv, you can open the league dialog from the notice.
+
+### Windows blocks the app or the engine fails to start
+
+- **Windows N.** Open Windows Settings, search for **Optional features**, add **Media Feature Pack**, and restart Windows before reopening TrueDiv. [Microsoft instructions for Windows 10 and 11 N](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-list-for-windows-n-editions)
+- **SmartScreen, Smart App Control and antivirus.** The installer and app binaries are unsigned. Download them from the official release page. If SmartScreen gives a warning and offers **More info → Run anyway**, verify the download’s source before choosing to continue. Smart App Control on Windows 11 can block an unsigned app without offering a per-app exception. If antivirus quarantines a file, check its protection history and report a suspected false positive to the vendor. [TrueDiv releases](https://github.com/NatanB4/truediv/releases/latest), [Microsoft’s app and browser protection guide](https://support.microsoft.com/en-gb/windows/security/windows-security/app-browser-control-in-the-windows-security-app), [Smart App Control FAQ](https://support.microsoft.com/en-gb/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
+
+### Recover the database or repair app data
+
+When the database will not open, or is missing or zero bytes with backups available, use the recovery banner or **Settings → Backups**. TrueDiv keeps the previous file under a dated name when replacing it. For a database from a newer TrueDiv version, the banner links to the latest release.
+
+To use the terminal instead:
+
+Close TrueDiv. In the examples below, replace `C:\Apps\TrueDiv` with your installation folder and keep the quotes.
+Run the line for the operation you need. The commands use `%APPDATA%\TrueDiv` by default. For a custom data folder, add
+`--user-data-dir "D:\TrueDiv Data"` with its absolute path.
+
+- `db-status` checks the database and lists restorable copies.
+- `restore` restores the most recent compatible copy. You can pass a backup filename to choose a different copy.
+- `new-db` saves the current database and prepares an empty one for the next launch.
+- `repair` checks and repairs the bundled catalog, icons and models in the data folder.
+
+**Command Prompt (cmd.exe)**
+
+```bat
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" db-status
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" restore
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" new-db
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" repair
+```
+
+**PowerShell**
+
+```powershell
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' db-status
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' restore
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' new-db
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' repair
+```
 
 ## Known limits
 

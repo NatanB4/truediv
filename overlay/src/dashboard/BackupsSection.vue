@@ -10,8 +10,11 @@ import { computed, inject, nextTick, ref, useId, watch } from 'vue';
 import { ArrowPathIcon } from '@heroicons/vue/16/solid';
 import { pill } from './ui.js';
 import { ENGINE_WAIT, engineMessageText } from '../engineTexts.js';
+import DatabaseRecovery from './DatabaseRecovery.vue';
+import { DATABASE_RECOVERY } from './useDatabaseRecovery.js';
 
 const waitText = inject(ENGINE_WAIT, (loading) => loading);
+const recovery = inject(DATABASE_RECOVERY, null);
 const props = defineProps({
   // Engine response, failure to list, or null while checking.
   backups: { type: Object, default: null },
@@ -84,7 +87,8 @@ function restore(item) {
       {{ t('dashboard.backupsSection.truedivBacksDatabaseMapsSessionsStrategies') }}
     </p>
 
-    <p v-if="unavailable" :id="unavailableId" role="status" class="text-[12px] text-amber-200">{{ unavailable }}</p>
+    <DatabaseRecovery v-if="recovery?.problem.value" />
+    <p v-else-if="unavailable" :id="unavailableId" role="status" class="text-[12px] text-amber-200">{{ unavailable }}</p>
     <p v-else-if="!items" role="status" class="text-[12px] text-slate-300">
       {{ backups?.error ? t('dashboard.backupsSection.couldCheckBackupsRightNow') : waitText(t('dashboard.backupsSection.checkingBackups')) }}
     </p>

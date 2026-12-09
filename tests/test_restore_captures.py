@@ -241,7 +241,7 @@ def test_rotation_removes_only_its_own_old_leftovers(tmp_path):
     folder.mkdir()
     old = (datetime.now() - timedelta(days=2)).timestamp()
     names = {
-        "truediv-20261101-100000-pre_restore.staged.partial": (old, False),  # old replacement leftover
+        "truediv-20261101-100000-pre_restore.staged.partial": (old, True),  # resolved by startup with an owner check
         "truediv-20261101-100000-daily.partial": (old, False),  # old backup leftover
         "truediv-20261101-100000-daily.partial-journal": (old, False),
         "truediv-20261201-100000-pre_restore.staged.partial": (None, True),  # replacement in progress

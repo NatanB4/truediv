@@ -9,7 +9,7 @@ import { keyRiskAcknowledgement } from '../keyRisk.js';
 import KeyRiskNotice from './KeyRiskNotice.vue';
 
 const props = defineProps({
-  // state.health.inventory_key: { key, confirmed }
+  // state.health.inventory_key: { key, confirmed, paused }
   current: { type: Object, default: null },
   fallback: { type: String, default: 'I' },
 });
@@ -51,7 +51,7 @@ function save() {
     <p class="text-[12px] text-slate-300">
       <template v-if="current?.confirmed">
         {{ t('dashboard.inventoryKeySection.confirmed') }} <strong class="text-slate-100">{{ current.key }}</strong>{{
-          t('dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn')
+          current.paused ? t('dashboard.inventoryKeySection.paused') : t('dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn')
         }}
       </template>
       <template v-else>{{ t('dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads') }}</template>

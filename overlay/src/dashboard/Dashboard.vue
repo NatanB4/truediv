@@ -8,10 +8,15 @@ import MascotGuide from './MascotGuide.vue';
 import { guideSessionReady } from '../mascot-visibility.js';
 import ItemDetail from './ItemDetail.vue';
 import LeagueBanner from './LeagueBanner.vue';
+import ServiceNotice from './ServiceNotice.vue';
+import { availableRelease, DISMISSED_VERSION } from './releaseNotice.js';
+import { newLeagueNotice } from './newLeagueNotice.js';
+import { version } from '../../package.json';
 import LeagueChip from './LeagueChip.vue';
 import LeagueTabs from './LeagueTabs.vue';
 import MapDrops from './MapDrops.vue';
 import DashboardStartup from './DashboardStartup.vue';
+import { DATABASE_RECOVERY, useDatabaseRecovery } from './useDatabaseRecovery.js';
 import { useEngineHealth } from '../useEngineHealth.js';
 import { ENGINE_WAIT, footerText, guideAllowed, trackingStatus, waitText } from '../engineTexts.js';
 import { useDashboardEngineEvents } from './useDashboardEngineEvents.js';
@@ -53,6 +58,27 @@ const uiSettings = useSettings();
 bindUiSound(uiSettings);
 const reducedMotion = computed(() => uiSettings.value.motion === 'reduced');
 const live = reactive(initialLive());
+const dismissedRelease = ref(localStorage.getItem(DISMISSED_VERSION));
+const release = computed(() => availableRelease(live.league?.latest_app, version, dismissedRelease.value));
+function dismissRelease() {
+  if (!release.value) return;
+  dismissedRelease.value = release.value;
+  localStorage.setItem(DISMISSED_VERSION, dismissedRelease.value);
+}
+const leagueNotice = newLeagueNotice(localStorage);
+const offeredLeague = ref(null);
+watch(
+  () => live.league,
+  (league) => (offeredLeague.value = leagueNotice.observe(league)),
+);
+function dismissLeagueNotice() {
+  leagueNotice.dismiss();
+  offeredLeague.value = leagueNotice.observe(live.league);
+}
+function openNewLeague() {
+  showLeague.value = true;
+  dismissLeagueNotice();
+}
 const sessions = useSessions(api, live);
 // Refs at the top for the template: selected session, list, and whether the selection is active.
 const { choice: sessionChoice, isActive: sessionActive, others: otherSessions } = sessions;
@@ -200,12 +226,14 @@ const engine = useEngineHealth(live, {
   },
 });
 provide(ENGINE_WAIT, (loading) => waitText(engine.status.value, loading));
+provide(DATABASE_RECOVERY, useDatabaseRecovery(api, engine.status));
 const backupUnavailable = computed(() => {
   const { status, dbWait } = engine.status.value;
   return status === 'stopped' || dbWait ? engine.problem.value?.detail : null;
 });
 const restarting = ref(false);
 function retryEngine() {
+  if (restarting.value) return;
   restarting.value = true;
   api.restartEngine?.();
   setTimeout(() => (restarting.value = false), 3000);
@@ -287,6 +315,20 @@ connect({
     />
     <!-- Capture failure, pending return, and stale baseline: full-width banner with the reason and what to do. -->
     <CaptureStatus class="shrink-0" :capture="live.capture" :stale="captureStale" variant="banner" />
+    <ServiceNotice
+      v-if="release"
+      :text="t('dashboard.releaseNotice.available', { version: release })"
+      :action="t('dashboard.releaseNotice.open')"
+      @action="api.openLatestRelease()"
+      @dismiss="dismissRelease"
+    />
+    <ServiceNotice
+      v-if="offeredLeague"
+      :text="t('dashboard.newLeagueNotice.available', { league: offeredLeague.name })"
+      :action="t('dashboard.newLeagueNotice.choose')"
+      @action="openNewLeague"
+      @dismiss="dismissLeagueNotice"
+    />
     <!-- Current league without player confirmation, or session with maps from more than one league. -->
     <LeagueBanner
       :league="live.league"

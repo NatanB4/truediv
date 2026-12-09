@@ -42,6 +42,7 @@ class _FirmDivider:
 
 def _reader(monkeypatch, pieces, calls=None, money=None, money_margin=0.5):
     reader = object.__new__(UniqueReader)  # without loading the ONNX model
+    reader._money_jobs = []
     reader.embedder = None
     reader.divider = _FirmDivider()
     reader.art = _Art(money_margin)
@@ -249,6 +250,7 @@ def test_scan_reads_coins_only_on_1x1_pieces_and_skips_them_afterwards(monkeypat
             return -1.0
 
     reader = object.__new__(UniqueReader)
+    reader._money_jobs = []
     reader.divider, reader.art, reader.money = _Divider(), _ScanArt(), None
     reader._parallel_embedder = "paralela"
     reader._pool = ThreadPoolExecutor(max_workers=1)
@@ -311,6 +313,7 @@ def test_scan_works_on_the_reference_grid_and_coins_get_grid_positions(monkeypat
             return -1.0
 
     reader = object.__new__(UniqueReader)
+    reader._money_jobs = []
     reader.divider, reader.art, reader.money, reader._parallel_embedder = _Divider(), _ScanArt(), None, None
     reader._pool = ThreadPoolExecutor(max_workers=1)
     grid_1440p = np.random.default_rng(0).integers(0, 255, (349, 840, 3), dtype=np.uint8)
@@ -382,6 +385,7 @@ def test_gem_beating_a_coin_read_moves_the_cell_out_of_the_coins(monkeypatch, tm
             return [name == "Some Rune" for name in names]  # the "rune" at (0,0) is a support gem
 
     reader = object.__new__(UniqueReader)
+    reader._money_jobs = []
     reader.divider, reader.art, reader._parallel_embedder = _Divider(), _ScanArt(), None
     reader.money = _GemMoney([])
     replacement = MoneyHit(Art("Some Other Rune", True, "Runes", tmp_path / "rune.png"), 0.95, 0.60)
@@ -434,6 +438,7 @@ def test_outside_twin_confirmed_by_the_money_reader_replaces_the_coin_read(monke
             return [False] * len(names)
 
     reader = object.__new__(UniqueReader)
+    reader._money_jobs = []
     reader.divider, reader.art, reader._parallel_embedder = _Divider(), _ScanArt(), None
     reader.money, reader.twins = _NoGem([]), _Twins()
     reader.money.read_many = lambda regions: [None] * len(regions)

@@ -3,7 +3,7 @@
 Levels:
 - `firm`: nothing to check.
 - `approx` ("~"): a value exists, but part of it is estimated (stale baseline, unquoted item in loot
-  or cost, wide price range, current league not confirmed by the player, dismissed notice).
+  or cost, wide price range, stack counts at an unvalidated grid size, current league not confirmed by the player, dismissed notice).
 - `unknown` ("?"): value is missing and cannot be estimated (inventory unread before the
   map, unrecognized cells still visible, or more than half the loot without a price: `mostly_unpriced`).
 
@@ -45,6 +45,7 @@ class Reason(StrEnum):
     CONSUMPTION_PENDING = "consumption_pending"  # Some consumption was excluded because the quantity was missing.
     MOSTLY_UNPRICED = "mostly_unpriced"  # More than half the loot has no price (`UNPRICED_SHARE`).
     STALE_BASE = "stale_base"  # Stale reading: loot may include items that were already there.
+    ESTIMATED_COUNTS = "estimated_counts"
     DAMAGED = "damaged"  # Unreadable secondary database field read as a neutral value (run_check.py).
     # The player neither selected nor confirmed the current league, so prices may be from another economy.
     LEAGUE_UNCONFIRMED = "league_unconfirmed"
@@ -133,7 +134,7 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
                dismissed: int = 0, manual_base: bool = False, league_unconfirmed: bool = False,
                cost_unpriced: int = 0, cost_lines: list[dict] | None = None, damaged: bool = False,
                consumption_pending: bool = False,
-               tooltip_partial: int = 0) -> dict:
+               tooltip_partial: int = 0, estimated_counts: bool = False) -> dict:
     """`items`: rows from `Payloads.items` (value used in `total`). Counts per map."""
     counts: dict[Reason, int] = {}
     affected: dict[Reason, list[dict]] = {}
@@ -163,6 +164,7 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
                           (Reason.TOOLTIP_PARTIAL, tooltip_partial),
                           (Reason.CONSUMPTION_PENDING, int(consumption_pending)),
                           (Reason.STALE_BASE, stale), (Reason.DAMAGED, int(damaged)), (Reason.DISMISSED, dismissed),
+                          (Reason.ESTIMATED_COUNTS, int(estimated_counts)),
                           (Reason.MOSTLY_UNPRICED, int(mostly_unpriced(items))),
                           (Reason.LEAGUE_UNCONFIRMED, int(league_unconfirmed)),
                           (Reason.COST_UNPRICED, cost_unpriced)):
@@ -181,6 +183,8 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
             details = {"items": rows} if rows and all(row is not None for row in rows) else {}
             reasons.append({"code": reason.value, "count": counts[reason], **details})
     level = Level.UNKNOWN if _UNKNOWN & counts.keys() else Level.APPROX if counts else Level.FIRM
+    if estimated_counts:
+        firm = 0.0
     return {
         "level": level.value,
         "firm_share": firm / total if total > 0 else None,

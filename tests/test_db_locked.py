@@ -118,6 +118,11 @@ def test_return_read_under_the_lock_is_kept_whole_and_saved_with_its_link_when_t
     last = states(engine)[-1]
     assert last["capture"]["phase"] == "done" and last["current"]["loot"] and last["db_pending"] >= 1
     assert any(m.get("type") == "loot_revelation" for m in engine.sent)
+    for _ in range(4):
+        engine.now += DB_RETRY_SECONDS + 0.01
+        engine._retry_writes()
+        engine.publish(force=True)
+        assert states(engine)[-1]["db_busy"] and engine._late_reads
     lock.release()
     engine._retry_writes()  # the window has not expired: nothing touches the database
     assert engine._late_reads
@@ -132,6 +137,22 @@ def test_return_read_under_the_lock_is_kept_whole_and_saved_with_its_link_when_t
     reopened = open_engine(tmp_path, *IN_MAP, *IN_HIDEOUT)
     assert reopened.tracker.runs[-1].missing_segments == 0  # previously the map with loot came back flagged
     reopened.store.close()
+
+
+def test_memory_state_keeps_warning_after_backoff_if_the_return_still_cannot_be_written(tmp_path, monkeypatch):
+    engine, lock = lock_then_return(tmp_path, monkeypatch, "IMMEDIATE")
+    try:
+        engine.now += DB_RETRY_SECONDS + 0.01
+        assert not engine.db_quiet()
+        engine.publish_memory()  # A return publishes its in-memory state before touching the database again.
+        assert states(engine)[-1]["db_busy"] and engine._late_reads
+    finally:
+        lock.release()
+    engine._retry_writes()
+    engine.publish(force=True)
+    assert not states(engine)[-1]["db_busy"] and not engine._late_reads
+    engine.store.close()
+    assert _saved(tmp_path) == ({"chaos": 4}, 0, 1)
 
 
 def test_base_and_return_both_read_under_the_lock_keep_the_base_the_cells_and_the_unnamed_uniques(tmp_path, monkeypatch):

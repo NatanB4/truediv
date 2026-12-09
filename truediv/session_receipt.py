@@ -26,6 +26,7 @@ from truediv.confidence import Level, combine
 from truediv.coverage import RunState, in_seal, profit_level
 from truediv.run_check import aware, sound
 from truediv.payloads import display_area
+from truediv.reading_warning_text import CONFIDENCE_WARNINGS
 from truediv.sessions import session_identity
 from truediv.stats import percentile
 
@@ -185,7 +186,8 @@ def csv_text(runs: list[dict], unreadable: list[tuple[str, int, str]] = (), *, l
     at the end with no numbers."""
     out = io.StringIO()
     locale = language if isinstance(language, str) and language in _NO_BASE else "pt-BR"
-    reason_labels = {**_REASONS, "no_base": _NO_BASE[locale]}
+    reason_labels = {**_REASONS, "no_base": _NO_BASE[locale],
+                     "estimated_counts": CONFIDENCE_WARNINGS["estimated_counts"][locale][0]}
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
     writer.writerow(["Data", "Hora", "Mapa", "Entradas", "Mortes", "Minutos no mapa", "Loot (div)", "Custo (div)",
                      "Lucro (div)", "Confiança", "Motivos", "Liga", "Itens sem cotação", "Conta no Div/h"])

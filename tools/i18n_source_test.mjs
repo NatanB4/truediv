@@ -60,6 +60,8 @@ const named = new Map([
     new Set([
       'Program Files (x86)',
       'Program Files',
+      'Epic Games',
+      'PathOfExile2',
       'SteamLibrary',
       'Grinding Gear Games',
       'Games',

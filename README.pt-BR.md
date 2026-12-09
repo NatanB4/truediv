@@ -34,7 +34,7 @@ O que ele lê no seu PC:
 
 | Fonte | Para quê |
 |---|---|
-| `Client.txt`, só leitura | entrada e saída de mapa, tempo e morte. O arquivo também contém o chat; o TrueDiv só aproveita as linhas de área, carregamento e morte |
+| `Client.txt`, só leitura | entrada e saída de mapa, tempo e morte. O TrueDiv usa linhas de área, carregamento, morte e conexão ao servidor de login |
 | Tela, só a área da grade do inventário | os itens. No Refúgio, com o jogo em foco, essa área é conferida cerca de 10 vezes por segundo, para notar quando você abre o inventário |
 | Registro do Windows e pastas comuns, só leitura | achar o `Client.txt`. Você também pode escolher o arquivo à mão |
 
@@ -45,6 +45,9 @@ O que ele lê no seu PC:
 Se você confirmar a tecla nas Configurações, o TrueDiv passa a **enviá-la sozinho** na volta do mapa ao Refúgio: uma
 vez para abrir o inventário e outra para fechar o que ele abriu. Só com o jogo em foco e sem essa tecla nem um
 modificador pressionado. Se o inventário já estiver aberto, nada é enviado. Só aceita letra, número ou F1 a F12.
+
+Se o inventário não puder ser confirmado depois do envio da tecla em duas voltas de mapa, o TrueDiv pausa o envio
+automático. Abra o inventário para uma leitura passiva ou confirme a tecla nas Configurações para retomar.
 
 ### Risco
 
@@ -89,10 +92,13 @@ Conexões feitas pelo código do TrueDiv:
 - **Biblioteca de terceiros:** o leitor de únicos usa o ONNX Runtime, da Microsoft. A documentação dele diz que as
   versões oficiais trazem telemetria técnica ligada por padrão. O TrueDiv ainda não a desliga, e não verificamos se algo
   é enviado nesta versão. `TRUEDIV_PRICE_FEED_URL=off` não muda isso.
+- **Aviso de atualização:** a mesma consulta à lista de ligas no servidor de preços (`/leagues.json`) pode informar a versão mais recente do TrueDiv em `latest_app`. O app não faz uma consulta extra. Você pode abrir a página de versões no navegador.
+  Se um índice de ligas inválido deixar a lista vazia, o servidor envia `Cache-Control: no-store` para que a próxima consulta possa receber a lista corrigida.
 
 ## Requisitos
 
-- Windows de 64 bits (x64).
+- Windows 10 ou 11 de 64 bits (x64). Reserve 3 GB livres para a instalação.
+- No Windows N, instale o Media Feature Pack pelos Recursos opcionais.
 - Path of Exile 2 com o `Client.txt` acessível e o inventário visível, na posição normal. A grade é calibrada em
   1920×1080 e ajustada pela altura da janela.
 - Interface em português (Brasil), inglês e japonês. O japonês ainda não foi revisado por um falante nativo.
@@ -108,7 +114,7 @@ Baixe o instalador na [última release](https://github.com/NatanB4/truediv/relea
 
 ## Primeira abertura
 
-1. O TrueDiv copia o catálogo e os modelos do leitor para a pasta de dados. Pode levar alguns segundos.
+1. O TrueDiv copia o catálogo e os modelos do leitor para a pasta de dados. Em um disco lento, isso pode levar vários minutos.
 2. Ele procura o `Client.txt`. Se não achar, a dashboard mostra como escolher o arquivo.
 3. **Confirme a sua liga.** Cada liga é uma economia; sem confirmar, o lucro não sai como firme. Se o servidor retirar a liga de uma lista não vazia,
    novos mapas ficam sem liga válida até você escolher uma. Mapas fechados conservam os valores e a liga gravados.
@@ -131,6 +137,54 @@ No Div/h provisório, `~` é de 5 a 10 minutos de mapa, e `—` é tempo curto d
 
 "Firme" quer dizer que o TrueDiv não viu nada a conferir. **Não é garantia:** o leitor pode trocar um item por outro
 parecido sem perceber.
+
+## Solução de problemas
+
+- O TrueDiv ainda não detecta a troca de personagem quando você sai da conta dentro de um mapa. Para trocar, saia da conta no Refúgio ou abra o inventário no Refúgio do novo personagem antes do próximo mapa.
+- Reiniciar o jogo dentro de um mapa e entrar de novo no mesmo mapa registra dois mapas e desconta o custo duas vezes. Isso já acontecia na versão 1.1.14.
+
+### Client.txt ou liga ausente
+
+- **Epic Games ou instalação personalizada.** Na Biblioteca do Inicializador da Epic Games, abra o menu do jogo, escolha **Gerenciar** e abra a pasta de instalação. Se instalou em outro local, abra a pasta que escolheu. No TrueDiv, clique em **Escolher arquivo** e selecione `logs\Client.txt` nessa pasta. Abra o Path of Exile 2 uma vez se o arquivo ainda não existir. [Suporte da Epic Games](https://www.epicgames.com/help/c-32735058/c-36403860/a13310297?lang=en-US)
+- **Liga.** Sua liga aparece no seletor assim que a fonte de preços a listar. Não escolha outra liga para começar. Se ela aparecer enquanto você usa o TrueDiv, o aviso abre o seletor de ligas.
+
+### O Windows bloqueia o app ou o motor não abre
+
+- **Windows N.** Abra as Configurações do Windows, pesquise por **Recursos opcionais**, adicione o **Media Feature Pack** e reinicie o Windows antes de abrir o TrueDiv novamente. [Instruções da Microsoft para Windows 10 e 11 N](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-list-for-windows-n-editions)
+- **SmartScreen, Controle Inteligente de Aplicativos e antivírus.** O instalador e os executáveis não têm assinatura de código. Faça o download na página oficial de releases. Se o SmartScreen exibir um aviso e oferecer **Mais informações → Executar assim mesmo**, confira a origem do arquivo antes de prosseguir. O Controle Inteligente de Aplicativos do Windows 11 pode bloquear um app sem assinatura e não oferece exceção por aplicativo. Se o antivírus colocar um arquivo em quarentena, consulte o histórico de proteção e informe ao fornecedor se suspeitar de um falso positivo. [Releases do TrueDiv](https://github.com/NatanB4/truediv/releases/latest), [Guia de proteção de aplicativos e navegador da Microsoft](https://support.microsoft.com/en-gb/windows/security/windows-security/app-browser-control-in-the-windows-security-app), [Perguntas sobre o Controle Inteligente de Aplicativos](https://support.microsoft.com/en-gb/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
+
+### Recuperar o banco ou reparar os dados do app
+
+Se o banco não abrir, estiver ausente ou tiver 0 bytes com cópias disponíveis, use o aviso de recuperação ou **Configurações → Cópias de segurança**. Ao fazer a troca, o TrueDiv guarda o arquivo anterior com um nome datado. Se o banco for de uma versão mais nova do TrueDiv, o aviso oferece o link para a versão mais recente.
+
+Para usar o terminal:
+
+Feche o TrueDiv. Nos exemplos abaixo, substitua `C:\Apps\TrueDiv` pela pasta de instalação e mantenha as aspas.
+Execute a linha da operação que você precisa. Por padrão, os comandos usam `%APPDATA%\TrueDiv`. Para outra pasta de dados,
+acrescente `--user-data-dir "D:\TrueDiv Data"` com o caminho absoluto.
+
+- `db-status` verifica o banco e lista as cópias restauráveis.
+- `restore` restaura a cópia compatível mais recente. Você pode passar o nome do arquivo para escolher outra cópia.
+- `new-db` guarda o banco atual e prepara um banco vazio para a próxima abertura.
+- `repair` verifica e repara o catálogo, os ícones e os modelos que vêm com o app na pasta de dados.
+
+**Prompt de Comando (cmd.exe)**
+
+```bat
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" db-status
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" restore
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" new-db
+"C:\Apps\TrueDiv\resources\engine\truediv-engine.exe" repair
+```
+
+**PowerShell**
+
+```powershell
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' db-status
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' restore
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' new-db
+& 'C:\Apps\TrueDiv\resources\engine\truediv-engine.exe' repair
+```
 
 ## Limites conhecidos
 

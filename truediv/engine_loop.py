@@ -164,6 +164,7 @@ class LoopMixin:
                 self._engine_guard.report("leitura ao sair do Hideout", error)
                 self.tracker.inventory_moved()
         previous_transition = self.tracker.unclassified_transition
+        hideout_reload = isinstance(event, AreaLoaded) and self.tracker._hideout_reload
         try:
             self.tracker.feed(event)
         except Exception as error:  # noqa: BLE001 - Log the stack trace and put the tracker in a safe state.
@@ -172,7 +173,12 @@ class LoopMixin:
         transition = self.tracker.unclassified_transition
         if transition is not None and transition is not previous_transition:
             self.log(f"Unclassified transition in Client.txt: {transition[1]}", show=False)
-        self._track_base("other_area" if self.tracker.location is Location.OTHER else "map_exit")
+        if hideout_reload:
+            self._focus_wait = self._return_image = None
+            self._reset_passive()
+        reason = ("hideout_reload" if hideout_reload else
+                  "other_area" if self.tracker.location is Location.OTHER else "map_exit")
+        self._track_base(reason)
 
     def _queue_maps(self, runs: list) -> None:
         pending = self.__dict__.setdefault("_unsaved", {})  # Survives tracker replacement.
@@ -335,22 +341,27 @@ class LoopMixin:
         self._copy_note(self._backup_job.last(until))
 
 
-def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], None]) -> threading.Event:
-    """Runs `sync` now and every 24 h in a thread. Returns the event that stops it.
-    A network failure goes only to the log, and the disk cache stays valid."""
+def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], None], *,
+                 retry_delays: tuple[int, ...] = ()) -> threading.Event:
+    """Sync now, then daily. Use the optional shorter delays for consecutive failures."""
     stop = threading.Event()
 
     def run() -> None:
+        failures = 0
         while not stop.is_set():
             try:
                 added = sync()
                 if added:
                     log(f"{label}: {added} novos.")
             except (OSError, ValueError, KeyError, TypeError) as error:
+                failures += 1
                 log(f"{label} indisponível ({type(error).__name__}); mantendo o cache.")
             except Exception as error:  # noqa: BLE001 - Log the unexpected error with its stack trace and keep the thread running (F8).
-                log(f"{label}: erro inesperado ({type(error).__name__}); tenta de novo amanhã.\n{stack(error)}")
-            stop.wait(24 * 3600)
+                failures += 1
+                log(f"{label}: erro inesperado ({type(error).__name__}).\n{stack(error)}")
+            else:
+                failures = 0
+            stop.wait(retry_delays[failures - 1] if 0 < failures <= len(retry_delays) else 24 * 3600)
 
     threading.Thread(target=run, name=label, daemon=True).start()
     return stop

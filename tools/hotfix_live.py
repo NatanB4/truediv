@@ -128,7 +128,7 @@ def live_result(folder: Path, case, dashboard):
         engine.tracker.league = lambda: ("Synthetic parity", True)
         engine.community.pricing.reprice = lambda items: items
         world = World(engine)
-        frame = np.random.default_rng(42).integers(0, 255, (50, 120, 3), dtype=np.uint8)
+        frame = np.random.default_rng(42).integers(0, 255, (262, 630, 3), dtype=np.uint8)
 
         def read(at, items, source, *, cells=()):
             result = SnapshotResult(items=list(cells))

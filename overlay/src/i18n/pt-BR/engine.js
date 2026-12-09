@@ -1,5 +1,9 @@
 // Mirrors engine-codes.json, checked in tools/i18n_engine_test.mjs.
 export default {
+  'engine.recovery.missing_with_copy':
+    'O banco está ausente ou tem 0 bytes. Para recuperar os dados, feche o TrueDiv e restaure a cópia compatível mais recente.\n{restore_command}\n\nPara começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}',
+  'engine.recovery.missing_without_copy':
+    'O banco está ausente ou tem 0 bytes e nenhuma cópia pode ser aberta por esta versão. Para começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}',
   'engine.price.confirmation_failed': 'Não foi possível atualizar a confirmação de preço.',
   'engine.data.previews_unavailable': 'Não foi possível acessar as prévias de leitura. Tente apagar as capturas novamente.',
   'engine.backup.copied': 'Cópia feita: {filename}.',
@@ -51,6 +55,8 @@ export default {
   'engine.capture.key_disabled': 'Envio da tecla do inventário desligado.',
   'engine.capture.key_invalid': 'Tecla inválida; nada foi alterado.',
   'engine.capture.key_not_allowed': 'Tecla não permitida. Use uma letra, um número ou F1–F12.',
+  'engine.capture.key_paused':
+    'O TrueDiv pausou o envio da tecla após duas voltas em que a enviou sem confirmar o inventário. Para reativar, abra o inventário no Refúgio e aguarde a leitura ou confirme a tecla nas Configurações.',
   'engine.capture.left_hideout': 'Captura ignorada: a área mudou antes da captura. ({elapsed} ms)',
   'engine.capture.no_focus': 'Captura ignorada: o jogo perdeu o foco. ({elapsed} ms)',
   'engine.capture.no_icons': 'Captura ignorada: não foi possível concluir a captura do inventário. ({elapsed} ms)',
@@ -64,7 +70,7 @@ export default {
     'O catálogo de itens não foi encontrado. O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados).',
   'engine.catalog.unavailable':
     'O catálogo de itens não abriu agora (permissão, disco ou antivírus). O tempo e as mortes dos mapas seguem contando, sem loot nem preço. Feche e abra o TrueDiv; se continuar, reinstale (seus mapas ficam guardados).',
-  'engine.command.db_busy': 'Banco travado por outro programa; nada foi alterado, tente de novo.',
+  'engine.command.db_busy': 'O banco está travado por outro programa. Tente este pedido de novo quando o banco for liberado.',
   'engine.command.failed': 'Não foi possível concluir isso agora. O detalhe ficou no truediv.log.',
   'engine.command.number_out_of_range': 'Pedido com número fora da faixa; nada foi alterado.',
   'engine.command.period_invalid': 'Período inválido.',
@@ -123,7 +129,7 @@ export default {
   'engine.data.retention_invalid': 'Escolha uma retenção da lista.',
   'engine.demo.simulated': 'Modo demo: dados simulados.',
   'engine.error.db_busy':
-    'O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele liberar; feche o programa que abriu o banco.',
+    'Outro programa está usando o banco. O TrueDiv tenta gravar as leituras que ainda tem em memória quando o banco for liberado. Se a volta não pôde ser confirmada, o mapa fica incompleto.',
   'engine.error.db_corrupt':
     'O banco do TrueDiv tem uma parte ilegível. Feche e abra o TrueDiv: se ele não abrir, a tela oferece a última cópia. Nada foi apagado.',
   'engine.error.db_unavailable':
@@ -196,19 +202,23 @@ export default {
   'engine.recovery.copy_missing': 'Cópia não encontrada em data/backups.',
   'engine.recovery.copy_unreadable': 'Não foi possível abrir a cópia escolhida. Escolha outra cópia e tente de novo.',
   'engine.recovery.corrupt_with_copy':
-    'O banco do TrueDiv está corrompido e não abre. Para voltar à cópia de {at}, feche o TrueDiv e rode "{restore_command}". Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv está corrompido e não abre. Feche o TrueDiv antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}',
   'engine.recovery.corrupt_without_copy':
-    'O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Feche o TrueDiv antes de começar um banco novo. O banco atual fica guardado.\n{new_command}',
+  'engine.recovery.data_folder': 'Escolha uma pasta de dados com caminho absoluto fora da pasta do programa.',
   'engine.recovery.disk_full': 'Não há espaço para concluir a operação no banco. Libere espaço no disco e tente de novo.',
   'engine.recovery.engine_open': 'Feche o TrueDiv antes (o motor está aberto).',
   'engine.recovery.failed':
     'Não foi possível concluir a operação no banco. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
+  'engine.recovery.healthy': 'O banco de dados está saudável. Reinicie o TrueDiv.',
   'engine.recovery.inaccessible':
     'Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
+  'engine.recovery.migration_backup_invalid':
+    'A cópia de segurança exigida para atualizar o banco falhou na verificação de integridade. A atualização do banco foi interrompida. Reinicie o TrueDiv para tentar novamente.',
   'engine.recovery.newer_with_copy':
-    'O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Para voltar à cópia de {at}, feche o TrueDiv e rode "{restore_command}". Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv ou feche o app antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}',
   'engine.recovery.newer_without_copy':
-    'O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Não há cópia que este app consiga abrir. Para começar um banco novo: "{new_command}". O banco atual fica guardado, nunca é apagado.',
+    'O banco do TrueDiv é de uma versão mais nova do app. Não há cópia que este app consiga abrir. Instale a versão mais nova do TrueDiv ou feche o app antes de começar um banco novo. O banco atual fica guardado.\n{new_command}',
   'engine.recovery.no_copy': 'Não há cópia que este app consiga abrir.',
   'engine.recovery.restore_failed':
     'Operação de restauração não feita. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
@@ -226,8 +236,8 @@ export default {
   'engine.seed.dev_preparing': 'Preparando {files} arquivos do catálogo e dos modelos (só na primeira abertura).',
   'engine.seed.disk_full': 'Disco cheio: os dados do TrueDiv não foram preparados por inteiro. Libere espaço no disco e abra de novo.',
   'engine.seed.files_failed': '{files} arquivos do TrueDiv não foram preparados: alguns itens podem não ser reconhecidos. Abra de novo.',
-  'engine.seed.first_time': 'Preparando os dados pela primeira vez ({files} arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida.',
-  'engine.seed.updating': 'Atualizando os dados do TrueDiv ({files} arquivos). Pode levar um minuto; ele abre sozinho em seguida.',
+  'engine.seed.first_time': 'Preparando os dados pela primeira vez ({files} arquivos). Mantenha o TrueDiv aberto.',
+  'engine.seed.updating': 'Atualizando os dados do TrueDiv ({files} arquivos). Mantenha o TrueDiv aberto.',
   'engine.session.activated': 'Sessão ativada. A próxima leitura do inventário vira a base.',
   'engine.session.command_unknown': 'Comando de sessão desconhecido.',
   'engine.session.continued': 'Sessão anterior continuada.',

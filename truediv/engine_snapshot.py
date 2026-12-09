@@ -10,6 +10,7 @@ from truediv.contracts import SnapshotResult
 from truediv.engine_records import ReadingRecordsMixin
 from truediv.engine_uniques import unique_spots
 from truediv.inventory_space import free_cells
+from truediv.layout import stack_counts_validated
 from truediv.read_quality import Assessment, Quality
 from truediv.runs import Inventory, inventory_from, merge, value_of
 
@@ -42,28 +43,34 @@ class SnapshotMixin(ReadingRecordsMixin):
         unproven = pending and not tracker.return_provable and had_base
         pieces = pieces or []
         quantities = return_view.pending_quantities(pieces)
+        estimated_counts = frame is not None and not stack_counts_validated(frame)
         # Partial readings are not saved for review because they cannot become manually selected baselines.
         read_id = (self._record_read(frame, result, inventory, source, at, skip=self._skip_cells(), quantities=quantities)
                    if frame is not None and quality.complete else None)
         view, lost, parts, view_pieces = None, False, self._return_image, []
+        return_estimated_counts = False
         visible_loot = None
         items, others = getattr(self, "_last_value_items", ()), getattr(self, "_last_others", None)
         if source == "volta" and not quality.complete and frame is not None:  # What the image makes possible.
             self._return_image = return_view.PartialReturn(frame, result, items, others, inventory, quality.tooltip)
             if quality.tooltip:
-                visible_loot = tracker.credit_visible_return(inventory, pieces, quality.unreadable, unique_spots(pieces))
+                visible_loot = tracker.credit_visible_return(inventory, pieces, quality.unreadable, unique_spots(pieces),
+                                                             estimated_counts=estimated_counts)
                 if capture is not None and capture.outcome is Outcome.CAPTURED:
                     self._return_unproven("close_unread")
         elif parts is not None and pending and not unclassified and quality.complete and (not parts.tooltip or tracker.return_provable):
             image = return_view.return_image(*parts)
             view, lost = return_view.confirm(image, result, items, others, inventory)
             view_pieces = return_view.view_pieces(image, return_view.pieces(*parts[1:4]), pieces)
+            return_estimated_counts = view is not None and not stack_counts_validated(parts.frame)
         visible_credited = tracker.return_has_visible_loot
         loot = tracker.snapshot(inventory, at, ref=read_id, complete=quality.complete, return_view=view,
                                 return_lost=lost, spots=unique_spots(pieces), return_spots=unique_spots(view_pieces),
                                 pending_quantities=quantities, return_quantities=return_view.pending_quantities(view_pieces),
                                 pending_cells=return_view.pending_cells(pieces),
-                                return_pending_cells=return_view.pending_cells(view_pieces), pieces=tuple(pieces))
+                                return_pending_cells=return_view.pending_cells(view_pieces), pieces=tuple(pieces),
+                                estimated_counts=estimated_counts,
+                                return_estimated_counts=return_estimated_counts)
         if visible_loot is not None:
             loot = visible_loot
         if not tracker.pending:

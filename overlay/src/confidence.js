@@ -15,6 +15,7 @@ export const REASONS = {
   consumption_pending: (n) => (n > 1 ? t('common.confidence.mapsConsumedQuantityVerify', { n }) : t('common.confidence.consumedQuantityVerify')),
   mostly_unpriced: (n) => (n > 1 ? t('common.confidence.mapsMoreThanHalfLootUnpriced', { n }) : t('common.confidence.moreThanHalfLootUnpricedMap')),
   stale_base: (n) => (n > 1 ? t('common.confidence.entriesOldBaseline', { n }) : staleBaseline()),
+  estimated_counts: () => t('common.confidence.estimatedCounts'),
   damaged: (n) => t('common.confidence.profitCountedOtherFiguresMayChange', { value1: plural(n, t('common.damagedMap'), t('common.damagedMaps')) }),
   league_unconfirmed: (n) => (n > 1 ? t('common.confidence.mapsRunWithoutConfirmedLeaguePrices', { n }) : t('common.confidence.leagueWasnTConfirmedDuringMap')),
   unpriced: (n) => t('common.confidence.excludedTotalWorth', { value1: plural(n, t('common.unpricedItem'), t('common.unpricedItems')) }),

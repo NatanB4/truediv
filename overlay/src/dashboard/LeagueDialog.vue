@@ -90,6 +90,7 @@ function submit() {
         <p :id="textId" class="text-slate-300">
           {{ t('dashboard.leagueDialog.eachLeagueSeparateEconomyPricesProfits') }}
         </p>
+        <p class="text-slate-300">{{ t('dashboard.leagueDialog.waitForYourLeague') }}</p>
         <fieldset class="flex flex-col gap-1">
           <legend class="label mb-1">{{ t('dashboard.leagueDialog.leaguesPrices') }}</legend>
           <label

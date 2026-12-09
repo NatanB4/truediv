@@ -67,6 +67,7 @@ def _scan(monkeypatch, coins_in_piece, money_hits, frame=None, *, occlusion=0.0,
             return self.occlusion_mask(grid).astype(bool)
 
     reader = object.__new__(UniqueReader)
+    reader._money_jobs = []
     reader.divider, reader.art, reader._parallel_embedder = _Divider(), _Art(), None
     reader.money = money_reader if money_reader is not None else _Money(money_hits)
     if money_reader is None:

@@ -307,7 +307,7 @@ watch(showReadingReport, syncLayout);
         v-if="engine.problem.value"
         role="status"
         class="mx-[0.75em] mt-[0.35em] px-[0.55em] py-[0.3em] rounded-md border border-amber-400/25 bg-[#18181c]/90 text-amber-200 text-[0.72em] leading-tight"
-        :class="engine.problem.value.kind === 'db_wait' ? 'whitespace-normal' : 'truncate'"
+        :class="engine.problem.value.kind === 'db_wait' || engine.problem.value.showDetail ? 'whitespace-normal' : 'truncate'"
         :title="engine.problem.value.detail"
       >
         {{ engine.problem.value.title }} · {{ engine.problem.value.kind === 'log' ? t('overlay.figuresPaused') : engine.problem.value.detail }}

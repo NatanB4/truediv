@@ -12,6 +12,8 @@ const DB_PROBLEM_EXIT = 76;
 // Database in use by another program or inaccessible (truediv/db_busy.py: DB_BUSY_EXIT): currently unavailable, never an engine
 // crash. Wait and retry until it opens, without giving up. The engine starts at most once every BASE_DELAY_MS.
 const DB_BUSY_EXIT = 77;
+// OpenCV needs Windows media DLLs (tools/packaging/engine_entry.py).
+const MEDIA_FEATURE_PACK_EXIT = 78;
 const MAX_BUSY_DELAY_MS = 15000;
 const BASE_DELAY_MS = 3000;
 const MAX_DELAY_MS = 60000;
@@ -42,6 +44,9 @@ const MESSAGES = {
   get database() {
     return t('electron.engineSupervisor.truedivDatabaseWonTOpenClose');
   },
+  get media() {
+    return t('electron.engineSupervisor.mediaFeaturePack');
+  },
 };
 
 function retryDelay(failures) {
@@ -65,6 +70,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   let quitting = false;
   let timer = null;
   let dbProblem = null; // message from the engine's last `db_problem`
+  let recoveryStopped = false;
   let seq = 0; // engine_status order: the UI ignores any older than the one it already has
 
   // `reason` (stopped): 'start' failed to start, 'crash' crashed, 'database' cannot open, 'busy' in use. The dashboard uses it to build the message.
@@ -74,7 +80,8 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
     const { code, params, message = MESSAGES.database } = dbProblem ?? {};
     const engineMessage = typeof code === 'string' ? { code, params, message } : null;
     // engine_status uses code for the process's numeric exit code.
-    status({ status: 'stopped', code: DB_PROBLEM_EXIT, restart_in: null, reason: 'database', message, ...(engineMessage && { engineMessage }) });
+    const recovery = dbProblem && { kind: dbProblem.kind, backups: dbProblem.backups ?? [] };
+    status({ status: 'stopped', code: DB_PROBLEM_EXIT, restart_in: null, reason: 'database', message, recovery, ...(engineMessage && { engineMessage }) });
     send({ type: 'log', ...(engineMessage ?? { message }) });
   }
 
@@ -111,9 +118,16 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
       return;
     }
     if (code === DB_PROBLEM_EXIT) {
+      recoveryStopped = true;
       waiting = false;
       log(`banco não abre (código ${code}); sem reinício até reabrir o app`);
       databaseStopped();
+      return;
+    }
+    if (code === MEDIA_FEATURE_PACK_EXIT) {
+      waiting = false;
+      log(`motor sem as DLLs de mídia do Windows (código ${code})`);
+      status({ status: 'stopped', code, restart_in: null, reason: 'media', message: MESSAGES.media });
       return;
     }
     const stable = started && now() - startedAt >= STABLE_MS;
@@ -145,6 +159,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   function start() {
     if (quitting || child) return;
     dbProblem = null;
+    recoveryStopped = false;
     latest = null; // from here on, a late line from the previous engine does not represent this attempt
     let proc;
     try {
@@ -210,6 +225,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
   return {
     start,
     current: () => child,
+    recoveryProblem: () => (recoveryStopped && !child && !quitting ? dbProblem : null),
     // The engine that accepts commands now, or null: if stopped, exiting, or with the pipe closed, the command would be lost.
     accepting: () => (child && !child.leaving() && child.stdin?.writable ? child : null),
     // Switching Client.txt: stop this engine and start another immediately, without counting a failure. Returns false if Windows denied
@@ -223,6 +239,7 @@ function createEngineSupervisor({ launch, spawn, send, log, onLine, onStart = ()
         return true;
       }
       const target = child;
+      if (target.leaving()) return true;
       target.restartPlanned();
       target.kill();
       return target.leaving();

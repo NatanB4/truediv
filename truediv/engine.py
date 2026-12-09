@@ -18,7 +18,7 @@ from typing import Callable
 from mss.exception import ScreenShotError
 
 from truediv.messages import MessageText, message_text, say
-from truediv import community as community_prices, db_backup, db_recovery, dev_seed, engine_start, label_bridge, wire
+from truediv import community as community_prices, db_backup, db_recovery, dev_seed, engine_start, label_bridge, restore_stage, wire
 from truediv.db_schema import NewerSchemaError
 from truediv.engine_backups import BackgroundBackupMixin
 from truediv.engine_capture import CaptureMixin, _Passive
@@ -147,6 +147,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
             exchange.rate = lambda: self.catalog.snapshot().exalted_per_divine
         self.extra_arts = extra_arts  # Tablets, waystones, and gems from the feed (read on startup).
         self.gems = gems  # RePoE gem art: non-currency gems for the gem veto.
+        self._init_money_art()
         self.unique_reader = self._unique_reader(uniques, models, saved_prices, cache)
         if self.unique_reader:  # Cached quotes for strategy tablets and waystones (N2).
             self.costs.extra_price = self._extra_price
@@ -285,6 +286,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
                 guard.run("espera do foco", self._focus_tick, desktop)
             elif self.tracker.location is Location.HIDEOUT:
                 guard.run("leitura passiva", self._passive_check, desktop)
+            guard.run("arte monetária", self._money_arts_tick)
             busy = self.tracker.location in {Location.MAP, Location.LOADING}
             guard.run("cópia diária do banco", self._daily_backup, busy or self._return_first())
             for result in guard.run("cotações", lambda: list(self.prices.tick(busy)), default=[]):
@@ -329,6 +331,8 @@ def main() -> int:
             return 1
         if args.json:  # Listen for the quit request right away, even while the database cannot open.
             threading.Thread(target=stdin_reader, args=(commands,), daemon=True).start()
+        if restore_stage.clean(db_backup.folder_for(args.db)):
+            emit({"type": "restore_interrupted"})
         # When running from the repository, fill in missing files in data/ before setting up the readers. The installed app skips this.
         seeded = dev_seed.complete(args.cache, lambda text: emit({"type": "log", **text.fields}))
         feed_url = os.environ.get("TRUEDIV_PRICE_FEED_URL", DEFAULT_URL).strip()
@@ -342,7 +346,11 @@ def main() -> int:
         background_logs: queue.SimpleQueue[str] = queue.SimpleQueue()
         route_logging(background_logs.put)  # Log database startup notices to truediv.log from the start.
 
-        def build() -> Engine:
+        def build() -> "Engine | None":
+            nonlocal startup_problem
+            startup_problem = db_recovery.missing_problem(args.db)
+            if startup_problem is not None:
+                return None
             store, engine = engine_start.open_store(args.db, copies), None  # Wait here, before setting up the engine.
             try:
                 engine = Engine(args.client_log, args.cache, args.out, args.db, emit, feeds.price_feed, feeds.uniques,
@@ -374,6 +382,9 @@ def main() -> int:
 
         engine = engine_start.open_when_possible(build, emit, commands, refuses=refuses)
         if engine is None:
+            if startup_problem is not None:
+                emit(startup_problem)
+                return db_recovery.DB_PROBLEM_EXIT
             return 0  # The overlay closed while the database could not open. Nothing was read or written.
         engine.commands = commands
         closing = [("a lista de ligas e as cotações", feed.stop.set) for feed in (
@@ -395,7 +406,8 @@ def main() -> int:
                     feeds.extras.start(engine.background_logs.put)
                 if feed_url != "off":
                     gems.start(engine.background_logs.put)
-                    stop = daily_thread(official.sync, "Catálogo monetário oficial", engine.background_logs.put)
+                    stop = daily_thread(engine._sync_money_art(official, args.cache), "Catálogo monetário oficial",
+                                        engine.background_logs.put, retry_delays=(5 * 60, 15 * 60, 60 * 60))
                     closing.append(("o catálogo monetário", stop.set))
                 running = True
                 try:
@@ -413,12 +425,15 @@ def main() -> int:
         return engine.exit_code  # RESTART_EXIT after restoring the database.
     except KeyboardInterrupt:
         return 0
-    except (NewerSchemaError, sqlite3.DatabaseError) as error:
+    except (NewerSchemaError, sqlite3.DatabaseError, engine_start.MigrationBackupDamaged) as error:
         if startup_problem is None and held(error):  # The only exception is a reading already confirmed at startup.
             return DB_BUSY_EXIT  # Another program has it open. Electron waits and tries again.
         # F6: database does not open (corrupt or from a newer app). Exit without looping. Electron stops restarting on
         # DB_PROBLEM_EXIT and shows recovery instructions (db_recovery: restore the backup or start a new database).
-        found = startup_problem or db_recovery.problem(args.db)
+        if isinstance(error, engine_start.MigrationBackupDamaged):
+            found = db_recovery.migration_backup_problem(args.db)
+        else:
+            found = startup_problem or db_recovery.problem(args.db)
         if not running:
             engine_start.note(args.db, f"O motor não subiu: {type(error).__name__}\n{stack(error)}")
         if found is None:

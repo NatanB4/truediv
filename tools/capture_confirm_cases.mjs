@@ -26,7 +26,7 @@ const ACTIONS = {
 // The screen with the action dialog open (count `n`, marker `m<n>`) and already read.
 async function screen(action, captures = 4) {
   const info = vue.reactive({ usage: USAGE, preview: null, bundle: null, captures: null });
-  const screen = mount(() => vue.h(Section, { info }));
+  const screen = mount(() => vue.h(Section, { info }), vue, 'group');
   const view = {
     ...screen,
     info,

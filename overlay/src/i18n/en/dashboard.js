@@ -1,4 +1,23 @@
 export default {
+  'dashboard.recovery.interrupted': 'An earlier database restore left a temporary file and may not have finished.',
+  'dashboard.recovery.restartEngine': 'Restart engine',
+  'dashboard.recovery.frozenMap': 'A map played while the engine was unresponsive may not have been recorded.',
+  'dashboard.recovery.missing': 'The database file is missing. Check the backups before starting over.',
+  'dashboard.recovery.empty': 'The database file is zero bytes. Check the backups before starting over.',
+  'dashboard.recovery.corrupt': 'The TrueDiv database is corrupt and could not be opened.',
+  'dashboard.recovery.newer': 'This database was created by a newer version of TrueDiv. Install the latest release to open it.',
+  'dashboard.recovery.getLatest': 'Get the latest TrueDiv release',
+  'dashboard.recovery.restoreLatest': 'Restore the latest backup',
+  'dashboard.recovery.startEmpty': 'Start a new empty database',
+  'dashboard.recovery.confirmRestore':
+    'TrueDiv will replace the active database with the latest compatible backup. If the current database file exists, TrueDiv will keep it in the backups folder under a dated name. Only the data in the backup will appear after the engine restarts.',
+  'dashboard.recovery.confirmEmpty':
+    'TrueDiv will start with no saved maps, sessions or strategies. If the current database file exists, TrueDiv will keep it in the backups folder under a dated name. The engine will restart.',
+  'dashboard.recovery.compatibleBackups': 'Compatible backups',
+  'dashboard.recovery.noCompatibleBackups': 'No compatible backup is available.',
+  'dashboard.recovery.terminal': 'Recovery commands for the terminal',
+  'dashboard.recovery.working': 'Preparing a new database…',
+  'dashboard.recovery.failed': 'Database recovery could not finish. Try again or use the terminal commands below.',
   'dashboard.priceReliability.heading': 'Price confirmations',
   'dashboard.priceReliability.scope':
     'Each confirmation applies to the source and Divine value of the quote in use for that item and league. A different source or Divine value expires it. If the quote becomes unavailable, the confirmation pauses until the same quote returns.',
@@ -98,6 +117,8 @@ export default {
   'dashboard.clientLogSetup.clientTxtStillEmpty': 'Client.txt is still empty',
   'dashboard.clientLogSetup.clientTxtStillEmptyOpenGame': 'Client.txt is still empty. Open the game once and check again.',
   'dashboard.clientLogSetup.fileExistsButGameHasnT': "The file exists, but the game hasn't written to it yet. Open the game once and come back here.",
+  'dashboard.clientLogSetup.epicOrCustom':
+    'For Epic Games, open the game’s install folder from Library → … → Manage. For a custom install, open the folder you chose. Select logs\\Client.txt with Choose file.',
   'dashboard.clientLogSetup.gggClient': 'GGG client',
   'dashboard.clientLogSetup.hereClick': 'Here, click',
   'dashboard.clientLogSetup.libraryRightClick': 'In your library, right-click',
@@ -157,6 +178,8 @@ export default {
   'dashboard.inventoryKeySection.inventoryKey': 'Inventory key',
   'dashboard.inventoryKeySection.key': 'Key',
   'dashboard.inventoryKeySection.saveKey': 'Save key',
+  'dashboard.inventoryKeySection.paused':
+    '. Automatic keypresses are paused. Open the inventory in the Hideout and wait for a reading, or confirm the key in Settings to resume.',
   'dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn': '. TrueDiv uses it to open and close the inventory on return from a map.',
   'dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads': 'Unconfirmed: TrueDiv does not send a key and reads the inventory only when you open it.',
   'dashboard.inventoryKeySection.useLetterNumberF1F12': 'Use a letter, number or F1–F12.',
@@ -469,4 +492,10 @@ export default {
   'dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime': 'TrueDiv did not receive confirmation for the report in time.',
   'dashboard.viewTabs.statistics': 'Statistics',
   'dashboard.viewTabs.view': 'View',
+  'dashboard.releaseNotice.available': 'TrueDiv {version} is available',
+  'dashboard.releaseNotice.open': 'Open releases',
+  'dashboard.serviceNotice.dismiss': 'Dismiss notice',
+  'dashboard.leagueDialog.waitForYourLeague': "Your league appears here as soon as the price source lists it. Don't pick another league to get started.",
+  'dashboard.newLeagueNotice.available': '{league} is now listed. You can switch to it in the league dialog.',
+  'dashboard.newLeagueNotice.choose': 'Choose league',
 };

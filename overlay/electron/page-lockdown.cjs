@@ -1,6 +1,6 @@
 // What pages cannot do: use browser permissions, download, leave the app, or fetch anything other than a
 // local file. The page only talks to the main process through preload. Only the main process can open the fixed
-// GitHub reading report form, after a guarded IPC request and a confirmed local reading preview.
+// GitHub release page or the reading report form after a guarded IPC request.
 // Applies to every page the app creates, in addition to the index.html CSP.
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
@@ -8,6 +8,7 @@ const { fileURLToPath, pathToFileURL } = require('node:url');
 // Internal schemes: image embedded in CSS and development DevTools.
 const INTERNAL = ['data:', 'devtools:'];
 const READING_ISSUE = 'https://github.com/NatanB4/truediv/issues/new?template=leitura-errada.yml';
+const LATEST_RELEASE = 'https://github.com/NatanB4/truediv/releases/latest';
 const READING_URL_LIMIT = 2081; // Windows limit for Electron's external browser API.
 const READING_DESTINATION = new URL(READING_ISSUE);
 
@@ -82,4 +83,4 @@ function lockDown({ app, session, page, folders = [], refused = () => {} }) {
   });
 }
 
-module.exports = { READING_ISSUE, READING_URL_LIMIT, allowedUrl, allowedReadingIssue, lockDown };
+module.exports = { LATEST_RELEASE, READING_ISSUE, READING_URL_LIMIT, allowedUrl, allowedReadingIssue, lockDown };

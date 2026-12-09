@@ -19,7 +19,9 @@ from typing import Callable
 from truediv import coverage
 from truediv.area_classification import AreaKind, classify_area
 from truediv.costs import RunCost
-from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, GameExited, LogEvent, is_hideout, is_map, stays_inside
+from truediv.log_watcher import (
+    AreaGenerated, AreaLoaded, Death, GameExited, LogEvent, is_hideout, is_map, stays_inside,
+)
 # Inventory calculations live in loot_diff.py and Stack and Inventory live in quotes.py. Import from here or there.
 from truediv.loot_diff import Spot, counted, gained, held, inventory_from, lost, merge, value_of  # noqa: F401
 from truediv.quotes import Inventory, Stack, combined, resized  # noqa: F401
@@ -48,6 +50,7 @@ class RunTracker(RunInventoryMixin):
         self._pending_level: int | None = None  # Level of the map that is loading.
         self._died = False  # Death on the map since the last load. The next load counts as a death load.
         self._heading: tuple[str, int] | None = None  # Area (and seed) of the latest load to begin.
+        self._hideout_reload = False
         self._instance_loading = False  # Loading inside the map instance (subarea, return from it, or respawn).
         # With the app closed, Client.txt saw this many entries in the last map (None if another map followed).
         # Also records whether the history read on startup reaches the closing time (`replayed`).
@@ -104,8 +107,9 @@ class RunTracker(RunInventoryMixin):
             return
         if isinstance(event, AreaGenerated):
             inside = self._inside(event.area, event.seed)
-            self._leave(event.at, inside)
             kind = classify_area(event.area)
+            self._hideout_reload = self.location is Location.HIDEOUT and kind is AreaKind.HIDEOUT
+            self._leave(event.at, inside)
             self._heading, self._pending_level = (event.area, event.seed), event.level if kind is AreaKind.MAP else None
             if kind is AreaKind.MAP and not inside:
                 self._abandon_pending()
@@ -174,6 +178,10 @@ class RunTracker(RunInventoryMixin):
             self._entered_at = event.at
         elif kind is AreaKind.HIDEOUT:
             self.location = Location.HIDEOUT
+            if self._hideout_reload:
+                self.last_inventory_fresh, self._return_clean = False, False
+                self._consumption_ref = None
+            self._hideout_reload = False
         else:
             # A completed visit can change the inventory out of view. An interrupted load cannot.
             self.location = Location.OTHER
@@ -285,6 +293,7 @@ class RunTracker(RunInventoryMixin):
         if run is not None and self.waiting and self._partial_loot is None:
             run.missing_segments += 1
         self.location, self._instance_loading = Location.UNKNOWN, False
+        self._hideout_reload = False
         self._awaiting_return, self._return_clean = False, False
         self._partial_loot = None
         self.unclassified_transition = None

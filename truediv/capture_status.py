@@ -28,6 +28,7 @@ from truediv.read_quality import Assessment
 
 READ_ERROR = "read_error"  # Exception while capturing, reading, or saving the grid.
 NO_BASE = "no_base"  # Return read, but the entry had no complete, fresh baseline.
+ITEM_ART_RELOAD = "item_art_reload"
 BASE_LOST_ON_RESTART = "base_lost_on_restart"
 MOUSE_OVER_ITEMS = "mouse_over_items"  # The tooltip covers the very cell that changed. Move the mouse away.
 TOOLTIP_COVERED = "tooltip_covered"  # Part of the return was behind the game's tooltip.
@@ -105,7 +106,8 @@ def base_event(at: datetime, fresh: bool, reason: str | None, tracker) -> dict:
 
     Reasons: moved (grid changed while visible), close_unread / leave_hideout (closed or left with a
     different, steady, unread frame), close_jump / leave_jump (closed or left right after a manual
-    change, before the image settled), partial_read, map_exit, other_area, read_error.
+    change, before the image settled), partial_read, map_exit, other_area, read_error,
+    item_art_reload (new item art requires a fresh baseline).
     With `pending` (a map return waiting for a reading), the line means the return can no longer be
     proven and will close as unread (truediv/engine_proof.py): capture_saw_grid (capture
     saw the grid open without certifying a frame), close_unread / leave_hideout (the period the inventory was open ended

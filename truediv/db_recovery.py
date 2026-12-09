@@ -13,7 +13,7 @@ TrueDiv closed:
   and this app recognizes. Candidates include the engine's daily, `pre_migration`, and `pre_restore` backups and
   the database preserved by `new-db` (or another recovery) if it opens. Without this, anyone running `new-db`
   by mistake would lose everything since the last daily backup.
-- `new-db` lets the engine create a new database on the next launch.
+- `new-db` prepares an empty database for the next engine launch.
 - In both cases, the database that cannot open is preserved at `data/backups/truediv-<data>-set_aside-<motivo>.db` (with its
   `-wal`/`-shm`/`-journal` alongside it) and never deleted. Backup rotation leaves those files alone.
 - For a healthy database, `restore` uses the usual path (`db_backup.restore`, which saves the current database as
@@ -30,7 +30,7 @@ JSON line and exits with 0 (done), 1 (not done), or 2 (TrueDiv open).
 
 import argparse
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 import os
 from pathlib import Path
@@ -40,10 +40,11 @@ import sqlite3
 import sys
 import time
 from tempfile import TemporaryDirectory
+from typing import BinaryIO
 
 from truediv.messages import MessageText, message_text, say
-from truediv import db_backup, db_busy, engine_lock, price_reliability, retention, wire
-from truediv.db_schema import SCHEMA_VERSION
+from truediv import db_backup, db_busy, db_read_damage, db_schema, engine_lock, price_reliability, retention, wire
+from truediv.db_schema import NewerSchemaError, SCHEMA_VERSION
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
 
@@ -107,11 +108,78 @@ def _settled(path: Path) -> Iterator[Path]:
 def _read_payloads(db: sqlite3.Connection) -> None:
     """quick_check may skip the contents of the last overflow page."""
     tables = db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND rootpage > 0").fetchall()
-    db.text_factory = bytes
     for (name,) in tables:
-        identifier = name.replace('"', '""')
+        _read_table(db, name)
+
+
+def _read_table(db: sqlite3.Connection, name: str) -> None:
+    identifier = name.replace('"', '""')
+    try:
+        db.text_factory = bytes
         for _ in db.execute(f'SELECT * FROM main."{identifier}" NOT INDEXED'):
             pass
+    finally:
+        db.text_factory = str
+
+
+def _isolated_read_damage(db: sqlite3.Connection, stream: BinaryIO) -> bool:
+    """Allow startup if only reading payloads fail. Map reopening handles those readings individually."""
+    db.execute("BEGIN")
+    if db_schema.pending(db) or db_schema.missing_v18_columns(db):
+        return False  # Schema changes require an intact backup of the entire database.
+    results = [text for (text,) in db.execute(f"PRAGMA quick_check({db_read_damage.CHECK_LIMIT})")]
+    if not db_read_damage.belongs_to_reads(db, stream, results):
+        return False
+    tables = {name for (name,) in db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND rootpage > 0")}
+    if "inventory_reads" not in tables:
+        return False
+    try:
+        _read_table(db, "inventory_reads")
+    except sqlite3.DatabaseError as error:
+        if classify(error) is not Trouble.CORRUPT:
+            raise
+    else:
+        return False
+    # Check that the reading table and the index used to find readings can still enumerate keys.
+    for index in ("NOT INDEXED", "INDEXED BY reads_run"):
+        for _ in db.execute(f"SELECT id FROM inventory_reads {index}"):
+            pass
+    for name in sorted(tables - {"inventory_reads"}):
+        _read_table(db, name)
+    return True
+
+
+def _readonly(path: Path) -> sqlite3.Connection:
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1.0)
+
+
+def check_before_write(path: Path) -> None:
+    """Validate an existing database before the engine's first write, including the write-access probe."""
+    if not path.exists():
+        return
+    with _unlocked(path) as readable, closing(_readonly(readable)) as db:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version > SCHEMA_VERSION:
+            raise NewerSchemaError(f"banco no esquema {version}; este app conhece até o {SCHEMA_VERSION}")
+        try:
+            if db.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok":
+                _read_payloads(db)
+                return
+        except sqlite3.DatabaseError as error:
+            if classify(error) is not Trouble.CORRUPT:
+                raise
+    # Some VFS read locks appear as damaged pages in the checks above.
+    blocked = _probe(path)
+    if blocked is None:
+        # Close the raw file after SQLite releases its read lock (closing a descriptor can release POSIX locks).
+        with _unlocked(path) as readable, readable.open("rb") as stream, closing(_readonly(readable)) as db:
+            if _isolated_read_damage(db, stream):
+                return
+    error = sqlite3.OperationalError("Não foi possível conferir o banco antes de gravar.")
+    error.sqlite_errorname = ("SQLITE_CORRUPT" if blocked is None else
+                              "SQLITE_BUSY" if blocked["code"] == _LOCKED.fields["code"] else "SQLITE_CANTOPEN")
+    raise error
 
 
 def _unknown(error: BaseException) -> dict:
@@ -135,11 +203,15 @@ def _diagnose_once(db_path: Path, verify_read: bool) -> tuple[dict, bool]:
     read_error = False
     try:
         with _unlocked(db_path) as readable:
-            db = sqlite3.connect(f"file:{readable.as_posix()}?mode=ro", uri=True, timeout=1.0)
+            db = _readonly(readable)
             try:
                 schema = int(db.execute("PRAGMA user_version").fetchone()[0])
-                result = db.execute("PRAGMA quick_check").fetchone()[0]
-                if verify_read and result == "ok" and schema <= SCHEMA_VERSION:
+                results = [text for (text,) in db.execute("PRAGMA quick_check")]
+                healthy = results == ["ok"]
+                if not verify_read and any(
+                        "unable to get the page" in text.lower() or "error code=" in text.lower() for text in results):
+                    return _unknown(BlockingIOError("SQLite could not read a page")), False
+                if healthy and schema <= SCHEMA_VERSION:
                     _read_payloads(db)
             finally:
                 db.close()
@@ -151,7 +223,7 @@ def _diagnose_once(db_path: Path, verify_read: bool) -> tuple[dict, bool]:
         read_error = verify_read and name in db_busy.READ_ERRORS
         found = {"state": "corrupt", "schema": None} if kind is Trouble.CORRUPT else _unknown(error)
     else:
-        state = ("newer" if schema > SCHEMA_VERSION else "ok") if result == "ok" else "corrupt"
+        state = ("newer" if schema > SCHEMA_VERSION else "ok") if healthy else "corrupt"
         found = {"state": state, "schema": schema}
     if verify_read and (blocked := _probe(db_path)) is not None:
         return blocked, False
@@ -162,6 +234,8 @@ def diagnose(db_path: Path, *, verify_read: bool = False) -> dict:
     """Database diagnosis. With `verify_read`, retries a read failure with probes before and after."""
     if not db_path.exists():
         return {"state": "missing", "schema": None}
+    if db_path.stat().st_size == 0:
+        return (_probe(db_path) if verify_read else None) or {"state": "empty", "schema": None}
     found, read_error = _diagnose_once(db_path, verify_read)
     if not read_error:
         return found
@@ -177,13 +251,13 @@ def _unlocked(db_path: Path) -> Iterator[Path]:
     """The actual database to check. A copy is read only after an interrupted write. If another program is using the
     database, the accompanying `-journal` belongs to that program and the read reports that it is busy."""
     try:
-        db = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=1.0)
+        db = _readonly(db_path)
         try:
             db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
         finally:
             db.close()
     except sqlite3.OperationalError as error:
-        if classify(error) is not Trouble.UNAVAILABLE:
+        if classify(error) is not Trouble.UNAVAILABLE or not _half_written(db_path):
             raise
         with _settled(db_path) as readable:
             yield readable
@@ -214,20 +288,65 @@ def _verify(path: Path) -> None:
 
 def restorable(db_path: Path) -> list[db_backup.Backup]:
     """Backups that open and that this app recognizes, newest first."""
-    found = []
-    for item in copies(db_path):
+    return list(_restorable(copies(db_path)))
+
+
+def _restorable(candidates: list[db_backup.Backup]) -> Iterator[db_backup.Backup]:
+    for item in candidates:
         try:
             _verify(item.path)
         except db_backup.BackupError:
             continue
-        found.append(item)
-    return found
+        yield item
 
 
-def _command(frozen: bool, name: str) -> str:
-    if frozen:
-        return f"truediv-engine.exe {'new-db' if name == 'new' else name}"
-    return f"python -m truediv.db_recovery {name}"
+def shell_commands(executable: Path, words: list[str], db: Path | None = None) -> str:
+    """Copy one command line for the shell in use. Quote the executable and any explicit database path."""
+    def powershell(value: str) -> str:
+        return "'" + value.replace("'", "''") + "'"
+
+    exe = str(executable.absolute())
+    cmd, ps = [f'"{exe}"', *words], ["&", powershell(exe), *words]
+    if db is not None:
+        path = str(db.resolve())
+        # The module parser takes --db before its subcommand; the packaged launcher accepts it after the command.
+        at = 3 if words[:1] == ["-m"] else len(cmd)
+        cmd[at:at] = ["--db", f'"{path}"']
+        ps[at + 1:at + 1] = ["--db", powershell(path)]
+    return "cmd.exe\n" + " ".join(cmd) + "\nPowerShell\n" + " ".join(ps)
+
+
+def _command(frozen: bool, name: str, db: Path) -> str:
+    words = ["new-db" if name == "new" else name] if frozen else ["-m", "truediv.db_recovery", name]
+    return shell_commands(Path(sys.executable), words, db)
+
+
+def _backup_info(item: db_backup.Backup) -> dict:
+    return {"name": item.path.name, "at": item.at.astimezone().isoformat(), "kind": item.kind}
+
+
+def missing_problem(db_path: Path) -> dict | None:
+    """Pause before creating a database when its history may be recoverable from local copies."""
+    try:
+        if db_path.stat().st_size:
+            return None
+        state = "empty"
+    except FileNotFoundError:
+        state = "missing"
+    except OSError:
+        return None  # Normal startup handles unavailable files.
+    candidates = copies(db_path)
+    if not candidates:
+        return None
+    backups = list(_restorable(candidates))
+    frozen = bool(getattr(sys, "frozen", False))
+    new_command = _command(frozen, "new", db_path)
+    if backups:
+        text = say("engine.recovery.missing_with_copy", restore_command=_command(frozen, "restore", db_path), new_command=new_command)
+    else:
+        text = say("engine.recovery.missing_without_copy", new_command=new_command)
+    return {"type": "db_problem", "kind": state, **text,
+            "latest_backup": _backup_info(backups[0]) if backups else None, "backups": [_backup_info(item) for item in backups]}
 
 
 def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = False) -> dict | None:
@@ -239,16 +358,24 @@ def problem(db_path: Path, frozen: bool | None = None, *, verify_read: bool = Fa
         return None
     backups = restorable(db_path)
     latest = backups[0] if backups else None
-    new_command = _command(frozen, "new")
+    new_command = _command(frozen, "new", db_path)
     if latest:
         code = "engine.recovery.newer_with_copy" if state == "newer" else "engine.recovery.corrupt_with_copy"
-        text = say(code, at=latest.at.astimezone().isoformat(), restore_command=_command(frozen, "restore"),
+        text = say(code, at=latest.at.astimezone().isoformat(), restore_command=_command(frozen, "restore", db_path),
                    new_command=new_command)
     else:
         code = "engine.recovery.newer_without_copy" if state == "newer" else "engine.recovery.corrupt_without_copy"
         text = say(code, new_command=new_command)
     return {"type": "db_problem", "kind": state, **text,
-            "latest_backup": {"name": latest.path.name, "at": latest.at.isoformat(), "kind": latest.kind} if latest else None}
+            "latest_backup": _backup_info(latest) if latest else None, "backups": [_backup_info(item) for item in backups]}
+
+
+def migration_backup_problem(db_path: Path) -> dict:
+    """Report corruption when confirmed, or the failed verification of the backup itself."""
+    return problem(db_path) or {
+        "type": "db_problem", "kind": "backup_integrity", "latest_backup": None, "backups": [],
+        **say("engine.recovery.migration_backup_invalid"),
+    }
 
 
 def _move_group(source: Path, target: Path) -> None:
@@ -270,7 +397,7 @@ def _move_group(source: Path, target: Path) -> None:
 def set_aside(db_path: Path, reason: str, now: datetime | None = None) -> Path | None:
     """Moves the database and its SQLite sidecar files to `backups/` under a new name. Nothing is deleted.
     If the swap fails partway through, everything returns to its original location."""
-    if not db_path.exists():
+    if not any(db_path.with_name(db_path.name + suffix).exists() for suffix in ("", *SIDE_FILES)):
         return None
     now = now or datetime.now()
     folder = db_backup.folder_for(db_path)
@@ -325,8 +452,10 @@ def _copy_into(chosen: Path, db_path: Path) -> None:
         raise
 
 
-def restore(db_path: Path, name: str | None = None, now: datetime | None = None) -> dict:
+def restore(db_path: Path, name: str | None = None, now: datetime | None = None, *, require_problem: bool = False) -> dict:
     """Restores backup `name` (or the newest restorable one). On failure, raises BackupError and replaces nothing."""
+    if require_problem:
+        _known_state(db_path, require_problem=True)
     if name:
         chosen = next((item for item in copies(db_path) if item.path.name == name), None)
         if chosen is None:
@@ -336,17 +465,17 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None)
         except db_backup.BackupError as error:
             raise _RecoveryRefusal(message_text("engine.recovery.copy_unreadable")) from error
     else:
-        chosen = next(iter(restorable(db_path)), None)
+        chosen = next(_restorable(copies(db_path)), None)
         if chosen is None:
             raise _RecoveryRefusal(message_text("engine.recovery.no_copy"))
-    state = _known_state(db_path)
+    state = _known_state(db_path, require_problem=require_problem)
     if state == "ok":
         with _settled(chosen.path) as readable:
             saved = db_backup.restore(db_path, readable, now)
         return {"restored": chosen.path.name, "saved": saved.name, "previous_state": state}
     if state == "newer":
         _finish_write(db_path)
-    aside = set_aside(db_path, state, now) if state != "missing" else None
+    aside = set_aside(db_path, state, now)
     try:
         _copy_into(chosen.path, db_path)
     except BaseException:  # On any failure, expected or unexpected, the app is never left without a database.
@@ -356,21 +485,47 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None)
     return {"restored": chosen.path.name, "saved": aside.name if aside else None, "previous_state": state}
 
 
-def _known_state(db_path: Path) -> str:
+def _known_state(db_path: Path, *, require_problem: bool = False) -> str:
     """Database status for restoring or starting over. If locked or inaccessible, leave everything alone."""
     found = diagnose(db_path, verify_read=True)
     if found["state"] == "unknown":
         raise _RecoveryRefusal(message_text(found["code"], **found["params"]))
+    if require_problem and found["state"] == "ok":
+        raise _RecoveryRefusal(message_text("engine.recovery.healthy"))
     return found["state"]
 
 
-def start_fresh(db_path: Path, now: datetime | None = None) -> dict:
+def start_fresh(db_path: Path, now: datetime | None = None, *, require_problem: bool = False) -> dict:
     """Preserves the current database and lets the engine create a new one on the next launch."""
-    state = _known_state(db_path)
+    state = _known_state(db_path, require_problem=require_problem)
     if state in ("ok", "newer"):
         _finish_write(db_path)
     aside = set_aside(db_path, state if state != "ok" else "manual", now)
     return {"saved": aside.name if aside else None, "previous_state": state}
+
+
+def _new_database(db_path: Path, *, require_problem: bool = False) -> dict:
+    """Build a valid empty database independently, then preserve the old one and publish the new one."""
+    if require_problem:
+        _known_state(db_path, require_problem=True)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="truediv-new-", dir=db_path.parent) as folder:
+        staged = Path(folder) / db_path.name
+        with closing(sqlite3.connect(staged)) as db:
+            db_schema.migrate(db)
+        with staged.open("rb+") as stream:
+            os.fsync(stream.fileno())
+        result = start_fresh(db_path, require_problem=require_problem)
+        try:
+            if sys.platform == "win32":
+                staged.rename(db_path)  # Windows rename refuses to overwrite an unexpected file.
+            else:
+                os.link(staged, db_path)
+        except OSError:
+            if result["saved"] and not db_path.exists():
+                _move_group(db_backup.folder_for(db_path) / result["saved"], db_path)
+            raise
+    return result
 
 
 def _report_failure(db_path: Path, error: Exception) -> MessageText:
@@ -392,7 +547,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="estado do banco e cópias restauráveis")
     restore_cmd = sub.add_parser("restore", help="restaura a cópia mais nova restaurável (ou a do nome)")
     restore_cmd.add_argument("name", nargs="?")
-    sub.add_parser("new", help="guarda o banco atual e começa um novo na próxima abertura")
+    new_cmd = sub.add_parser("new", help="guarda o banco atual e prepara um banco vazio")
+    for command in (restore_cmd, new_cmd):
+        command.add_argument("--require-problem", action="store_true", help="recusa a operação se o banco estiver saudável")
     args = parser.parse_args(argv)
 
     def out(payload: dict) -> None:
@@ -411,7 +568,10 @@ def main(argv: list[str] | None = None) -> int:
             out({**status, "app_schema": SCHEMA_VERSION,
                  "backups": [{"name": b.path.name, "kind": b.kind, "at": b.at.isoformat()} for b in restorable(args.db)]})
             return 0
-        result = restore(args.db, args.name) if args.command == "restore" else start_fresh(args.db)
+        if args.command == "restore":
+            result = restore(args.db, args.name, require_problem=args.require_problem)
+        else:
+            result = _new_database(args.db, require_problem=args.require_problem)
     except (db_backup.BackupError, sqlite3.Error, OSError) as error:
         out({"ok": False, **_report_failure(args.db, error).fields})
         return 1

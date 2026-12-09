@@ -175,6 +175,10 @@
     "params": [],
     "pt-BR": "Tecla não permitida. Use uma letra, um número ou F1–F12."
   },
+  "engine.capture.key_paused": {
+    "params": [],
+    "pt-BR": "O TrueDiv pausou o envio da tecla após duas voltas em que a enviou sem confirmar o inventário. Para reativar, abra o inventário no Refúgio e aguarde a leitura ou confirme a tecla nas Configurações."
+  },
   "engine.capture.left_hideout": {
     "params": ["elapsed"],
     "pt-BR": "Captura ignorada: a área mudou antes da captura. ({elapsed} ms)"
@@ -213,7 +217,7 @@
   },
   "engine.command.db_busy": {
     "params": [],
-    "pt-BR": "Banco travado por outro programa; nada foi alterado, tente de novo."
+    "pt-BR": "O banco está travado por outro programa. Tente este pedido de novo quando o banco for liberado."
   },
   "engine.command.failed": {
     "params": [],
@@ -449,7 +453,7 @@
   },
   "engine.error.db_busy": {
     "params": [],
-    "pt-BR": "O banco do TrueDiv está travado por outro programa. O que foi lido fica guardado e é gravado quando ele liberar; feche o programa que abriu o banco."
+    "pt-BR": "Outro programa está usando o banco. O TrueDiv tenta gravar as leituras que ainda tem em memória quando o banco for liberado. Se a volta não pôde ser confirmada, o mapa fica incompleto."
   },
   "engine.error.db_corrupt": {
     "params": [],
@@ -721,11 +725,15 @@
   },
   "engine.recovery.corrupt_with_copy": {
     "params": ["at", "restore_command", "new_command"],
-    "pt-BR": "O banco do TrueDiv está corrompido e não abre. Para voltar à cópia de {at}, feche o TrueDiv e rode \"{restore_command}\". Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+    "pt-BR": "O banco do TrueDiv está corrompido e não abre. Feche o TrueDiv antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}"
   },
   "engine.recovery.corrupt_without_copy": {
     "params": ["new_command"],
-    "pt-BR": "O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+    "pt-BR": "O banco do TrueDiv está corrompido e não abre. Não há cópia que este app consiga abrir. Feche o TrueDiv antes de começar um banco novo. O banco atual fica guardado.\n{new_command}"
+  },
+  "engine.recovery.data_folder": {
+    "params": [],
+    "pt-BR": "Escolha uma pasta de dados com caminho absoluto fora da pasta do programa."
   },
   "engine.recovery.disk_full": {
     "params": [],
@@ -739,17 +747,33 @@
     "params": [],
     "pt-BR": "Não foi possível concluir a operação no banco. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
   },
+  "engine.recovery.healthy": {
+    "params": [],
+    "pt-BR": "O banco de dados está saudável. Reinicie o TrueDiv."
+  },
   "engine.recovery.inaccessible": {
     "params": [],
     "pt-BR": "Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo."
   },
+  "engine.recovery.migration_backup_invalid": {
+    "params": [],
+    "pt-BR": "A cópia de segurança exigida para atualizar o banco falhou na verificação de integridade. A atualização do banco foi interrompida. Reinicie o TrueDiv para tentar novamente."
+  },
+  "engine.recovery.missing_with_copy": {
+    "params": ["restore_command", "new_command"],
+    "pt-BR": "O banco está ausente ou tem 0 bytes. Para recuperar os dados, feche o TrueDiv e restaure a cópia compatível mais recente.\n{restore_command}\n\nPara começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}"
+  },
+  "engine.recovery.missing_without_copy": {
+    "params": ["new_command"],
+    "pt-BR": "O banco está ausente ou tem 0 bytes e nenhuma cópia pode ser aberta por esta versão. Para começar um banco vazio, feche o TrueDiv e use este comando.\n{new_command}"
+  },
   "engine.recovery.newer_with_copy": {
     "params": ["at", "restore_command", "new_command"],
-    "pt-BR": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Para voltar à cópia de {at}, feche o TrueDiv e rode \"{restore_command}\". Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+    "pt-BR": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv ou feche o app antes de executar um comando. O banco atual fica guardado.\n\nPara restaurar a cópia de {at}, use a linha correspondente ao seu terminal.\n{restore_command}\n\nPara começar um banco novo, use a linha correspondente ao seu terminal.\n{new_command}"
   },
   "engine.recovery.newer_without_copy": {
     "params": ["new_command"],
-    "pt-BR": "O banco do TrueDiv é de uma versão mais nova do app. Instale a versão mais nova do TrueDiv. Não há cópia que este app consiga abrir. Para começar um banco novo: \"{new_command}\". O banco atual fica guardado, nunca é apagado."
+    "pt-BR": "O banco do TrueDiv é de uma versão mais nova do app. Não há cópia que este app consiga abrir. Instale a versão mais nova do TrueDiv ou feche o app antes de começar um banco novo. O banco atual fica guardado.\n{new_command}"
   },
   "engine.recovery.no_copy": {
     "params": [],
@@ -809,11 +833,11 @@
   },
   "engine.seed.first_time": {
     "params": ["files"],
-    "pt-BR": "Preparando os dados pela primeira vez ({files} arquivos). Pode levar um minuto; o TrueDiv abre sozinho em seguida."
+    "pt-BR": "Preparando os dados pela primeira vez ({files} arquivos). Mantenha o TrueDiv aberto."
   },
   "engine.seed.updating": {
     "params": ["files"],
-    "pt-BR": "Atualizando os dados do TrueDiv ({files} arquivos). Pode levar um minuto; ele abre sozinho em seguida."
+    "pt-BR": "Atualizando os dados do TrueDiv ({files} arquivos). Mantenha o TrueDiv aberto."
   },
   "engine.session.activated": {
     "params": [],

@@ -59,12 +59,13 @@ def run_command(tmp_path, monkeypatch, capsys):
     packaging = Path(__file__).resolve().parents[1] / "tools" / "packaging"
     monkeypatch.syspath_prepend(str(packaging))
     entry = import_module("engine_entry")
-    monkeypatch.chdir(tmp_path)  # the executable's relative path stays inside the synthetic scenario
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(entry, "_reconfigure_streams", lambda: None)
     monkeypatch.setattr(engine_lock, "hold", lambda: SimpleNamespace(release=lambda: None))
 
-    def run(command):
-        monkeypatch.setattr(sys, "argv", ["truediv-engine.exe", command])
+    def run(command, *, user_data_dir=tmp_path):
+        args = ["--user-data-dir", str(user_data_dir)] if user_data_dir is not None else []
+        monkeypatch.setattr(sys, "argv", ["truediv-engine.exe", command, *args])
         code = entry.main()
         output = capsys.readouterr()
         assert not output.err
@@ -199,4 +200,34 @@ def test_command_still_recovers_real_corruption(tmp_path, run_command, command):
     if command == "restore":
         assert result["restored"] == copy.name and _setting(db, "marca") == "da-copia"
     else:
-        assert not db.exists()
+        assert db_recovery.diagnose(db)["state"] == "ok"
+        assert _setting(db, "marca") is None
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+@pytest.mark.parametrize("cwd", ["program", "elsewhere"])
+@pytest.mark.parametrize("configured", [False, True])
+def test_packaged_recovery_uses_user_data_regardless_of_working_directory(
+        tmp_path, monkeypatch, run_command, command, cwd, configured):
+    entry = import_module("engine_entry")
+    program = tmp_path / "program"
+    running = tmp_path / cwd
+    running.mkdir()
+    appdata = tmp_path / "appdata"
+    user = tmp_path / "override" if configured else appdata / "TrueDiv"
+    monkeypatch.chdir(running)
+    monkeypatch.setenv("APPDATA", str(appdata))
+    monkeypatch.setattr(entry, "_program_folder", lambda: program)
+    db, copy = _good_db_with_backup(user)
+    if command == "restore":
+        _corrupt(db)
+
+    code, result = run_command(command, user_data_dir=user if configured else None)
+    assert code == 0 and not (running / "data").exists() and not (program / "data").exists()
+    if command == "db-status":
+        assert result["state"] == "ok" and result["backups"][0]["name"] == copy.name
+    elif command == "restore":
+        assert result["restored"] == copy.name and _setting(db, "marca") == "da-copia"
+    else:
+        assert result["saved"] and db_recovery.diagnose(db)["state"] == "ok"
+        assert _setting(db, "marca") is None

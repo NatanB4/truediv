@@ -1,4 +1,8 @@
 export default {
+  'engine.recovery.missing_with_copy':
+    'データベースのファイルが見つからないか、0 バイトです。データを復旧するには TrueDiv を閉じ、互換性のある最新のバックアップを復元してください。\n{restore_command}\n\n空のデータベースで始めるには TrueDiv を閉じ、このコマンドを実行してください。\n{new_command}',
+  'engine.recovery.missing_without_copy':
+    'データベースのファイルが見つからないか、0 バイトです。このバージョンで開けるバックアップがありません。空のデータベースで始めるには TrueDiv を閉じ、このコマンドを実行してください。\n{new_command}',
   'engine.price.confirmation_failed': '価格の確認を更新できませんでした。',
   'engine.data.previews_unavailable': '読み取りプレビューにアクセスできませんでした。キャプチャの削除を再試行してください。',
   'engine.backup.copied': 'バックアップを作成しました：{filename}。',
@@ -55,6 +59,8 @@ export default {
   'engine.capture.key_disabled': 'インベントリキーの送信は無効です。',
   'engine.capture.key_invalid': 'キーが無効です。変更はありません。',
   'engine.capture.key_not_allowed': 'そのキーは使用できません。アルファベット、数字、または F1～F12 を使用してください。',
+  'engine.capture.key_paused':
+    'マップから戻ってインベントリキーを送信しても開いたことを確認できなかったケースが2回あったため、キーの自動入力を一時停止しました。再開するには、隠れ家でインベントリを開いて読み取りを待つか、設定でキーを確定してください。',
   'engine.capture.left_hideout': '読み取りの前にエリアが変わったため、読み取りをスキップしました（{elapsed} ms）。',
   'engine.capture.no_focus': 'ゲームが非アクティブになったため、読み取りをスキップしました（{elapsed} ms）。',
   'engine.capture.no_icons': 'インベントリのキャプチャを完了できませんでした（{elapsed} ms）。',
@@ -68,7 +74,7 @@ export default {
     'アイテムカタログが見つかりませんでした。戦利品と価格は記録されませんが、マップの時間と死亡数は引き続き記録します。TrueDiv を開き直してください。問題が続く場合は再インストールしてください（マップは保持されます）。',
   'engine.catalog.unavailable':
     'アイテムカタログを開けませんでした（アクセス権限、ディスク、またはウイルス対策ソフト）。戦利品と価格は記録されませんが、マップの時間と死亡数は引き続き記録します。TrueDiv を開き直してください。問題が続く場合は再インストールしてください（マップは保持されます）。',
-  'engine.command.db_busy': '別のプログラムがデータベースをロックしています。変更はありません。再試行してください。',
+  'engine.command.db_busy': '別のプログラムがデータベースをロックしています。ロックが解除されたら、この操作を再試行してください。',
   'engine.command.failed': '現在この操作を完了できません。詳細は truediv.log に記録されています。',
   'engine.command.number_out_of_range': '指定された数値が範囲外です。変更はありません。',
   'engine.command.period_invalid': '期間が無効です。',
@@ -127,7 +133,7 @@ export default {
   'engine.data.retention_invalid': '一覧から保持期間を選んでください。',
   'engine.demo.simulated': 'デモモードではシミュレーションデータを使用しています。',
   'engine.error.db_busy':
-    '別のプログラムが TrueDiv のデータベースをロックしています。読み取ったデータは保持され、ロックが解除されると保存されます。データベースを開いているプログラムを閉じてください。',
+    '別のプログラムがデータベースを使用しています。書き込めるようになったら、TrueDiv はメモリに残っている読み取り結果の保存を再試行します。帰還を確認できなかったマップは未完了のままです。',
   'engine.error.db_corrupt':
     'TrueDiv のデータベースの一部を読み取れません。TrueDiv を開き直してください。起動できない場合は、画面に最新のバックアップが表示されます。削除されたデータはありません。',
   'engine.error.db_unavailable':
@@ -200,19 +206,23 @@ export default {
   'engine.recovery.copy_missing': 'data/backups にバックアップが見つかりません。',
   'engine.recovery.copy_unreadable': '選択したバックアップを開けませんでした。別のバックアップを選んで再試行してください。',
   'engine.recovery.corrupt_with_copy':
-    'TrueDiv のデータベースが破損しているため、開けません。{at} のバックアップを復元するには、TrueDiv を閉じて「{restore_command}」を実行してください。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'TrueDiv のデータベースが破損しているため、開けません。コマンドを実行する前に TrueDiv を終了してください。現在のデータベースは保持されます。\n\n{at} のバックアップを復元するには、お使いの端末に対応する行を実行してください。\n{restore_command}\n\n新しいデータベースを作成するには、お使いの端末に対応する行を実行してください。\n{new_command}',
   'engine.recovery.corrupt_without_copy':
-    'TrueDiv のデータベースが破損しているため、開けません。このアプリで開けるバックアップはありません。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'TrueDiv のデータベースが破損しているため、開けません。このアプリで開けるバックアップはありません。TrueDiv を終了してから新しいデータベースを作成してください。現在のデータベースは保持されます。\n{new_command}',
+  'engine.recovery.data_folder': 'プログラムのフォルダーの外にあるデータフォルダーを絶対パスで指定してください。',
   'engine.recovery.disk_full': 'データベースの操作を完了するための空き容量がありません。ディスクの空き容量を確保して再試行してください。',
   'engine.recovery.engine_open': '先に TrueDiv を閉じてください。エンジンは動作中です。',
   'engine.recovery.failed':
     'データベースの操作を完了できませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
+  'engine.recovery.healthy': 'データベースは正常です。TrueDiv を再起動してください。',
   'engine.recovery.inaccessible':
     'データベースに安全にアクセスできませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
+  'engine.recovery.migration_backup_invalid':
+    'データベースの更新に必要なバックアップの整合性チェックに失敗しました。データベースの更新を中止しました。TrueDiv を再起動して、もう一度お試しください。',
   'engine.recovery.newer_with_copy':
-    '新しいバージョンのアプリで作成されたデータベースです。新しいバージョンの TrueDiv をインストールしてください。{at} のバックアップを復元するには、TrueDiv を閉じて「{restore_command}」を実行してください。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'このデータベースは新しいバージョンの TrueDiv で作成されました。そのバージョンをインストールするか、TrueDiv を終了してからコマンドを実行してください。現在のデータベースは保持されます。\n\n{at} のバックアップを復元するには、お使いの端末に対応する行を実行してください。\n{restore_command}\n\n新しいデータベースを作成するには、お使いの端末に対応する行を実行してください。\n{new_command}',
   'engine.recovery.newer_without_copy':
-    '新しいバージョンのアプリで作成されたデータベースです。新しいバージョンの TrueDiv をインストールしてください。このアプリで開けるバックアップはありません。新しいデータベースを作成するには「{new_command}」を実行してください。現在のデータベースは保持され、削除されることはありません。',
+    'このデータベースは新しいバージョンの TrueDiv で作成されました。このバージョンで開けるバックアップはありません。新しいバージョンをインストールするか、TrueDiv を終了してから新しいデータベースを作成してください。現在のデータベースは保持されます。\n{new_command}',
   'engine.recovery.no_copy': 'このアプリで開けるバックアップはありません。',
   'engine.recovery.restore_failed':
     '復元できませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
@@ -231,8 +241,8 @@ export default {
   'engine.seed.disk_full': 'ディスクの空き容量がないため、TrueDiv のデータの準備を完了できませんでした。空き容量を確保して TrueDiv を開き直してください。',
   'engine.seed.files_failed':
     'TrueDiv のファイルを {files} 件準備できませんでした。一部のアイテムを認識できない可能性があります。TrueDiv を開き直してください。',
-  'engine.seed.first_time': '初回起動のデータを準備しています（ファイル {files} 件）。1 分ほどかかる場合があります。準備が終わると TrueDiv が自動で開きます。',
-  'engine.seed.updating': 'TrueDiv のデータを更新しています（ファイル {files} 件）。1 分ほどかかる場合があります。更新が終わると TrueDiv が自動で開きます。',
+  'engine.seed.first_time': '初回起動のデータを準備しています（ファイル {files} 件）。コピー中は TrueDiv を開いたままにしてください。',
+  'engine.seed.updating': 'TrueDiv のデータを更新しています（ファイル {files} 件）。コピー中は TrueDiv を開いたままにしてください。',
   'engine.session.activated': 'セッションをアクティブにしました。次のインベントリ読み取りが基準になります。',
   'engine.session.command_unknown': 'セッションコマンドが不明です。',
   'engine.session.continued': '前回のセッションを再開しました。',

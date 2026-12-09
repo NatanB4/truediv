@@ -2,6 +2,8 @@
 // crash requests state on load and receives what it missed. No Electron here: the windows and clock are injected.
 function createEngineRelay({ windows, now = Date.now }) {
   let last = null; // { message, at }: latest only; a recovered engine ('running') clears the previous crash
+  let interrupted = null;
+  let dashboardSender = null;
 
   const alive = (target) => Boolean(target && !target.isDestroyed());
 
@@ -14,15 +16,30 @@ function createEngineRelay({ windows, now = Date.now }) {
     return { ...message, restart_in: Math.max(0, Math.ceil(left)) };
   }
 
+  function showInterrupted() {
+    if (!interrupted || !dashboardSender || dashboardSender.isDestroyed?.()) return;
+    dashboardSender.send('engine', interrupted);
+    interrupted = null;
+  }
+
   return {
     send(message) {
+      if (message.type === 'restore_interrupted') {
+        interrupted = message;
+        showInterrupted();
+        return;
+      }
       if (message.type === 'engine_status') last = { message, at: now() };
       for (const target of windows()) if (alive(target)) target.webContents.send('engine', message);
     },
     // Response to the state requester (the page's `webContents`), before the engine responds.
-    replay(sender) {
+    replay(sender, isDashboard = false) {
       const message = current();
       if (message && !sender.isDestroyed?.()) sender.send('engine', message);
+      if (isDashboard) {
+        dashboardSender = sender;
+        showInterrupted();
+      }
     },
   };
 }

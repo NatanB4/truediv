@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const { O_RDONLY, O_WRONLY, O_CREAT, O_EXCL } = require('node:fs').constants;
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const { READING_ISSUE, READING_URL_LIMIT, allowedReadingIssue } = require('./page-lockdown.cjs');
+const { LATEST_RELEASE, READING_ISSUE, READING_URL_LIMIT, allowedReadingIssue } = require('./page-lockdown.cjs');
 const { t } = require('./i18n.cjs');
 
 const RECORD = /^rr-[0-9a-f]{32}-[0-9a-f]{32}$/;
@@ -22,6 +22,7 @@ const CONFIDENCE = {
   consumption_pending: 'readingReport.confidence.consumption_pending',
   mostly_unpriced: 'readingReport.confidence.mostly_unpriced',
   stale_base: 'readingReport.confidence.stale_base',
+  estimated_counts: 'readingReport.confidence.estimated_counts',
   damaged: 'readingReport.confidence.damaged',
   league_unconfirmed: 'readingReport.confidence.league_unconfirmed',
   unpriced: 'readingReport.confidence.unpriced',
@@ -79,10 +80,15 @@ function issueSummary(reading) {
   return { fields: { ...fields, items: list }, url: urlOf(list) };
 }
 
-async function openReadingIssue(shell, url) {
-  if (!allowedReadingIssue(url)) return false;
+async function openAllowedExternal(shell, url, purpose) {
+  const allowed = purpose === 'release' ? url === LATEST_RELEASE : purpose === 'reading-report' && allowedReadingIssue(url);
+  if (!allowed) return false;
   await shell.openExternal(url);
   return true;
+}
+
+async function openReadingIssue(shell, url) {
+  return openAllowedExternal(shell, url, 'reading-report');
 }
 
 async function directory(folder) {
@@ -257,4 +263,4 @@ function createReadingReports({ root, app, shell, log = () => {} }) {
   };
 }
 
-module.exports = { issueSummary, openReadingIssue, createReadingReports };
+module.exports = { issueSummary, openAllowedExternal, openReadingIssue, createReadingReports };

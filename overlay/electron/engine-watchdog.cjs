@@ -5,6 +5,7 @@ const { t } = require('./i18n.cjs');
 const TICK_MS = 1000;
 // Before the first `state`, startup can take a while in silence (first launch copies the seed data, and the readers load).
 const STARTING_MS = 120_000;
+const FIRST_COPY_MS = 300_000;
 const SILENT_MS = 20_000;
 
 const stoppedResponding = () => t('electron.engineWatchdog.engineOpenButStoppedRespondingFigures');
@@ -13,6 +14,7 @@ function createEngineWatchdog({ send, log = () => {}, timers = globalThis, now =
   let timer = null;
   let last = 0;
   let quiet = 0; // time spent silent while the PC was awake
+  let firstCopy = null; // elapsed awake time since the first seed copy began
   let ready = false; // already sent a `state`
   let waiting = false; // the engine itself announced a wait (database open in another program, full disk)
   let dbWait = null;
@@ -27,10 +29,15 @@ function createEngineWatchdog({ send, log = () => {}, timers = globalThis, now =
 
   function tick() {
     // PC suspended: resuming jumps the clock, which does not count as engine silence.
-    quiet += Math.min(Math.max(0, now() - last), 2 * TICK_MS);
-    last = now();
-    if (silent || waiting || quiet < (ready ? SILENT_MS : STARTING_MS)) return;
-    log(`o motor está vivo e sem resposta há ${Math.round(quiet / 1000)} s`);
+    const at = now();
+    const elapsed = Math.min(Math.max(0, at - last), 2 * TICK_MS);
+    quiet += elapsed;
+    if (firstCopy !== null) firstCopy += elapsed;
+    last = at;
+    const waited = firstCopy ?? quiet;
+    const limit = firstCopy !== null ? FIRST_COPY_MS : ready ? SILENT_MS : STARTING_MS;
+    if (silent || waiting || waited < limit) return;
+    log(`o motor está vivo e sem resposta há ${Math.round(waited / 1000)} s`);
     tell(true);
     send({ type: 'error', message: stoppedResponding() });
   }
@@ -45,13 +52,18 @@ function createEngineWatchdog({ send, log = () => {}, timers = globalThis, now =
   return {
     start() {
       stop();
-      [last, quiet, ready, waiting] = [now(), 0, false, false];
+      [last, quiet, ready, waiting, firstCopy] = [now(), 0, false, false, null];
       timer = timers.setInterval(tick, TICK_MS);
       timer?.unref?.();
     },
     // An engine line (`type`: the message type, if it parsed). After a `db_wait` the engine goes quiet until it can open the database.
     heard(type, message) {
       quiet = 0;
+      if (type === 'state' || (type === 'preparing' && message?.done === true)) firstCopy = null;
+      if (!ready && firstCopy === null && type === 'preparing' && message?.first === true && message.done === false) {
+        firstCopy = 0;
+        last = now();
+      }
       ready = ready || type === 'state';
       waiting = type === 'db_wait' || (waiting && type === 'log');
       if (type === 'db_wait') dbWait = message;
@@ -77,6 +89,7 @@ module.exports = {
   get MESSAGE() {
     return stoppedResponding();
   },
+  FIRST_COPY_MS,
   STARTING_MS,
   SILENT_MS,
   TICK_MS,

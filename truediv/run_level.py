@@ -36,7 +36,7 @@ LEVEL = f"run_level({READABLE_ARGS}, {_OPEN_SINCE})"
 def level_of(loot: Inventory, excluded: list[str], *, unread: bool, started_at: str, open_since: object, stale: int = 0,
              pending: int = 0, dismissed: int = 0, league: str | None = None, league_confirmed: bool = False,
              cost_unpriced: int = 0, damaged: bool = False, consumption_pending: bool = False,
-             reliability: "PriceReliability | None" = None) -> Level:
+             reliability: "PriceReliability | None" = None, estimated_counts: bool = False) -> Level:
     """`loot`: all saved loot, including "not a drop" items (`excluded`), which are left out of profit but still show when the map is from
     (`quotes.fully_recorded`). `unread`: unread entry or map left open. `started_at` and `open_since`: from
     `league_open.made_without_league`, the same rule as `QualityMixin._league_open`."""
@@ -44,7 +44,7 @@ def level_of(loot: Inventory, excluded: list[str], *, unread: bool, started_at: 
     reliable = (lambda key: reliability.confirmed(league, key)) if reliability is not None else None
     return Level(map_confidence(counted(loot, excluded), reliable=reliable, missing=int(unread), stale=stale, pending=pending,
                                 dismissed=dismissed, league_unconfirmed=doubt, cost_unpriced=cost_unpriced,
-                                damaged=damaged, consumption_pending=consumption_pending)["level"])
+                                damaged=damaged, consumption_pending=consumption_pending, estimated_counts=estimated_counts)["level"])
 
 
 def _stored(row: dict, pending: int, dismissed: int, open_since: object, reliability: "PriceReliability | None") -> Level:
@@ -60,7 +60,8 @@ def _stored(row: dict, pending: int, dismissed: int, open_since: object, reliabi
                     stale=len(json.loads(row["stale_entries_json"] or "[]")), pending=pending, dismissed=dismissed,
                     league=row["league"], league_confirmed=bool(row["league_confirmed"]),
                     cost_unpriced=cost.unpriced if cost else 0, damaged=bool(fixes),
-                    consumption_pending=bool(row["consumption_pending"]), reliability=reliability)
+                    consumption_pending=bool(row["consumption_pending"]), reliability=reliability,
+                    estimated_counts=bool(row["estimated_counts"]))
 
 
 def _saved(value: object) -> object:
@@ -135,13 +136,14 @@ class LiveLevels:
         unpriced = run.cost.unpriced if run.cost else 0
         since = self.open_since()
         mark = (tuple(run.loot.items()), tuple(run.excluded), unread, len(run.stale_baseline_entries), run.league,
-                run.league_confirmed, unpriced, pending, dismissed, run.damaged, run.consumption_pending, since,
+                run.league_confirmed, unpriced, pending, dismissed, run.damaged, run.consumption_pending, run.estimated_counts, since,
                 self.reliability.revision if self.reliability is not None else 0)
         seen = self._seen.get(run.number)
         if seen is None or seen[0] != mark:
             level = level_of(run.loot, run.excluded, unread=unread, started_at=run.started_at.isoformat(), open_since=since,
                              stale=len(run.stale_baseline_entries), pending=pending, dismissed=dismissed, league=run.league,
                              league_confirmed=run.league_confirmed, cost_unpriced=unpriced, damaged=run.damaged,
-                             consumption_pending=run.consumption_pending, reliability=self.reliability)
+                             consumption_pending=run.consumption_pending, reliability=self.reliability,
+                             estimated_counts=run.estimated_counts)
             seen = self._seen[run.number] = (mark, level)
         return Level.APPROX if seen[1] is Level.FIRM and not self.read else seen[1]

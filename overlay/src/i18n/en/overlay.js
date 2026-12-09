@@ -59,8 +59,9 @@ export default {
     'The engine stopped several times in a row. Close and reopen TrueDiv. If it continues, reinstall it.',
   'electron.engineSupervisor.truedivDatabaseCurrentlyUnavailableUseAnother':
     'The TrueDiv database is currently unavailable (in use by another program or inaccessible). TrueDiv will retry and resume on its own.',
-  'electron.engineSupervisor.truedivDatabaseWonTOpenClose':
-    "The TrueDiv database won't open. Close TrueDiv and restore the latest backup (truediv-engine.exe restore).",
+  'electron.engineSupervisor.mediaFeaturePack':
+    'TrueDiv needs Windows media components. Open Settings, search for Optional features, then add Media Feature Pack. Restart Windows and reopen TrueDiv.',
+  'electron.engineSupervisor.truedivDatabaseWonTOpenClose': 'The TrueDiv database cannot be opened. Close TrueDiv and see database recovery in the README.',
   'electron.engineWatchdog.engineOpenButStoppedRespondingFigures':
     'The engine is open but stopped responding. Figures may be out of date. If this continues, close and reopen TrueDiv.',
   'electron.main.couldAccessDocumentsFolderCheckAvailable': 'Could not access the Documents folder. Check that it is available and try again.',
@@ -206,6 +207,8 @@ export default {
   'overlay.capture.openInventoryHideout': 'open your inventory in the Hideout',
   'overlay.capture.openInventoryHideout3': '{none} · open your inventory in the Hideout',
   'overlay.capture.openInventoryHideoutBeforeEntering': 'open your inventory in the Hideout before entering',
+  'overlay.capture.newItemArtDownloaded': 'New item art was downloaded.',
+  'overlay.capture.openInventoryForFreshReading': 'Open the inventory in the Hideout so the next map starts from a fresh reading.',
   'overlay.capture.openInventoryHideoutBeforeNextMap': 'open your inventory in the Hideout before the next map',
   'overlay.capture.openInventoryHideoutConfirmKeySettings': 'open your inventory in the Hideout or confirm the key in Settings',
   'overlay.capture.openInventoryHideoutNextReturn': 'open your inventory in the Hideout on your next return',

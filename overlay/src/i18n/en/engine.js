@@ -1,4 +1,8 @@
 export default {
+  'engine.recovery.missing_with_copy':
+    'The database file is missing or has zero bytes. To recover your data, close TrueDiv and restore the latest compatible backup.\n{restore_command}\n\nTo start an empty database, close TrueDiv and run this command.\n{new_command}',
+  'engine.recovery.missing_without_copy':
+    'The database file is missing or has zero bytes, and this version cannot open any backups. To start an empty database, close TrueDiv and run this command.\n{new_command}',
   'engine.price.confirmation_failed': 'Could not update the price confirmation.',
   'engine.data.previews_unavailable': 'Could not access the reading previews. Try deleting the screenshots again.',
   'engine.backup.copied': 'Backup created: {filename}.',
@@ -52,6 +56,8 @@ export default {
   'engine.capture.key_disabled': 'Sending the inventory key is disabled.',
   'engine.capture.key_invalid': 'Invalid key. Nothing changed.',
   'engine.capture.key_not_allowed': 'That key is not allowed. Use a letter, a number or F1–F12.',
+  'engine.capture.key_paused':
+    'TrueDiv paused automatic keypresses after two map returns where it sent the key without confirming the inventory. Open the inventory in the Hideout and wait for a reading, or confirm the key in Settings to resume.',
   'engine.capture.left_hideout': 'Capture skipped because the area changed before the capture. ({elapsed} ms)',
   'engine.capture.no_focus': 'Capture skipped because the game lost focus. ({elapsed} ms)',
   'engine.capture.no_icons': 'The inventory capture could not be completed. ({elapsed} ms)',
@@ -65,7 +71,7 @@ export default {
     'The item catalog was not found. Map time and deaths are still tracked, with no loot or prices. Close and reopen TrueDiv. If the problem persists, reinstall it (your maps are kept).',
   'engine.catalog.unavailable':
     'The item catalog could not be opened now (permissions, disk or antivirus). Map time and deaths are still tracked, with no loot or prices. Close and reopen TrueDiv. If the problem persists, reinstall it (your maps are kept).',
-  'engine.command.db_busy': 'Another program has locked the database. Nothing changed. Try again.',
+  'engine.command.db_busy': 'Another program has locked the database. Retry this request when the database is available.',
   'engine.command.failed': 'Could not complete the action now. Details are in truediv.log.',
   'engine.command.number_out_of_range': 'A number in the request is out of range. Nothing changed.',
   'engine.command.period_invalid': 'Invalid period.',
@@ -124,7 +130,7 @@ export default {
   'engine.data.retention_invalid': 'Choose a retention period from the list.',
   'engine.demo.simulated': 'Demo mode: simulated data.',
   'engine.error.db_busy':
-    'Another program has locked the TrueDiv database. Captured data is held and will be saved when the database is available. Close the program that opened the database.',
+    'Another program is using the database. TrueDiv retries saving readings still in memory once it can write again. If the return could not be verified, the map stays incomplete.',
   'engine.error.db_corrupt':
     'Part of the TrueDiv database is unreadable. Close and reopen TrueDiv. If it does not open, the screen will offer the latest backup. Nothing was deleted.',
   'engine.error.db_unavailable':
@@ -197,19 +203,23 @@ export default {
   'engine.recovery.copy_missing': 'The backup was not found in data/backups.',
   'engine.recovery.copy_unreadable': 'Could not open the selected backup. Choose another backup and try again.',
   'engine.recovery.corrupt_with_copy':
-    'The TrueDiv database is corrupt and will not open. To restore the {at} backup, close TrueDiv and run “{restore_command}”. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'The TrueDiv database is corrupt and will not open. Close TrueDiv before running a command. Your current database is kept.\n\nTo restore the {at} backup, use the line for your terminal.\n{restore_command}\n\nTo start a new database, use the line for your terminal.\n{new_command}',
   'engine.recovery.corrupt_without_copy':
-    'The TrueDiv database is corrupt and will not open. There is no backup this app can open. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'The TrueDiv database is corrupt and will not open. There is no backup this app can open. Close TrueDiv before starting a new database. Your current database is kept.\n{new_command}',
+  'engine.recovery.data_folder': 'Choose a data folder with an absolute path outside the program folder.',
   'engine.recovery.disk_full': 'There is not enough disk space to finish the database operation. Free up disk space and try again.',
   'engine.recovery.engine_open': 'Close TrueDiv first. The engine is running.',
   'engine.recovery.failed':
     'Could not finish the database operation. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
+  'engine.recovery.healthy': 'The database is healthy. Restart TrueDiv.',
   'engine.recovery.inaccessible':
     'Could not safely access the database. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
+  'engine.recovery.migration_backup_invalid':
+    'The backup required to update the database failed its integrity check. The database update stopped. Restart TrueDiv to try again.',
   'engine.recovery.newer_with_copy':
-    'The database is from a newer version of the app. Install the newer version of TrueDiv. To restore the {at} backup, close TrueDiv and run “{restore_command}”. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'This database was created by a newer version of TrueDiv. Install that version or close TrueDiv before running a command. Your current database is kept.\n\nTo restore the {at} backup, use the line for your terminal.\n{restore_command}\n\nTo start a new database, use the line for your terminal.\n{new_command}',
   'engine.recovery.newer_without_copy':
-    'The database is from a newer version of the app. Install the newer version of TrueDiv. There is no backup this app can open. To start a new database, run “{new_command}”. The current database is kept and is never deleted.',
+    'This database was created by a newer version of TrueDiv. There is no backup this app can open. Install the newer version or close TrueDiv before starting a new database. Your current database is kept.\n{new_command}',
   'engine.recovery.no_copy': 'There is no backup this app can open.',
   'engine.recovery.restore_failed':
     'The restore did not complete. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
@@ -227,8 +237,8 @@ export default {
   'engine.seed.dev_preparing': 'Preparing {files} catalog and model files (first launch only).',
   'engine.seed.disk_full': 'The disk is full. TrueDiv could not finish preparing its data. Free up disk space and reopen TrueDiv.',
   'engine.seed.files_failed': 'Could not prepare {files} TrueDiv files. Some items may not be recognized. Reopen TrueDiv.',
-  'engine.seed.first_time': 'Preparing data for the first time ({files} files). This may take a minute. TrueDiv will then open automatically.',
-  'engine.seed.updating': 'Updating TrueDiv data ({files} files). This may take a minute. TrueDiv will then open automatically.',
+  'engine.seed.first_time': 'Preparing data for the first time ({files} files). Keep TrueDiv open while it copies them.',
+  'engine.seed.updating': 'Updating TrueDiv data ({files} files). Keep TrueDiv open while it copies them.',
   'engine.session.activated': 'Session activated. The next inventory capture becomes the baseline.',
   'engine.session.command_unknown': 'Unknown session command.',
   'engine.session.continued': 'The previous session was resumed.',

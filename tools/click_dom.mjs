@@ -92,12 +92,12 @@ export async function settle() {
 }
 
 // `render`: the render function. After `ms`, `click` activates the element like the browser does: disabled elements do not respond.
-export function mount(render, runtime = vue) {
+export function mount(render, runtime = vue, confirmationRole = 'alertdialog') {
   const root = node('root');
   const app = runtime.createRenderer({ ...ops, querySelector: (selector) => (selector === 'body' ? root : null) }).createApp({ render });
   app.mount(root);
   const buttons = (el = root) => all(el, (one) => one.tag === 'button');
-  const dialog = () => all(root, (el) => el.props.role === 'alertdialog')[0];
+  const dialog = () => all(root, (el) => el.props.role === confirmationRole)[0];
   return {
     dialog,
     button: (label) => buttons().filter((el) => text(el).includes(label)),

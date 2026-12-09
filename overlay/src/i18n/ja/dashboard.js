@@ -1,4 +1,23 @@
 export default {
+  'dashboard.recovery.interrupted': '以前のデータベースの復元で一時ファイルが残っていました。復元が完了していない可能性があります。',
+  'dashboard.recovery.restartEngine': 'エンジンを再起動',
+  'dashboard.recovery.frozenMap': 'エンジンが応答していない間にプレイしたマップは記録されていない可能性があります。',
+  'dashboard.recovery.missing': 'データベースのファイルが見つかりません。新しく始める前にバックアップを確認してください。',
+  'dashboard.recovery.empty': 'データベースのファイルが 0 バイトです。新しく始める前にバックアップを確認してください。',
+  'dashboard.recovery.corrupt': 'TrueDiv のデータベースが破損しているため開けませんでした。',
+  'dashboard.recovery.newer': 'このデータベースは新しいバージョンの TrueDiv で作成されました。開くには最新版をインストールしてください。',
+  'dashboard.recovery.getLatest': 'TrueDiv の最新版を入手',
+  'dashboard.recovery.restoreLatest': '最新のバックアップを復元',
+  'dashboard.recovery.startEmpty': '空のデータベースで開始',
+  'dashboard.recovery.confirmRestore':
+    '使用中のデータベースを、互換性のある最新のバックアップに置き換えます。現在のファイルがある場合は、日付付きの名前でバックアップフォルダーに保存します。エンジンの再起動後はバックアップに含まれるデータが表示されます。',
+  'dashboard.recovery.confirmEmpty':
+    '保存済みのマップ、セッション、戦略がない状態で開始します。現在のファイルがある場合は、日付付きの名前でバックアップフォルダーに保存します。エンジンは再起動します。',
+  'dashboard.recovery.compatibleBackups': '互換性のあるバックアップ',
+  'dashboard.recovery.noCompatibleBackups': '互換性のあるバックアップがありません。',
+  'dashboard.recovery.terminal': 'ターミナルで復旧するコマンド',
+  'dashboard.recovery.working': '新しいデータベースを準備中…',
+  'dashboard.recovery.failed': 'データベースの復旧を完了できませんでした。再試行するか、下のターミナルコマンドを使ってください。',
   'dashboard.priceReliability.heading': '価格の確認',
   'dashboard.priceReliability.scope':
     '確認は、そのアイテムとリーグで使用されている価格の取得元と div 建ての金額に適用されます。取得元か div 建ての金額が変わると確認は解除されます。価格を取得できない間は確認が一時停止し、同じ価格情報が戻ると再開します。',
@@ -97,6 +116,8 @@ export default {
   'dashboard.clientLogSetup.clientTxtStillEmpty': 'Client.txt はまだ空です',
   'dashboard.clientLogSetup.clientTxtStillEmptyOpenGame': 'Client.txt はまだ空です。ゲームを一度起動して再確認してください。',
   'dashboard.clientLogSetup.fileExistsButGameHasnT': 'ファイルはありますが、ゲームはまだ書き込んでいません。ゲームを一度起動してからここに戻ってください。',
+  'dashboard.clientLogSetup.epicOrCustom':
+    'Epic Games では、ライブラリのゲームメニュー（…）から管理画面を開き、インストール先を表示します。別の場所にインストールした場合は、そのフォルダーを開きます。「ファイルを選択」で logs\\Client.txt を指定してください。',
   'dashboard.clientLogSetup.gggClient': 'GGG クライアント',
   'dashboard.clientLogSetup.hereClick': 'ここでクリック：',
   'dashboard.clientLogSetup.libraryRightClick': 'ライブラリで右クリック：',
@@ -155,6 +176,8 @@ export default {
   'dashboard.inventoryKeySection.inventoryKey': 'インベントリキー',
   'dashboard.inventoryKeySection.key': 'キー',
   'dashboard.inventoryKeySection.saveKey': 'キーを保存',
+  'dashboard.inventoryKeySection.paused':
+    '。キーの自動入力を一時停止しています。再開するには、隠れ家でインベントリを開いて読み取りを待つか、設定でキーを確定してください。',
   'dashboard.inventoryKeySection.truedivUsesOpenCloseInventoryReturn': '。TrueDiv はマップから戻るときにこのキーでインベントリを開閉します。',
   'dashboard.inventoryKeySection.unconfirmedTruedivDoesSendKeyReads':
     '未確認です。TrueDiv はキーを送信せず、ご自身でインベントリを開いたときだけ読み取ります。',
@@ -467,4 +490,10 @@ export default {
   'dashboard.useEngineReplies.truedivDidReceiveConfirmationReportTime': 'TrueDiv は期限内にレポートの確認を受信できませんでした。',
   'dashboard.viewTabs.statistics': '統計',
   'dashboard.viewTabs.view': '表示',
+  'dashboard.releaseNotice.available': 'TrueDiv {version} が利用できます',
+  'dashboard.releaseNotice.open': 'リリースを開く',
+  'dashboard.serviceNotice.dismiss': 'お知らせを閉じる',
+  'dashboard.leagueDialog.waitForYourLeague': '価格の取得元にリーグが掲載されると、ここに表示されます。始めるために別のリーグを選ばないでください。',
+  'dashboard.newLeagueNotice.available': '「{league}」が一覧に追加されました。リーグの選択画面から切り替えられます。',
+  'dashboard.newLeagueNotice.choose': 'リーグを選ぶ',
 };

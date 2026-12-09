@@ -165,7 +165,7 @@ class Payloads:
                 stale: list[int], level: int | None = None, league: str | None = None,
                 confirmed: bool = False, state: RunState = RunState.CONFIRMED, excluded: list | None = None,
                 damaged: bool = False, recorded: bool = False, consumption_pending: bool = False,
-                tooltip_partial: int = 0) -> dict:
+                tooltip_partial: int = 0, estimated_counts: bool = False) -> dict:
         """`loot` already excludes items marked "not a drop". `league` None means the map predates league recording.
         `state`: waiting, partial, or confirmed (coverage.py)."""
         loot_divine = value_of(loot)
@@ -189,6 +189,7 @@ class Payloads:
             "profit_divine": loot_divine - cost_divine,
             "incomplete": missing > 0,
             **({"missing_segments": missing, "tooltip_partial_segments": tooltip_partial} if tooltip_partial else {}),
+            **({"estimated_counts": True} if estimated_counts else {}),
             "damaged": damaged,  # Unreadable secondary database field read as a neutral value (run_check.py).
             "state": state.value,
             # Entries whose baseline was not read in the Hideout before the map.
@@ -211,7 +212,7 @@ class Payloads:
             cost=run.cost, consumed=run.consumed, stale=run.stale_baseline_entries, level=run.area_level,
             league=run.league, confirmed=run.league_confirmed, excluded=list(run.excluded or []), damaged=run.damaged,
             recorded=fully_recorded(run.loot), consumption_pending=run.consumption_pending,
-            tooltip_partial=run.tooltip_partial_segments,
+            tooltip_partial=run.tooltip_partial_segments, estimated_counts=run.estimated_counts,
             state=run_state(run.missing_segments, closed=run.ended_at is not None, live=active, waiting=waiting),
         )}
 
@@ -227,7 +228,7 @@ class Payloads:
             confirmed=bool(record.get("league_confirmed")), excluded=record.get("excluded") or [],
             damaged=bool(record.get("damaged")), recorded=fully_recorded(stacks(record["loot"], record.get("quotes"))),
             consumption_pending=bool(record.get("consumption_pending")),
-            tooltip_partial=record.get("tooltip_partial_segments", 0),
+            tooltip_partial=record.get("tooltip_partial_segments", 0), estimated_counts=bool(record.get("estimated_counts")),
             state=run_state(record["missing_segments"], closed=record["ended_at"] is not None),
         )
 

@@ -23,8 +23,8 @@ import time
 from typing import TypeVar
 
 from truediv.messages import message_text
-from truediv import db_schema
-from truediv.db_backup import BackupBusy, BackupError
+from truediv import db_recovery, db_schema
+from truediv.db_backup import BackupBusy, BackupDamaged, BackupError
 from truediv.db_trouble import Trouble, classify, disk_full
 from truediv.engine_guard import note, stack
 from truediv.store import RunStore
@@ -41,6 +41,10 @@ WAITING = {
 }
 NOT_STARTED = message_text("engine.startup.failed")
 Built = TypeVar("Built")
+
+
+class MigrationBackupDamaged(Exception):
+    """A copy required before startup schema changes failed its integrity check."""
 
 
 def waits(error: BaseException) -> Trouble | None:
@@ -79,12 +83,20 @@ class OneCopyStore(RunStore):
         if kind != "pre_migration":
             return super().backup(kind)
         if not any(copy.exists() for copy in self._copies):
-            self._copies.append(super().backup(kind))
+            try:
+                self._copies.append(super().backup(kind))
+            except BackupError as error:
+                cause = error.__cause__
+                if isinstance(error, BackupDamaged) or isinstance(cause, BackupDamaged) or (
+                        cause is not None and classify(cause) is Trouble.CORRUPT):
+                    raise MigrationBackupDamaged from error
+                raise
         return self._copies[-1]
 
 
 def open_store(path: Path, copies: list[Path] | None = None) -> RunStore:
     """Database for which writing has already been verified. `copies`: backups already made on this startup."""
+    db_recovery.check_before_write(path)
     prove_writable(path)
     return OneCopyStore(path, [] if copies is None else copies)
 

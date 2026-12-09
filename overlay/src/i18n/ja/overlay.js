@@ -59,8 +59,10 @@ export default {
     'エンジンが繰り返し停止しました。TrueDiv を閉じて開き直してください。続く場合は再インストールしてください。',
   'electron.engineSupervisor.truedivDatabaseCurrentlyUnavailableUseAnother':
     'TrueDiv のデータベースは現在利用できません（別のプログラムが使用中、またはアクセスできません）。TrueDiv は再試行し、自動で復帰します。',
+  'electron.engineSupervisor.mediaFeaturePack':
+    'TrueDiv には Windows のメディア機能が必要です。設定で「オプション機能」を検索し、Media Feature Pack を追加してください。Windows を再起動してから TrueDiv を開いてください。',
   'electron.engineSupervisor.truedivDatabaseWonTOpenClose':
-    'TrueDiv のデータベースを開けません。TrueDiv を閉じて最新のバックアップを復元してください（truediv-engine.exe restore）。',
+    'TrueDiv のデータベースを開けません。TrueDiv を終了し、README のデータベースの復旧手順を参照してください。',
   'electron.engineWatchdog.engineOpenButStoppedRespondingFigures':
     'エンジンが応答しなくなりました。数値が古い場合があります。この状態が続く場合は TrueDiv を閉じて開き直してください。',
   'electron.main.couldAccessDocumentsFolderCheckAvailable': 'ドキュメント フォルダーにアクセスできませんでした。利用できることを確認して再試行してください。',
@@ -204,6 +206,8 @@ export default {
   'overlay.capture.openInventoryHideout': '隠れ家でインベントリを開いてください',
   'overlay.capture.openInventoryHideout3': '{none} · 隠れ家でインベントリを開く',
   'overlay.capture.openInventoryHideoutBeforeEntering': '入場前に隠れ家でインベントリを開いてください',
+  'overlay.capture.newItemArtDownloaded': '新しいアイテムアイコンをダウンロードしました。',
+  'overlay.capture.openInventoryForFreshReading': '次のマップを新しい読み取り結果で始めるために、隠れ家でインベントリを開いてください。',
   'overlay.capture.openInventoryHideoutBeforeNextMap': '次のマップの前に隠れ家でインベントリを開いてください',
   'overlay.capture.openInventoryHideoutConfirmKeySettings': '隠れ家でインベントリを開くか、設定でキーを確認してください',
   'overlay.capture.openInventoryHideoutNextReturn': '次の帰還時に隠れ家でインベントリを開いてください',

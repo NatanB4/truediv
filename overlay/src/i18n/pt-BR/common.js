@@ -43,6 +43,7 @@ export default {
   'common.confidence.unreadItemsToReview': '{value1} a conferir',
   'common.confidence.validCaptureMissingBeforeMapReturn': 'Faltou uma leitura válida do inventário antes do mapa ou na volta.',
   'common.confidence.tooltipPartialReturn': 'O loot de uma entrada é parcial: um tooltip do jogo cobriu células na volta do mapa e elas não foram conferidas',
+  'common.confidence.estimatedCounts': 'As quantidades das pilhas foram lidas em um tamanho de inventário ainda não validado',
   'common.confidence.whatMean': 'O que as marcas ~ e ? querem dizer',
   'common.confirm': 'Confirmar',
   'common.cost': 'Custo',

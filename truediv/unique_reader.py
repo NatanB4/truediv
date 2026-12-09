@@ -13,11 +13,11 @@ Everything enters the same loot calculation as currency (return − Hideout base
 1x1 cells already recognized by the currency reader skip both paths.
 """
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from threading import Event, Lock, Thread
 from pathlib import Path
-from typing import Callable
+from typing import Callable, NamedTuple
 
 import numpy as np
 
@@ -67,6 +67,16 @@ USE_SECOND_EVIDENCE = True  # Ensemble evidence: a unique is kept only if the fu
 STRONG_UNIQUE, FUSED_FLOOR = 0.73, -0.87
 
 
+class MoneyArtSet(NamedTuple):
+    reader: MoneyReader
+    twins: OutsideTwins
+    liquids: LiquidColor
+
+    @classmethod
+    def prepare(cls, money: MoneyReader):
+        return cls(money, OutsideTwins(money), LiquidColor(money))
+
+
 class UniqueReader(MoneyCells, NewArtsWatcher):
     twins: OutsideTwins | None = None  # Twins outside the currency catalog (none without MoneyReader).
 
@@ -94,9 +104,8 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         self.art = UniqueArt(self.embedder, head, ArtMatcher(icons, head.sizes, shape=shape), ensemble, shape=shape)
         self.divider = TintDivider.load()  # Boundaries plus cuts based on background color (cell_tint.py).
         self.catalog = catalog
-        self.money = money
-        self.twins = OutsideTwins(money) if money is not None else None  # Twin outside the currency catalog.
-        self.liquids = LiquidColor(money) if money is not None else None  # Emotion liquid by color.
+        self._money_jobs: list[Future] = []
+        self.money, self.twins, self.liquids = MoneyArtSet.prepare(money) if money is not None else (None, None, None)
         self.currency_value = currency_value or (lambda key: None)  # None: outside the currency catalog.
         self._money_arts: dict[str, Art] = {}
         # Across captures (pixel_cache): currency reading and gem veto keyed by the padded cell.
@@ -125,6 +134,22 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         unique = np.flatnonzero(np.asarray(self.art.head.kinds) == "unique")
         for k in unique:
             self.art.matcher._template(int(k))
+
+    def replace_money(self, art: MoneyArtSet) -> bool:
+        """Called on the engine thread, between readings, once any jobs left by a failed scan are done."""
+        if any(not job.done() for job in self._money_jobs):
+            return False
+        if art.reader.variants is not None:
+            art.reader.variants.price = self._money_value
+        self.money, self.twins, self.liquids = art
+        self._money_cache.clear()
+        self._label_index = None
+        return True
+
+    def _submit_money(self, task, *args):
+        job = self._pool.submit(task, *args)
+        self._money_jobs.append(job)
+        return job
 
     def update_prices(self, payload: dict) -> None:
         self.prices = UniquePrices(payload, {item.id: item.name for item in list(self.catalog.items.values())},
@@ -225,6 +250,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         a cell stack at original resolution for items recognized only by the extended currency
         reader (without it, each cell counts as 1)."""
         self._apply_new_arts()
+        self._money_jobs = [job for job in self._money_jobs if not job.done()]
         grid = reference_grid(grid)
         busy, logits = self.divider.predict(grid)
         found = solve(busy, logits)
@@ -243,13 +269,13 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
                 result = _without(result, weak)
             # Gem veto on currency catalog readings, in parallel.
             # In the same task, confirm out-of-catalog twins with MoneyReader (money_twins).
-            vetoes = self._pool.submit(self._coin_checks, grid, result) if self.money is not None else None
+            vetoes = self._submit_money(self._coin_checks, grid, result) if self.money is not None else None
             coins = frozenset((i.row, i.col) for i in result.items if i.art_read)
             rest = [f for f in singles if (f.row, f.col) not in coins]
             # Currency reader on remaining 1x1 cells, in parallel with the rest.
             # Run the currency reader in one or two tasks (alternating cells), depending on the count.
             parts = [rest[0::2], rest[1::2]] if len(rest) >= MONEY_SPLIT_MIN else [rest]
-            money = ([self._pool.submit(self._read_money, grid, part, read_quantity) for part in parts if part]
+            money = ([self._submit_money(self._read_money, grid, part, read_quantity) for part in parts if part]
                      if self.money is not None and rest else [])
             # Remaining 1x1 cells split across both CNN sessions, running simultaneously.
             if len(rest) >= CNN_SPLIT_MIN:
@@ -283,7 +309,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
 
         def warm(cells: list[tuple[int, int]]) -> None:  # Run reread results now, ahead of the end of the path.
             if cells and prefetching:
-                prefetch.append(self._pool.submit(reread_prefetch.warm, cells, read_coins,
+                prefetch.append(self._submit_money(reread_prefetch.warm, cells, read_coins,
                                                   lambda fs: self._money_many(grid, fs), twins))
 
         if prefetching:  # Read linear pieces the CNN rejects as common right away (shortlist already cached).

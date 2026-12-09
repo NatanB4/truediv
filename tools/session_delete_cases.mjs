@@ -18,8 +18,8 @@ const session = (id) => ({ id, name: `S${id}`, maps: 2, started_at: '2026-11-01T
 async function screen(onKeydown) {
   const state = vue.reactive({ preview: null, sessions: [1, 2, 3].map(session) });
   const [sent, asked] = [[], []];
-  const view = mount(() =>
-    vue.h(
+  const view = mount(
+    () => vue.h(
       'div',
       { onKeydown },
       vue.h(Panel, {
@@ -32,6 +32,8 @@ async function screen(onKeydown) {
         onCancelDelete: () => (state.preview = null),
       }),
     ),
+    vue,
+    'group',
   );
   const show = async (mark, ms = 10, id = 1) => {
     time.now += ms;

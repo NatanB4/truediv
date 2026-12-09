@@ -27,6 +27,42 @@ def inv(**items):
     return {key: Stack(qty, 0.1 if key == "chaos" else 1.0) for key, qty in items.items()}
 
 
+def test_same_hideout_reload_discards_previous_characters_inventory():
+    tracker = RunTracker()
+    go(tracker, *HIDEOUT, 0, 2)
+    tracker.snapshot(inv(divine=1, chaos=10), at(3))
+    go(tracker, *HIDEOUT, 4, 6)
+    go(tracker, "MapPit", 7, 7, 9)
+    go(tracker, *HIDEOUT, 30, 32)
+    assert tracker.snapshot(inv(divine=21, exalted=12), at(33)) is None
+    assert tracker.current.loot == {} and tracker.current.missing_segments == 1
+
+
+def test_hideout_reload_prevents_a_passive_return_from_using_the_next_characters_inventory():
+    tracker = RunTracker()
+    go(tracker, *HIDEOUT, 0, 2)
+    tracker.snapshot(inv(divine=1), at(3))
+    go(tracker, "MapPit", 7, 4, 6)
+    go(tracker, *HIDEOUT, 30, 32)
+    assert tracker.pending
+    go(tracker, *HIDEOUT, 33, 35)
+    assert tracker.snapshot(inv(divine=20), at(36)) is None
+    assert tracker.current.loot == {} and tracker.current.missing_segments == 1
+    assert tracker.last_inventory_fresh
+
+
+def test_hideout_trade_visit_cannot_be_counted_as_map_loot():
+    tracker = RunTracker()
+    go(tracker, *HIDEOUT, 0, 2)
+    tracker.snapshot(inv(divine=1), at(3))
+    go(tracker, "HideoutShoreline", 2, 4, 6)
+    go(tracker, *HIDEOUT, 7, 9)
+    go(tracker, "MapPit", 7, 10, 12)
+    go(tracker, *HIDEOUT, 30, 32)
+    assert tracker.snapshot(inv(divine=32), at(33)) is None
+    assert tracker.current.loot == {} and tracker.current.missing_segments == 1
+
+
 def test_same_seed_is_reentry_and_new_seed_is_new_run():
     t = RunTracker()
     t.snapshot(inv(chaos=10))

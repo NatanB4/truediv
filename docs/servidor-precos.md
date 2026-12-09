@@ -16,6 +16,77 @@ categoria do câmbio. Use `stash:NomeDaCategoria` para a rota de itens do baú.
 Separe as entradas por vírgula, com até 16 categorias adicionais. Os nomes
 começam com uma letra ASCII e têm até 64 letras ASCII ou algarismos.
 
+O índice pode incluir `latest_app` com a versão estável do código implantado (`MAJOR.MINOR.PATCH`). O campo é opcional, mantém `schema_version` em 1 e é ignorado por clientes antigos.
+
+Após uma falha do ciclo, a primeira tentativa ocorre em 300 segundos. O
+intervalo dobra a cada falha consecutiva, até `TRUEDIV_REFRESH_SECONDS`.
+Em caso de HTTP 429 do poe.ninja, o servidor espera também o prazo informado em
+`Retry-After` (segundos ou data HTTP), limitado ao intervalo configurado.
+
+Em modo automático, a cada 300 segundos entre coletas o servidor consulta só
+a lista de ligas, com uma tentativa e sem seguir redirecionamentos. Um ID novo
+entre as oito primeiras ligas antecipa a próxima coleta, que reaproveita a
+lista recebida. O campo aditivo `listed_ids` em `/leagues.json` é de uso interno
+e guarda até os 50 primeiros IDs da última lista usada para coleta, inclusive
+IDs abaixo do limite de coleta. A reordenação dos IDs conhecidos e o estado
+`waiting_for_data` seguem o intervalo normal. Durante o recuo, uma sondagem
+pode consultar a lista, mas a próxima coleta espera pelo prazo agendado. Um
+HTTP 429 da fonte pausa também as sondagens durante o prazo de espera.
+
+Com o intervalo padrão, uma lista estável e sem categorias extras, três ligas
+geram cerca de **81 requisições por hora ao poe.ninja**. São 69 consultas de
+mercado e 12 de lista, incluindo as sondagens. Com o cache das fontes auxiliares
+preenchido, o Currency Exchange acrescenta em geral uma consulta por hora, e
+os catálogos auxiliares são atualizados diariamente.
+
+Por réplica e por hora contínua, o teto conservador em modo automático é de
+**11.280 tentativas ao poe.ninja** e **11.342 tentativas externas no total**.
+São até 12 coletas, cada uma com 3 tentativas para a lista e até 3 por categoria
+(8 ligas × 39 categorias), mais 12 sondagens. As demais fontes somam até 62
+tentativas (RePoE, trade static e Currency Exchange). Com `N` ligas fixadas,
+o teto é `1.404 × N + 62` tentativas externas por hora. Incluindo o limite
+de redirecionamentos do urllib nas requisições que os seguem, o teto
+conservador de requisições HTTP é de 464.542 em modo automático e
+`41 × (1.404 × N + 62)` com ligas fixadas. Reinícios iniciam uma nova coleta.
+
+Uma liga que sai de uma lista automática válida continua publicada com o
+último snapshot por 24 horas a partir da primeira ausência confirmada.
+`TRUEDIV_LEAGUE_GRACE_SECONDS` aceita um inteiro maior ou igual a
+`TRUEDIV_REFRESH_SECONDS`. Vazio ou só espaços usa 86400. O campo aditivo
+`missing_since` em `/leagues.json` registra esse
+horário em UTC e persiste no volume. Uma lista vazia, indisponível ou sem
+nenhuma liga em comum com o índice anterior preserva as ligas antigas. Uma
+liga que volta a aparecer perde a marca de ausência. Ligas que seguem na
+fonte e ficam abaixo das oito primeiras saem do índice na próxima coleta.
+Ao fixar `TRUEDIV_LEAGUE`, inclua todos os IDs publicados em `/leagues.json`,
+inclusive os em carência, para mantê-los disponíveis. O servidor retira
+imediatamente da lista os IDs omitidos na configuração.
+
+`/health` responde 200 enquanto a thread de coleta estiver viva, inclusive
+durante falhas temporárias da fonte, e 503 se a thread estiver inativa. Se a
+thread encerrar inesperadamente, o processo registra a falha e sai com
+código 1 para acionar a política de reinício. Em
+`/status.json`, `collector_alive` indica se a thread está viva.
+`last_cycle_started` e `last_cycle_finished` são horários UTC, com valor
+nulo até o primeiro início ou fim. `last_cycle_ok` indica o resultado do
+último ciclo concluído e `consecutive_failures` conta as falhas consecutivas
+do ciclo. O ciclo falha se o poe.ninja retornar HTTP 429 ou se a lista de
+ligas não puder ser obtida ou validada, como em caso de HTTP 4xx ou 5xx, erro de
+transporte ou lista vazia. Na coleta de mercados, o ciclo para com falha após
+duas ligas consecutivas em que todos os mercados deram erro de transporte ou
+HTTP 5xx. Se houver uma única liga a coletar, basta a falha de todos os seus
+mercados. Exceções que interrompem o ciclo também acionam o recuo.
+
+`league_errors` registra as falhas locais do último ciclo, com o ID da liga
+como chave. Cada entrada pode ter `error` para a falha da liga e
+`categories` com códigos por categoria, como `{"UniqueWeapons": "HTTP 503"}`.
+O mapa vazio indica que o ciclo não registrou erros por liga. Falhas de
+mercado isoladas, incluindo uma única liga indisponível entre ligas saudáveis,
+mantêm o agendamento normal e as sondagens ativas. Se uma exceção inesperada
+interromper uma liga, o coletor registra o erro, passa pelas demais ligas e
+agenda a nova tentativa com recuo. Uma liga em `waiting_for_data` pode
+aparecer em um ciclo saudável e sem erros locais.
+
 O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
 com as ligas coletadas (data e quantidade de cotações de cada uma) e
 `/prices.json?league=<id>` com o snapshot de uma liga. O app sempre pede a liga
@@ -23,6 +94,12 @@ pelo nome: quem escolhe é o jogador, na dashboard. O `/prices.json` sem liga
 mantém o último snapshot completo até a primeira liga da lista ter um snapshot
 completo. A resposta desse endpoint mantém o formato dos clientes antigos.
 Os arquivos têm `ETag`.
+
+Um índice com JSON inválido ou estrutura inválida é tratado como vazio e
+reescrito na próxima publicação. Se o volume impedir a leitura de um índice
+existente, o ciclo falha, o índice e os horários `missing_since` são
+preservados e as solicitações que dependem do índice recebem HTTP 503 enquanto
+a leitura estiver indisponível.
 
 As cotações incluem `listing_count` quando há contagem de anúncios. No snapshot
 por liga, `volume_divine` mede o volume informado pelo poe.ninja em Orbes Divinos.

@@ -267,7 +267,7 @@ def test_recovery_refuses_with_the_engine_open_and_holds_its_lock_until_the_end(
     monkeypatch.setattr(engine_lock, "hold", lambda: events.append("hold") or SimpleNamespace(release=lambda: events.append("release")))
     for name in ("restore", "start_fresh"):
         real = getattr(db_recovery, name)
-        monkeypatch.setattr(db_recovery, name, lambda *args, real=real: (events.append("work"), real(*args))[1])
+        monkeypatch.setattr(db_recovery, name, lambda *args, real=real, **kwargs: (events.append("work"), real(*args, **kwargs))[1])
     assert db_recovery.main(["--db", str(db), *command]) == 0
     assert events == ["hold", "work", "release"]
 

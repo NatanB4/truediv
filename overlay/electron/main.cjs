@@ -2,7 +2,8 @@ const { DEFAULT_LANGUAGE, LEGACY_LANGUAGE, LANGUAGES, resolveLanguage, setLangua
 // Overlay main process: always-on-top window + Python engine over a pipe.
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session, shell } = require('electron');
 const { getAppName } = require('./app-name.cjs');
-const { createLineParser, dataFolders, engineLaunch, engineLogger, ignoreRemoteDebugging, useDataFolder } = require('./engine-runtime.cjs');
+const { createLineParser, dataFolders, engineLaunch, engineLogger, ignoreRemoteDebugging, recoveryLaunch, useDataFolder } = require('./engine-runtime.cjs');
+const { createDatabaseRecovery } = require('./database-recovery.cjs');
 const { createClientLogSetup } = require('./client-log-setup.cjs');
 const { checkCommand } = require('./engine-commands.cjs');
 const { createEngineMailbox } = require('./engine-mailbox.cjs');
@@ -15,11 +16,11 @@ const { createDashboardClose } = require('./dashboard-close.cjs');
 const { createOverlayVisibility } = require('./overlay-visibility.cjs');
 const { MIN, createOverlayPlacement } = require('./overlay-placement.cjs');
 const { createOverlayPointer } = require('./overlay-pointer.cjs');
-const { lockDown } = require('./page-lockdown.cjs');
-const { createReadingReports } = require('./reading-report.cjs');
+const { LATEST_RELEASE, lockDown } = require('./page-lockdown.cjs');
+const { createReadingReports, openAllowedExternal } = require('./reading-report.cjs');
 const { registerSaveDialogs } = require('./save-dialogs.cjs');
 const { createSettingsStore } = require('./settings-store.cjs');
-const { spawn } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const path = require('node:path');
 
 app.setName(getAppName(require('../package.json')));
@@ -83,7 +84,8 @@ function engineLine(line) {
     promptShown = true;
     if (!dashboard || dashboard.isMinimized()) openDashboard();
   }
-  send('engine', message);
+  if (message.type === 'restore_interrupted') engineRelay.send(message);
+  else send('engine', message);
 }
 
 // Restart with increasing delays and a failure cap (electron/engine-supervisor.cjs). L16: renderers
@@ -108,6 +110,15 @@ const supervisor = createEngineSupervisor({
     watchdog.stop();
     mailbox.onEnd();
   },
+});
+const databaseRecovery = createDatabaseRecovery({
+  supervisor,
+  launch: (action) => recoveryLaunch(app, ROOT, action),
+  run: execFile,
+  dialog,
+  window: () => dashboard,
+  quitting: () => quitting,
+  log: logEngine,
 });
 
 let systemLocale;
@@ -250,12 +261,16 @@ ipc.on('engine-command', (event, cmd, extra) => {
   }
   if (cmd === 'state') {
     // New window: the supervisor state and any wait or silence warnings it missed.
-    engineRelay.replay(event.sender);
+    engineRelay.replay(event.sender, fromDashboard(event));
     watchdog.replay(event.sender);
   }
   mailbox.send(command, event.sender);
 });
 ipc.on('open-dashboard', () => openDashboard());
+ipc.handle('open-latest-release', (_event, ...args) =>
+  !quitting && args.length === 0 ? openAllowedExternal(shell, LATEST_RELEASE, 'release').catch(() => false) : false,
+);
+ipc.handle('database-recovery', (_event, ...args) => (args.length === 1 ? databaseRecovery.recover(args[0]) : null));
 ipc.handle('reading-report-preview', (event, ...args) => (!quitting && args.length === 1 ? readingReports.preview(event.sender, args[0]) : null));
 ipc.handle('reading-report-confirm', (event, ...args) => (!quitting && args.length === 1 ? readingReports.confirm(event.sender, args[0]) : false));
 // Dashboard "Try again": after the supervisor gives up, start a fresh round of attempts; if the engine is alive but silent,
@@ -267,7 +282,7 @@ ipc.on('set-language', (_event, language) => {
   if (loadSettings().language !== language) saveSettings({ language });
 });
 ipc.on('engine-restart', (event) => {
-  if (quitting) return;
+  if (quitting || databaseRecovery.busy() || supervisor.recoveryProblem()) return;
   if (!watchdog.silent()) return supervisor.retry();
   if (supervisor.restart()) return;
   event.sender.send('engine', { type: 'error', message: t('electron.main.windowsDidnTAllowEngineStop') });
@@ -313,7 +328,7 @@ const clientLogSetup = createClientLogSetup({
   fromDashboard,
   loadSettings,
   saveSettings,
-  restartEngine: () => supervisor.restart(), // starts another engine immediately, reading the new path
+  restartEngine: () => !databaseRecovery.busy() && supervisor.restart(), // starts another engine immediately, reading the new path
   send,
   demo: Boolean(process.env.TRUEDIV_DEMO),
 });

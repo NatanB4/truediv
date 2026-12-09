@@ -126,7 +126,7 @@ const button = 'relative w-6 h-6 rounded-md flex items-center justify-center tex
         role="status"
         class="max-w-full px-[0.55em] py-[0.2em] rounded-md ring-1 ring-amber-300/40 bg-[#18181c]/90 text-amber-100 text-[0.75em] leading-snug font-medium"
       >
-        {{ problem.title }} · {{ problem.kind === 'db_wait' ? problem.detail : t('overlay.minimal.figuresPaused') }}
+        {{ problem.title }} · {{ problem.kind === 'db_wait' || problem.showDetail ? problem.detail : t('overlay.minimal.figuresPaused') }}
       </p>
       <CaptureStatus v-if="alert" class="text-[0.75em] [&_.truncate]:whitespace-normal" :capture="capture" :stale="stale" variant="compact" />
       <!-- The ×N goes last so it does not move the warnings. -->

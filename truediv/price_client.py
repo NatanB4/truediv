@@ -12,7 +12,7 @@ from typing import Callable
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 
-from . import quote_age
+from . import app_version, quote_age
 from .catalog import _atomic_write
 from .engine_guard import keep_running
 from .feed_catalog import NO_QUOTE, REJECTED_QUOTE_IDS, FeedCatalog, ItemQuote, category_dates  # noqa: F401 (reexportados)
@@ -391,4 +391,7 @@ class LeagueIndexClient(PolledFeed):
                 _date(fetched)
             shown = name.strip()[:MAX_LEAGUE_NAME] if isinstance(name, str) and name.strip() else league
             rows.append({"id": league, "name": shown, "fetched_at": fetched})
-        return {"schema_version": 1, "leagues": rows}  # Only the fields used. The disk cache applies the same validation.
+        validated = {"schema_version": 1, "leagues": rows}
+        if latest := app_version.release_version(payload.get("latest_app")):
+            validated["latest_app"] = latest
+        return validated

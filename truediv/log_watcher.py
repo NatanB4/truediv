@@ -186,7 +186,8 @@ class AreaWatcher:
         return AreaLoaded(at, *self.area, _loading(loaded[2]))
 
 
-REPLAY_MAX_BYTES = 256 * 1024  # History read on startup or from a large recreated file only reconstructs state.
+REPLAY_MAX_BYTES = 256 * 1024  # Large recreated files only reconstruct state over this recent window.
+STARTUP_MAX_BYTES = 8 * 1024 * 1024  # A quiet Hideout can have several megabytes of chat after the last area line.
 _HEAD_BYTES = 64
 
 
@@ -245,9 +246,14 @@ class ClientTail:
             if rebuild:
                 self.watcher = AreaWatcher()
                 self.partial = b""
-                stream.seek(max(0, stat.st_size - REPLAY_MAX_BYTES))
-                if stream.tell():
-                    stream.readline()
+                limit = STARTUP_MAX_BYTES if initial else REPLAY_MAX_BYTES
+                start = max(0, stat.st_size - limit)
+                if start:
+                    stream.seek(start - 1)
+                    if stream.read(1) != b"\n":
+                        stream.readline(limit)  # Skip a partial first line without reading beyond the snapshot.
+                else:
+                    stream.seek(0)
                 self.offset = stream.tell()
             elif reset:  # Truncated or recreated. Read from the beginning and preserve transition state.
                 self.partial = b""

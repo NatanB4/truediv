@@ -23,6 +23,7 @@ from truediv.costs import CostLine, RunCost
 from truediv.db_trouble import passes
 from truediv.engine_guard import stack
 from truediv.quality_store import RunKey
+from truediv.layout import stack_counts_validated
 from truediv.runs import Inventory, ReturnRead, Run
 from truediv.unknown_cells import UnknownCell, new_in_map, save_crop, unknown_cells
 
@@ -46,6 +47,7 @@ class LateRead:
     fresh: tuple[UnknownCell, ...] = ()  # New cells in the map, determined on return.
     unnamed: tuple[UnidentifiedUnique, ...] = ()
     quantities: dict[str, str] = field(default_factory=dict)
+    estimated_counts: bool = False
 
 
 class KnownStrategy:
@@ -106,7 +108,7 @@ class LateReadsMixin:
             self.log(f"Leitura não gravada para conferência: {type(error).__name__}.\n{stack(error)}", show=False)
             return None
         read = LateRead(at, source, self.session_id, inventory, cells, tuple(getattr(self, "_last_unidentified", ())),
-                        int(frame.shape[0]), quantities=quantities or {})
+                        int(frame.shape[0]), estimated_counts=not stack_counts_validated(frame), quantities=quantities or {})
         quiet = getattr(self, "db_quiet", None)
         if self._late_reads or (quiet is not None and quiet()):  # Another reading is queued. This one goes after it.
             return self._keep_late(read)
@@ -123,7 +125,7 @@ class LateReadsMixin:
             if cell.pending_item_id:
                 slots.setdefault(cell.pending_item_id, []).append((cell.row, cell.col))
         read.id = self.quality.add_read(read.at, read.source, read.session_id, read.inventory,
-                                        quantities=read.quantities, slots=slots)
+                                        quantities=read.quantities, slots=slots, estimated_counts=read.estimated_counts)
         if getattr(self, "picks", None) is not None:
             self._keep_unidentified(read.id, read.pieces)  # Unidentified uniques from this reading (UniquesMixin).
         self.recent_unknowns.keep(read.id, read.cells)
