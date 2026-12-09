@@ -33,6 +33,7 @@ class UnknownCell:
     pending_item_id: str | None = None
     name: str | None = None
     confidence_only: bool = False
+    stack_side: str | None = None
 
     def same(self, other: "UnknownCell") -> bool:
         return (self.thumb is not None and other.thumb is not None and self.waystone == other.waystone

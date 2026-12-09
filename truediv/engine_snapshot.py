@@ -106,7 +106,10 @@ class SnapshotMixin(ReadingRecordsMixin):
         # After a covered return is no longer visible, the late grid serves as the next map's baseline.
         # Linking it to the previous entry would also offer that grid in the manual return review.
         if not (back is not None and loot is None and parts is not None and parts.tooltip):
-            self._after_read(read_id)
+            if view is not None:
+                self._after_read(read_id, reconstruction=(parts, image.unknown))
+            else:
+                self._after_read(read_id)
         self._persist()
         run = back.run if back is not None else tracker.current  # The return can close the map (league_return.py).
         if evidence is not None:

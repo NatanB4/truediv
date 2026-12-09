@@ -201,7 +201,12 @@ class RunInventoryMixin:
             base = self._entry_baseline if self._return_clean and not return_lost else None
             seen, seen_spots = (return_view, return_spots) if return_view is not None else (inventory, spots)
             seen_quantities = (return_quantities or {}) if return_view is not None else quantities
-            pending, pending_slots = {}, {}
+            pending, before_cells = {}, {}
+            after_cells = (return_pending_cells if return_view is not None else pending_cells) or {}
+            return_stacks = None if return_lost or seen_quantities.keys() - after_cells.keys() else {
+                key: (seen[key].quantity if key in seen else 0, after_cells.get(key, ()))
+                for key in dict.fromkeys((*seen, *seen_quantities))
+            }
             if base is None:
                 if self._partial_loot is None:
                     run.missing_segments += 1
@@ -209,11 +214,6 @@ class RunInventoryMixin:
                 run.estimated_counts |= estimated_counts or return_estimated_counts
                 pending = self._entry_pending_quantities | seen_quantities
                 before_cells = view.pending_cells(self._entry_pieces or ()) if pending else {}
-                after_cells = (return_pending_cells if return_view is not None else pending_cells) or {}
-                for key in pending:
-                    slots = set(before_cells.get(key, ())).union(after_cells.get(key, ()))
-                    if len(slots) > 1:
-                        pending_slots[key] = tuple(sorted(slots))
                 loot = gained(*held(base, self._entry_spots, seen, seen_spots), pending=pending)
                 if pending and ref is None:  # No reading that can be saved to retain review.
                     run.missing_segments += 1
@@ -227,7 +227,8 @@ class RunInventoryMixin:
                     run.tooltip_partial_segments -= int(bool(self._partial_loot))
             self.last_return = ReturnRead(run, run.entries, self._entry_baseline_ref if base is not None else None,
                                           base is not None, entry_loot or {}, self._entered_at,
-                                          self.entry_base_at if base is not None else None, pending, pending_slots)
+                                          self.entry_base_at if base is not None else None, pending, before_cells,
+                                          return_stacks, return_estimated_counts)
             self._consumption_ref = seen if self._return_clean and not return_lost else None
             self._consumption_estimated_counts = self._consumption_ref is not None and (
                 estimated_counts or (return_view is not None and return_estimated_counts))

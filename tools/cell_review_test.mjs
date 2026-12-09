@@ -167,16 +167,30 @@ test('a quantidade inválida mostra o limite de 9999 informado pelo motor', asyn
   assert.equal(editor.view.button('Entrar no loot')[0].disabled, true);
 });
 
-test('a quantidade da base contextualiza o delta quando o item já vem escolhido', async (t) => {
+test('a quantidade da base contextualiza a contagem quando o item já vem escolhido', async (t) => {
   const editor = await openReview(t, {
     initialQuantity: null,
     suggested: { item_id: 'orb', name: 'Orb QA', before_quantity: 8 },
   });
   const status = () => text(editor.view.find(({ props }) => props.role === 'status'));
   assert.equal(editor.picker().value, 'Orb QA');
-  assert.match(status(), /Orb QA \(antes: 8\)\. Informe quantas unidades devem entrar no loot/);
+  assert.match(status(), /Orb QA\. Na base havia 8 deste item\. Informe quantas unidades há nesta célula/);
   await editor.typeQuantity(2);
-  await editor.view.click(editor.view.button('Entrar no loot')[0]);
+  await editor.view.click(editor.view.button('Confirmar quantidade')[0]);
+  assert.equal(editor.sent[0].payload.quantity, 2);
+});
+
+test('a revisão distingue a base da volta e envia a contagem da célula', async (t) => {
+  const editor = await openReview(t, {
+    initialQuantity: null,
+    suggested: { item_id: 'orb', name: 'Orb QA', stack_side: 'base' },
+  });
+  const status = () => text(editor.view.find(({ props }) => props.role === 'status'));
+  assert.match(editor.tile.props['aria-label'], /Antes de entrar no mapa/);
+  assert.match(status(), /Informe quantas unidades há nesta célula/);
+  assert.equal(editor.picker(), undefined);
+  await editor.typeQuantity(2);
+  await editor.view.click(editor.view.button('Confirmar quantidade')[0]);
   assert.equal(editor.sent[0].payload.quantity, 2);
 });
 

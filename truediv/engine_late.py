@@ -16,6 +16,7 @@ import sqlite3
 
 import numpy as np
 
+from truediv import return_view, stack_review
 from truediv.consumption_review import QuantityReview
 from truediv.contracts import SnapshotResult, UnidentifiedUnique
 from truediv.cost_desk import CostDesk
@@ -144,7 +145,7 @@ class LateReadsMixin:
                 self.log("Leitura passiva antiga descartada: há leituras demais esperando o banco.", show=False)
         return read
 
-    def _after_read(self, ref: object | None) -> None:
+    def _after_read(self, ref: object | None, *, reconstruction: tuple[return_view.PartialReturn, return_view.Cells] | None = None) -> None:
         """Map return: the link from the reading to the entry, the new unrecognized cells, and
         map loot all go into one transaction (committed by `RunStore.save`). A crash partway through
         leaves the entry unlinked, and it is marked unread when its session becomes active again
@@ -152,7 +153,7 @@ class LateReadsMixin:
         back = self.tracker.last_return
         if ref is None or back is None:
             return
-        fresh = self._fresh_cells(ref, back)
+        fresh = self._fresh_cells(ref, back, reconstruction)
         if isinstance(ref, LateRead):  # Goes in with the reading on the next write (`_persist`).
             ref.back, ref.fresh, ref.unnamed = back, tuple(fresh), tuple(self._fresh_unnamed(ref, back))
             return
@@ -175,7 +176,7 @@ class LateReadsMixin:
     def _grid_height(self, read_id: int) -> int:
         return self.__dict__.get("_grid_heights", {}).get(read_id, 0)
 
-    def _fresh_cells(self, ref: object, back: ReturnRead) -> list[UnknownCell]:
+    def _fresh_cells(self, ref: object, back: ReturnRead, reconstruction=None) -> list[UnknownCell]:
         if back.base_ref is None:  # Without a baseline we cannot tell what is new. The map is already marked "?".
             return []
 
@@ -184,7 +185,36 @@ class LateReadsMixin:
         after, before = cells(ref), cells(back.base_ref)
         fresh = new_in_map([c for c in after if c.pending_item_id is None],
                            [c for c in before if c.pending_item_id is None])
-        return [*fresh, *self._pending_review_cells(back.pending, back.pending_slots, before, after)]
+        if back.return_stacks is None:
+            return [*fresh, *self._pending_review_cells(back.pending, {}, before, after)]
+        after_slots = {item: slots for item, (_, slots) in back.return_stacks.items()}
+        if reconstruction is not None and back.pending:
+            original, recovered = reconstruction
+            # Keep the passive reading intact for the next map. In this review its crops only prove recovered cells.
+            original_crops = {(c.pending_item_id, c.row, c.col): c for c in unknown_cells(original.frame, original.result)
+                              if c.pending_item_id}
+            after = [crop for cell in after if cell.pending_item_id and (crop := (
+                cell if (cell.row, cell.col) in recovered else original_crops.get((cell.pending_item_id, cell.row, cell.col))))]
+        return [*fresh, *self._stack_review_cells(back.pending, back.base_pending_cells, after_slots, before, after)]
+
+    @staticmethod
+    def _stack_review_cells(pending, before_slots, after_slots, before=(), after=()) -> list[UnknownCell]:
+        crops = {(side, cell.pending_item_id, cell.row, cell.col): cell
+                 for side, cells in ((stack_review.BASE, before), (stack_review.RETURN, after)) for cell in cells}
+        reviews = []
+        for index, (key, name) in enumerate(pending.items()):
+            base = [(r, c, stack_review.BASE) for r, c in before_slots.get(key, ())]
+            back = [(r, c, stack_review.RETURN) for r, c in after_slots.get(key, ())]
+            if not base and not back:  # An older baseline may have no saved positions.
+                reviews.append(UnknownCell(-1, index, None, None, None, pending_item_id=key, name=name))
+                continue
+            primary, *extras = back or base
+            other = base if back else []
+            for i, (row, col, side) in enumerate([primary, *sorted([*extras, *other])]):
+                cell = crops.get((side, key, row, col)) or UnknownCell(row, col, None, None, None,
+                                                                      pending_item_id=key, name=name)
+                reviews.append(replace(cell, confidence_only=bool(i), stack_side=side))
+        return reviews
 
     @staticmethod
     def _pending_review_cells(pending, positions, before=(), after=()) -> list[UnknownCell]:
@@ -234,7 +264,8 @@ class LateReadsMixin:
                                       waystones=frozenset((c.row, c.col) for c in fresh if c.waystone),
                                       suggestions=[(c.pending_item_id, c.name) for c in fresh],
                                       confidence_only=frozenset(index for index, cell in enumerate(fresh)
-                                                                if cell.confidence_only))
+                                                                if cell.confidence_only),
+                                      stack_sides=[cell.stack_side for cell in fresh], base_read_id=back.base_ref)
         if getattr(self, "picks", None) is not None:
             unnamed()
         save()

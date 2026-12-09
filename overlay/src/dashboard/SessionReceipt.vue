@@ -40,7 +40,11 @@ const topDropUnpriced = computed(() => {
   // Older receipts only carried the total.
   return drop && (drop.unit === null || (drop.unit === undefined && drop.total === 0));
 });
-const topDropPartial = computed(() => (r.value.top_drop ? partMark(r.value.top_drop) : ''));
+const topDropPartial = computed(() => {
+  const drop = r.value.top_drop;
+  if (drop?.stack_unverified) return '?';
+  return drop ? partMark(drop) : '';
+});
 // Short session: the rate is extrapolated (criteria v2, item 16). The "~" is based on the maps included in the calculation (`rate_level`).
 const mapRate = computed(() => markedRate(r.value.rate_map, r.value.rate_map_seconds, r.value.rate_level, r.value.coverage?.left_out));
 const realRate = computed(() => markedRate(r.value.rate_real, r.value.rate_real_seconds, r.value.rate_level, r.value.coverage?.left_out));
@@ -197,7 +201,12 @@ const leader = 'flex-1 border-b border-dotted border-white/15 translate-y-[-3px]
               >
               <span v-if="topDropUnpriced" class="text-amber-200">{{ t('prices.quotes.price') }}</span>
               <span v-else class="font-mono text-gold">{{ div(receipt.top_drop.total) }}</span>
-              <span v-if="topDropPartial" class="text-amber-200">{{ topDropPartial }}</span>
+              <span
+                v-if="topDropPartial"
+                class="text-amber-200"
+                :title="receipt.top_drop.stack_unverified ? t('common.confidence.stackUnverified') : undefined"
+                >{{ topDropPartial }}</span
+              >
               <span
                 v-if="hasUncertainPrice(receipt.top_drop)"
                 class="inline-flex min-w-0 items-center gap-1 wrap-anywhere text-amber-200"

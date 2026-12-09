@@ -17,6 +17,7 @@ const CONFIDENCE = {
   unknown: 'readingReport.confidence.unknown',
   unreadable: 'readingReport.confidence.unreadable',
   unknown_cells: 'readingReport.confidence.unknown_cells',
+  stack_unverified: 'readingReport.confidence.stack_unverified',
   no_base: 'readingReport.confidence.no_base',
   tooltip_partial: 'readingReport.confidence.tooltip_partial',
   consumption_pending: 'readingReport.confidence.consumption_pending',

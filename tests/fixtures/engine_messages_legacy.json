@@ -1254,7 +1254,11 @@
       "name": "Ação {A}",
       "quantity": 7
     },
-    "message": "Ação {A} ×7 entrou no loot deste mapa."
+    "message": "Ação {A} ×7 entrou no loot deste mapa.",
+    "revision": {
+      "message": "Revisão salva para Ação {A} ×7.",
+      "reason": "A cell count confirmation describes saved review evidence. It can leave the entry's loot unchanged."
+    }
   },
   "engine.quality.cell_already_checked": {
     "sources": [

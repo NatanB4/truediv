@@ -16,6 +16,11 @@ const RULE = {
     text: '1 item não lido a conferir',
     legend: 'um item não lido',
   },
+  stack_unverified: {
+    level: 'unknown',
+    text: 'Uma leitura antiga do inventário não permite confirmar o ganho de uma pilha revisada',
+    legend: 'o ganho de uma pilha sem confirmação',
+  },
   no_base: {
     level: 'unknown',
     text: 'Faltou uma leitura válida do inventário antes do mapa ou na volta.',
@@ -107,7 +112,7 @@ test('legenda dos selos: o texto de cada frase', () => {
     ],
     [
       '? depois do número',
-      'lucro incompleto. Falta valor que não dá para estimar: um item não lido, o inventário antes do mapa ou na volta, células cobertas por um tooltip do jogo, uma quantidade do consumo, mais da metade do loot sem preço, ou um mapa gravado que não se lê.',
+      'lucro incompleto. Falta valor que não dá para estimar: um item não lido, o ganho de uma pilha sem confirmação, o inventário antes do mapa ou na volta, células cobertas por um tooltip do jogo, uma quantidade do consumo, mais da metade do loot sem preço, ou um mapa gravado que não se lê.',
     ],
   ]);
 });

@@ -25,7 +25,7 @@ export default {
   'common.confidence.excludedTotalUntilSelectName': '{value1}: fora da soma até você escolher o nome',
   'common.confidence.excludedTotalWorth': '{value1}: fora da soma (não valem 0)',
   'common.confidence.incompleteProfitSomeValueCannotBe':
-    'lucro incompleto. Falta valor que não dá para estimar: um item não lido, o inventário antes do mapa ou na volta, células cobertas por um tooltip do jogo, uma quantidade do consumo, mais da metade do loot sem preço, ou um mapa gravado que não se lê.',
+    'lucro incompleto. Falta valor que não dá para estimar: um item não lido, o ganho de uma pilha sem confirmação, o inventário antes do mapa ou na volta, células cobertas por um tooltip do jogo, uma quantidade do consumo, mais da metade do loot sem preço, ou um mapa gravado que não se lê.',
   'common.confidence.incompleteProfitSomeValueMissingCannot': 'Lucro incompleto (?): falta valor que não dá para estimar',
   'common.confidence.leagueWasnTConfirmedDuringMap': 'Liga não confirmada na hora do mapa: os preços podem ser de outra liga',
   'common.confidence.manuallySelectedBaseline': 'Base escolhida à mão',
@@ -44,6 +44,7 @@ export default {
   'common.confidence.validCaptureMissingBeforeMapReturn': 'Faltou uma leitura válida do inventário antes do mapa ou na volta.',
   'common.confidence.tooltipPartialReturn': 'O loot de uma entrada é parcial: um tooltip do jogo cobriu células na volta do mapa e elas não foram conferidas',
   'common.confidence.estimatedCounts': 'As quantidades das pilhas foram lidas em um tamanho de inventário ainda não validado',
+  'common.confidence.stackUnverified': 'Uma leitura antiga do inventário não permite confirmar o ganho de uma pilha revisada',
   'common.confidence.whatMean': 'O que as marcas ~ e ? querem dizer',
   'common.confirm': 'Confirmar',
   'common.cost': 'Custo',

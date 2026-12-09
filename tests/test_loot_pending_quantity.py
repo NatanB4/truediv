@@ -48,13 +48,16 @@ def test_pending_quantity_only_blocks_the_affected_item(tmp_path, monkeypatch, b
         assert {key: stack.quantity for key, stack in run.loot.items()} == {"exalted": 3}
         assert run.loot_divine == 0.375
         check = engine._q_run_check({"started_at": run.started_at.isoformat(), "seed": run.seed})
-        cell, = check["cells"]
-        assert (cell["status"], cell["quantity"], cell["item_id"], cell["name"]) == ("pending", None, "chaos", "Chaos Orb")
-        assert cell["unit"] is None and cell["image"].startswith("file:")
-        assert cell.get("before_quantity") == before
+        sides = {side for side, quantity in (("base", before), ("return", after)) if quantity is None}
+        assert len(check["cells"]) == len(sides)
+        assert {cell["stack_side"] for cell in check["cells"]} == sides
+        for cell in check["cells"]:
+            assert (cell["status"], cell["quantity"], cell["item_id"], cell["name"]) == ("pending", None, "chaos", "Chaos Orb")
+            assert cell["unit"] is None and cell["image"].startswith("file:")
+            assert cell.get("before_quantity") == before
         confidence = engine._with_quality(engine.payloads.run(run, 0, True))["confidence"]
         assert confidence["level"] == "unknown"
-        assert {"code": "unknown_cells", "count": 1} in confidence["reasons"]
+        assert {"code": "unknown_cells", "count": len(sides)} in confidence["reasons"]
     finally:
         engine.store.close()
 
@@ -80,8 +83,8 @@ def test_manual_base_with_pending_quantity_never_reintroduces_unconfirmed_loot(t
         assert engine.send("cell_label", id=cell["id"], item_id="exalted", quantity=2)["type"] == "notice"
 
         assert engine.send("run_base_reset", **key, entry=1)["type"] == "notice"
-        assert run.loot["exalted"].quantity == 2
-        assert engine.send("run_check", **key)["entries"][0]["loot_divine"] == 0
+        assert run.loot["exalted"].quantity == 4
+        assert engine.send("run_check", **key)["entries"][0]["loot_divine"] == 0.5
     finally:
         engine.store.close()
 

@@ -27,6 +27,7 @@ export default {
   'readingReport.confidence.unknown': 'Incomplete profit',
   'readingReport.confidence.unreadable': 'Unreadable map',
   'readingReport.confidence.unknown_cells': 'Unread items',
+  'readingReport.confidence.stack_unverified': 'Stack gain unverified',
   'readingReport.confidence.no_base': 'Missing inventory baseline',
   'readingReport.confidence.tooltip_partial': 'Cells covered by a tooltip',
   'readingReport.confidence.consumption_pending': 'Unconfirmed quantity used',

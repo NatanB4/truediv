@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { languageRegistry } from '../overlay/src/i18n/languages.js';
+import { REASONS, reasonText } from '../overlay/src/confidence.js';
+import { language, setLanguage, t } from '../overlay/src/i18n/index.js';
 import { coverageReport, hasCoverageErrors } from './i18n_coverage.mjs';
 import { renderer } from './render_kit.mjs';
 
@@ -25,6 +27,28 @@ const fake = {
 test('registered dictionaries meet the English key and placeholder contract', () => {
   const report = coverageReport();
   assert.ok(report.every((locale) => !hasCoverageErrors(locale)), JSON.stringify(report.filter(hasCoverageErrors), null, 2));
+});
+
+test('each confidence reason has overlay and reading-report text in every complete language', (testContext) => {
+  const { issueSummary } = require('../overlay/electron/reading-report.cjs');
+  const electron = require('../overlay/electron/i18n.cjs');
+  const previous = language.value;
+  const previousElectron = electron.getLanguage();
+  testContext.after(() => {
+    setLanguage(previous);
+    electron.setLanguage(previousElectron);
+  });
+  for (const locale of languageRegistry.filter(({ complete }) => complete)) {
+    setLanguage(locale.code);
+    electron.setLanguage(locale.code);
+    for (const code of Object.keys(REASONS)) {
+      const key = `readingReport.confidence.${code}`;
+      assert.ok(locale.catalog[key], `${locale.code} ${code}`);
+      assert.notEqual(t(key), key);
+      assert.equal(issueSummary({ confidence: { flags: [code] } }).fields.flags, locale.catalog[key]);
+      for (const count of [1, 2]) assert.doesNotMatch(reasonText({ code, count }), /^\w+$|\{|common\./);
+    }
+  }
 });
 
 test('a partial registered language appears in Settings, falls back to English and is accepted in app.asar', async () => {

@@ -22,7 +22,7 @@ import csv
 import io
 import re
 
-from truediv.confidence import Level, combine
+from truediv.confidence import Level, Reason, combine
 from truediv.coverage import RunState, in_seal, profit_level
 from truediv.run_check import aware, sound
 from truediv.payloads import display_area
@@ -88,6 +88,9 @@ def receipt(meta: dict, runs: list[dict], others: list[dict], totals: dict, lost
     best = max(confirmed, key=lambda run: run["profit_divine"], default=None)
     drops = [(item, run) for run in runs for item in run["loot"]]
     top = max(drops, key=lambda pair: pair[0]["total"], default=None)
+    top_unverified = top is not None and any(
+        reason["code"] == Reason.STACK_UNVERIFIED and top[0]["id"] in reason.get("item_ids", ())
+        for reason in (top[1].get("confidence") or {}).get("reasons", ()))
     rate = totals["rate_map"]
     previous_profit = [other["profit_divine"] for other in others]
     rated = [other for other in others
@@ -121,6 +124,7 @@ def receipt(meta: dict, runs: list[dict], others: list[dict], totals: dict, lost
             **{k: top[0][k] for k in ("id", "name", "icon", "quantity", "total", "unit", "unpriced", "reason", "price_reasons")
                if k in top[0]},
             "map": top[1]["name"],
+            **({"stack_unverified": True} if top_unverified else {}),
         },
         "confidence": combine(seals, totals["unreadable"], lost_cells) if seals or totals["unreadable"] or lost_cells else None,
         # Leagues of the session's maps (`league` None means unrecorded) and how many items lacked a quote,
@@ -187,7 +191,8 @@ def csv_text(runs: list[dict], unreadable: list[tuple[str, int, str]] = (), *, l
     out = io.StringIO()
     locale = language if isinstance(language, str) and language in _NO_BASE else "pt-BR"
     reason_labels = {**_REASONS, "no_base": _NO_BASE[locale],
-                     "estimated_counts": CONFIDENCE_WARNINGS["estimated_counts"][locale][0]}
+                     **{code: CONFIDENCE_WARNINGS[code][locale][0].format(n=1)
+                        for code in (Reason.ESTIMATED_COUNTS, Reason.STACK_UNVERIFIED, Reason.UNREADABLE)}}
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
     writer.writerow(["Data", "Hora", "Mapa", "Entradas", "Mortes", "Minutos no mapa", "Loot (div)", "Custo (div)",
                      "Lucro (div)", "Confiança", "Motivos", "Liga", "Itens sem cotação", "Conta no Div/h"])

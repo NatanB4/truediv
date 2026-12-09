@@ -609,7 +609,7 @@
   },
   "engine.quality.cell_added": {
     "params": ["name", "quantity"],
-    "pt-BR": "{name} ×{quantity} entrou no loot deste mapa."
+    "pt-BR": "Revisão salva para {name} ×{quantity}."
   },
   "engine.quality.cell_already_checked": {
     "params": [],
@@ -682,6 +682,10 @@
   "engine.quality.item_not_stackable": {
     "params": ["name"],
     "pt-BR": "{name} não empilha: a quantidade é 1."
+  },
+  "engine.quality.loot_added": {
+    "params": ["name", "quantity"],
+    "pt-BR": "{name} ×{quantity} entrou no loot deste mapa."
   },
   "engine.quality.quantity_invalid": {
     "params": ["maximum"],

@@ -40,6 +40,7 @@ class Level(StrEnum):
 class Reason(StrEnum):
     UNREADABLE = "unreadable"  # Maps in the set that cannot be summed (run_check.py), causing the total to understate the true amount.
     UNKNOWN_CELLS = "unknown_cells"  # Unrecognized cells still visible.
+    STACK_UNVERIFIED = "stack_unverified"  # Older evidence cannot prove the map's gain for a reviewed stack.
     NO_BASE = "no_base"  # An entry had no pre-map reading, so its loot was omitted.
     TOOLTIP_PARTIAL = "tooltip_partial"  # Readable loot credited without confirmation of covered cells.
     CONSUMPTION_PENDING = "consumption_pending"  # Some consumption was excluded because the quantity was missing.
@@ -60,7 +61,7 @@ class Reason(StrEnum):
     DISMISSED = "dismissed"  # Notice dismissed by the player ("does not count").
 
 
-_UNKNOWN = {Reason.UNKNOWN_CELLS, Reason.NO_BASE, Reason.TOOLTIP_PARTIAL, Reason.CONSUMPTION_PENDING,
+_UNKNOWN = {Reason.UNKNOWN_CELLS, Reason.STACK_UNVERIFIED, Reason.NO_BASE, Reason.TOOLTIP_PARTIAL, Reason.CONSUMPTION_PENDING,
             Reason.MOSTLY_UNPRICED, Reason.UNREADABLE}
 
 
@@ -134,11 +135,13 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
                dismissed: int = 0, manual_base: bool = False, league_unconfirmed: bool = False,
                cost_unpriced: int = 0, cost_lines: list[dict] | None = None, damaged: bool = False,
                consumption_pending: bool = False,
-               tooltip_partial: int = 0, estimated_counts: bool = False) -> dict:
+               tooltip_partial: int = 0, estimated_counts: bool = False,
+               stack_unverified: int = 0, unverified_firm: dict[str, float] | None = None) -> dict:
     """`items`: rows from `Payloads.items` (value used in `total`). Counts per map."""
     counts: dict[Reason, int] = {}
     affected: dict[Reason, list[dict]] = {}
     total = firm = 0.0
+    unverified_firm = unverified_firm or {}
     for item in items:
         if not item.get("quantity", 1):
             continue
@@ -148,7 +151,8 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
             reason, count = Reason.UNNAMED_UNIQUE, int(item.get("quantity") or 1)
         else:
             reason, count = item_firmness(item), 1
-            firm += item.get("firm_divine", value if reason is None else 0.0)
+            quoted_firm = item.get("firm_divine", value if reason is None else 0.0)
+            firm += max(0.0, quoted_firm - unverified_firm.get(item.get("id"), 0.0))
         reasons = {reason} if reason else set()
         if reason != Reason.UNNAMED_UNIQUE:
             reasons.update(Reason(code) for code in item.get("price_reasons", ()))
@@ -160,7 +164,8 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
                 rows.extend({**item, **lot} for lot in lots)
             else:
                 rows.append(item)
-    for reason, count in ((Reason.UNKNOWN_CELLS, pending), (Reason.NO_BASE, max(0, missing - tooltip_partial)),
+    for reason, count in ((Reason.UNKNOWN_CELLS, pending), (Reason.STACK_UNVERIFIED, stack_unverified),
+                          (Reason.NO_BASE, max(0, missing - tooltip_partial)),
                           (Reason.TOOLTIP_PARTIAL, tooltip_partial),
                           (Reason.CONSUMPTION_PENDING, int(consumption_pending)),
                           (Reason.STALE_BASE, stale), (Reason.DAMAGED, int(damaged)), (Reason.DISMISSED, dismissed),
@@ -181,6 +186,8 @@ def confidence(items: list[dict], *, missing: int = 0, stale: int = 0, pending: 
         if reason in counts:
             rows = [_warning_item(item, reason) for item in affected.get(reason, ())]
             details = {"items": rows} if rows and all(row is not None for row in rows) else {}
+            if reason == Reason.STACK_UNVERIFIED and unverified_firm:
+                details["item_ids"] = sorted(unverified_firm)
             reasons.append({"code": reason.value, "count": counts[reason], **details})
     level = Level.UNKNOWN if _UNKNOWN & counts.keys() else Level.APPROX if counts else Level.FIRM
     if estimated_counts:

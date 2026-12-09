@@ -97,4 +97,6 @@ class ReturnRead:
     entered_at: datetime | None  # Map entry. Possible baselines are readings from before it.
     base_at: datetime | None = None  # When the baseline used was read.
     pending: dict[str, str] = field(default_factory=dict)  # Difference to confirm, by key and name.
-    pending_slots: PendingCells = field(default_factory=dict)
+    base_pending_cells: PendingCells = field(default_factory=dict)
+    return_stacks: dict[str, tuple[int, tuple[tuple[int, int], ...]]] | None = None
+    return_counts_estimated: bool = False

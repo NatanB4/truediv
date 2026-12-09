@@ -25,7 +25,7 @@ export default {
   'common.confidence.excludedTotalUntilSelectName': '{value1}：名前を選ぶまで合計の対象外です',
   'common.confidence.excludedTotalWorth': '{value1}：合計の対象外です（価値が 0 という意味ではありません）',
   'common.confidence.incompleteProfitSomeValueCannotBe':
-    '利益の一部を推定できません。未読のアイテム、入場前や帰還時の読み取り漏れ、ツールチップで隠れたセル、消費数が不明、戦利品の過半数が価格不明、保存済みマップの読み取り失敗のいずれかが原因です。',
+    '利益の一部を推定できません。未読のアイテム、スタックの増加分が未確認、入場前や帰還時の読み取り漏れ、ツールチップで隠れたセル、消費数が不明、戦利品の過半数が価格不明、保存済みマップの読み取り失敗のいずれかが原因です。',
   'common.confidence.incompleteProfitSomeValueMissingCannot': '不完全な利益（?）：一部を推定できません',
   'common.confidence.leagueWasnTConfirmedDuringMap': 'マップのプレイ時にリーグが未確認でした。価格が別リーグのものかもしれません',
   'common.confidence.manuallySelectedBaseline': '手動で選んだ基準',
@@ -44,6 +44,7 @@ export default {
   'common.confidence.validCaptureMissingBeforeMapReturn': 'マップ入場前または帰還時の有効なインベントリ読み取りがありません。',
   'common.confidence.tooltipPartialReturn': '帰還時にゲーム内のツールチップでセルが隠れ、確認できなかったため、その入場の戦利品は一部のみです',
   'common.confidence.estimatedCounts': '未検証のインベントリサイズでスタックの個数を読み取りました',
+  'common.confidence.stackUnverified': '古いインベントリの読み取りでは、確認したスタックの増加分を確定できません',
   'common.confidence.whatMean': '~ と ? の意味',
   'common.confirm': '確認',
   'common.cost': 'コスト',

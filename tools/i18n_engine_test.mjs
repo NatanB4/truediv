@@ -141,9 +141,9 @@ test('five real engine messages render in the dashboard and stay translated when
     [
       event('notice', 'quality.cell_added', { name: 'Exalted Orb', quantity: 1234 }),
       [
-        'Exalted Orb ×1.234 entrou no loot deste mapa.',
-        "Exalted Orb ×1,234 was added to this map's loot.",
-        'Exalted Orb ×1,234 をこのマップの戦利品に追加しました。',
+        'Revisão salva para Exalted Orb ×1.234.',
+        'Saved the review for Exalted Orb ×1,234.',
+        'Exalted Orb ×1,234 の確認を保存しました。',
       ],
     ],
     [
