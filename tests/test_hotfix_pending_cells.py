@@ -191,7 +191,7 @@ def test_manual_base_keeps_each_pending_stack_without_the_recent_grid(play):
     assert totals["coverage"]["left_out"] == 1
     reopened = RunStore(engine.store.path)
     try:
-        assert reopened.db.execute("PRAGMA user_version").fetchone() == (18,)
+        assert reopened.db.execute("PRAGMA user_version").fetchone() == (19,)
         assert reopened.db.execute("SELECT COUNT(*) FROM unknown_cells").fetchone() == (1,)
         assert QualityStore(reopened.db).counts()[(key["started_at"], key["seed"])]["pending"] == 1
     finally:
