@@ -125,6 +125,11 @@ export function captureView(capture, { stale = false } = {}) {
   const items = count(capture.items);
   const uncertain = count(capture.uncertain);
   const unsure = uncertain ? ` · ${t('overlay.capture.uncertainCount', { count: uncertain })}` : '';
+  if (capture.reason === 'item_art_reload' && (capture.phase === 'pending' || capture.phase === 'map')) {
+    const { what, todo } = reasonOf(capture);
+    const detail = capture.phase === 'map' ? `${what} ${t('overlay.capture.lootEntryBeExcludedAutomaticTotal')} ${todo}` : `${what} ${todo}`;
+    return { tone: 'warn', text: what, short: t('overlay.capture.openInventoryHideout'), action: todo, detail };
+  }
   if (capture.phase === 'map') {
     if (capture.reason === 'base_lost_on_restart') {
       const text = t('overlay.capture.baseUnavailableAfterRestart');
@@ -165,10 +170,6 @@ export function captureView(capture, { stale = false } = {}) {
       action: t('overlay.capture.returnPoeCapture'),
       detail: t('overlay.capture.returnCaptureRunGameRegainsFocus'),
     };
-  }
-  if (capture.phase === 'pending' && capture.reason === 'item_art_reload') {
-    const { what, todo } = reasonOf(capture);
-    return { tone: 'warn', text: what, short: what, action: todo, detail: `${what} ${todo}` };
   }
   if (capture.phase === 'pending' && capture.base_lost && !returnPending(capture)) {
     const readerOff = capture.reason === 'unique_reader_off';

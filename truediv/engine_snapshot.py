@@ -12,7 +12,7 @@ from truediv.engine_uniques import unique_spots
 from truediv.inventory_space import free_cells
 from truediv.layout import stack_counts_validated
 from truediv.read_quality import Assessment, Quality
-from truediv.runs import Inventory, inventory_from, merge, value_of
+from truediv.runs import Inventory, Location, inventory_from, merge, value_of
 
 
 class SnapshotMixin(ReadingRecordsMixin):
@@ -76,6 +76,8 @@ class SnapshotMixin(ReadingRecordsMixin):
         if not tracker.pending:
             self._return_image = None
         self._track_base(None if quality.complete else "partial_read")
+        if quality.complete and tracker.location is Location.HIDEOUT and tracker.last_inventory_fresh:
+            self._item_art_reload = False
         back = tracker.last_return
         trigger = "return" if source == "volta" else "passive"
         reason = None if quality.complete else status.partial_reason(

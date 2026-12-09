@@ -129,6 +129,9 @@ Get the installer from the [latest release](https://github.com/NatanB4/truediv/r
 If you enter an unclassified area during a map, TrueDiv shows a pending return and leaves loot for that entry incomplete.
 The next inventory reading in a recognized Hideout serves only as the baseline for the next entry.
 
+New item icons can take effect in the Hideout after the return reading. When TrueDiv shows that new icons were downloaded,
+open the inventory in the Hideout for a fresh reading before the next entry.
+
 ## What firm, `~` and `?` mean
 
 | Mark on profit | Meaning |

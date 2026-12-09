@@ -252,32 +252,37 @@ class ScreenMixin:
         }
 
     def _visible_capture(self, now: datetime) -> dict | None:
-        """Shows the frozen baseline in a map, and the return reading or next baseline in the Hideout."""
+        """Shows the entry's baseline in a map, and the return reading or next baseline in the Hideout."""
         tracker, capture = self.tracker, self.capture_status or {}
         location = tracker.location
+        art_reload = capture_view.ITEM_ART_RELOAD if getattr(self, "_item_art_reload", False) else None
         entering = location is Location.LOADING and tracker._heading is not None and is_map(tracker._heading[0])
         if tracker._in_map or entering:
             base_at = tracker.entry_base_at if tracker._in_map else tracker.baseline_at
             reason = None
             if base_at is None:
-                reason = capture_view.BASE_LOST_ON_RESTART if tracker.entry_resumed else capture_view.NO_BASE
+                reason = art_reload or (capture_view.BASE_LOST_ON_RESTART if tracker.entry_resumed else capture_view.NO_BASE)
             return capture_view.capture_state("map", tracker.since or now, base_at=base_at,
                                               reason=reason)
         if location is Location.OTHER and is_map(tracker.area or ""):
-            return capture_view.capture_state("map", tracker.since or now, reason=capture_view.NO_BASE)
+            return capture_view.capture_state("map", tracker.since or now, reason=art_reload or capture_view.NO_BASE)
         if tracker.pending:
             if tracker.unclassified_transition is not None:
                 at, _ = tracker.unclassified_transition
                 return capture_view.capture_state("pending", at, return_pending=True,
                                                   reason=capture_view.UNCLASSIFIED_TRANSITION)
             if capture.get("return_pending") or capture.get("reason") in capture_view.TOOLTIP_REASONS:
+                if art_reload and capture.get("phase") == "pending" and capture.get("reason") in {None, capture_view.NO_BASE}:
+                    return {**capture, "reason": art_reload}
                 return capture
-            return capture_view.capture_state("pending", tracker.since or now, return_pending=True)
+            return capture_view.capture_state("pending", tracker.since or now, return_pending=True, reason=art_reload)
         if location is not Location.HIDEOUT:
             return None
         if capture.get("phase") in {"reading", "waiting"}:
             return capture
-        if capture.get("phase") == "pending" and not capture.get("return_pending"):
+        if art_reload and not tracker.last_inventory_fresh:
+            pending = capture_view.capture_state("pending", tracker.since or now, reason=art_reload)
+        elif capture.get("phase") == "pending" and not capture.get("return_pending"):
             pending = capture
         elif tracker.last_inventory_fresh:
             if capture.get("phase") in {"base", "done"}:

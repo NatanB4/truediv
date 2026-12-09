@@ -8,6 +8,26 @@ import { useOverlayPointer } from '../overlay/src/useOverlayPointer.js';
 import './overlay_pointer_cases.mjs'; // overlay mouse behavior (runs here so the package.json test list stays unchanged)
 import './overlay_pointer_late.mjs';
 
+test('new item art stays visible as a capture warning before and during the next map', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, hideout] of [
+    ['pt-BR', 'Refúgio'],
+    ['en', 'Hideout'],
+    ['ja', '隠れ家'],
+  ]) {
+    setLanguage(locale);
+    const reason = 'item_art_reload';
+    for (const phase of ['pending', 'map']) {
+      const capture = { phase, reason };
+      const view = captureView(capture);
+      assert.equal(view.text, reasonOf(capture).what);
+      assert.ok(view.action.includes(hideout));
+      assert.ok(view.short.includes(hideout));
+      assert.equal(captureAlert(capture), true);
+    }
+  }
+});
+
 test('um mapa retomado após reiniciar explica por que a base está indisponível, sem pedir para ler no Refúgio', () => {
   const view = captureView({ phase: 'map', reason: 'base_lost_on_restart', base_at: null });
   assert.match(view.text, /Base indisponível após reiniciar/);

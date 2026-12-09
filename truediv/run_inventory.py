@@ -261,6 +261,10 @@ class RunInventoryMixin:
             self.last_inventory_fresh = False
             self.version += 1
 
+    def discard_consumption_reference(self) -> None:
+        """The previous grid was read with different item art."""
+        self._consumption_ref = None
+
     def inventory_moved(self) -> None:
         """Grid changed while visible (or stayed visible without a complete reading). The baseline is invalid and the pending
         return can no longer be resolved. It remains flagged."""
