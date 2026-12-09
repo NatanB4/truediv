@@ -120,7 +120,7 @@ class QualityMixin(RunReviewMixin):
         labels = counts.get(stack_review.COUNT_KEY, ())
         unverified_firm = {}
         league = payload.get("league")
-        reliability = self.payloads.price_reliability if league else None
+        reliability = self.payloads.price_reliability if league and labels else None
         for label in labels:
             if label.item_id is None or (label.lot is None and not label.damaged):
                 continue
