@@ -62,7 +62,7 @@ const quantity = computed({
 const needsQuantity = computed(() => current.value?.quantity === null && !single.value);
 const consumptionSide = computed(() => current.value?.consumption_side);
 const stackSide = computed(() => current.value?.stack_side);
-const stackLabel = computed(() => !!stackSide.value);
+const stackLabel = computed(() => !!stackSide.value || !!current.value?.confidence_only);
 const beforeQuantity = computed(() => (current.value?.item_id === itemId.value ? current.value.before_quantity : null));
 const singleWithStack = computed(() => single.value && current.value?.quantity > 1);
 const validQuantity = computed(() => Number.isInteger(quantity.value) && quantity.value >= 1 && quantity.value <= props.maxQuantity);

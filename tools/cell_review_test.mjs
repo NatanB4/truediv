@@ -180,6 +180,20 @@ test('uma linha antiga mantém a quantidade da base como contexto e pede o quant
   assert.equal(editor.sent[0].payload.quantity, 2);
 });
 
+test('uma célula extra antiga só confirma a quantidade e não promete entrar no loot', async (t) => {
+  const editor = await openReview(t, {
+    initialQuantity: null,
+    suggested: { item_id: 'orb', name: 'Orb QA', confidence_only: true },
+  });
+  const status = () => text(editor.view.find(({ props }) => props.role === 'status'));
+  assert.match(status(), /Informe quantas unidades há nesta célula/);
+  assert.doesNotMatch(status(), /entrar no loot/);
+  assert.equal(editor.view.button('Entrar no loot').length, 0);
+  await editor.typeQuantity(2);
+  await editor.view.click(editor.view.button('Confirmar quantidade')[0]);
+  assert.equal(editor.sent[0].payload.quantity, 2);
+});
+
 for (const [side, moment] of [
   ['base', /Antes de entrar no mapa/],
   ['return', /Na volta do mapa/],
