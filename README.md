@@ -85,6 +85,7 @@ Connections made by TrueDiv's code:
 | Only when you suggest a price | TrueDiv server | item, price, kind of suggestion, league and a random id of this installation |
 | Only with label sharing **on**, and only for the item you label | TrueDiv server | a 64×64 pixel crop of the cell, item, quantity, catalog version, resolution, reading origin and the random id |
 
+- **Official currency catalog:** missing icons and catalog download failures each retry after 5, 15 and 60 minutes, then daily.
 - **Label sharing: optional and off by default.** It only turns on with your consent and you can turn it off at any time.
   The full screenshot, account name or character name is never sent. What was already sent stays on the server.
 - **IP address:** every server sees the IP of whoever connects. For labels, the TrueDiv server does not store the IP. For

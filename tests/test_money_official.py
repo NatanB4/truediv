@@ -276,6 +276,50 @@ def test_twin_plan_is_built_once_per_name_and_size(tmp_path, monkeypatch):
     assert built == [("Key A", 51), ("Key B", 51)]  # rivals and emblem mask: once per name and size
 
 
+def test_missing_icons_and_catalog_outages_back_off_independently(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from truediv import engine_loop
+    from truediv.engine_reading import ReadingMixin
+
+    icon = _png(tmp_path / "money.png", 41).read_bytes()
+    delays, logs, queue_sizes = [], [], []
+    stop = SimpleNamespace(is_set=lambda: len(delays) >= 10, wait=delays.append)
+    monkeypatch.setattr(engine_loop.threading, "Event", lambda: stop)
+    monkeypatch.setattr(engine_loop.threading, "Thread", lambda target, **_opts: SimpleNamespace(start=target))
+
+    def fetch(*_args, **_options):
+        if len(delays) in {5, 6, 7, 9}:
+            raise OSError("catalog unavailable")
+        return STATIC, '"new"'
+
+    def download(url, *_args, **_options):
+        if url.endswith("Map15.png") and len(delays) < 8:
+            raise OSError("icon unavailable")
+        return icon, None
+
+    monkeypatch.setattr(money_catalog, "get_json", fetch)
+    monkeypatch.setattr(money_catalog, "get_bytes", download)
+    engine = ReadingMixin()
+    engine._init_money_art()
+    engine.unique_reader = SimpleNamespace(catalog=SimpleNamespace(items={}))
+    engine.extra_arts = engine.gems = None
+    engine.catalog = SimpleNamespace(items=list)
+    sync = engine._sync_money_art(OfficialMoneyCatalog(tmp_path), tmp_path)
+
+    def wait(seconds):
+        delays.append(seconds)
+        queue_sizes.append(engine._money_updates.qsize())
+
+    stop.wait = wait
+    engine_loop.daily_thread(sync, "trade2", logs.append, retry_delays=(300, 900, 3600))
+
+    assert delays == [300, 900, 3600, 86400, 86400, 300, 900, 3600, 86400, 300]
+    assert sum("Ícones monetários pendentes" in line for line in logs) == 5
+    assert sum("indisponível" in line for line in logs) == 4
+    assert queue_sizes == [1] * 8 + [2, 2]
+
+
 def test_synced_league_currency_matches_without_restart_after_the_pending_return(tmp_path, monkeypatch):
     from concurrent.futures import Future
     from types import SimpleNamespace

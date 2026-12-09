@@ -15,6 +15,7 @@ from truediv.messages import message_text
 from truediv.base_catalog import BaseCatalog
 from truediv.contracts import GridRect, SnapshotResult
 from truediv.engine_catalog import CATALOG_OFF
+from truediv.engine_loop import SyncProgress
 from truediv.money_catalog import OfficialMoneyCatalog
 from truediv.money_reader import Art, MoneyReader, money_arts
 from truediv.read_quality import Assessment, Quality, assess
@@ -51,7 +52,7 @@ class ReadingMixin:
         """Download and build on the sync thread. The engine applies the result between maps."""
         prepared = official.arts()
 
-        def sync() -> int:
+        def sync() -> int | SyncProgress:
             nonlocal prepared
             added = official.sync()
             arts = official.arts()
@@ -60,9 +61,8 @@ class ReadingMixin:
                 money = self._make_money_reader(reader.catalog, cache, arts)
                 self._money_updates.put(MoneyArtSet.prepare(money))
                 prepared = arts
-            if len(arts) < len(official.rows):
-                raise OSError("Ícones monetários pendentes")
-            return added
+            pending = len(official.rows) - len(arts)
+            return SyncProgress(added, pending) if pending else added
 
         return sync
 

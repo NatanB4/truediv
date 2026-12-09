@@ -9,7 +9,7 @@ input threads are also here: stdin from the overlay and the daily sync.
 
 from collections.abc import Iterable, Iterator
 from contextlib import nullcontext
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import partial
 import json
@@ -341,16 +341,23 @@ class LoopMixin:
         self._copy_note(self._backup_job.last(until))
 
 
-def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], None], *,
+@dataclass(frozen=True)
+class SyncProgress:
+    added: int
+    pending_icons: int
+
+
+def daily_thread(sync: Callable[[], int | SyncProgress], label: str, log: Callable[[str], None], *,
                  retry_delays: tuple[int, ...] = ()) -> threading.Event:
-    """Sync now, then daily. Use the optional shorter delays for consecutive failures."""
+    """Sync now, then daily. Track catalog failures and retries for pending icons independently."""
     stop = threading.Event()
 
     def run() -> None:
-        failures = 0
+        failures = pending_retries = 0
         while not stop.is_set():
             try:
-                added = sync()
+                result = sync()
+                added = result.added if isinstance(result, SyncProgress) else result
                 if added:
                     log(f"{label}: {added} novos.")
             except (OSError, ValueError, KeyError, TypeError) as error:
@@ -361,7 +368,13 @@ def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], No
                 log(f"{label}: erro inesperado ({type(error).__name__}).\n{stack(error)}")
             else:
                 failures = 0
-            stop.wait(retry_delays[failures - 1] if 0 < failures <= len(retry_delays) else 24 * 3600)
+                if isinstance(result, SyncProgress) and result.pending_icons:
+                    pending_retries += 1
+                    log(f"{label}: Ícones monetários pendentes ({result.pending_icons}).")
+                else:
+                    pending_retries = 0
+            retries = failures or pending_retries
+            stop.wait(retry_delays[retries - 1] if 0 < retries <= len(retry_delays) else 24 * 3600)
 
     threading.Thread(target=run, name=label, daemon=True).start()
     return stop
