@@ -383,7 +383,7 @@ class _StatusEngine(FakeEngine):
         self.read_ids += 1
         return self.read_ids
 
-    def _after_read(self, read_id):
+    def _after_read(self, read_id, *, reconstruction=None):
         pass
 
     def _persist(self):
