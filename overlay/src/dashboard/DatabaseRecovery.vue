@@ -18,6 +18,9 @@ const titles = {
   <p v-if="recovery?.problem.value?.kind === 'backup_integrity'" role="alert" class="text-[12px]">
     {{ t('engine.recovery.migration_backup_invalid') }}
   </p>
+  <p v-else-if="recovery?.problem.value && recovery.failure.value === 'engine.recovery.healthy'" role="alert" class="text-[12px]">
+    {{ t('engine.recovery.healthy') }}
+  </p>
   <section v-else-if="recovery?.problem.value" class="flex flex-col gap-2 text-[12px]">
     <p role="alert">{{ t(titles[recovery.problem.value.kind]) }}</p>
     <div class="flex flex-wrap items-center gap-2">
@@ -37,7 +40,7 @@ const titles = {
         {{ t(recovery.busy.value === 'new-db' ? 'dashboard.recovery.working' : 'dashboard.recovery.startEmpty') }}
       </button>
     </div>
-    <p v-if="recovery.failed.value" role="alert">{{ t('dashboard.recovery.failed') }}</p>
+    <p v-if="recovery.failure.value" role="alert">{{ t(recovery.failure.value) }}</p>
     <details v-if="recovery.problem.value.backups.length">
       <summary class="cursor-pointer">{{ t('dashboard.recovery.compatibleBackups') }}</summary>
       <ul class="mt-1 max-h-32 overflow-y-auto">

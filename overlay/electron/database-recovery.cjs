@@ -5,6 +5,17 @@ const ACTIONS = {
   'new-db': ['dashboard.recovery.startEmpty', 'dashboard.recovery.confirmEmpty'],
 };
 
+function failureReason(stdout, action) {
+  try {
+    const reply = JSON.parse(stdout);
+    const expected = action === 'restore' ? 'db_restore' : 'db_new';
+    if (reply?.type === expected && reply.ok === false && reply.code === 'engine.recovery.healthy') return reply.code;
+  } catch {
+    // A process that times out or fails to start might not return a reply.
+  }
+  return null;
+}
+
 function createDatabaseRecovery({ supervisor, launch, run, dialog, window, quitting, log }) {
   let busy = false;
   const refused = { status: 'refused' };
@@ -29,9 +40,13 @@ function createDatabaseRecovery({ supervisor, launch, run, dialog, window, quitt
       });
       if (response !== 1 || quitting() || supervisor.recoveryProblem() !== problem) return { status: 'cancelled' };
       const { command, args, cwd } = launch(action);
-      await new Promise((resolve, reject) => {
-        run(command, args, { cwd, windowsHide: true, timeout: 120000, maxBuffer: 65536 }, (error) => (error ? reject(error) : resolve()));
+      const result = await new Promise((resolve) => {
+        run(command, args, { cwd, windowsHide: true, timeout: 120000, maxBuffer: 65536 }, (error, stdout) => resolve({ error, stdout }));
       });
+      if (result.error) {
+        log(`Falha ao recuperar o banco: ${result.error.code ?? result.error.name}`);
+        return { status: 'failed', reason: failureReason(result.stdout, action) };
+      }
       supervisor.restart();
       return { status: 'done' };
     } catch (error) {

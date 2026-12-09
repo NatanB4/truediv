@@ -93,6 +93,29 @@ def test_problem_is_none_for_a_healthy_db(tmp_path):
     assert db_recovery.problem(db) is None
 
 
+@pytest.mark.parametrize("notice", ["unable to get the page", "error code=266"])
+def test_transient_page_read_error_is_unknown_without_lock_verification(tmp_path, monkeypatch, notice):
+    db, _ = _good_db_with_backup(tmp_path)
+    readonly = db_recovery._readonly
+
+    with closing(readonly(db)) as connection:
+        connection.execute("CREATE TEMP TABLE diagnostic (text)")
+        connection.executemany("INSERT INTO diagnostic VALUES (?)", [
+            ("*** in database main ***\nTree 10 page 50 cell 0: invalid page number 80",),
+            (f"Tree 10 page 50: {notice}",),
+        ])
+
+        def execute(sql):
+            if sql == "PRAGMA quick_check":
+                return connection.execute("SELECT text FROM diagnostic ORDER BY rowid")
+            return connection.execute(sql)
+
+        monkeypatch.setattr(db_recovery, "_readonly", lambda path: SimpleNamespace(execute=execute, close=lambda: None))
+        found = db_recovery.diagnose(db)
+        assert found["state"] == "unknown" and found["code"] == "engine.recovery.busy"
+        assert db_recovery.problem(db) is None
+
+
 def _run_engine_main(tmp_path, db, monkeypatch, capsys) -> tuple[int, list[dict]]:
     monkeypatch.setenv("TRUEDIV_PRICE_FEED_URL", "off")
     monkeypatch.setattr(engine.EngineLock, "acquire", lambda self: True)
@@ -167,6 +190,18 @@ def test_restore_of_a_healthy_db_uses_the_usual_pre_restore_copy(tmp_path):
     db, copy = _good_db_with_backup(tmp_path)
     result = db_recovery.restore(db, copy.name, now=datetime(2026, 11, 28, 11, 0, 0))
     assert result["previous_state"] == "ok" and "pre_restore" in result["saved"]
+
+
+@pytest.mark.parametrize("action", ["restore", "new"])
+def test_dashboard_recovery_refuses_a_now_healthy_database(tmp_path, monkeypatch, capsys, action):
+    db, copy = _good_db_with_backup(tmp_path)
+    before = db.read_bytes(), copy.read_bytes()
+    monkeypatch.setattr(engine_lock, "hold", lambda: SimpleNamespace(release=lambda: None))
+    assert db_recovery.main(["--db", str(db), action, "--require-problem"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is False and result["code"] == "engine.recovery.healthy"
+    assert (db.read_bytes(), copy.read_bytes()) == before
+    assert list(copy.parent.iterdir()) == [copy]
 
 
 def test_restore_without_any_usable_copy_changes_nothing(tmp_path):

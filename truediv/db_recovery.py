@@ -206,8 +206,12 @@ def _diagnose_once(db_path: Path, verify_read: bool) -> tuple[dict, bool]:
             db = _readonly(readable)
             try:
                 schema = int(db.execute("PRAGMA user_version").fetchone()[0])
-                result = db.execute("PRAGMA quick_check").fetchone()[0]
-                if result == "ok" and schema <= SCHEMA_VERSION:
+                results = [text for (text,) in db.execute("PRAGMA quick_check")]
+                healthy = results == ["ok"]
+                if not verify_read and any(
+                        "unable to get the page" in text.lower() or "error code=" in text.lower() for text in results):
+                    return _unknown(BlockingIOError("SQLite could not read a page")), False
+                if healthy and schema <= SCHEMA_VERSION:
                     _read_payloads(db)
             finally:
                 db.close()
@@ -219,7 +223,7 @@ def _diagnose_once(db_path: Path, verify_read: bool) -> tuple[dict, bool]:
         read_error = verify_read and name in db_busy.READ_ERRORS
         found = {"state": "corrupt", "schema": None} if kind is Trouble.CORRUPT else _unknown(error)
     else:
-        state = ("newer" if schema > SCHEMA_VERSION else "ok") if result == "ok" else "corrupt"
+        state = ("newer" if schema > SCHEMA_VERSION else "ok") if healthy else "corrupt"
         found = {"state": state, "schema": schema}
     if verify_read and (blocked := _probe(db_path)) is not None:
         return blocked, False
@@ -450,8 +454,10 @@ def _copy_into(chosen: Path, db_path: Path) -> None:
         raise
 
 
-def restore(db_path: Path, name: str | None = None, now: datetime | None = None) -> dict:
+def restore(db_path: Path, name: str | None = None, now: datetime | None = None, *, require_problem: bool = False) -> dict:
     """Restores backup `name` (or the newest restorable one). On failure, raises BackupError and replaces nothing."""
+    if require_problem:
+        _known_state(db_path, require_problem=True)
     if name:
         chosen = next((item for item in copies(db_path) if item.path.name == name), None)
         if chosen is None:
@@ -464,7 +470,7 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None)
         chosen = next(iter(restorable(db_path)), None)
         if chosen is None:
             raise _RecoveryRefusal(message_text("engine.recovery.no_copy"))
-    state = _known_state(db_path)
+    state = _known_state(db_path, require_problem=require_problem)
     if state == "ok":
         with _settled(chosen.path) as readable:
             saved = db_backup.restore(db_path, readable, now)
@@ -481,25 +487,29 @@ def restore(db_path: Path, name: str | None = None, now: datetime | None = None)
     return {"restored": chosen.path.name, "saved": aside.name if aside else None, "previous_state": state}
 
 
-def _known_state(db_path: Path) -> str:
+def _known_state(db_path: Path, *, require_problem: bool = False) -> str:
     """Database status for restoring or starting over. If locked or inaccessible, leave everything alone."""
     found = diagnose(db_path, verify_read=True)
     if found["state"] == "unknown":
         raise _RecoveryRefusal(message_text(found["code"], **found["params"]))
+    if require_problem and found["state"] == "ok":
+        raise _RecoveryRefusal(message_text("engine.recovery.healthy"))
     return found["state"]
 
 
-def start_fresh(db_path: Path, now: datetime | None = None) -> dict:
+def start_fresh(db_path: Path, now: datetime | None = None, *, require_problem: bool = False) -> dict:
     """Preserves the current database and lets the engine create a new one on the next launch."""
-    state = _known_state(db_path)
+    state = _known_state(db_path, require_problem=require_problem)
     if state in ("ok", "newer"):
         _finish_write(db_path)
     aside = set_aside(db_path, state if state != "ok" else "manual", now)
     return {"saved": aside.name if aside else None, "previous_state": state}
 
 
-def _new_database(db_path: Path) -> dict:
+def _new_database(db_path: Path, *, require_problem: bool = False) -> dict:
     """Build a valid empty database independently, then preserve the old one and publish the new one."""
+    if require_problem:
+        _known_state(db_path, require_problem=True)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="truediv-new-", dir=db_path.parent) as folder:
         staged = Path(folder) / db_path.name
@@ -507,7 +517,7 @@ def _new_database(db_path: Path) -> dict:
             db_schema.migrate(db)
         with staged.open("rb+") as stream:
             os.fsync(stream.fileno())
-        result = start_fresh(db_path)
+        result = start_fresh(db_path, require_problem=require_problem)
         try:
             if sys.platform == "win32":
                 staged.rename(db_path)  # Windows rename refuses to overwrite an unexpected file.
@@ -539,7 +549,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="estado do banco e cópias restauráveis")
     restore_cmd = sub.add_parser("restore", help="restaura a cópia mais nova restaurável (ou a do nome)")
     restore_cmd.add_argument("name", nargs="?")
-    sub.add_parser("new", help="guarda o banco atual e prepara um banco vazio")
+    new_cmd = sub.add_parser("new", help="guarda o banco atual e prepara um banco vazio")
+    for command in (restore_cmd, new_cmd):
+        command.add_argument("--require-problem", action="store_true", help="recusa a operação se o banco estiver saudável")
     args = parser.parse_args(argv)
 
     def out(payload: dict) -> None:
@@ -558,7 +570,10 @@ def main(argv: list[str] | None = None) -> int:
             out({**status, "app_schema": SCHEMA_VERSION,
                  "backups": [{"name": b.path.name, "kind": b.kind, "at": b.at.isoformat()} for b in restorable(args.db)]})
             return 0
-        result = restore(args.db, args.name) if args.command == "restore" else _new_database(args.db)
+        if args.command == "restore":
+            result = restore(args.db, args.name, require_problem=args.require_problem)
+        else:
+            result = _new_database(args.db, require_problem=args.require_problem)
     except (db_backup.BackupError, sqlite3.Error, OSError) as error:
         out({"ok": False, **_report_failure(args.db, error).fields})
         return 1

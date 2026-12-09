@@ -85,7 +85,7 @@ function recoveryLaunch(app, root, action) {
   const spec = engineLaunch(app, { root });
   const db = path.join(spec.cwd, 'data', 'truediv.db');
   const args = app.isPackaged ? [action, '--db', db] : ['-u', '-m', 'truediv.db_recovery', '--db', db, action === 'new-db' ? 'new' : 'restore'];
-  return { ...spec, args };
+  return { ...spec, args: [...args, '--require-problem'] };
 }
 
 // The packaged app has no console: engine stderr goes to logs\engine.log in the data folder

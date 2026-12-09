@@ -214,6 +214,7 @@ export default {
   'engine.recovery.engine_open': '先に TrueDiv を閉じてください。エンジンは動作中です。',
   'engine.recovery.failed':
     'データベースの操作を完了できませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
+  'engine.recovery.healthy': 'データベースは正常です。TrueDiv を再起動してください。',
   'engine.recovery.inaccessible':
     'データベースに安全にアクセスできませんでした。TrueDiv を閉じ、データベースのフォルダーの同期（OneDrive、Dropbox）またはウイルス対策ソフトの動作を一時停止してから、再試行してください。',
   'engine.recovery.migration_backup_invalid':

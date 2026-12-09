@@ -211,6 +211,7 @@ export default {
   'engine.recovery.engine_open': 'Close TrueDiv first. The engine is running.',
   'engine.recovery.failed':
     'Could not finish the database operation. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
+  'engine.recovery.healthy': 'The database is healthy. Restart TrueDiv.',
   'engine.recovery.inaccessible':
     'Could not safely access the database. Close TrueDiv, pause sync (OneDrive, Dropbox) or antivirus for the database folder, then try again.',
   'engine.recovery.migration_backup_invalid':

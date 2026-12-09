@@ -6,21 +6,21 @@ export function useDatabaseRecovery(api, status) {
   const problem = computed(() => status.value.recovery);
   const detail = computed(() => status.value.detail);
   const busy = ref(null);
-  const failed = ref(false);
+  const failure = ref(null);
 
   async function run(action) {
     if (busy.value || !problem.value) return;
     busy.value = action;
-    failed.value = false;
+    failure.value = null;
     try {
       const result = await api.recoverDatabase(action);
-      failed.value = !['done', 'cancelled'].includes(result?.status);
+      if (!['done', 'cancelled'].includes(result?.status)) failure.value = result?.reason ?? 'dashboard.recovery.failed';
     } catch {
-      failed.value = true;
+      failure.value = 'dashboard.recovery.failed';
     } finally {
       busy.value = null;
     }
   }
 
-  return { problem, detail, busy, failed, run, openRelease: () => api.openLatestRelease() };
+  return { problem, detail, busy, failure, run, openRelease: () => api.openLatestRelease() };
 }

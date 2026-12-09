@@ -210,6 +210,7 @@ export default {
   'engine.recovery.engine_open': 'Feche o TrueDiv antes (o motor está aberto).',
   'engine.recovery.failed':
     'Não foi possível concluir a operação no banco. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
+  'engine.recovery.healthy': 'O banco de dados está saudável. Reinicie o TrueDiv.',
   'engine.recovery.inaccessible':
     'Não foi possível acessar o banco com segurança. Feche o TrueDiv, pause a sincronização (OneDrive, Dropbox) ou o antivírus na pasta do banco e tente de novo.',
   'engine.recovery.migration_backup_invalid':

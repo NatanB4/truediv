@@ -122,7 +122,7 @@ def test_power_loss_at_any_file_operation_leaves_the_database_readable(db, monke
 @pytest.mark.parametrize("trouble", ["locked", "readonly"])
 def test_write_that_cannot_be_completed_is_refused_and_nothing_moves(db, monkeypatch, kind, trouble):  # noqa: F811
     CUT[kind][0](db)
-    monkeypatch.setattr(db_recovery, "_known_state", lambda path: "ok")
+    monkeypatch.setattr(db_recovery, "_known_state", lambda path, *, require_problem=False: "ok")
     before, real = files(db.parent), sqlite3.connect
     text = {"locked": "database is locked", "readonly": "attempt to write a readonly database"}[trouble]
 
@@ -141,7 +141,7 @@ def test_write_that_stays_half_written_is_refused_and_nothing_moves(db, monkeypa
     killed_while_writing(db)
     before = files(db.parent)
     real = sqlite3.connect
-    monkeypatch.setattr(db_recovery, "_known_state", lambda path: "ok")
+    monkeypatch.setattr(db_recovery, "_known_state", lambda path, *, require_problem=False: "ok")
     monkeypatch.setattr(sqlite3, "connect", lambda *args, **kwargs: real(":memory:"))  # "opened", but completed nothing
     with pytest.raises(db_backup.BackupError, match="nada foi trocado"):
         start_fresh(db, NOW)
@@ -150,7 +150,7 @@ def test_write_that_stays_half_written_is_refused_and_nothing_moves(db, monkeypa
 
 
 def test_whole_database_is_not_opened_to_be_set_aside(db, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(db_recovery, "_known_state", lambda path: "ok")
+    monkeypatch.setattr(db_recovery, "_known_state", lambda path, *, require_problem=False: "ok")
     content = db.read_bytes()
     monkeypatch.setattr(sqlite3, "connect", lambda *args, **kwargs: pytest.fail("não precisa abrir"))
     saved = start_fresh(db, NOW)["saved"]

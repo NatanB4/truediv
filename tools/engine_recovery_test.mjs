@@ -11,7 +11,7 @@ import { useRunHistory } from '../overlay/src/dashboard/useRunHistory.js';
 import { STALE_MS } from '../overlay/src/engineHealth.js';
 import { useEngineHealth } from '../overlay/src/useEngineHealth.js';
 import { DATABASE_RECOVERY, useDatabaseRecovery } from '../overlay/src/dashboard/useDatabaseRecovery.js';
-import { component, mount as mountDom, vue } from './click_dom.mjs';
+import { component, mount as mountDom, text, vue } from './click_dom.mjs';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import { tick, supervised, giveUp, crashes, mount, reactive, ref } from './engine_exit_kit.mjs';
 
@@ -130,13 +130,53 @@ test('packaged recovery uses the same executable and explicit user data folder a
     const spec = recoveryLaunch({ isPackaged: true, getPath: () => folder }, '.', 'new-db');
     assert.deepEqual(spec, {
       command: path.join(process.resourcesPath, 'engine', 'truediv-engine.exe'),
-      args: ['new-db', '--db', path.join(folder, 'data', 'truediv.db')],
+      args: ['new-db', '--db', path.join(folder, 'data', 'truediv.db'), '--require-problem'],
       cwd: folder,
     });
   } finally {
     if (previous === undefined) delete process.resourcesPath;
     else process.resourcesPath = previous;
   }
+});
+
+test('a healthy database refusal replaces the stale recovery instructions and asks for a restart', async (t) => {
+  setLanguage('en');
+  t.after(() => setLanguage('pt-BR'));
+  const View = await component('dashboard/DatabaseRecovery.vue');
+  const problem = { kind: 'corrupt', backups: [] };
+  const recovery = createDatabaseRecovery({
+    supervisor: {
+      recoveryProblem: () => problem,
+      restart: () => assert.fail('a refusal must not restart the engine'),
+    },
+    launch: () => ({ command: 'truediv-engine.exe', args: [], cwd: '.' }),
+    run: (_command, _args, _options, callback) =>
+      callback(
+        { code: 1 },
+        JSON.stringify({
+          type: 'db_new',
+          ok: false,
+          code: 'engine.recovery.healthy',
+        }),
+      ),
+    dialog: { showMessageBox: () => ({ response: 1 }) },
+    window: () => ({ isDestroyed: () => false }),
+    quitting: () => false,
+    log: () => {},
+  });
+  const page = mountDom(() =>
+    vue.h({
+      setup() {
+        vue.provide(DATABASE_RECOVERY, useDatabaseRecovery({ recoverDatabase: recovery.recover }, vue.ref({ recovery: problem })));
+        return () => vue.h(View);
+      },
+    }),
+  );
+  t.after(page.unmount);
+  await page.click(page.button('Start a new empty database')[0]);
+  await tick();
+  assert.equal(page.button('Start a new empty database').length, 0);
+  assert.equal(text(page.find((el) => el.props?.role === 'alert')), 'The database is healthy. Restart TrueDiv.');
 });
 
 // ---------- Real composable (useEngineHealth) ----------
