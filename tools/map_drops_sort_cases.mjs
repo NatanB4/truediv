@@ -68,6 +68,39 @@ async function drops(t, maps) {
 const other = 'Outros itens (menos de 3 aparições)';
 const total = 'Loot por mapa';
 
+test('Drops marks estimated quantities and values, with a localized explanation', async (t) => {
+  t.after(() => setLanguage('pt-BR'));
+  const estimated = map('Map A', [
+    item('Estimated', { avg_quantity: 2, value_per_map: 2, estimated_runs: 1 }),
+    item('Firm', { avg_quantity: 3, value_per_map: 3, estimated_runs: 0 }),
+  ]);
+  estimated.estimated_runs = 2;
+  estimated.others.estimated_runs = 1;
+  const firm = { ...map('Map B', [item('Firm', { value_per_map: 3, estimated_runs: 0 })]), estimated_runs: 0 };
+  const page = await drops(t, [estimated, firm]);
+  const summary = (area) => page.find((el) => el.props['data-area'] === area);
+  const quantity = (name) =>
+    page.find((el) => el.props.role === 'row' && el.kids[0] && text(el.kids[0]) === name).kids.filter((el) => el.props.role === 'cell')[2];
+
+  assert.match(text(summary('Map A')), /~9/);
+  assert.doesNotMatch(text(summary('Map B')), /~/);
+  assert.match(text(quantity('Estimated')), /^~×2/);
+  assert.match(text(quantity('Firm')), /^×3/);
+  assert.match(page.valueOf('Estimated'), /^~/);
+  assert.doesNotMatch(page.valueOf('Firm'), /~/);
+  assert.match(text(page.table()), new RegExp(other.replace(/[()]/g, '\\$&') + '~4'));
+  for (const [locale, hint] of [
+    ['pt-BR', /pilhas estimadas/],
+    ['en', /estimated stack counts/],
+    ['ja', /スタック数/],
+  ]) {
+    setLanguage(locale);
+    await settle();
+    assert.match(quantity('Estimated').props.title, hint);
+    assert.equal(quantity('Firm').props.title, undefined);
+  }
+});
+
 test('Drops marks an uncertain value and exposes every price reason', async (t) => {
   const reasons = ['outside_range', 'low_volume', 'range_unknown', 'wide_range'];
   const page = await drops(t, [map('Map A', [item('Mixed', { value_per_map: 2, price_reasons: reasons })])]);

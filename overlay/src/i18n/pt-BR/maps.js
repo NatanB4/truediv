@@ -151,6 +151,7 @@ export default {
   'dashboard.maps.drops.shareLoot': 'Fatia do loot',
   'dashboard.maps.drops.sharesBasedPricedValueTotalNumber': 'Fatias sobre o valor cotado. O total de unidades cotadas está indisponível.',
   'dashboard.maps.drops.sharesBecauseDropsRecorded': 'Sem fatias porque nenhum drop foi registrado.',
+  'dashboard.maps.drops.estimatedStackCounts': 'Inclui mapas com contagens de pilhas estimadas.',
   'dashboard.maps.drops.sharesBecausePricedValueAvailableSplit': 'Sem fatias porque não há valor cotado disponível para dividir.',
   'dashboard.maps.drops.sharesBecausePricedValueZero': 'Sem fatias porque o valor cotado é zero{coverage}.',
   'dashboard.maps.drops.sharesBecauseUnitsPrices': 'Sem fatias porque nenhuma unidade tem cotação.',

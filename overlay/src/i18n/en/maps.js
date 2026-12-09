@@ -151,6 +151,7 @@ export default {
   'dashboard.maps.drops.shareLoot': 'Share of loot',
   'dashboard.maps.drops.sharesBasedPricedValueTotalNumber': 'Shares are based on priced value. The total number of priced units is unavailable.',
   'dashboard.maps.drops.sharesBecauseDropsRecorded': 'No shares because no drops were recorded.',
+  'dashboard.maps.drops.estimatedStackCounts': 'Includes maps with estimated stack counts.',
   'dashboard.maps.drops.sharesBecausePricedValueAvailableSplit': 'No shares because no priced value is available to split.',
   'dashboard.maps.drops.sharesBecausePricedValueZero': 'No shares because the priced value is zero{coverage}.',
   'dashboard.maps.drops.sharesBecauseUnitsPrices': 'No shares because no units have prices.',

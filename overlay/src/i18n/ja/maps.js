@@ -152,6 +152,7 @@ export default {
   'dashboard.maps.drops.shareLoot': '戦利品の割合',
   'dashboard.maps.drops.sharesBasedPricedValueTotalNumber': '価格付きの価値に対する割合です。価格付きアイテムの総数は不明です。',
   'dashboard.maps.drops.sharesBecauseDropsRecorded': 'ドロップの記録がないため、割合を表示できません。',
+  'dashboard.maps.drops.estimatedStackCounts': 'スタック数を推定したマップが含まれています。',
   'dashboard.maps.drops.sharesBecausePricedValueAvailableSplit': '価格付きの価値がないため、割合を表示できません。',
   'dashboard.maps.drops.sharesBecausePricedValueZero': '価格付きの価値が 0 のため、割合を表示できません{coverage}。',
   'dashboard.maps.drops.sharesBecauseUnitsPrices': '価格付きのアイテムがないため、割合を表示できません。',
