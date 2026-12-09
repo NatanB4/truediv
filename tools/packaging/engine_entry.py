@@ -17,7 +17,7 @@ import argparse
 from importlib import import_module
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import sys
 
@@ -51,11 +51,44 @@ def _program_folder() -> Path | None:
     return location
 
 
+def _windows_path(path: PureWindowsPath) -> PureWindowsPath:
+    """Apply Win32 component rules before resolving aliases or missing descendants."""
+    spelling = str(path)
+    if spelling.lower().startswith("\\\\?\\unc\\"):
+        path = PureWindowsPath("\\\\" + spelling[8:])
+    elif spelling.startswith("\\\\?\\"):
+        path = PureWindowsPath(spelling[4:])
+        if not path.is_absolute():
+            raise ValueError("unsupported extended path")
+    anchor, parts = path.anchor, path.parts[1:] if path.anchor else path.parts
+    server, _, share = path.drive[2:].partition("\\")
+    if path.drive.startswith("\\\\") and server.casefold() == "localhost" and len(share) == 2:
+        if share[0].isascii() and share[0].isalpha() and share[1] == "$":
+            anchor = f"{share[0]}:\\"
+    trimmed = [part if part == ".." else part.rstrip(" .") for part in map(lambda p: p.rstrip(" "), parts)]
+    if "" in trimmed:
+        raise ValueError("invalid path component")
+    return PureWindowsPath(anchor, *trimmed)
+
+
+def _resolved_path(path: Path) -> Path:
+    if os.name != "nt":
+        return path.resolve()
+    return Path(_windows_path(Path(_windows_path(path)).resolve()))
+
+
 def _check_target(target: Path) -> Path:
-    target = target.resolve()
+    target = _resolved_path(target)
     program = _program_folder()
-    if program and target.is_relative_to(program):
-        raise ValueError("data cannot be stored inside the program folder")
+    if program is not None:
+        identity = _resolved_path(program).stat()
+        for ancestor in (target, *target.parents):
+            try:
+                actual = ancestor.stat()
+            except FileNotFoundError:
+                continue
+            if os.path.samestat(actual, identity):
+                raise ValueError("data cannot be stored inside the program folder")
     return target
 
 
