@@ -180,6 +180,28 @@ test('a healthy database refusal replaces the stale recovery instructions and as
   assert.equal(text(page.find((el) => el.props?.role === 'alert')), 'The database is healthy. Restart TrueDiv.');
 });
 
+for (const [label, code, expected] of [
+  ['engine open', 'engine.recovery.engine_open', 'engine.recovery.engine_open'],
+  ['busy database', 'engine.recovery.busy', 'engine.recovery.busy'],
+  ['disk full', 'engine.recovery.disk_full', 'engine.recovery.disk_full'],
+  ['no usable copy', 'engine.recovery.no_copy', 'engine.recovery.no_copy'],
+  ['unknown reason', 'engine.recovery.unknown', null],
+]) {
+  test(`the dashboard recovery IPC handles a CLI refusal for ${label}`, async () => {
+    const problem = { kind: 'corrupt', backups: [{}] };
+    const recovery = createDatabaseRecovery({
+      supervisor: { recoveryProblem: () => problem, restart: () => assert.fail('a refusal must not restart the engine') },
+      launch: () => ({ command: 'truediv-engine.exe', args: [], cwd: '.' }),
+      run: (_command, _args, _options, callback) => callback({ code: 1 }, JSON.stringify({ type: 'db_restore', ok: false, code })),
+      dialog: { showMessageBox: () => ({ response: 1 }) },
+      window: () => ({ isDestroyed: () => false }),
+      quitting: () => false,
+      log: () => {},
+    });
+    assert.deepEqual(await recovery.recover('restore'), { status: 'failed', reason: expected });
+  });
+}
+
 // ---------- Real composable (useEngineHealth) ----------
 
 function health(t) {

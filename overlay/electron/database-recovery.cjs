@@ -4,12 +4,19 @@ const ACTIONS = {
   restore: ['dashboard.recovery.restoreLatest', 'dashboard.recovery.confirmRestore'],
   'new-db': ['dashboard.recovery.startEmpty', 'dashboard.recovery.confirmEmpty'],
 };
+const FAILURE_REASONS = new Set([
+  'engine.recovery.healthy',
+  'engine.recovery.engine_open',
+  'engine.recovery.busy',
+  'engine.recovery.disk_full',
+  'engine.recovery.no_copy',
+]);
 
 function failureReason(stdout, action) {
   try {
     const reply = JSON.parse(stdout);
     const expected = action === 'restore' ? 'db_restore' : 'db_new';
-    if (reply?.type === expected && reply.ok === false && reply.code === 'engine.recovery.healthy') return reply.code;
+    if (reply?.type === expected && reply.ok === false && FAILURE_REASONS.has(reply.code)) return reply.code;
   } catch {
     // A process that times out or fails to start might not return a reply.
   }
