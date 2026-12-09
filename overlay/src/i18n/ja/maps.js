@@ -102,7 +102,7 @@ export default {
   'dashboard.maps.cells.couldSaveReview': '確認内容を保存できませんでした。',
   'dashboard.maps.cells.cropShowsStackCheckItemCorrect': '切り抜きには {quantity} 個のスタックが表示されています。アイテムが正しいか確認してください。',
   'dashboard.maps.cells.cropsUnreadCells': '未読み取りセルの切り抜き',
-  'dashboard.maps.cells.enterHowManyUnitsIncludeLoot': 'このマスにあるアイテムの個数を入力してください。',
+  'dashboard.maps.cells.enterHowManyUnitsIncludeLoot': 'このセルにあるアイテムの個数を入力してください。',
   'dashboard.maps.cells.enterLootQuantity': '戦利品に含める個数を入力してください。',
   'dashboard.maps.cells.stackBase': 'マップ入場前',
   'dashboard.maps.cells.stackReturn': 'マップ帰還時',

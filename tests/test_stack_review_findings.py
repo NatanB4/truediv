@@ -41,3 +41,16 @@ def test_stack_unverified_matches_database_in_memory(review_world, legacy):
     assert memory["runs"] == database["runs"]
     assert memory["current"] == database["current"]
     assert memory["confidence"] == database["confidence"]
+
+
+@pytest.mark.parametrize("count", [True, False], ids=["return-count", "legacy-delta"])
+def test_stack_side_tells_the_overlay_how_the_label_is_credited(review_world, count):
+    world = review_world
+    run = world.play([(0, 0, 7)], [(0, 1, None)])
+    if not count:
+        _remove_saved_counts(world)
+    cell, = world.review(run)["cells"]
+    assert cell["before_quantity"] == 7
+    assert cell.get("stack_side") == ("return" if count else None)
+    confirm(world, cell, 10 if count else 3)
+    world.surfaces(run, 3, "firm" if count else "unknown", firm=3 if count else 0)
