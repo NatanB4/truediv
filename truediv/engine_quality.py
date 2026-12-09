@@ -413,7 +413,7 @@ class QualityMixin(RunReviewMixin):
             before = pending_evidence.slots(self.store.db, read_id)
             pending = self.quality.pending_quantities(read_id)
             returned = stack_review.read_return(self.store.db, entry.read_id)
-            replaceable = self.quality.replaceable_reviews(key, entry)
+            replaceable = self.quality.replaceable_reviews(key, entry, read_id)
             revised = replace(entry, reviewed_quantities=entry.reviewed_quantities - replaceable)
             if returned is None:
                 pending |= self.quality.pending_quantities(entry.read_id)

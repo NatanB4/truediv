@@ -8,6 +8,17 @@ from test_hotfix_pending_cells import confirm
 from test_quality import _key
 from test_runs import T0
 from test_stack_cell_counts import review_world as review_world
+from truediv.quotes import Stack
+
+
+def _older_base(world, *, quantity=None, pending=False):
+    return world.engine.quality.add_read(T0 - timedelta(seconds=15), "passiva", world.engine.session_id,
+                                        {"divine": Stack(quantity, 1.0)} if quantity else {},
+                                        quantities={"divine": "Divine Orb"} if pending else {})
+
+
+def _choose_base(world, run, read_id):
+    return world.send(cmd="run_base_set", **_key(run), entry=1, read_id=read_id)
 
 
 def _remove_saved_counts(world):
@@ -54,3 +65,25 @@ def test_stack_side_tells_the_overlay_how_the_label_is_credited(review_world, co
     assert cell.get("stack_side") == ("return" if count else None)
     confirm(world, cell, 10 if count else 3)
     world.surfaces(run, 3, "firm" if count else "unknown", firm=3 if count else 0)
+
+
+def test_rebasing_an_old_unmarked_label_recalculates_its_gain(review_world):
+    world = review_world
+    pending = _older_base(world, pending=True)
+    legible = _older_base(world, quantity=5)
+    run = world.play([(0, 0, 4)], [(0, 0, 8)])
+    _remove_saved_counts(world)
+    _choose_base(world, run, pending)
+    cell, = world.review(run)["cells"]
+    confirm(world, cell, 4)
+    db = world.engine.store.db
+    db.execute("DELETE FROM settings WHERE key IN (?, ?)", (f"review_manual:{cell['id']}", f"review_stack:{cell['id']}"))
+    db.commit()
+    world.engine.quality._changed()
+    world.surfaces(run, 4)
+
+    _choose_base(world, run, legible)
+    assert world.review(run)["cells"] == []
+    world.surfaces(run, 3)
+    world.send(cmd="run_base_reset", **_key(run), entry=1)
+    world.surfaces(run, 4)

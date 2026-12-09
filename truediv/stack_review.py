@@ -250,10 +250,20 @@ class StackCorrections:
                 AND c.suggested_id IS NOT NULL AND c.consumption_review IS NULL
         """, (evidence.MANUAL, evidence.STACK, *run, entry)).fetchall()
 
-    def replaceable_reviews(self, run: tuple[str, int], entry: "EntryRead") -> set[str]:
+    @staticmethod
+    def _manual_review(entry: "EntryRead", key: str, status: str, manual: bool, saved: Review) -> bool:
+        # A key in the original loot could only get a legacy stack review from a manual baseline.
+        return manual or (status == CellStatus.LABELED and not saved.sides and key in entry.loot)
+
+    def replaceable_reviews(self, run: tuple[str, int], entry: "EntryRead", read_id: int) -> set[str]:
         """Keys that can use the new baseline instead of being blocked by legacy review rows."""
-        return {row[4] for row in self._stack_parents(run, entry.entry)
-                if row[-2] or (row[-1] is not None and decode(row[-1]).sides)}
+        changing = entry.active_base != read_id
+        replaceable = set()
+        for _, _, _, status, key, _, _, _, _, manual, raw in self._stack_parents(run, entry.entry):
+            saved = decode(raw) if raw is not None else Review(None)
+            if saved.sides or (changing and self._manual_review(entry, key, status, manual, saved)):
+                replaceable.add(key)
+        return replaceable
 
     def rebase_stack_reviews(self, run: tuple[str, int], entry: "EntryRead", read_id: int | None, reviews, loot: Inventory
                              ) -> tuple[Inventory, Inventory, int]:
@@ -273,8 +283,7 @@ class StackCorrections:
             if not saved.sides and labeled and credit is None:
                 stack = cell_label_stack({"label_quantity": quantity, "label_unit": unit, "label_stack": label_stack})
                 credit = legacy_credit(stack, loot.get(item))
-            if changing and (manual or (labeled and not saved.sides and key in entry.loot)):
-                # A key in the original loot could only get a stack review from a manual baseline.
+            if changing and self._manual_review(entry, key, status, manual, saved):
                 self.db.execute("DELETE FROM unknown_cells WHERE id = ?", (parent,))
                 self.db.execute("DELETE FROM settings WHERE key IN (?, ?, ?)", tuple(
                     f"{prefix}{parent}" for prefix in (evidence.MANUAL, evidence.CELLS, evidence.STACK)))
