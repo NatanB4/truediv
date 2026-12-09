@@ -150,8 +150,8 @@ without noticing.
 
 ## Troubleshooting
 
-- TrueDiv does not yet detect character switches when you log out inside a map. Log out from the Hideout when switching characters, or open the inventory in the new character’s Hideout before entering the next map.
-- Restarting the game inside a map and re-entering the same map counts two maps and charges the map cost twice. This behavior also occurred in 1.1.14.
+- After you log out inside a map, TrueDiv detects the next login. If your next inventory reading is in the Hideout or a Town before you return to the same instance, TrueDiv holds that reading for character confirmation. Entering a different map first leaves the interrupted entry unread. A fresh reading can serve as that next map’s baseline while TrueDiv continues observing.
+- After a game restart, returning to the same map instance in the same league within 30 minutes of the game closing continues the run with one map cost. An entry cut short by the exit stays unread, including when you enter a different map first.
 
 ### Client.txt or league missing
 

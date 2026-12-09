@@ -149,8 +149,8 @@ parecido sem perceber.
 
 ## Solução de problemas
 
-- O TrueDiv ainda não detecta a troca de personagem quando você sai da conta dentro de um mapa. Para trocar, saia da conta no Refúgio ou abra o inventário no Refúgio do novo personagem antes do próximo mapa.
-- Reiniciar o jogo dentro de um mapa e entrar de novo no mesmo mapa registra dois mapas e desconta o custo duas vezes. Isso já acontecia na versão 1.1.14.
+- Ao sair da conta dentro de um mapa, o TrueDiv detecta o próximo login. Se a próxima leitura do inventário acontecer no Refúgio ou em uma Cidade antes de você voltar à mesma instância, o TrueDiv mantém a leitura pendente até confirmar o personagem. Entrar primeiro em outro mapa deixa a entrada interrompida sem leitura. Uma leitura atual do inventário pode servir de base para esse próximo mapa enquanto o TrueDiv continua acompanhando o jogo.
+- Após reiniciar o jogo, voltar à mesma instância do mapa na mesma liga em até 30 minutos do fechamento continua o registro desse mapa com um único custo. A entrada interrompida pelo fechamento fica sem leitura, inclusive se você entrar primeiro em outro mapa.
 
 ### Client.txt ou liga ausente
 
