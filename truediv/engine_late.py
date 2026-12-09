@@ -99,14 +99,20 @@ class LateReadsMixin:
             pass  # The connection already has no open transaction.
 
     # Reading.
+    def _review_crops(self, frame: np.ndarray, result: SnapshotResult,
+                      *, skip: frozenset[tuple[int, int]] = frozenset()) -> list[UnknownCell] | None:
+        try:
+            return unknown_cells(frame, result, skip=skip)
+        except (OSError, ValueError) as error:
+            self.log(f"Recortes indisponíveis para conferência: {type(error).__name__}.\n{stack(error)}", show=False)
+            return None
+
     def _record_read(self, frame: np.ndarray, result: SnapshotResult, inventory: Inventory, source: str,
                      at: datetime, *, skip: frozenset[tuple[int, int]] = frozenset(),
                      quantities: dict[str, str] | None = None) -> object | None:
         """Saves the reading before the tracker. Its ID (or `LateRead` if the database write failed) becomes the `ref`."""
-        try:
-            cells = unknown_cells(frame, result, skip=skip)
-        except (OSError, ValueError) as error:
-            self.log(f"Leitura não gravada para conferência: {type(error).__name__}.\n{stack(error)}", show=False)
+        cells = self._review_crops(frame, result, skip=skip)
+        if cells is None:
             return None
         read = LateRead(at, source, self.session_id, inventory, cells, tuple(getattr(self, "_last_unidentified", ())),
                         int(frame.shape[0]), estimated_counts=not stack_counts_validated(frame), quantities=quantities or {})
@@ -191,7 +197,7 @@ class LateReadsMixin:
         if reconstruction is not None and back.pending:
             original, recovered = reconstruction
             # Keep the passive reading intact for the next map. In this review its crops only prove recovered cells.
-            original_crops = {(c.pending_item_id, c.row, c.col): c for c in unknown_cells(original.frame, original.result)
+            original_crops = {(c.pending_item_id, c.row, c.col): c for c in self._review_crops(original.frame, original.result) or ()
                               if c.pending_item_id}
             after = [crop for cell in after if cell.pending_item_id and (crop := (
                 cell if (cell.row, cell.col) in recovered else original_crops.get((cell.pending_item_id, cell.row, cell.col))))]

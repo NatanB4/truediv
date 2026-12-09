@@ -8,7 +8,9 @@ from test_hotfix_pending_cells import confirm
 from test_quality import _key
 from test_runs import T0
 from test_stack_cell_counts import review_world as review_world
+from truediv import engine_late
 from truediv.quotes import Stack
+from truediv.read_quality import Assessment, Quality
 
 
 def _older_base(world, *, quantity=None, pending=False):
@@ -126,3 +128,33 @@ def test_saved_count_group_cannot_use_a_different_active_base(review_world):
     db.commit()
     confirm(world, cell, 5)
     _assert_unproven(world, run)
+
+
+def test_reconstructed_return_survives_failure_to_extract_original_crops(review_world, monkeypatch):
+    world = review_world
+    occupied = frozenset({(0, 0), (0, 1)})
+    monkeypatch.setattr("truediv.return_view.cell_art", lambda _: occupied)
+    monkeypatch.setattr("truediv.return_view.flat_cells", lambda _: frozenset())
+    monkeypatch.setattr("truediv.return_view.empty_cells", lambda *_: frozenset(
+        (r, c) for r in range(5) for c in range(12) if (r, c) not in occupied))
+    world.read(-5, [(0, 0, 2)])
+    world.enter(0)
+    world.return_to_hideout(600)
+    world.read(600, [(0, 0, 3), (0, 1, None)], "volta", Assessment(Quality.PARTIAL))
+    extract = engine_late.unknown_cells
+
+    def extract_crops(frame, result, **kwargs):
+        if frame is world.frame:
+            raise ValueError("synthetic crop failure")
+        return extract(frame, result, **kwargs)
+
+    monkeypatch.setattr(engine_late, "unknown_cells", extract_crops)
+    world.read(606, [(0, 0, 9), (0, 1, None)], frame=255 - world.frame)
+    run = world.finish(615)
+    key = _key(run)
+    assert len(world.engine.reading_records.for_map(key["started_at"], key["seed"])) == 1
+    entry, = world.review(run)["entries"]
+    assert entry["base_read_id"] is not None
+    cell, = world.review(run)["cells"]
+    assert (cell["status"], cell["stack_side"], cell["image"]) == ("pending", "return", None)
+    world.surfaces(run, 0, "unknown", firm=0)
