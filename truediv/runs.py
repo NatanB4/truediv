@@ -180,7 +180,7 @@ class RunTracker(RunInventoryMixin):
             self.location = Location.HIDEOUT
             if self._hideout_reload:
                 self.last_inventory_fresh, self._return_clean = False, False
-                self._consumption_ref = None
+                self.discard_consumption_reference()
             self._hideout_reload = False
         else:
             # A completed visit can change the inventory out of view. An interrupted load cannot.
@@ -301,7 +301,9 @@ class RunTracker(RunInventoryMixin):
         self._baseline = self._entry_baseline = self._baseline_ref = self._entry_baseline_ref = None
         self.baseline_at = self.entry_base_at = self._entered_at = None
         self._baseline_spots = self._entry_spots = ()
-        self._consumption_ref, self._consumption_spots, self._pending_consumed = None, (), {}
+        self.discard_consumption_reference()
+        self._consumption_spots, self._pending_consumed = (), {}
+        self._pending_consumption_estimated = False
         self._consumption_read_ref, self._pending_reviews = None, ()
         self.version += 1
 

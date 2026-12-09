@@ -53,8 +53,10 @@ class RunInventoryMixin:
         self.carried: Run | None = None  # Map without a league whose return carried over from the first choice (league_return.py).
         # Reference grid for consumption: the previous map's return grid.
         self._consumption_ref: Inventory | None = None
+        self._consumption_estimated_counts = False
         self._consumption_read_ref: object | None = None
         self._pending_consumed: Inventory = {}
+        self._pending_consumption_estimated = False
         self._pending_reviews: tuple[consumption_review.QuantityReview, ...] = ()
         # Opaque reference (e.g. stored reading ID) for the last grid and the frozen baseline.
         self._last_ref: object | None = None
@@ -91,6 +93,7 @@ class RunInventoryMixin:
         ref, now = self._consumption_ref, self._baseline
         pending = self._consumption_pending_quantities.keys() | self._baseline_pending_quantities.keys()
         self._pending_consumed, self._pending_reviews = {}, ()
+        self._pending_consumption_estimated = False
         # Without another reading between reference and entry, the grid is the same on both sides.
         same_read = ref is now and self._consumption_read_ref is self._baseline_ref and (
             self._consumption_pending_quantities == self._baseline_pending_quantities)
@@ -101,7 +104,9 @@ class RunInventoryMixin:
                 before, after, self._consumption_pending_quantities, self._baseline_pending_quantities,
                 self._consumption_read_ref, self._baseline_ref,
                 self._consumption_pending_cells, self._last_pending_cells)
-        self._consumption_ref = None
+            self._pending_consumption_estimated = self._consumption_estimated_counts and bool(
+                self._pending_consumed or self._pending_reviews)
+        self.discard_consumption_reference()
 
     def unprice_pending_consumption(self) -> None:
         """The next map has no active league. Earlier readings still prove quantities."""
@@ -109,13 +114,14 @@ class RunInventoryMixin:
         self._pending_reviews = tuple(review.quantities_only() for review in self._pending_reviews)
 
     def _apply_entry_inventory(self, run: Run) -> None:
-        run.estimated_counts |= self._baseline_estimated_counts
+        run.estimated_counts |= self._baseline_estimated_counts or self._pending_consumption_estimated
         run.consumed = merge(run.consumed, self._pending_consumed)
         if self._pending_reviews:
             run.consumption_pending = True
             run.consumption_reviews[run.entries] = self._pending_reviews
         self._pending_consumed = {}
         self._pending_reviews = ()
+        self._pending_consumption_estimated = False
         self._entry_baseline, self._entry_baseline_ref = self._baseline, self._baseline_ref
         self._entry_pending_quantities = self._baseline_pending_quantities
         self._entry_pieces = self._baseline_pieces
@@ -223,12 +229,15 @@ class RunInventoryMixin:
                                           base is not None, entry_loot or {}, self._entered_at,
                                           self.entry_base_at if base is not None else None, pending, pending_slots)
             self._consumption_ref = seen if self._return_clean and not return_lost else None
+            self._consumption_estimated_counts = self._consumption_ref is not None and (
+                estimated_counts or (return_view is not None and return_estimated_counts))
             self._consumption_spots = seen_spots
             self._consumption_pending_quantities = seen_quantities
             self._consumption_pending_cells = (return_pending_cells if return_view is not None else pending_cells) or {}
             self._consumption_read_ref = ref if return_view is None else None
         elif self._consumption_ref is None and not self.runs:
             self._consumption_ref, self._consumption_spots = inventory, spots  # First grid in the session.
+            self._consumption_estimated_counts = estimated_counts
             self._consumption_pending_quantities = quantities
             self._consumption_pending_cells = pending_cells or {}
             self._consumption_read_ref = ref
@@ -262,8 +271,9 @@ class RunInventoryMixin:
             self.version += 1
 
     def discard_consumption_reference(self) -> None:
-        """The previous grid was read with different item art."""
+        """Drop the reference and its estimate marker together."""
         self._consumption_ref = None
+        self._consumption_estimated_counts = False
 
     def inventory_moved(self) -> None:
         """Grid changed while visible (or stayed visible without a complete reading). The baseline is invalid and the pending
