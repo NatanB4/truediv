@@ -318,9 +318,8 @@ class ScreenMixin:
             old = known.get("confidence") or {}
             cells = known_cells.get(_key(payload), {})
             pending = cells.get(CellStatus.PENDING.value, 0) + self._late_cells(_key(payload))
-            dismissed = cells.get(CellStatus.DISMISSED.value, 0)
             manual = {_key(payload)} if old.get("manual_base") else set()
-            counts = {CellStatus.PENDING: pending, CellStatus.DISMISSED: dismissed}
+            counts = {**cells, CellStatus.PENDING: pending}
             sure = self._confidence(payload, manual, counts)
             if sure["level"] == Level.FIRM:
                 firm.add(_key(payload))
