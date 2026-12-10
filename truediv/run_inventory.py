@@ -66,7 +66,7 @@ class RunInventoryMixin:
         self.relog_at: datetime | None = None
         self.relog_logged_at: datetime | None = None
         self._relog_subarea: tuple[str, int] | None = None
-        self._held_read_clean: bool | None = None  # None until a full grid was observed or invalidated by another login.
+        self._held_read_clean: bool | None = None  # None until a return is held or invalidated by another login.
         self._held_read: Callable[[], Inventory | None] | None = None
         self.held_read_ref: object | None = None
         self._held_visible: tuple[Inventory, bool] | None = None
@@ -186,7 +186,8 @@ class RunInventoryMixin:
         if not self._awaiting_return or run is None or self._partial_loot is not None or self.has_held_return:
             return None
         loot = {}
-        if self._return_clean and self._entry_baseline is not None and self._entry_pieces is not None:
+        clean = self._return_clean and self._entry_baseline is not None
+        if clean and self._entry_pieces is not None:
             covered = view.expand_cover(covered, self._entry_pieces, pieces)
             before = view.without_covered(self._entry_baseline, self._entry_pieces, covered)
             after = view.without_covered(inventory, pieces, covered)
@@ -198,6 +199,7 @@ class RunInventoryMixin:
             loot = gained(*held(before, before_spots, after, after_spots), pending=pending)
         if self.awaiting_character:
             self._held_visible = (loot, estimated_counts)
+            self._held_read_clean = clean
             return None
         return self._add_visible_return(run, loot, estimated_counts)
 
@@ -262,7 +264,7 @@ class RunInventoryMixin:
                                           clean, composite, estimated, consumption_estimated,
                                           return_lost, return_estimated_counts)
                 self.held_read_ref = ref
-                self._held_read_clean = clean and self._entry_baseline is not None
+                self._held_read_clean = self._held_read_clean or (clean and self._entry_baseline is not None)
         elif self._consumption_ref is None and not self.runs:
             self._consumption_ref, self._consumption_spots = inventory, spots  # First grid in the session.
             self._consumption_estimated_counts = estimated_counts
@@ -378,11 +380,7 @@ class RunInventoryMixin:
     @property
     def relog_can_confirm(self) -> bool | None:
         """Whether a held return can still be confirmed, or None while no grid has been read."""
-        if self._held_read_clean is not None:
-            return self._held_read_clean
-        if self._held_visible is not None:
-            return self._return_clean and self._entry_baseline is not None
-        return None
+        return self._held_read_clean
 
     @property
     def return_provable(self) -> bool:

@@ -87,7 +87,8 @@ def test_tooltip_return_resolved_passively_during_relog_matches_a_normal_return(
             assert {item["id"]: item["quantity"] for item in reveal} == {"exalted": 4}
 
 
-def test_proven_tooltip_read_publishes_visible_loot_and_resolves_the_relog_notice(engine_log):
+@pytest.mark.parametrize("later", ["unchanged", "moved", "moved_then_read"])
+def test_proven_tooltip_read_publishes_visible_loot_and_resolves_the_relog_notice(engine_log, later):
     log, _, open_engine = engine_log
     with open_engine() as engine:
         covered = frozenset({(0, 0)})
@@ -103,6 +104,11 @@ def test_proven_tooltip_read_publishes_visible_loot_and_resolves_the_relog_notic
         engine._snapshot(visible, "volta", {}, 0, frame(items=[(2, 0)], overlay=covered),
                          Assessment(Quality.PARTIAL, unreadable=covered, tooltip=covered))
         assert not run.loot and not engine.reading_records.for_map(*key)
+        if later != "unchanged":
+            engine.tracker.inventory_moved()
+        if later == "moved_then_read":
+            engine._snapshot(visible, "passiva", {}, 0, frame(items=[(2, 0)]), Assessment(Quality.COMPLETE))
+        assert engine._visible_capture(log.at)["reason"] == "relog_return"
 
         log.visit(MAP)
         poll(engine)
@@ -110,7 +116,9 @@ def test_proven_tooltip_read_publishes_visible_loot_and_resolves_the_relog_notic
         assert run.loot["chaos"].quantity == 5
         assert (run.missing_segments, run.tooltip_partial_segments) == (1, 1)
         assert len(engine.reading_records.for_map(*key)) == 1
-        assert (engine.capture_status["phase"], engine.capture_status["reason"]) == ("pending", "tooltip_partial")
+        phase = "base" if later == "moved_then_read" else "pending"
+        assert (engine.capture_status["phase"], engine.capture_status["reason"]) == (phase, "tooltip_partial")
+        assert not engine.capture_status["return_pending"]
         assert [notice["reason"] for notice in engine._notices_state()["items"]] == ["tooltip_partial"]
 
 
