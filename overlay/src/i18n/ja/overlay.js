@@ -153,6 +153,10 @@ export default {
   'overlay.capture.relogReturn': '同じマップへの再入場を待機中',
   'overlay.capture.relogReturnDetail':
     '再ログイン後に同じマップインスタンスに再入場してキャラクターを確認すると、保留中のインベントリの読み取り結果を確認できます。',
+  'overlay.capture.relogAbandoned': '別のマップに入場したため帰還時のアイテムを確認できませんでした',
+  'overlay.capture.relogAbandonedHint': '次回の再ログイン後は、別のマップに入場する前に同じマップインスタンスに再入場してください。',
+  'overlay.capture.returnUnprovenTitle': '帰還時のアイテムは未確認',
+  'overlay.capture.returnUnprovenDetail': 'このインベントリの読み取りでは、今回の帰還時のアイテムすべてを確認できません。',
   'overlay.capture.returnPassedThroughUnclassifiedArea': '帰還時に未分類のエリアを通りました',
   'overlay.capture.unclassifiedAreaPendingDetail':
     '未分類のエリアへの移動でマップが中断されました。今回の戦利品の記録は不完全です。認識済みの隠れ家でインベントリを開くと、次のマップの基準を設定できます。',

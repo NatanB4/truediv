@@ -141,14 +141,15 @@ class SnapshotMixin(ReadingRecordsMixin):
         else:  # Complete reading: the baseline is valid (the reason says whether the entry closed without loot).
             self._set_capture("base", at, items=len(inventory), uncertain=uncertain, base_at=at, reason=reason)
 
-    def _finish_relog_snapshot(self, resolved: RelogReturn | None, held_run) -> None:
+    def _finish_relog_snapshot(self, resolved: RelogReturn | None, held_run, *, entered_other_map: bool) -> None:
         complete, visible = self._held_snapshot, self._held_partial_snapshot
         self._held_snapshot = self._held_partial_snapshot = None
         key = (held_run.started_at.isoformat(), held_run.seed) if held_run is not None else None
         if resolved is None:
             if key is not None:
                 phase = "pending" if self.tracker.awaiting_character else "failed"
-                self._set_capture(phase, datetime.now().astimezone(), reason=status.RETURN_UNPROVEN, run_key=key)
+                reason = status.RELOG_ABANDONED if entered_other_map else status.RETURN_UNPROVEN
+                self._set_capture(phase, datetime.now().astimezone(), reason=reason, run_key=key)
             return
         if visible is not None and (complete is None or resolved.loot is None):
             visible(RelogReturn(None, resolved.visible_loot, resolved.visible_loot), key)

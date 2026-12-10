@@ -175,7 +175,9 @@ class LoopMixin:
             self.tracker.lost_track()
             resolved = None
         if previous_relog is not self.tracker.relog_at:
-            self._finish_relog_snapshot(resolved, held_run)
+            entered_other_map = (isinstance(event, AreaLoaded) and self.tracker.location is Location.MAP
+                                 and self.tracker.current is not held_run)
+            self._finish_relog_snapshot(resolved, held_run, entered_other_map=entered_other_map)
             if self.tracker.relog_at is not None:
                 self._focus_wait = self._return_image = None
                 self._reset_passive()

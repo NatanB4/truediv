@@ -151,6 +151,10 @@ export default {
   'overlay.capture.unclassifiedArea': 'Unclassified area',
   'overlay.capture.relogReturn': 'Return waiting for the same map',
   'overlay.capture.relogReturnDetail': 'After logging in again, re-enter the same map instance to confirm the character for this inventory reading.',
+  'overlay.capture.relogAbandoned': 'Return unconfirmed after entering another map',
+  'overlay.capture.relogAbandonedHint': 'Next time you log back in, re-enter the same map instance before entering another map.',
+  'overlay.capture.returnUnprovenTitle': 'Return items unconfirmed',
+  'overlay.capture.returnUnprovenDetail': 'The inventory reading cannot confirm all the items from this return.',
   'overlay.capture.returnPassedThroughUnclassifiedArea': 'the return passed through an unclassified area',
   'overlay.capture.unclassifiedAreaPendingDetail':
     'An unclassified area interrupted the map. Loot for this entry stays incomplete. In a recognized Hideout, open your inventory to set the baseline for the next map.',

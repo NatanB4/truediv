@@ -90,6 +90,17 @@ for (const [language, baseTitle, returnTitle, baseHint, pendingHint, nextHint, a
       assert.equal(screen.button(action).length, noticeAction === 'base' ? 1 : 0, scenario);
       assert.doesNotMatch(panel(), oldCopy);
     }
+    const run = { name: 'Pit', seed: 7, started_at: at };
+    payload.value = { open: 1, items: [{ id: 10, at, phase: 'failed', reason: 'relog_abandoned', run }] };
+    await settle();
+    assert.ok(panel().includes(t('overlay.capture.relogAbandoned')));
+    assert.ok(panel().includes(t('overlay.capture.relogAbandonedHint')));
+    assert.ok(!panel().includes(nextHint));
+
+    payload.value = { open: 1, items: [{ id: 11, at, phase: 'pending', reason: 'return_unproven', run }] };
+    await settle();
+    assert.ok(panel().includes(t('overlay.capture.returnUnprovenTitle')));
+    assert.ok(panel().includes(t('overlay.capture.returnUnprovenDetail')));
   });
 }
 

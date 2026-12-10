@@ -84,6 +84,9 @@ export const REASONS = {
   get relog_return() {
     return [t('overlay.capture.relogReturn'), t('overlay.capture.relogReturnDetail')];
   },
+  get relog_abandoned() {
+    return [t('overlay.capture.relogAbandoned'), t('overlay.capture.relogAbandonedHint')];
+  },
   get unclassified_transition() {
     return [t('overlay.capture.returnPassedThroughUnclassifiedArea'), ''];
   },
@@ -128,6 +131,10 @@ export function captureView(capture, { stale = false } = {}) {
   const items = count(capture.items);
   const uncertain = count(capture.uncertain);
   const unsure = uncertain ? ` · ${t('overlay.capture.uncertainCount', { count: uncertain })}` : '';
+  if (capture.reason === 'relog_abandoned') {
+    const { what, todo } = reasonOf(capture);
+    return { tone: 'bad', text: what, short: what, action: todo, detail: `${what} · ${todo}` };
+  }
   if (capture.reason === 'item_art_reload' && (capture.phase === 'pending' || capture.phase === 'map')) {
     const { what, todo } = reasonOf(capture);
     const detail = capture.phase === 'map' ? `${what} ${t('overlay.capture.lootEntryBeExcludedAutomaticTotal')} ${todo}` : `${what} ${todo}`;
@@ -248,8 +255,8 @@ export function captureView(capture, { stale = false } = {}) {
       return { tone: 'warn', text: what, short: what, detail: todo };
     }
     if (capture.reason === 'return_unproven') {
-      const { what } = reasonOf(capture);
-      return { tone: 'warn', text: what, short: what, detail: what };
+      const title = t('overlay.capture.returnUnprovenTitle');
+      return { tone: 'warn', text: title, short: title, detail: t('overlay.capture.returnUnprovenDetail') };
     }
     if (capture.reason === 'unclassified_transition') {
       const { what } = reasonOf(capture);

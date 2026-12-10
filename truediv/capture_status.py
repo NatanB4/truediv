@@ -39,6 +39,7 @@ RETURN_MISMATCH = "return_mismatch"  # Partial return the passive reader did not
 # another area, or was visible without a complete reading after arrival. Leave it unread without inventing loot.
 RETURN_UNPROVEN = "return_unproven"
 RELOG_RETURN = "relog_return"
+RELOG_ABANDONED = "relog_abandoned"  # A different map loaded before the held return was confirmed.
 UNCLASSIFIED_TRANSITION = "unclassified_transition"
 BLANK_CELLS = "blank_cells"  # Partial read: occupied cell without art.
 UNREAD_ITEMS = "unread_items"  # Partial read: a potentially valuable item remained unread.

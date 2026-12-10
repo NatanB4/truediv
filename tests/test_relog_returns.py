@@ -288,11 +288,14 @@ def test_held_notice_settles_and_never_reappears_on_an_ordinary_exit(engine_log,
         log.visit(MAP if same else OTHER_MAP)
         poll(engine)
         assert (engine.capture_status["phase"], engine.capture_status["reason"]) == (
-            ("done", None) if same else ("failed", "return_unproven"))
+            ("done", None) if same else ("failed", "relog_abandoned"))
+        visible = engine._visible_capture(log.at)
+        assert (visible["phase"], visible["reason"]) == ("map", None if same else "relog_abandoned")
+        assert visible["base_at"] is not None
         assert (run.missing_segments, set(run.loot)) == ((0, {"chaos"}) if same else (1, set()))
         assert engine._run(run, log.at)["confidence"]["level"] == ("firm" if same else "unknown")
         notices = engine._notices_state()["items"]
-        assert [(n["reason"], n["run"]["seed"]) for n in notices] == ([] if same else [("return_unproven", run.seed)])
+        assert [(n["reason"], n["run"]["seed"]) for n in notices] == ([] if same else [("relog_abandoned", run.seed)])
 
         log.visit(TOWN)
         poll(engine)

@@ -94,13 +94,39 @@ test('a relog return waits for the same map to confirm the character in each lan
 
 test('an unconfirmed held return makes no promise or request for another reading', (context) => {
   context.after(() => setLanguage('pt-BR'));
-  for (const locale of ['pt-BR', 'en', 'ja']) {
+  for (const [locale, title] of [
+    ['pt-BR', 'Itens da volta não confirmados'],
+    ['en', 'Return items unconfirmed'],
+    ['ja', '帰還時のアイテムは未確認'],
+  ]) {
     setLanguage(locale);
     const capture = { phase: 'pending', reason: 'return_unproven', return_pending: true };
     const view = captureView(capture);
-    assert.equal(view.short, REASONS.return_unproven[0]);
+    assert.equal(view.short, title);
+    assert.equal(view.text, title);
+    assert.ok(view.detail && !view.detail.includes(title));
     assert.equal(view.action, undefined);
     assert.equal(captureAlert(capture), true);
+  }
+});
+
+test('an abandoned relog explains the different map and how to confirm a future return', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, cause, hint] of [
+    ['pt-BR', /Volta sem confirmação após entrar em outro mapa/, /volte à mesma instância do mapa antes de entrar em outro/],
+    ['en', /Return unconfirmed after entering another map/, /re-enter the same map instance before entering another map/],
+    ['ja', /別のマップに入場したため帰還時のアイテムを確認できませんでした/, /別のマップに入場する前に同じマップインスタンスに再入場/],
+  ]) {
+    setLanguage(locale);
+    for (const phase of ['map', 'failed']) {
+      const capture = { phase, reason: 'relog_abandoned' };
+      const view = captureView(capture);
+      assert.match(view.short, cause);
+      assert.match(view.detail, cause);
+      assert.match(view.detail, hint);
+      assert.match(view.action, hint);
+      assert.equal(captureAlert(capture), true);
+    }
   }
 });
 
