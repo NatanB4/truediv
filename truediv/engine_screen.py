@@ -258,15 +258,18 @@ class ScreenMixin:
         art_reload = capture_view.ITEM_ART_RELOAD if getattr(self, "_item_art_reload", False) else None
         if tracker.awaiting_character and tracker.relog_can_confirm is not None:
             reason = capture_view.RELOG_RETURN if tracker.relog_can_confirm else capture_view.RETURN_UNPROVEN
-            return capture_view.capture_state("pending", tracker.relog_at, return_pending=True, reason=reason)
+            pending = capture_view.capture_state("pending", tracker.relog_at, return_pending=True, reason=reason)
+            if tracker.has_held_return and tracker.entry_base_at is None:
+                pending["missing_base"] = capture_view.BASE_LOST_ON_RESTART if tracker.entry_resumed else capture_view.NO_BASE
+            return pending
         entering = location is Location.LOADING and tracker._heading is not None and is_map(tracker._heading[0])
         if tracker._in_map or entering:
             base_at = tracker.entry_base_at if tracker._in_map else tracker.baseline_at
             reason = None
-            if tracker._in_map and capture.get("reason") == capture_view.RELOG_ABANDONED:
-                reason = capture_view.RELOG_ABANDONED
-            elif base_at is None:
+            if base_at is None:
                 reason = art_reload or (capture_view.BASE_LOST_ON_RESTART if tracker.entry_resumed else capture_view.NO_BASE)
+            elif tracker._in_map and capture.get("reason") == capture_view.RELOG_ABANDONED:
+                reason = capture_view.RELOG_ABANDONED
             return capture_view.capture_state("map", tracker.since or now, base_at=base_at,
                                               reason=reason)
         if location is Location.OTHER and is_map(tracker.area or ""):

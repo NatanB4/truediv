@@ -152,6 +152,7 @@ export default {
   'overlay.capture.relogAbandonedHint': 'Da próxima vez que entrar de novo no jogo, volte à mesma instância do mapa antes de entrar em outro.',
   'overlay.capture.returnUnprovenTitle': 'Itens da volta não confirmados',
   'overlay.capture.returnUnprovenDetail': 'A leitura do inventário não permite confirmar todos os itens desta volta.',
+  'overlay.capture.returnWithoutBaseline': 'Volta sem base',
   'overlay.capture.returnPassedThroughUnclassifiedArea': 'a volta passou por uma área não classificada',
   'overlay.capture.unclassifiedAreaPendingDetail':
     'Uma área não classificada interrompeu o mapa. O loot desta entrada fica incompleto. Em um Refúgio reconhecido, abra o inventário para preparar a base do próximo mapa.',

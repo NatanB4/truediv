@@ -255,6 +255,11 @@ export function captureView(capture, { stale = false } = {}) {
       return { tone: 'warn', text: what, short: what, detail: todo };
     }
     if (capture.reason === 'return_unproven') {
+      if (capture.missing_base) {
+        const title = t('overlay.capture.returnWithoutBaseline');
+        const { what } = reasonOf({ reason: capture.missing_base });
+        return { tone: 'warn', text: title, short: title, detail: t('overlay.capture.returnCaptured', { what }) };
+      }
       const title = t('overlay.capture.returnUnprovenTitle');
       return { tone: 'warn', text: title, short: title, detail: t('overlay.capture.returnUnprovenDetail') };
     }

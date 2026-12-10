@@ -166,7 +166,8 @@ class LoopMixin:
                 self.tracker.inventory_moved()
         previous_transition = self.tracker.unclassified_transition
         previous_relog = self.tracker.relog_at
-        held_run = self.tracker.current if self.tracker.relog_can_confirm is not None else None
+        can_confirm_relog = self.tracker.relog_can_confirm
+        held_run = self.tracker.current if can_confirm_relog is not None else None
         hideout_reload = isinstance(event, AreaLoaded) and self.tracker._hideout_reload
         try:
             resolved = self.tracker.feed(event)
@@ -175,7 +176,8 @@ class LoopMixin:
             self.tracker.lost_track()
             resolved = None
         if previous_relog is not self.tracker.relog_at:
-            entered_other_map = (isinstance(event, AreaLoaded) and self.tracker.location is Location.MAP
+            entered_other_map = (can_confirm_relog is True and held_run is not None and isinstance(event, AreaLoaded)
+                                 and self.tracker.location is Location.MAP
                                  and self.tracker.current is not held_run)
             self._finish_relog_snapshot(resolved, held_run, entered_other_map=entered_other_map)
             if self.tracker.relog_at is not None:

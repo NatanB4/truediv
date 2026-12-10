@@ -110,6 +110,24 @@ test('an unconfirmed held return makes no promise or request for another reading
   }
 });
 
+for (const [locale, title, noBase, lostOnRestart] of [
+  ['pt-BR', 'Volta sem base', /faltou uma leitura válida do inventário antes do mapa/, /a base ficou indisponível após reiniciar o TrueDiv/],
+  ['en', 'Return without a baseline', /no valid inventory capture was made before the map/, /the baseline was unavailable after TrueDiv restarted/],
+  ['ja', '帰還時の読み取りに必要な基準がありません', /マップに入る前の有効なインベントリ読み取りがありません/, /TrueDiv の再起動後に基準を利用できなかった/],
+]) {
+  test(`a held return explains a missing baseline with no recovery action (${locale})`, (context) => {
+    context.after(() => setLanguage('pt-BR'));
+    setLanguage(locale);
+    for (const [missing_base, expected] of [['no_base', noBase], ['base_lost_on_restart', lostOnRestart]]) {
+      const view = captureView({ phase: 'pending', reason: 'return_unproven', return_pending: true, missing_base });
+      assert.match(view.detail, expected);
+      assert.equal(view.text, title);
+      assert.equal(view.short, title);
+      assert.equal(view.action, undefined);
+    }
+  });
+}
+
 test('an abandoned relog explains the different map and how to confirm a future return', (context) => {
   context.after(() => setLanguage('pt-BR'));
   for (const [locale, cause, hint] of [

@@ -155,6 +155,7 @@ export default {
   'overlay.capture.relogAbandonedHint': 'Next time you log back in, re-enter the same map instance before entering another map.',
   'overlay.capture.returnUnprovenTitle': 'Return items unconfirmed',
   'overlay.capture.returnUnprovenDetail': 'The inventory reading cannot confirm all the items from this return.',
+  'overlay.capture.returnWithoutBaseline': 'Return without a baseline',
   'overlay.capture.returnPassedThroughUnclassifiedArea': 'the return passed through an unclassified area',
   'overlay.capture.unclassifiedAreaPendingDetail':
     'An unclassified area interrupted the map. Loot for this entry stays incomplete. In a recognized Hideout, open your inventory to set the baseline for the next map.',
