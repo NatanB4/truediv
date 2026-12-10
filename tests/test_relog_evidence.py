@@ -64,6 +64,9 @@ def test_tooltip_return_resolved_passively_during_relog_matches_a_normal_return(
         engine._passive_read(clear, engine_capture.signature(clear), engine.mono())
         if flow != "normal":
             assert run.loot == {} and not engine.quality.entries(key)
+            assert not engine.reading_records.for_map(*key)
+            notice, = engine._notices_state()["items"]
+            assert (notice["phase"], notice["reason"]) == ("pending", "relog_return")
         log.visit(OTHER_MAP if flow == "abandoned" else MAP)
         poll(engine)
 
@@ -73,12 +76,42 @@ def test_tooltip_return_resolved_passively_during_relog_matches_a_normal_return(
             assert not engine.quality.entries(key) and not reveals
         else:
             expected = {"chaos": 5, "exalted": 4}
-            entry, = engine.quality.entries(key)
             assert {item: stack.quantity for item, stack in run.loot.items()} == expected
+            assert len(engine.reading_records.for_map(*key)) == 1
+            assert (engine.capture_status["phase"], engine.capture_status["reason"]) == ("done", None)
+            assert engine._notices_state()["items"] == []
+            entry, = engine.quality.entries(key)
             assert entry.loot == run.loot and entry.base_kind is BaseKind.FRESH
             assert (run.missing_segments, run.tooltip_partial_segments) == (0, 0)
             reveal, = reveals
             assert {item["id"]: item["quantity"] for item in reveal} == {"exalted": 4}
+
+
+def test_proven_tooltip_read_publishes_visible_loot_and_resolves_the_relog_notice(engine_log):
+    log, _, open_engine = engine_log
+    with open_engine() as engine:
+        covered = frozenset({(0, 0)})
+        before = SnapshotResult([coin(2, 0, "chaos", 10), coin(0, 0, "exalted", 3)])
+        visible = SnapshotResult([coin(2, 0, "chaos", 15)])
+        engine._snapshot(before, "passiva", {}, 0, frame(items=[(0, 0), (2, 0)]), Assessment(Quality.COMPLETE))
+        log.visit(MAP)
+        log.append(LOGIN)
+        log.visit(HIDEOUT)
+        poll(engine)
+        run = engine.tracker.current
+        key = (run.started_at.isoformat(), run.seed)
+        engine._snapshot(visible, "volta", {}, 0, frame(items=[(2, 0)], overlay=covered),
+                         Assessment(Quality.PARTIAL, unreadable=covered, tooltip=covered))
+        assert not run.loot and not engine.reading_records.for_map(*key)
+
+        log.visit(MAP)
+        poll(engine)
+
+        assert run.loot["chaos"].quantity == 5
+        assert (run.missing_segments, run.tooltip_partial_segments) == (1, 1)
+        assert len(engine.reading_records.for_map(*key)) == 1
+        assert (engine.capture_status["phase"], engine.capture_status["reason"]) == ("pending", "tooltip_partial")
+        assert [notice["reason"] for notice in engine._notices_state()["items"]] == ["tooltip_partial"]
 
 
 @pytest.mark.parametrize("next_map", [MAP, OTHER_MAP], ids=["proven", "abandoned"])
