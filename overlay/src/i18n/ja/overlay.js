@@ -150,6 +150,14 @@ export default {
   'overlay.capture.captureIncomplete': '読み取りが不完全でした',
   'overlay.capture.capturePending': '読み取り待ち：{what}',
   'overlay.capture.unclassifiedArea': '未分類のエリア',
+  'overlay.capture.relogReturn': '同じマップへの再入場を待機中',
+  'overlay.capture.relogReturnDetail':
+    '再ログイン後に同じマップインスタンスに再入場してキャラクターを確認すると、保留中のインベントリの読み取り結果を確認できます。',
+  'overlay.capture.relogAbandoned': '別のマップに入場したため帰還時のアイテムを確認できませんでした',
+  'overlay.capture.relogAbandonedHint': '次回の再ログイン後は、別のマップに入場する前に同じマップインスタンスに再入場してください。',
+  'overlay.capture.returnUnprovenTitle': '帰還時のアイテムは未確認',
+  'overlay.capture.returnUnprovenDetail': 'このインベントリの読み取りでは、今回の帰還時のアイテムすべてを確認できません。',
+  'overlay.capture.returnWithoutBaseline': '帰還時の読み取りに必要な基準がありません',
   'overlay.capture.returnPassedThroughUnclassifiedArea': '帰還時に未分類のエリアを通りました',
   'overlay.capture.unclassifiedAreaPendingDetail':
     '未分類のエリアへの移動でマップが中断されました。今回の戦利品の記録は不完全です。認識済みの隠れ家でインベントリを開くと、次のマップの基準を設定できます。',

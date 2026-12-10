@@ -10,6 +10,7 @@ const plural = (count, one, many) => `${count} ${isSingular(count) ? one : many}
 export const REASONS = {
   unreadable: (n) => t('common.confidence.excludedTotal', { value1: plural(n, t('common.unreadableMap'), t('common.unreadableMaps')) }),
   unknown_cells: (n) => t('common.confidence.unreadItemsToReview', { value1: plural(n, t('common.unreadItem'), t('common.unreadItems')) }),
+  stack_unverified: () => t('common.confidence.stackUnverified'),
   no_base: () => t('common.confidence.validCaptureMissingBeforeMapReturn'),
   tooltip_partial: () => t('common.confidence.tooltipPartialReturn'),
   consumption_pending: (n) => (n > 1 ? t('common.confidence.mapsConsumedQuantityVerify', { n }) : t('common.confidence.consumedQuantityVerify')),
@@ -99,7 +100,7 @@ export function combineConfidence(runs, start = null) {
     for (const { code, count } of part.reasons) counts.set(code, (counts.get(code) || 0) + count);
   }
   // A map the engine could not add, or a cell to review whose map cannot be read: value is missing (confidence.combine).
-  const lost = counts.has('unreadable') || counts.has('unknown_cells');
+  const lost = counts.has('unreadable') || counts.has('unknown_cells') || counts.has('stack_unverified');
   const level = maps.unknown || lost ? 'unknown' : maps.approx ? 'approx' : 'firm';
   const reasons = Object.keys(REASONS)
     .filter((code) => counts.has(code))

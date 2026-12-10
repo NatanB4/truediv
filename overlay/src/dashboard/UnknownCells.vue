@@ -61,13 +61,15 @@ const quantity = computed({
 });
 const needsQuantity = computed(() => current.value?.quantity === null && !single.value);
 const consumptionSide = computed(() => current.value?.consumption_side);
+const stackSide = computed(() => current.value?.stack_side);
+const stackLabel = computed(() => !!stackSide.value || !!current.value?.confidence_only);
 const beforeQuantity = computed(() => (current.value?.item_id === itemId.value ? current.value.before_quantity : null));
 const singleWithStack = computed(() => single.value && current.value?.quantity > 1);
 const validQuantity = computed(() => Number.isInteger(quantity.value) && quantity.value >= 1 && quantity.value <= props.maxQuantity);
 const valid = computed(() => {
   if (current.value?.waystone) return !!levelChosen.value;
   if (consumptionSide.value && (current.value.consumption_legacy || itemId.value !== current.value.item_id)) return false;
-  if (current.value?.confidence_only) return itemId.value === current.value.item_id && validQuantity.value;
+  if (stackSide.value || current.value?.confidence_only) return itemId.value === current.value.item_id && validQuantity.value;
   return !!chosen.value && validQuantity.value;
 });
 const consumptionTotal = computed(() => current.value.consumption_read_quantity + current.value.consumption_labeled_quantity + quantity.value);
@@ -116,7 +118,7 @@ function confirm() {
 }
 function dismiss() {
   if (waiting.value || guard.blocked()) return;
-  const ok = window.confirm(t('dashboard.maps.cells.markCellExcludedProfitUndoReview'));
+  const ok = window.confirm(t(stackSide.value ? 'dashboard.maps.cells.excludeStackFromEntry' : 'dashboard.maps.cells.markCellExcludedProfitUndoReview'));
   guard.hold();
   if (ok) submit('cell_dismiss', { confirm: true });
 }
@@ -139,11 +141,12 @@ const label = (cell) => {
         ? t('dashboard.maps.cells.waystone')
         : (cell.name ??
           (cell.status === 'pending' && cell.quantity === null ? t('dashboard.maps.cells.quantityPending') : t('dashboard.maps.cells.unreadItem')));
-  const base = t('dashboard.maps.cells.entryLabel', {
+  const entry = t('dashboard.maps.cells.entryLabel', {
     name,
     stack: cell.quantity > 1 ? t('dashboard.maps.cells.stack', { quantity: cell.quantity }) : '',
     entry: cell.entry,
   });
+  const base = cell.stack_side ? `${entry}. ${stackMoment(cell.stack_side)}` : entry;
   if (cell.status === 'labeled') return t('dashboard.maps.cells.labeled', { base, name: cell.label.name, quantity: cell.label.quantity });
   if (cell.status === 'dismissed') return t('dashboard.maps.cells.markedExcluded', { base });
   if (cell.waystone) return t('dashboard.maps.cells.priceClickConfirmTier', { base });
@@ -151,6 +154,7 @@ const label = (cell) => {
   return cell.item_id ? t('dashboard.maps.cells.clickConfirmQuantity', { base }) : t('dashboard.maps.cells.clickIdentifyItem', { base });
 };
 const consumptionMoment = (side) => (side === 'previous' ? t('dashboard.maps.cells.previousCapture') : t('dashboard.maps.cells.enteringMap'));
+const stackMoment = (side) => (side === 'base' ? t('dashboard.maps.cells.stackBase') : t('dashboard.maps.cells.stackReturn'));
 const price = (unit) => (unit == null ? '?' : `${div(unit)} Div`);
 const tile =
   'relative w-12 h-12 rounded-md ring-1 overflow-hidden transition-[box-shadow,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70';
@@ -239,7 +243,10 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
             class="w-10 h-10 rounded object-cover ring-1 ring-white/10 shrink-0"
           />
           <div class="flex-1 min-w-0">
-            <span v-if="current.confidence_only" class="text-[12px] text-slate-200">{{ current.name }}</span>
+            <template v-if="stackSide || current.confidence_only">
+              <p v-if="stackSide" class="mb-1 text-[11px] text-slate-300">{{ stackMoment(stackSide) }}</p>
+              <span class="text-[12px] text-slate-200">{{ current.name }}</span>
+            </template>
             <template v-else>
               <label class="block mb-1 text-[11px] text-slate-300" :for="`item-${current.id}`">{{ t('dashboard.maps.cells.thisIs') }}</label>
               <ItemPicker v-model="itemId" :catalog="catalog" :input-id="`item-${current.id}`" />
@@ -280,15 +287,17 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
               {{ t('dashboard.maps.cells.otherCapture', { consumption_peer_quantity: current.consumption_peer_quantity }) }}
             </template>
           </template>
-          <template v-else-if="needsQuantity && !current.confidence_only">
+          <template v-else-if="needsQuantity">
             {{
               current.name
                 ? beforeQuantity == null
-                  ? t('dashboard.maps.cells.confirmedItem', { name: chosen?.name ?? current.name })
+                  ? stackSide || current.confidence_only
+                    ? ''
+                    : t('dashboard.maps.cells.confirmedItem', { name: chosen?.name ?? current.name })
                   : t('dashboard.maps.cells.confirmedItemWithPrevious', { name: chosen?.name ?? current.name, previous: beforeQuantity })
                 : t('dashboard.maps.cells.quantityConfirm')
             }}
-            {{ t('dashboard.maps.cells.enterHowManyUnitsIncludeLoot') }}
+            {{ t(stackLabel ? 'dashboard.maps.cells.enterHowManyUnitsIncludeLoot' : 'dashboard.maps.cells.enterLootQuantity') }}
           </template>
           <span v-if="singleWithStack" class="block">{{ t('dashboard.maps.cells.cropShowsStackCheckItemCorrect', { quantity: current.quantity }) }}</span>
         </p>
@@ -302,7 +311,7 @@ const button = 'h-8 px-3 rounded-md text-[12px] font-medium transition-colors di
                 ? t('dashboard.maps.cells.saving')
                 : current.waystone
                   ? t('dashboard.maps.cells.confirmTier')
-                  : consumptionSide || current.confidence_only
+                  : consumptionSide || stackLabel
                     ? t('dashboard.maps.cells.confirmQuantity')
                     : t('dashboard.maps.cells.addLoot')
             }}

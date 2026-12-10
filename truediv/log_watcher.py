@@ -1,4 +1,4 @@
-"""Area and death events from PoE 2 Client.txt, read incrementally.
+"""Area, login and death events from PoE 2 Client.txt, read incrementally.
 
 In every client language, area, scene, and loading lines are fixed in English. Death lines are
 translated (phrases in `truediv/log_phrases.py`)."""
@@ -24,6 +24,7 @@ _CLIENT = re.compile(r'^([0-9/]+ [0-9:]+) \d+ \w+ \[\w+ Client (\d+)\] (.*)$')
 _AREA = re.compile(r'Generating level (\d+) area "([^"]+)" with seed (\d+)$')
 _SCENE = re.compile(r'\[SCENE\] Set Source \[(.+)\]$')
 _LOADED = re.compile(r'\[LOADING SCREEN\] \((.+)\) Duration = (\d+(?:\.\d+)?) seconds$')
+_LOGIN = re.compile(r'Connected to [a-z0-9-]+\.login\.pathofexile2\.com in [0-9]+ms\.')
 
 
 def is_map(area: str) -> bool:
@@ -79,7 +80,15 @@ class GameExited:
     at: datetime
 
 
-LogEvent = AreaGenerated | AreaLoaded | Death | GameExited
+@dataclass(frozen=True)
+class LoginConnected:
+    """The client connected to the login server."""
+
+    at: datetime
+    logged_at: datetime | None = None  # Original Client.txt time, even when LogClock adjusts at.
+
+
+LogEvent = AreaGenerated | AreaLoaded | Death | GameExited | LoginConnected
 
 
 @dataclass(frozen=True)
@@ -147,6 +156,9 @@ class AreaWatcher:
             self.__init__()
             self.pid = pid
         self.first_at, self.last_at = self.first_at or at, at
+
+        if _LOGIN.fullmatch(message):
+            return LoginConnected(at, logged_at=at)
 
         area = _AREA.fullmatch(message)
         if area is not None and max(int(area[1]), int(area[3])) > MAX_INTEGER:

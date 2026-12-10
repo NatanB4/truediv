@@ -42,7 +42,10 @@ const oldMap = computed(() => mine.value && !props.check.entries?.length && reas
 const tipSeen = ref(localStorage.getItem(TIP_KEY) === '1');
 const showTip = computed(
   () =>
-    mine.value && !props.check.label_upload && !tipSeen.value && cells.value.some((c) => c.status === 'labeled' && !c.consumption_side && !c.confidence_only),
+    mine.value &&
+    !props.check.label_upload &&
+    !tipSeen.value &&
+    cells.value.some((c) => c.status === 'labeled' && !c.consumption_side && !c.confidence_only && !c.stack_side),
 );
 function closeTip() {
   tipSeen.value = true;

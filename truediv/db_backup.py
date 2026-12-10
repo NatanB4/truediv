@@ -321,6 +321,8 @@ def rotate(folder: Path, now: datetime | None = None, *, kind: str | None = None
                     return removed
                 if retry is not None and path.resolve() == retry:
                     continue
+                if current == "pre_migration" and _before_stack_counts(path):
+                    continue
                 path.unlink(missing_ok=True)
                 removed.append(path)
     if kind is not None:
@@ -332,6 +334,14 @@ def rotate(folder: Path, now: datetime | None = None, *, kind: str | None = None
             if _LEFTOVER.match(leftover.name) and time.time() - leftover.stat().st_mtime > LEFTOVER_SECONDS:
                 leftover.unlink()
     return removed
+
+
+def _before_stack_counts(path: Path) -> bool:
+    """Keep rollback copies from before v19 changed the meaning of the saved stack labels."""
+    try:
+        return schema_version(path) in (17, 18)
+    except (OSError, sqlite3.Error):
+        return False
 
 
 def _try_rotate(folder: Path, kind: str | None, made: Path | None, until: float | None = None,

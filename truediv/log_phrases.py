@@ -5,6 +5,7 @@ Fixed in English in every language (game engine lines, independent of UI text):
 - `[SCENE] Set Source [<area name>]` and `[LOADING SCREEN] (<area name>) Duration = N seconds`: only the area name
   is translated, and it matches across both lines for the same area. The number uses a decimal point even in Portuguese.
 - The header `YYYY/MM/DD hh:mm:ss <ms> <hex> [INFO|DEBUG Client <pid>]`.
+- `Connected to <region>.login.pathofexile2.com in Nms.` after the same header.
 Observed in this machine's real Client.txt with a Portuguese client (2025-04 to 2026-06) and an English client (2026-06 to
 2026-11). In the Portuguese sections that already have loading lines (June 2026), all 242 generated areas had
 a `[LOADING SCREEN]` name that matched the translated scene name (8051 of 8058 in English). Exile UI, which ships

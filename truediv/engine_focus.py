@@ -78,7 +78,7 @@ class FocusWaitMixin:
                 self._capture_return(wait.arrival, desktop, True)
             return
         self._passive_check(desktop)  # Only reads with the game focused and the inventory opened by the player.
-        if not self.tracker.pending:
+        if not self.tracker.pending or self.tracker.has_complete_held_return:
             self._focus_wait = None  # Passive reading read the return, so there is nothing to capture.
             return
         window = desktop.focused_window(pid)

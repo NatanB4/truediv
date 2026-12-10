@@ -213,6 +213,7 @@ def test_packaged_recovery_uses_user_data_regardless_of_working_directory(
     program = tmp_path / "program"
     running = tmp_path / cwd
     running.mkdir()
+    program.mkdir(exist_ok=True)
     appdata = tmp_path / "appdata"
     user = tmp_path / "override" if configured else appdata / "TrueDiv"
     monkeypatch.chdir(running)

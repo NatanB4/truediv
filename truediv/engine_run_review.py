@@ -35,7 +35,7 @@ class RunReviewMixin(LateReadsMixin):
         return items
 
     def _review_base_quantities(self, read_id: int) -> dict[str, int]:
-        """Integer baseline quantities that can guide the delta label."""
+        """Legible baseline quantities shown beside a pending cell count."""
         try:
             read = self.quality.read_inventory(read_id)
             if read is None:
@@ -48,8 +48,7 @@ class RunReviewMixin(LateReadsMixin):
 
     def _run_review(self, key: RunKey) -> dict:
         run_entries = self.quality.entries(key)
-        base_ids = {entry.entry: entry.manual_read_id if entry.manual_read_id is not None else entry.base_read_id
-                    for entry in run_entries}
+        base_ids = {entry.entry: entry.active_base for entry in run_entries}
         base_quantities: dict[int, dict[str, int]] = {}
         cells = []
         run_cells = self.quality.cells(key)
@@ -66,6 +65,8 @@ class RunReviewMixin(LateReadsMixin):
                    "image": Path(cell["image"]).resolve().as_uri() if cell["image"] and Path(cell["image"]).is_file() else None}
             if cell["confidence_only"]:
                 row["confidence_only"] = True
+            if cell.get("stack_side"):
+                row["stack_side"] = cell["stack_side"]
             if cell["waystone"]:
                 row["waystone"] = True
                 if cell["status"] == CellStatus.PENDING:

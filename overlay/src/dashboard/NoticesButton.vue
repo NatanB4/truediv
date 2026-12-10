@@ -70,6 +70,7 @@ function title(item) {
     return `${item.count} ${isSingular(item.count) ? t('dashboard.noticesButton.unreadItem') : t('dashboard.noticesButton.unreadItems')}`;
   const tries = item.attempts > 1 ? ' ' + t('dashboard.noticesButton.attempts', { count: item.attempts }) : '';
   if (item.phase === 'failed') return t('dashboard.noticesButton.entryReturnWithoutValidCapture', { value1: what(item.reason), tries });
+  if (item.phase === 'pending' && item.reason === 'return_unproven') return captureView(item).short;
   const tooltip = tooltipView(item);
   if (tooltip) return tooltip.short;
   if (item.phase === 'base') return t('dashboard.noticesButton.entryCaptureNeedsReview', { value1: what(item.reason) });
@@ -86,6 +87,9 @@ const ACTIONS = {
   },
 };
 function hint(item) {
+  if (item.phase === 'pending' && item.reason === 'relog_return') return todo(item.reason);
+  if (item.phase === 'pending' && item.reason === 'return_unproven') return captureView(item).detail;
+  if (item.phase === 'failed' && item.reason === 'relog_abandoned') return todo(item.reason);
   if (item.phase === 'failed') return t('dashboard.noticesButton.nextCaptureHint', { value1: t('dashboard.noticesButton.openInventoryHideout') });
   const tooltip = tooltipView(item);
   if (tooltip) return tooltip.detail;

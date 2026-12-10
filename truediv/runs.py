@@ -8,8 +8,8 @@ Without passing through the Hideout, the entry continues in the map instance, in
 Loot for that entry spans the pre-map baseline through the return to the Hideout. A town is not a subarea (stash
 and vendor), so it still invalidates the return like any other area.
 
-A map closed with the session (app closed using X) and seen again in the same instance (same area and seed)
-within `REENTRY_WINDOW` continues the run without charging the strategy again or using another tablet use.
+A map closed with the app or on game exit and seen again in the same instance (same area and seed) within
+`REENTRY_WINDOW` continues the run without charging the strategy again or using another tablet use.
 Entries Client.txt shows while the app was closed are left unread (`replayed`).
 """
 
@@ -20,18 +20,17 @@ from truediv import coverage
 from truediv.area_classification import AreaKind, classify_area
 from truediv.costs import RunCost
 from truediv.log_watcher import (
-    AreaGenerated, AreaLoaded, Death, GameExited, LogEvent, is_hideout, is_map, stays_inside,
+    AreaGenerated, AreaLoaded, Death, GameExited, LogEvent, LoginConnected, is_hideout, is_map, is_subarea, stays_inside,
 )
 # Inventory calculations live in loot_diff.py and Stack and Inventory live in quotes.py. Import from here or there.
 from truediv.loot_diff import Spot, counted, gained, held, inventory_from, lost, merge, value_of  # noqa: F401
 from truediv.quotes import Inventory, Stack, combined, resized  # noqa: F401
-from truediv.run_inventory import RunInventoryMixin
+from truediv.run_inventory import RelogReturn, RunInventoryMixin
 from truediv.run_level import LiveLevels
 from truediv.run_model import Location, ReturnRead, Run  # noqa: F401 - Run data lives in run_model.py.
 
 
-# A map that closes with the engine (app closed or crashed) and is seen again within this window stays open
-# because its instance still exists. Also applies to a map left open by a crash (engine_quality.OPEN_RUN_KEPT).
+# A map closed by the engine or a game exit can continue if its instance is seen again within this window.
 REENTRY_WINDOW = timedelta(minutes=30)
 
 
@@ -50,12 +49,15 @@ class RunTracker(RunInventoryMixin):
         self._pending_level: int | None = None  # Level of the map that is loading.
         self._died = False  # Death on the map since the last load. The next load counts as a death load.
         self._heading: tuple[str, int] | None = None  # Area (and seed) of the latest load to begin.
+        self._loaded_subarea: tuple[str, int] | None = None
         self._hideout_reload = False
         self._instance_loading = False  # Loading inside the map instance (subarea, return from it, or respawn).
+        self._leaving_map = False
         # With the app closed, Client.txt saw this many entries in the last map (None if another map followed).
         # Also records whether the history read on startup reaches the closing time (`replayed`).
         self._closed_entries: int | None = 0
         self._closed_known = False
+        self._closed_for_restart = False
         # Profit level for each map ("firm", "~", or "?"), for rates. The engine links cells to review.
         self.levels = LiveLevels()
         self.unreadable = 0  # Recorded session maps that cannot be summed and never reached `runs`.
@@ -95,33 +97,56 @@ class RunTracker(RunInventoryMixin):
         self.session_started = self.runs[0].started_at if self.runs else None
         if not self.runs or self.runs[-1] is not previous_last:
             self._closed_entries, self._closed_known = None, False
+            self._closed_for_restart = False
 
-    def feed(self, event: LogEvent) -> None:
+    def feed(self, event: LogEvent) -> RelogReturn | None:
         if isinstance(event, GameExited):
             at = max(self.since or event.at, event.at)
+            # The OS can report the same exit before the log shows the new PID. Keep the first close time.
+            if self.current is not None:
+                self._closed_for_restart = True
             self.close_session(at + self.clock_shift)
             self.lost_track()
             self.area, self.since = None, at
             self._heading, self._died = None, False
-            self._closed_entries, self._closed_known = None, False
-            return
+            self._closed_entries, self._closed_known = (0 if self._closed_for_restart else None), False
+            return None
+        resolved = None
         if isinstance(event, AreaGenerated):
             inside = self._inside(event.area, event.seed)
             kind = classify_area(event.area)
             self._hideout_reload = self.location is Location.HIDEOUT and kind is AreaKind.HIDEOUT
             self._leave(event.at, inside)
             self._heading, self._pending_level = (event.area, event.seed), event.level if kind is AreaKind.MAP else None
-            if kind is AreaKind.MAP and not inside:
+            if kind is AreaKind.MAP and not inside and not self.awaiting_character:
                 self._abandon_pending()
                 self._freeze_baseline()
         elif isinstance(event, AreaLoaded):
-            self._enter(event)
+            resolved = self._enter(event)
+        elif isinstance(event, LoginConnected):
+            if not self._login_connected(event):
+                return None
         elif isinstance(event, Death) and self.location is Location.MAP and self.current:
             self.current.deaths += 1
             self._died = True
         else:
-            return
+            return None
         self.version += 1
+        return resolved
+
+    def _login_connected(self, event: LoginConnected) -> bool:
+        if self.awaiting_character and self.relog_can_confirm is not None:
+            # A further login breaks the link between that grid and the character entering the next map.
+            self._clear_relog()
+            self._held_read_clean = False
+            self.last_inventory_fresh = self._return_clean = False
+        elif not self.current or not (self._in_map or self._leaving_map) or self.relog_at is not None:
+            return False
+        else:
+            self._relog_subarea = self._loaded_subarea
+        self.relog_at = event.at
+        self.relog_logged_at = event.logged_at or event.at
+        return True
 
     @property
     def _in_map(self) -> bool:
@@ -142,12 +167,17 @@ class RunTracker(RunInventoryMixin):
         if self._in_map and not inside:  # Left the map instance. The entry waits for the return.
             self._awaiting_return, self._return_clean = True, True
             self.last_inventory_fresh = False  # Readings from before the map are now stale.
+        self._leaving_map = not inside and (self._in_map or self.location is Location.LOADING and self._leaving_map)
         self._instance_loading = self._in_map and inside
         self.location, self.since = Location.LOADING, at
 
-    def _enter(self, event: AreaLoaded) -> None:
+    def _enter(self, event: AreaLoaded) -> RelogReturn | None:
         self.area, self.since = event.area, event.at
         kind = classify_area(event.area)
+        instance = event.area, event.seed
+        self._loaded_subarea = instance if self._instance_loading and kind is AreaKind.SUBAREA else None
+        self._leaving_map = False
+        resolved = None
         # Loading counts within the open run's window (until the next map loads).
         owner, died, self._died = self.current, self._died, False
         if owner and event.loading_seconds and owner.loading_seconds is not None:
@@ -157,16 +187,22 @@ class RunTracker(RunInventoryMixin):
         if self._instance_loading:  # Subarea, return from it, or reloaded map. The same entry continues.
             self._instance_loading = False
             self.location = Location.MAP
+            if owner and instance in ((owner.area, owner.seed), self._relog_subarea):
+                self._clear_relog()
         elif kind is AreaKind.MAP:
             self.location = Location.MAP
             run = self.current
+            if self.awaiting_character:
+                resolved = self._resolve_relog((run.area, run.seed) == (event.area, event.seed))
+                self._freeze_baseline()
             self._awaiting_return = False  # Pending issue already resolved in AreaGenerated.
             if run and (run.area, run.seed) == (event.area, event.seed):
                 run.entries += 1
             elif run is None and (closed := self._closed_map(event.area, event.seed, event.at)) is not None:
-                run = self._reopen(closed)  # App closed and reopened between reentries. Same map.
+                run = self._reopen(closed)
                 run.entries += 1
             else:
+                self._closed_for_restart = False
                 if run:
                     run.ended_at = event.at
                 league, confirmed = self.league()
@@ -180,14 +216,22 @@ class RunTracker(RunInventoryMixin):
             self.location = Location.HIDEOUT
             if self._hideout_reload:
                 self.last_inventory_fresh, self._return_clean = False, False
-                self._consumption_ref = None
+                self.discard_consumption_reference()
             self._hideout_reload = False
         else:
             # A completed visit can change the inventory out of view. An interrupted load cannot.
             self.location = Location.OTHER
-            self.last_inventory_fresh, self._return_clean = False, False
+            self.last_inventory_fresh = False
+            if not self.relog_town:
+                self._return_clean = False
             if kind is AreaKind.UNKNOWN and self.pending:
                 self.unclassified_transition = (event.at, event.area)
+        return resolved
+
+    @property
+    def relog_town(self) -> bool:
+        """A town read after a map relog can be held and can seed the next entry."""
+        return self.awaiting_character and self.location is Location.OTHER and classify_area(self.area) is AreaKind.TOWN
 
     @property
     def waiting(self) -> bool:
@@ -209,13 +253,13 @@ class RunTracker(RunInventoryMixin):
         self._closed_known = since is not None and since <= run.ended_at
 
     def _closed_map(self, area: str, seed: int, at: datetime) -> Run | None:
-        """The session's last map, if it closed with the app (or during a session switch) and the same `area`/`seed`
+        """The session's last map, if it closed with the app, on game exit or during a session switch and the same `area`/`seed`
         instance is seen again within `REENTRY_WINDOW` of closing, without another map in between. The deadline starts
         at closure, so time with the app closed that counts in the map window is bounded by it."""
         run = self.runs[-1] if self.runs and self.current is None else None
         if run is None or run.ended_at is None or (run.area, run.seed) != (area, seed) or self._closed_entries is None:
             return None
-        if run.league is not None and run.league != self.league()[0]:  # League switched. Another character means a new map.
+        if (self._closed_for_restart or run.league is not None) and run.league != self.league()[0]:
             return None
         return run if timedelta(0) <= at - run.ended_at <= REENTRY_WINDOW else None
 
@@ -226,6 +270,7 @@ class RunTracker(RunInventoryMixin):
         run.entries += self._closed_entries or 0
         run.missing_segments += self._closed_entries or 0
         self._closed_entries, self._closed_known = 0, False
+        self._closed_for_restart = False
         return run
 
     def _replayed_at(self, run: Run | None, at: datetime) -> datetime:
@@ -276,6 +321,7 @@ class RunTracker(RunInventoryMixin):
                 run.entries += 1
         if run and here == (run.area, run.seed):
             self.location = Location.MAP
+            self._loaded_subarea = (area, seed) if is_subarea(area) else None
             self._entry_baseline = self._entry_baseline_ref = self.entry_base_at = None
             self._entered_at, self._entry_spots = None, ()
         else:
@@ -293,15 +339,20 @@ class RunTracker(RunInventoryMixin):
         if run is not None and self.waiting and self._partial_loot is None:
             run.missing_segments += 1
         self.location, self._instance_loading = Location.UNKNOWN, False
+        self._loaded_subarea = None
+        self._leaving_map = False
         self._hideout_reload = False
         self._awaiting_return, self._return_clean = False, False
         self._partial_loot = None
+        self._clear_relog()
         self.unclassified_transition = None
         self.last_inventory_fresh = self.baseline_fresh = False
         self._baseline = self._entry_baseline = self._baseline_ref = self._entry_baseline_ref = None
         self.baseline_at = self.entry_base_at = self._entered_at = None
         self._baseline_spots = self._entry_spots = ()
-        self._consumption_ref, self._consumption_spots, self._pending_consumed = None, (), {}
+        self.discard_consumption_reference()
+        self._consumption_spots, self._pending_consumed = (), {}
+        self._pending_consumption_estimated = False
         self._consumption_read_ref, self._pending_reviews = None, ()
         self.version += 1
 

@@ -125,6 +125,7 @@ class SessionsMixin:
         self._reset_passive()
         if not keep_capture:
             self.capture_status = None
+            self._held_snapshot = self._held_partial_snapshot = None
         return tracker
 
     @contextmanager

@@ -75,6 +75,7 @@ def test_engine_codes_and_literal_calls_match_catalog():
         "engine.capture.key_paused",
         "engine.data.previews_unavailable",
         "engine.quality.cell_quantity_confirmed",
+        "engine.quality.loot_added",
         "engine.price.awaiting_snapshot",
         "engine.price.confirmation_failed",
         "engine.recovery.data_folder",

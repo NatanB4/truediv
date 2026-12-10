@@ -103,6 +103,9 @@ const columns = computed(() => [
 const APPROXIMATE = prefixOf({ level: 'approx' });
 const UNKNOWN = suffixOf({ level: 'unknown' });
 const hasUnpriced = (entry) => (entry.unpriced ?? entry.unpriced_runs ?? 0) > 0;
+const estimatedPrefix = (entry) => (entry.estimated_runs > 0 ? APPROXIMATE : '');
+const estimatedNote = (entry) => (entry.estimated_runs > 0 ? t('dashboard.maps.drops.estimatedStackCounts') : undefined);
+const dropWarning = (entry) => [estimatedNote(entry), priceWarningText(entry)].filter(Boolean).join(' ') || undefined;
 function hasQuotedUnits(entry, value = entry.value_per_map) {
   if (entry.quantity != null) return entry.quantity > entry.unpriced;
   // Response from an engine predating unit counts.
@@ -110,9 +113,9 @@ function hasQuotedUnits(entry, value = entry.value_per_map) {
 }
 
 function dropValue(entry, value = entry.value_per_map) {
-  if (entry.quantity === 0) return div(0);
+  if (entry.quantity === 0) return `${estimatedPrefix(entry)}${div(0)}`;
   if (!Number.isFinite(value) || !hasQuotedUnits(entry, value)) return UNKNOWN;
-  return `${hasUnpriced(entry) || hasUncertainPrice(entry) ? APPROXIMATE : ''}${div(value)}`;
+  return `${hasUnpriced(entry) || hasUncertainPrice(entry) ? APPROXIMATE : estimatedPrefix(entry)}${div(value)}`;
 }
 
 const shareNote = computed(() => {
@@ -189,9 +192,7 @@ const levelsText = (levels) =>
             >
           </span>
           <span class="shrink-0 text-right">
-            <span class="block font-mono text-[12px] tabular-nums text-slate-200" :title="priceWarningText(entry) || undefined">{{
-              dropValue(entry, entry.loot_per_map)
-            }}</span>
+            <span class="block font-mono text-[12px] tabular-nums text-slate-200" :title="dropWarning(entry)">{{ dropValue(entry, entry.loot_per_map) }}</span>
             <span class="block text-[11px] text-slate-300">{{ t('dashboard.maps.drops.divMap') }}</span>
           </span>
         </button>
@@ -220,7 +221,7 @@ const levelsText = (levels) =>
           <h2 class="text-[14px] font-semibold text-slate-100 truncate">
             {{ map ? t('dashboard.maps.drops.whatDrops', { area_name: map.area_name }) : t('dashboard.maps.drops.dropsPerMap') }}
           </h2>
-          <span v-if="map" class="shrink-0 text-[12px] text-slate-300">{{
+          <span v-if="map" class="shrink-0 text-[12px] text-slate-300" :title="dropWarning(map)">{{
             t('dashboard.maps.drops.averageLootDivPerMap', { value1: plural(map.runs), value2: dropValue(map, map.loot_per_map) })
           }}</span>
         </div>
@@ -290,12 +291,10 @@ const levelsText = (levels) =>
                 <span class="ml-1 font-mono text-[11px] tabular-nums text-slate-300">{{ item.appearances }}/{{ map.runs }}</span>
               </span>
             </span>
-            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300"
-              >×{{ fixed(item.avg_quantity, item.avg_quantity >= 10 ? 0 : 1) }}</span
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300" :title="estimatedNote(item)"
+              >{{ estimatedPrefix(item) }}×{{ fixed(item.avg_quantity, item.avg_quantity >= 10 ? 0 : 1) }}</span
             >
-            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-100" :title="priceWarningText(item) || undefined">{{
-              dropValue(item)
-            }}</span>
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-100" :title="dropWarning(item)">{{ dropValue(item) }}</span>
             <span v-if="showShares" role="cell" class="flex items-center justify-end gap-2">
               <template v-if="metric(item, 'share') !== null">
                 <span class="relative w-12 h-1.5 rounded-full bg-white/[0.06]" aria-hidden="true">
@@ -304,7 +303,9 @@ const levelsText = (levels) =>
                     :style="{ width: `${Math.max(4, (item.share / maxShare) * 100).toFixed(1)}%` }"
                   ></span>
                 </span>
-                <span class="w-9 text-right font-mono text-[12px] tabular-nums text-slate-200">{{ pct(item.share) }}</span>
+                <span class="w-9 text-right font-mono text-[12px] tabular-nums text-slate-200" :title="estimatedNote(map)"
+                  >{{ estimatedPrefix(map) }}{{ pct(item.share) }}</span
+                >
               </template>
             </span>
           </div>
@@ -317,16 +318,16 @@ const levelsText = (levels) =>
             <span role="cell" class="col-span-3 pl-[38px] text-[12px] italic text-slate-300 truncate">{{
               t('dashboard.maps.drops.otherItemsFewerThanAppearances', { MIN_APPEARANCES })
             }}</span>
-            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300" :title="priceWarningText(map.others) || undefined">{{
+            <span role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300" :title="dropWarning(map.others)">{{
               dropValue(map.others)
             }}</span>
-            <span v-if="showShares" role="cell" class="pr-0 text-right font-mono text-[12px] tabular-nums text-slate-300">{{
-              hasQuotedUnits(map.others) ? pct(map.others.share) : ''
+            <span v-if="showShares" role="cell" class="pr-0 text-right font-mono text-[12px] tabular-nums text-slate-300" :title="estimatedNote(map)">{{
+              hasQuotedUnits(map.others) ? estimatedPrefix(map) + pct(map.others.share) : ''
             }}</span>
           </div>
           <div v-if="items.length" :class="[rowLayout, 'h-10 px-4']" role="row">
             <span role="cell" class="col-span-3 pl-[38px] text-[12px] font-medium text-slate-200">{{ t('dashboard.maps.drops.lootPerMap') }}</span>
-            <span role="cell" class="text-right font-mono text-[12px] font-semibold tabular-nums text-slate-100" :title="priceWarningText(map) || undefined">{{
+            <span role="cell" class="text-right font-mono text-[12px] font-semibold tabular-nums text-slate-100" :title="dropWarning(map)">{{
               dropValue(map, map.loot_per_map)
             }}</span>
             <span v-if="showShares" role="cell" class="text-right font-mono text-[12px] tabular-nums text-slate-300">100%</span>

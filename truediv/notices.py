@@ -13,7 +13,7 @@ from enum import StrEnum
 import sqlite3
 
 from truediv import db_schema
-from truediv.capture_status import TOOLTIP_REASONS
+from truediv.capture_status import RELOG_RETURN, RETURN_UNPROVEN, TOOLTIP_REASONS
 
 MAX_SHOWN = 30
 LOST_RETURN = {"no_base", "return_mismatch", "return_unproven"}  # New baseline, but the previous return was omitted.
@@ -71,6 +71,11 @@ class NoticeDesk:
         if not reason or phase not in {"failed", "pending", "base"} or (
                 phase == "base" and reason not in LOST_RETURN and reason not in TOOLTIP_REASONS):
             return False
+        if run_key is not None and phase in {"base", "failed"}:
+            self.db.execute(
+                """UPDATE notices SET status = ? WHERE status = ? AND session_id IS ?
+                   AND phase = 'pending' AND reason IN (?, ?) AND run_started_at = ? AND run_seed = ?""",
+                (Status.RESOLVED, Status.OPEN, session_id, RELOG_RETURN, RETURN_UNPROVEN, *run_key))
         # A pending or lost return belongs to a map. A dirty Hideout baseline does not.
         mapped = phase in {"failed", "base"} or bool(capture.get("return_pending"))
         started_at, seed = run_key if (mapped and run_key) else (None, None)
@@ -104,6 +109,16 @@ class NoticeDesk:
         return cursor.rowcount > 0
 
     # List for the dashboard.
+    def pending_relog_at(self, session_id: int | None, run_key: tuple[str, int]) -> datetime | None:
+        row = self.db.execute(
+            """SELECT at FROM notices WHERE session_id IS ? AND run_started_at = ? AND run_seed = ?
+               AND status = ? AND phase = 'pending' AND reason IN (?, ?) ORDER BY id DESC LIMIT 1""",
+            (session_id, *run_key, Status.OPEN, RELOG_RETURN, RETURN_UNPROVEN)).fetchone()
+        try:
+            return datetime.fromisoformat(row[0]) if row else None
+        except (TypeError, ValueError):
+            return None
+
     def payload(self, session_id: int | None, runs: dict[tuple[str, int], dict], pending_cells: dict[tuple[str, int], int]) -> dict:
         """`runs`: session maps by key ({name, missing, at, pending, open, can_rebase}). `pending_cells`: visible cells.
         `pending`: the map return still awaits reading (the entry becomes "no baseline" only on the next map)."""
@@ -116,6 +131,12 @@ class NoticeDesk:
             if status != Status.OPEN:
                 continue
             run = runs.get((started_at, seed)) if started_at else None
+            if phase == "pending" and reason in {RELOG_RETURN, RETURN_UNPROVEN} and (
+                    not run or run.get("relog_reason") != reason):
+                if not run or not run["missing"]:
+                    continue
+                # Restart leaves the prior entry unread. A later read cannot confirm its character.
+                phase, reason = "failed", RETURN_UNPROVEN
             if run is not None and phase in {"failed", "base"} and not run["missing"] and not run.get("pending"):
                 continue  # The map gained a baseline or the return was read later. The notice no longer applies.
             if phase == "base" and reason in TOOLTIP_REASONS:

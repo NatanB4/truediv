@@ -33,6 +33,7 @@ export default {
   'readingReport.confidence.mostly_unpriced': '戦利品の大半が価格不明',
   'readingReport.confidence.stale_base': '古い基準の読み取り',
   'readingReport.confidence.estimated_counts': 'スタック数は推定値',
+  'readingReport.confidence.stack_unverified': 'スタックの増加分を確認できません',
   'readingReport.confidence.damaged': '保存されたマップデータが不完全',
   'readingReport.confidence.league_unconfirmed': '未確認のリーグ',
   'readingReport.confidence.unpriced': '価格不明のアイテム',

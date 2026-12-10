@@ -9,7 +9,7 @@ input threads are also here: stdin from the overlay and the daily sync.
 
 from collections.abc import Iterable, Iterator
 from contextlib import nullcontext
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import partial
 import json
@@ -26,7 +26,8 @@ from truediv.messages import message_text, say
 from truediv import capture_status as status
 from truediv.db_trouble import disk_full, passes
 from truediv.engine_guard import DB_BUSY, DISK_FULL, stack
-from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, GameExited, is_map
+from truediv.engine_late import HELD_RELOG_SETTING
+from truediv.log_watcher import AreaGenerated, AreaLoaded, GameExited, is_map
 from truediv.runs import Location
 from truediv.windows_capture import WindowsInventory
 
@@ -121,8 +122,8 @@ class LoopMixin:
         """Windows clock jumped with a map open. It stays on its own timeline. Without a map, use the new time.
         Returns the jump that stopped applying (events already read have the old time)."""
         times = self.tail.times
-        runs = self.tracker.runs  # The map closed with the app can still be reentered. Its clock jump waits.
-        waits = bool(runs) and runs[-1] is self._resumed_run
+        runs = self.tracker.runs  # A closed map can still be reentered. Its clock jump waits.
+        waits = bool(runs) and (runs[-1] is self._resumed_run or self.tracker._closed_for_restart)
         released = times.release() if self.tracker.current is None and not waits else timedelta(0)
         self.tracker.clock_shift = times.shift
         return released
@@ -155,21 +156,33 @@ class LoopMixin:
             self.log("Processo do jogo encerrado.", show=False)
             self._focus_wait = self._return_image = self.capture_status = None
             self._reset_passive()
-        elif not isinstance(event, Death):
+        elif isinstance(event, (AreaGenerated, AreaLoaded)):
             self.log(f"Log do jogo: {type(event).__name__} {event.area} (seed {event.seed})", show=False)
-        if isinstance(event, AreaGenerated) and self.tracker.location is Location.HIDEOUT:
+        if isinstance(event, AreaGenerated) and (self.tracker.location is Location.HIDEOUT or self.tracker.relog_town):
             try:
                 self._leave_hideout()  # An open inventory with an unread change determines the baseline.
             except Exception as error:  # noqa: BLE001 - Logged with the stack trace. The baseline is no longer valid.
                 self._engine_guard.report("leitura ao sair do Hideout", error)
                 self.tracker.inventory_moved()
         previous_transition = self.tracker.unclassified_transition
+        previous_relog = self.tracker.relog_at
+        can_confirm_relog = self.tracker.relog_can_confirm
+        held_run = self.tracker.current if can_confirm_relog is not None else None
         hideout_reload = isinstance(event, AreaLoaded) and self.tracker._hideout_reload
         try:
-            self.tracker.feed(event)
+            resolved = self.tracker.feed(event)
         except Exception as error:  # noqa: BLE001 - Log the stack trace and put the tracker in a safe state.
             self._engine_guard.report(f"evento do Client.txt ({type(event).__name__})", error)
             self.tracker.lost_track()
+            resolved = None
+        if previous_relog is not self.tracker.relog_at:
+            entered_other_map = (can_confirm_relog is True and held_run is not None and isinstance(event, AreaLoaded)
+                                 and self.tracker.location is Location.MAP
+                                 and self.tracker.current is not held_run)
+            self._finish_relog_snapshot(resolved, held_run, entered_other_map=entered_other_map)
+            if self.tracker.relog_at is not None:
+                self._focus_wait = self._return_image = None
+                self._reset_passive()
         transition = self.tracker.unclassified_transition
         if transition is not None and transition is not previous_transition:
             self.log(f"Unclassified transition in Client.txt: {transition[1]}", show=False)
@@ -259,7 +272,17 @@ class LoopMixin:
                 self.emit({"type": "notice", **SAVED_LATE.fields})
 
     def _save_map(self, run, session_id: int | None) -> None:
-        self._save_reviewable_run(run, session_id)
+        tracker = self.tracker
+        held = None
+        if run is tracker.current and tracker.has_held_return:
+            at = tracker.relog_logged_at
+            held = json.dumps([run.started_at.isoformat(), run.seed, run.entries, run.missing_segments, at.isoformat()])
+        save_held = held is not None and held != self.__dict__.get("_held_relog_saved")
+        with self.store.transaction() if save_held else nullcontext():
+            if save_held:
+                self.store.set_setting(HELD_RELOG_SETTING, held)
+                self.store.after_commit(lambda: setattr(self, "_held_relog_saved", held))
+            self._save_reviewable_run(run, session_id)
         self.__dict__.setdefault("_saved_maps", {})[(run.started_at, run.seed)] = hash(repr(run))
 
     def _mark_saved(self) -> None:
@@ -341,16 +364,23 @@ class LoopMixin:
         self._copy_note(self._backup_job.last(until))
 
 
-def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], None], *,
+@dataclass(frozen=True)
+class SyncProgress:
+    added: int
+    pending_icons: int
+
+
+def daily_thread(sync: Callable[[], int | SyncProgress], label: str, log: Callable[[str], None], *,
                  retry_delays: tuple[int, ...] = ()) -> threading.Event:
-    """Sync now, then daily. Use the optional shorter delays for consecutive failures."""
+    """Sync now, then daily. Track catalog failures and retries for pending icons independently."""
     stop = threading.Event()
 
     def run() -> None:
-        failures = 0
+        failures = pending_retries = 0
         while not stop.is_set():
             try:
-                added = sync()
+                result = sync()
+                added = result.added if isinstance(result, SyncProgress) else result
                 if added:
                     log(f"{label}: {added} novos.")
             except (OSError, ValueError, KeyError, TypeError) as error:
@@ -361,7 +391,13 @@ def daily_thread(sync: Callable[[], object], label: str, log: Callable[[str], No
                 log(f"{label}: erro inesperado ({type(error).__name__}).\n{stack(error)}")
             else:
                 failures = 0
-            stop.wait(retry_delays[failures - 1] if 0 < failures <= len(retry_delays) else 24 * 3600)
+                if isinstance(result, SyncProgress) and result.pending_icons:
+                    pending_retries += 1
+                    log(f"{label}: Ícones monetários pendentes ({result.pending_icons}).")
+                else:
+                    pending_retries = 0
+            retries = failures or pending_retries
+            stop.wait(retry_delays[retries - 1] if 0 < retries <= len(retry_delays) else 24 * 3600)
 
     threading.Thread(target=run, name=label, daemon=True).start()
     return stop

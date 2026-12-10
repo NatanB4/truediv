@@ -5,9 +5,9 @@ import { test } from 'node:test';
 
 const manifest = JSON.parse(readFileSync(new URL('../overlay/package.json', import.meta.url), 'utf8'));
 
-test('the overlay and its lockfile declare release 1.1.15', () => {
+test('the overlay and its lockfile declare release 1.1.16', () => {
   const lock = JSON.parse(readFileSync(new URL('../overlay/package-lock.json', import.meta.url), 'utf8'));
-  assert.deepEqual([manifest.version, lock.version, lock.packages[''].version], ['1.1.15', '1.1.15', '1.1.15']);
+  assert.deepEqual([manifest.version, lock.version, lock.packages[''].version], ['1.1.16', '1.1.16', '1.1.16']);
 });
 
 test('the installed license notices include and reference the OpenCV exception', () => {

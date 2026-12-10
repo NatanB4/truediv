@@ -1,13 +1,35 @@
-"""Review evidence stored in v17 settings, invisible to older loot-credit handlers."""
+"""Reading slots and extra review cells stored in settings."""
 
 from dataclasses import dataclass, replace
+from enum import StrEnum
 import json
 import sqlite3
 
 SLOTS = "review_slots:"
 CELLS = "review_cells:"
 MANUAL = "review_manual:"
-_GROUP = 64  # A reading can contain at most 60 inventory cells.
+RETURN = "review_return:"
+ESTIMATED_RETURN = ":estimated"
+STACK = "review_stack:"
+_GROUP = 64  # The original format left index 63 unused.
+_EXTENDED = 256  # A group can hold cells from the return and two possible baselines.
+
+
+class CellStatus(StrEnum):
+    PENDING = "pending"  # Waiting for the player.
+    LABELED = "labeled"  # The player confirmed the cell's item or quantity.
+    DISMISSED = "dismissed"  # The player excluded the cell from the calculation.
+
+
+def extra_id(parent_id: int, index: int) -> int:
+    if index < _GROUP - 1:
+        return -(parent_id * _GROUP + index)
+    return -((parent_id * _EXTENDED + index) * _GROUP + _GROUP - 1)
+
+
+def extra_index(cell_id: int) -> tuple[int, int]:
+    parent_id, index = divmod(-cell_id, _GROUP)
+    return divmod(parent_id, _EXTENDED) if index == _GROUP - 1 else (parent_id, index)
 
 
 @dataclass(frozen=True)
@@ -44,7 +66,7 @@ def save_slots(db, read_id, positions):
 def cells(raw):
     try:
         group = [Cell(*cell) for cell in json.loads(raw)]
-        if len(group) >= _GROUP or any(not isinstance(c.image, str) or c.status not in ("pending", "labeled", "dismissed", "retired")
+        if len(group) >= _EXTENDED or any(not isinstance(c.image, str) or c.status not in ("pending", "labeled", "dismissed", "retired")
                                       or (c.status == "labeled" and (type(c.quantity) is not int or c.quantity <= 0))
                                       for c in group):
             raise ValueError
@@ -55,6 +77,11 @@ def cells(raw):
 
 def encoded(group):
     return json.dumps([(c.row, c.col, c.image, c.status, c.quantity, c.manual) for c in group], ensure_ascii=False)
+
+
+def write_cells(db, parent_id, group):
+    db.execute("""INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value""",
+               (f"{CELLS}{parent_id}", encoded(group)))
 
 
 def add_cells(db, parent_id, extra, *, manual=False):
@@ -75,8 +102,7 @@ def add_cells(db, parent_id, extra, *, manual=False):
             group[index] = replace(group[index], status="pending", quantity=None, manual=manual)
             added += 1
     if added:
-        db.execute("""INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value""",
-                   (key, encoded(group)))
+        write_cells(db, parent_id, group)
     return added
 
 
@@ -84,12 +110,13 @@ def retire_manual(db, parent_id):
     key = f"{CELLS}{parent_id}"
     row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
     if row is None:
-        return
+        return set()
     group = cells(row[0])
     updates = [replace(cell, status="retired") if cell.manual is True else cell for cell in group]
     # Keep the indices of surviving corrections stable for outstanding Undo commands.
     if updates != group:
         db.execute("UPDATE settings SET value = ? WHERE key = ?", (encoded(updates), key))
+    return {index for index, cell in enumerate(updates, start=1) if cell.status == "retired"}
 
 
 def groups(db, run=None, parent_id=None):
@@ -105,23 +132,25 @@ def groups(db, run=None, parent_id=None):
     """, (CELLS, CELLS + "*", *values)).fetchall()
 
 
-def values_of(db, parent_ids):
-    if not parent_ids:
-        return []
-    return db.execute("""SELECT key, value FROM settings WHERE key IN
-        (SELECT ? || value FROM json_each(?)) ORDER BY key""", (CELLS, json.dumps(parent_ids))).fetchall()
+def values_of(db, parent_ids, read_ids):
+    parents = json.dumps(parent_ids)
+    return db.execute("""SELECT key, value FROM settings WHERE key IN (
+        SELECT ? || value FROM json_each(?) UNION ALL SELECT ? || value FROM json_each(?)
+        UNION ALL SELECT ? || value FROM json_each(?) UNION ALL SELECT ? || value || ? FROM json_each(?)) ORDER BY key""",
+                      (CELLS, parents, STACK, parents, RETURN, json.dumps(read_ids),
+                       RETURN, ESTIMATED_RETURN, json.dumps(read_ids))).fetchall()
 
 
 def as_dict(parent, index, cell):
     parent_id, _, started_at, seed, entry, item_id, name, _ = parent
-    return {"id": -(parent_id * _GROUP + index), "entry": entry, "started_at": started_at, "seed": seed,
+    return {"id": extra_id(parent_id, index), "entry": entry, "started_at": started_at, "seed": seed,
             "row": cell.row, "col": cell.col, "quantity": 0, "image": cell.image, "status": cell.status,
             "item_id": item_id, "suggested_id": item_id, "suggested_name": name, "label_quantity": cell.quantity,
             "label_unit": 0.0, "label_stack": None, "waystone": False, "consumption_review": None, "confidence_only": True}
 
 
 def find(db, cell_id):
-    parent_id, index = divmod(-cell_id, _GROUP)
+    parent_id, index = extra_index(cell_id)
     row = next(iter(groups(db, parent_id=parent_id)), None)
     if row is None:
         return None
@@ -140,7 +169,8 @@ def replacement(found, was, status, quantity=None):
 
 
 def delete_orphans(db):
-    for prefix, table in ((SLOTS, "inventory_reads"), (CELLS, "unknown_cells"), (MANUAL, "unknown_cells")):
+    for prefix, table in ((SLOTS, "inventory_reads"), (RETURN, "inventory_reads"),
+                          (CELLS, "unknown_cells"), (MANUAL, "unknown_cells"), (STACK, "unknown_cells")):
         db.execute(f"""DELETE FROM settings WHERE key GLOB ? AND NOT EXISTS
             (SELECT 1 FROM {table} WHERE id = CAST(substr(settings.key, ?) AS INTEGER))""",
                    (prefix + "*", len(prefix) + 1))

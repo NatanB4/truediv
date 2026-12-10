@@ -133,7 +133,33 @@ def test_quote_coverage_includes_rare_drops_but_excludes_items_marked_not_a_drop
     assert (area["quantity"], area["unpriced"]) == (6, 2)
     assert (area["runs"], area["unpriced_runs"], area["loot_per_map"]) == (3, 1, 2.0)
     assert area["items"][0]["share"] == 0.5
-    assert area["others"] == {"quantity": 3, "unpriced": 2, "value_per_map": 1.0, "share": 0.5}
+    assert area["others"] == {"quantity": 3, "unpriced": 2, "value_per_map": 1.0, "share": 0.5, "estimated_runs": 0}
+
+
+@pytest.mark.parametrize("estimated", [False, True], ids=["firm", "estimated"])
+def test_map_drop_summary_and_rows_count_estimated_contributing_runs(tmp_path, estimated):
+    store = RunStore(tmp_path / "t.db")
+    for seed in range(1, 8):
+        at = T0 + timedelta(minutes=10 * seed)
+        loot = {"mixed": Stack(2, 1.0)}
+        if seed in {1, 2, 3}:
+            loot["firm"] = Stack(3, 1.0)
+        if seed == 4:
+            loot.update(rare_a=Stack(1, 1.0), rare_b=Stack(1, 1.0))
+        store.save(Run(seed, "MapPit", seed, at, at + timedelta(minutes=5) if seed != 6 else None,
+                       loot=loot, missing_segments=int(seed == 7), league=ALDUR, league_confirmed=True,
+                       estimated_counts=estimated and seed >= 4), 1)
+
+    [summary] = map_drops(store, lambda inventory: [], None, 1, ALDUR)
+    store.close()
+    rows = {item["id"]: item for item in summary["items"]}
+    assert summary["runs"] == 5
+    assert summary["loot_per_map"] == 4.2
+    assert summary["estimated_runs"] == (2 if estimated else 0)
+    assert rows["mixed"]["estimated_runs"] == (2 if estimated else 0)
+    assert rows["mixed"]["avg_quantity"] == 2
+    assert rows["firm"]["estimated_runs"] == 0
+    assert summary["others"]["estimated_runs"] == (1 if estimated else 0)
 
 
 def test_map_refused_by_the_rule_of_the_table_is_not_counted_as_shown(tmp_path):

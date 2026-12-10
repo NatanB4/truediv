@@ -1,26 +1,30 @@
 """Profit confidence part of `Engine`: recorded readings, unrecognized cells, labels,
 manually selected baselines, and confidence badges for each map and the session."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta
+import json
 from pathlib import Path
 import sqlite3
 import unicodedata
 
 from truediv.messages import message_text, say
-from truediv import base_choice, label_bridge, pending_evidence
+from truediv import base_choice, label_bridge, pending_evidence, stack_review
 from truediv.command_input import is_int, strict_id
 from truediv.confidence import combine, confidence
 from truediv.consumption_review import read_evidence
 from truediv.cost_desk import SUGGESTION, suggested_cost
 from truediv.coverage import RunState, in_seal
 from truediv.engine_guard import message_for, validation_message
+from truediv.engine_late import HELD_RELOG_SETTING
 from truediv.engine_run_review import LABEL_UPLOAD, RunReviewMixin
 from truediv.engine_start import waits
 from truediv.label_format import MAX_QUANTITY
 from truediv.money_reader import WAYSTONE
 from truediv.quality_store import BaseKind, CellStatus, RunKey, cell_label_stack
 from truediv.log_watcher import is_map
-from truediv.runs import REENTRY_WINDOW, Run, Stack
+from truediv.quotes import describe, resized
+from truediv.runs import REENTRY_WINDOW, Run, Stack, merge
 
 QUALITY_COMMANDS = {"run_check", "cell_label", "cell_dismiss", "cell_restore", "run_base_set", "run_base_reset",
                     "label_upload_set"}
@@ -32,6 +36,23 @@ OPEN_RUN_KEPT = REENTRY_WINDOW
 
 def _key(run: Run) -> RunKey:
     return run.started_at.isoformat(), run.seed
+
+
+def _reentered_after_held_read(raw: str | None, run: Run, loaded: datetime | None) -> bool:
+    """A load logged after the held entry's login is a new entry. Both timestamps come directly from Client.txt."""
+    if raw is None or loaded is None:
+        return False
+    try:
+        started, seed, entry, missing, at = json.loads(raw)
+        if (started, seed, entry) != (*_key(run), run.entries) or type(missing) is not int or not 0 <= missing < entry:
+            return False
+        if loaded <= datetime.fromisoformat(at):
+            return False
+    except (TypeError, ValueError):
+        return False
+    run.missing_segments = max(run.missing_segments, missing + 1)
+    run.entries += 1
+    return True
 
 
 def cell_reply_fields(command: str, message: dict) -> dict:
@@ -67,10 +88,14 @@ class QualityMixin(RunReviewMixin):
         watcher = self.tail.watcher
         # In a map subarea, the instance (the map) indicates where the player is (log_watcher.is_subarea).
         here = (getattr(watcher, "instance", None) or watcher.area) if watcher.loaded else None
-        if keep and here == (run.area, run.seed):
-            return
         was, checked = (run.missing_segments, run.ended_at), False
         try:
+            if keep and here == (run.area, run.seed):
+                if opening and _reentered_after_held_read(self.store.setting(HELD_RELOG_SETTING), run,
+                                                         getattr(watcher, "loaded_at", None)):
+                    checked = True
+                    self.store.save(run, session_id)
+                return
             entries = self.quality.entries(_key(run))
             based = sum(1 for e in entries if e.base_kind is not BaseKind.NONE or e.manual_read_id is not None)
             if run.entries - based - run.missing_segments > 0 and all(e.entry != run.entries for e in entries):
@@ -115,7 +140,18 @@ class QualityMixin(RunReviewMixin):
         manual = self.quality.manual_bases() if manual is None else manual
         # A partial map (unread entry, or left open and no longer current) is never firm.
         unread = payload["incomplete"] or payload.get("state") == RunState.PARTIAL
-        return confidence(payload["loot"], missing=payload.get("missing_segments", int(unread)),
+        labels = counts.get(stack_review.COUNT_KEY, ())
+        unverified_firm = {}
+        league = payload.get("league")
+        reliability = self.payloads.price_reliability if league and labels else None
+        for label in labels:
+            if label.item_id is None or (label.lot is None and not label.damaged):
+                continue
+            trusted = reliability.confirmed(league, label.item_id) if reliability is not None else None
+            value = float("inf") if label.damaged else describe(label.lot, trusted)["firm_divine"]
+            unverified_firm[label.item_id] = unverified_firm.get(label.item_id, 0.0) + value
+        relog = payload.get("state") == RunState.WAITING and self.tracker.awaiting_character
+        return confidence(payload["loot"], missing=payload.get("missing_segments", int(unread)) + int(relog),
                           tooltip_partial=payload.get("tooltip_partial_segments", 0), damaged=bool(payload.get("damaged")),
                           stale=len(payload["stale_entries"]), pending=counts.get(CellStatus.PENDING, 0),
                           dismissed=counts.get(CellStatus.DISMISSED, 0), manual_base=key in manual,
@@ -123,7 +159,8 @@ class QualityMixin(RunReviewMixin):
                           cost_unpriced=payload.get("cost_unpriced") or 0,
                           cost_lines=(payload.get("cost") or {}).get("lines"),
                           consumption_pending=bool(payload.get("consumption_pending")),
-                          estimated_counts=bool(payload.get("estimated_counts")))
+                          estimated_counts=bool(payload.get("estimated_counts")),
+                          stack_unverified=sum(label.count for label in labels), unverified_firm=unverified_firm)
 
     def _league_open(self, payload: dict) -> bool:
         """A map played in an unconfirmed league, or without a selected league, is never firm."""
@@ -211,7 +248,7 @@ class QualityMixin(RunReviewMixin):
         return cell
 
     def _change_run(self, key: RunKey, change, evidence, *, consumption_cell: dict | None = None,
-                    estimated_counts: bool = False) -> None:
+                    estimated_counts: bool = False, skip_unchanged: bool = False) -> None:
         """Applies `change(loot, missing, stale) -> (loot, missing, stale)` to the run in the tracker or database.
 
         `evidence(write_run)` saves the correction evidence and calls `write_run` in the same transaction
@@ -232,11 +269,16 @@ class QualityMixin(RunReviewMixin):
                 if state is None:
                     return False
                 changed = change(*state) if consumption is None else state
+                if skip_unchanged and changed == state and consumption is None and not estimated_counts:
+                    return True
                 return self.quality.update_run(key, *changed, consumption=consumption, cost=cost,
                                                estimated_counts=estimated_counts)
             if consumption is None:
-                run.loot, run.missing_segments, run.stale_baseline_entries = change(
-                    run.loot, run.missing_segments, list(run.stale_baseline_entries))
+                state = run.loot, run.missing_segments, list(run.stale_baseline_entries)
+                changed = change(*state)
+                if skip_unchanged and changed == state and not estimated_counts:
+                    return True
+                run.loot, run.missing_segments, run.stale_baseline_entries = changed
             else:
                 run.consumed, pending = consumption
                 run.consumption_pending = pending or bool(run.consumption_reviews)
@@ -279,12 +321,10 @@ class QualityMixin(RunReviewMixin):
             raise ValueError(message_text("engine.quality.item_not_stackable", name=name))
         if cell["status"] != CellStatus.PENDING:
             raise ValueError(message_text("engine.quality.cell_already_checked"))
-        if cell["confidence_only"]:
-            if item_id != cell["suggested_id"]:
+        if cell["suggested_id"] and cell["consumption_review"] is None:
+            if (cell.get("stack_side") or cell["confidence_only"]) and item_id != cell["suggested_id"]:
                 raise ValueError(message_text("engine.quality.choose_item"))
-            self.quality.label_cell(cell["id"], datetime.now().astimezone(), item_id, quantity, None)
-            return {"type": "notice", **say("engine.quality.cell_quantity_confirmed", name=name, quantity=quantity),
-                    "undo": {"cmd": "cell_restore", "id": cell["id"]}}
+            return self._label_stack_cell(cell, item_id, name, quantity, unit)
         consumption = cell["consumption_review"] is not None
         if consumption and item_id != cell["suggested_id"]:
             raise ValueError(message_text("engine.quality.confirm_consumed_item"))
@@ -300,13 +340,34 @@ class QualityMixin(RunReviewMixin):
             consumption_cell=cell if consumption else None)
         if not cell["suggested_id"]:  # The loot label is a delta, not the quantity shown in the crop.
             self._offer_upload(cell, item_id, quantity)
-        text = message_text("engine.quality.cell_added", name=name, quantity=quantity)
+        text = message_text("engine.quality.loot_added", name=name, quantity=quantity)
         if unpriced:
             text = message_text("engine.quality.cell_unpriced", name=name)
         if consumption:
             text = message_text("engine.quality.consumption_confirmed", name=name)
         return {"type": "notice", **text.fields,
                 "undo": {"cmd": "cell_restore", "id": cell["id"]}}
+
+    def _label_stack_cell(self, cell, item_id, name, quantity, unit):
+        stack = self.community.pricing.reprice({item_id: Stack(quantity, unit)})[item_id]
+        at = datetime.now().astimezone()
+        legacy = not cell.get("stack_side") and not cell["confidence_only"]
+        self._change_stack_cell(
+            {**cell, "item_id": item_id}, stack,
+            lambda write: self.quality.label_cell(cell["id"], at, item_id, quantity,
+                                                  stack.value_divine_unit if legacy else None, write))
+        code = "engine.quality.cell_quantity_confirmed" if cell["confidence_only"] else "engine.quality.cell_added"
+        return {"type": "notice", **say(code, name=name, quantity=quantity),
+                "undo": {"cmd": "cell_restore", "id": cell["id"]}}
+
+    def _change_stack_cell(self, cell, stack, save):
+        def change(loot, missing, stale):
+            old, new = self.quality.stack_change(cell, stack, loot)
+            if old != new:
+                loot = base_choice.swap_entry_loot(loot, old, new)
+            return loot, missing, stale
+
+        self._change_run((cell["started_at"], cell["seed"]), change, save, skip_unchanged=True)
 
     def _label_target(self, item_id: str) -> tuple[str, str, float, bool] | None:
         """(key, name, value, stackable?) for a label, from the currency catalog or, outside it, from what the
@@ -336,7 +397,9 @@ class QualityMixin(RunReviewMixin):
         if cell["status"] == CellStatus.PENDING:
             raise ValueError(message_text("engine.quality.cell_already_pending"))
         key = cell["started_at"], cell["seed"]
-        if cell["status"] == CellStatus.LABELED and not cell["confidence_only"]:
+        if cell["status"] == CellStatus.LABELED and cell["suggested_id"] and cell["consumption_review"] is None:
+            self._change_stack_cell(cell, None, lambda write: self.quality.restore_cell(cell["id"], cell["status"], at, write, run=key))
+        elif cell["status"] == CellStatus.LABELED and not cell["confidence_only"]:
             consumption = cell["consumption_review"] is not None
             stack = {cell["item_id"]: cell_label_stack(cell)}
             self._change_run(
@@ -366,23 +429,44 @@ class QualityMixin(RunReviewMixin):
         """Entry baseline: choose a reading (`read_id`) or return to the automatic baseline (None)."""
         cells = []
         new = None
+        estimated = False
         if read_id is not None:
             found = self.quality.read_inventory(read_id)
             if found is None:
                 raise ValueError(message_text("engine.quality.read_missing"))
-            pending = self.quality.pending_quantities(read_id) | self.quality.pending_quantities(entry.read_id)
-            review = {item_id: name for item_id, name in pending.items() if item_id not in entry.reviewed_quantities}
-            new = base_choice.entry_loot(entry, found[1], review)
-            if pending:
-                before = pending_evidence.slots(self.store.db, read_id)
-                after = pending_evidence.slots(self.store.db, entry.read_id)
+            before = pending_evidence.slots(self.store.db, read_id)
+            pending = self.quality.pending_quantities(read_id)
+            returned = stack_review.read_return(self.store.db, entry.read_id)
+            replaceable = self.quality.replaceable_reviews(key, entry, read_id)
+            revised = replace(entry, reviewed_quantities=entry.reviewed_quantities - replaceable)
+            if returned is None:
+                pending |= self.quality.pending_quantities(entry.read_id)
+                after = pending_evidence.slots(self.store.db, entry.read_id) if pending else {}
                 positions = {item_id: sorted({tuple(pos) for pos in (*before.get(item_id, ()), *after.get(item_id, ()))})
                              for item_id in pending}
                 cells = self._pending_review_cells(pending, positions)
+            else:
+                after = {item: slots for item, (_, slots) in returned.items() if slots}
+                pending |= {item: self.payloads.name(item) for item in after}
+                cells = self._stack_review_cells(pending, before, after)
+                inventory = dict(entry.inventory)
+                for item in replaceable - pending.keys():
+                    count, _ = returned.get(item, (0, ()))
+                    if count:
+                        inventory[item] = resized(inventory.get(item, Stack(count, 0.0)), count)
+                    else:
+                        inventory.pop(item, None)
+                revised = replace(revised, inventory=inventory)
+                if replaceable or any(cell.stack_side for cell in cells):
+                    estimated = stack_review.estimated_return(self.store.db, entry.read_id)
+            new = base_choice.entry_loot(revised, found[1], pending)
+            estimated |= self.quality.has_estimated_counts(read_id, entry.read_id)
         was, now = entry.manual_read_id is not None, read_id is not None
+        added = 0
 
         def change(loot, missing, stale):
-            # The reset retires the manual evidence inside the same transaction before computing loot.
+            nonlocal added
+            withdrawn, credited, added = self.quality.rebase_stack_reviews(key, entry, read_id, cells, loot)
             replacement = new
             if read_id is None:
                 _, saved = self._entry({"started_at": key[0], "seed": key[1], "entry": entry.entry})
@@ -391,15 +475,16 @@ class QualityMixin(RunReviewMixin):
                 old, fresh = (self._through_names(key, entry.entry, part) for part in (entry.current_loot, replacement))
             else:
                 old, fresh = entry.current_loot, replacement
-            loot = base_choice.swap_entry_loot(loot, old, fresh)
+            loot = base_choice.swap_entry_loot(loot, merge(old, withdrawn), merge(fresh, credited))
             if was != now:
                 missing, stale = base_choice.marks_after(entry, missing, stale, now)
             return loot, missing, stale
 
         self._change_run(key, change, lambda write: self.quality.set_manual_base(
-            entry.read_id, read_id, new if now else None, entry.manual_read_id, write,
-            run=key, entry=entry.entry, reviews=cells),
-            estimated_counts=read_id is not None and self.quality.has_estimated_counts(read_id, entry.read_id))
+            entry.read_id, read_id, new if now else None, entry.manual_read_id, write),
+            estimated_counts=estimated)
+        if added:
+            self.quality.wrote(key, added)
 
     def _q_run_base_set(self, message: dict) -> dict:
         key, entry = self._entry(message)

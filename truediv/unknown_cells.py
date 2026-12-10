@@ -33,6 +33,7 @@ class UnknownCell:
     pending_item_id: str | None = None
     name: str | None = None
     confidence_only: bool = False
+    stack_side: str | None = None
 
     def same(self, other: "UnknownCell") -> bool:
         return (self.thumb is not None and other.thumb is not None and self.waystone == other.waystone
@@ -93,10 +94,10 @@ class RecentUnknowns:
     def __init__(self) -> None:
         self._reads: dict[int, list[UnknownCell]] = {}
 
-    def keep(self, read_id: int, cells: list[UnknownCell]) -> None:
+    def keep(self, read_id: int, cells: list[UnknownCell], *, keep: int | None = None) -> None:
         self._reads[read_id] = cells
         while len(self._reads) > KEPT_READS:
-            self._reads.pop(next(iter(self._reads)))
+            self._reads.pop(next(read for read in self._reads if read != keep))
 
     def of(self, read_id: object) -> list[UnknownCell]:
         return self._reads.get(read_id, []) if isinstance(read_id, int) else []

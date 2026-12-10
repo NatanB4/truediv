@@ -15,8 +15,10 @@ from truediv.messages import message_text
 from truediv.base_catalog import BaseCatalog
 from truediv.contracts import GridRect, SnapshotResult
 from truediv.engine_catalog import CATALOG_OFF
+from truediv.engine_loop import SyncProgress
 from truediv.money_catalog import OfficialMoneyCatalog
 from truediv.money_reader import Art, MoneyReader, money_arts
+from truediv.passive_state import _Passive
 from truediv.read_quality import Assessment, Quality, assess
 from truediv.runs import Inventory, Location
 from truediv.segmenter import COLS, ROWS
@@ -42,16 +44,17 @@ class ReadingMixin:
     unique_reader: UniqueReader | None = None
     unique_reader_error: str | None = None  # Error type that disabled the unique reader (None: enabled or no model).
     _read_trouble: tuple[str, ...] = ()  # Reasons the last reading is partial (errors rather than unread items).
+    _item_art_reload = False  # Wait for a fresh complete Hideout reading under the new art.
 
     def _make_money_reader(self, uniques: UniqueCatalog, cache: Path, official: list[Art] | None = None) -> MoneyReader:
         extras = (self.extra_arts.arts() if self.extra_arts else []) + (self.gems.arts() if self.gems else [])
         return MoneyReader(money_arts(self.catalog.items(), BaseCatalog(cache), uniques, extras, official=official))
 
     def _sync_money_art(self, official: OfficialMoneyCatalog, cache: Path):
-        """Download and build on the sync thread. The engine applies the result between maps."""
+        """Download and prepare art off the engine thread for the next safe interval between entries."""
         prepared = official.arts()
 
-        def sync() -> int:
+        def sync() -> int | SyncProgress:
             nonlocal prepared
             added = official.sync()
             arts = official.arts()
@@ -60,14 +63,16 @@ class ReadingMixin:
                 money = self._make_money_reader(reader.catalog, cache, arts)
                 self._money_updates.put(MoneyArtSet.prepare(money))
                 prepared = arts
-            if len(arts) < len(official.rows):
-                raise OSError("Ícones monetários pendentes")
-            return added
+            pending = len(official.rows) - len(arts)
+            return SyncProgress(added, pending) if pending else added
 
         return sync
 
     def _money_arts_tick(self) -> None:
-        if self.tracker.current is not None or self.tracker.pending or self.tracker.location in {Location.MAP, Location.LOADING}:
+        """Swap while idle or in the Hideout after the open entry's return was read."""
+        tracker = self.tracker
+        if (tracker.pending or tracker.waiting or tracker.location in {Location.MAP, Location.LOADING}
+                or (tracker.current is not None and tracker.location is not Location.HIDEOUT)):
             return
         try:
             while True:
@@ -78,7 +83,10 @@ class ReadingMixin:
         if self._pending_money_art is not None and reader is not None and reader.replace_money(self._pending_money_art):
             self._pending_money_art = None
             # An item missing from the old baseline could otherwise look like a drop under the new catalog.
-            self._passive.equal_tries = 0
+            self._passive = _Passive(quiet_until=self._passive.quiet_until)
+            self._uncertain_thumbs = ()
+            self._item_art_reload = True
+            tracker.discard_consumption_reference()
             self._base_dirty(ITEM_ART_RELOAD, shown=ITEM_ART_RELOAD)
 
     def _init_money_art(self) -> None:

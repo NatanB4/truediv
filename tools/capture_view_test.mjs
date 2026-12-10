@@ -1,12 +1,32 @@
 // Text while waiting for game focus on return (overlay/src/capture.js). Run: node --test tools/capture_view_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { captureAlert, captureView, reasonOf } from '../overlay/src/capture.js';
+import { captureAlert, captureView, reasonOf, REASONS } from '../overlay/src/capture.js';
 import { setLanguage } from '../overlay/src/i18n/index.js';
 import { reactionCandidates } from '../overlay/src/mascot-reactions.js';
 import { useOverlayPointer } from '../overlay/src/useOverlayPointer.js';
 import './overlay_pointer_cases.mjs'; // overlay mouse behavior (runs here so the package.json test list stays unchanged)
 import './overlay_pointer_late.mjs';
+
+test('new item art stays visible as a capture warning before and during the next map', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, hideout] of [
+    ['pt-BR', 'Refúgio'],
+    ['en', 'Hideout'],
+    ['ja', '隠れ家'],
+  ]) {
+    setLanguage(locale);
+    const reason = 'item_art_reload';
+    for (const phase of ['pending', 'map']) {
+      const capture = { phase, reason };
+      const view = captureView(capture);
+      assert.equal(view.text, reasonOf(capture).what);
+      assert.ok(view.action.includes(hideout));
+      assert.ok(view.short.includes(hideout));
+      assert.equal(captureAlert(capture), true);
+    }
+  }
+});
 
 test('um mapa retomado após reiniciar explica por que a base está indisponível, sem pedir para ler no Refúgio', () => {
   const view = captureView({ phase: 'map', reason: 'base_lost_on_restart', base_at: null });
@@ -51,6 +71,80 @@ test('the first reading after a resumed map explains the missing baseline in eac
     const view = captureView({ phase: 'base', reason: 'base_lost_on_restart' });
     assert.equal(view.tone, 'warn');
     assert.match(view.detail, expected);
+  }
+});
+
+test('a relog return waits for the same map to confirm the character in each language', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, title, confirmation] of [
+    ['pt-BR', 'Volta aguardando o mesmo mapa', /mesma instância do mapa para confirmar o personagem/],
+    ['en', 'Return waiting for the same map', /same map instance to confirm the character/],
+    ['ja', '同じマップへの再入場を待機中', /同じマップインスタンスに再入場してキャラクターを確認/],
+  ]) {
+    setLanguage(locale);
+    const capture = { phase: 'pending', reason: 'relog_return', return_pending: true };
+    const view = captureView(capture);
+    assert.deepEqual(REASONS.relog_return, [title, view.detail]);
+    assert.equal(view.short, title);
+    assert.match(view.detail, confirmation);
+    assert.equal(view.action, undefined);
+    assert.equal(captureAlert(capture), true);
+  }
+});
+
+test('an unconfirmed held return makes no promise or request for another reading', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, title] of [
+    ['pt-BR', 'Itens da volta não confirmados'],
+    ['en', 'Return items unconfirmed'],
+    ['ja', '帰還時のアイテムは未確認'],
+  ]) {
+    setLanguage(locale);
+    const capture = { phase: 'pending', reason: 'return_unproven', return_pending: true };
+    const view = captureView(capture);
+    assert.equal(view.short, title);
+    assert.equal(view.text, title);
+    assert.ok(view.detail && !view.detail.includes(title));
+    assert.equal(view.action, undefined);
+    assert.equal(captureAlert(capture), true);
+  }
+});
+
+for (const [locale, title, noBase, lostOnRestart] of [
+  ['pt-BR', 'Volta sem base', /faltou uma leitura válida do inventário antes do mapa/, /a base ficou indisponível após reiniciar o TrueDiv/],
+  ['en', 'Return without a baseline', /no valid inventory capture was made before the map/, /the baseline was unavailable after TrueDiv restarted/],
+  ['ja', '帰還時の読み取りに必要な基準がありません', /マップに入る前の有効なインベントリ読み取りがありません/, /TrueDiv の再起動後に基準を利用できなかった/],
+]) {
+  test(`a held return explains a missing baseline with no recovery action (${locale})`, (context) => {
+    context.after(() => setLanguage('pt-BR'));
+    setLanguage(locale);
+    for (const [missing_base, expected] of [['no_base', noBase], ['base_lost_on_restart', lostOnRestart]]) {
+      const view = captureView({ phase: 'pending', reason: 'return_unproven', return_pending: true, missing_base });
+      assert.match(view.detail, expected);
+      assert.equal(view.text, title);
+      assert.equal(view.short, title);
+      assert.equal(view.action, undefined);
+    }
+  });
+}
+
+test('an abandoned relog explains the different map and how to confirm a future return', (context) => {
+  context.after(() => setLanguage('pt-BR'));
+  for (const [locale, cause, hint] of [
+    ['pt-BR', /Volta sem confirmação após entrar em outro mapa/, /volte à mesma instância do mapa antes de entrar em outro/],
+    ['en', /Return unconfirmed after entering another map/, /re-enter the same map instance before entering another map/],
+    ['ja', /別のマップに入場したため帰還時のアイテムを確認できませんでした/, /別のマップに入場する前に同じマップインスタンスに再入場/],
+  ]) {
+    setLanguage(locale);
+    for (const phase of ['map', 'failed']) {
+      const capture = { phase, reason: 'relog_abandoned' };
+      const view = captureView(capture);
+      assert.match(view.short, cause);
+      assert.match(view.detail, cause);
+      assert.match(view.detail, hint);
+      assert.match(view.action, hint);
+      assert.equal(captureAlert(capture), true);
+    }
   }
 });
 

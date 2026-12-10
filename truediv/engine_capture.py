@@ -34,7 +34,7 @@ from truediv.read_quality import flat_cells
 from truediv.runs import Inventory
 from truediv.windows_capture import WindowsInventory
 
-# In the Hideout, passive reading checks every 0.1 s (~7 ms per check: screen grab, open grid, and thumbnail),
+# For passive readings, check every 0.1 s (~7 ms per check: screen grab, open grid, and thumbnail),
 # so adding an item and closing right away is caught. It does not run in a map or during loading (Engine.run).
 PASSIVE_SECONDS = 0.1
 PASSIVE_MIN_READ_GAP = 0.6  # Only for rereading the same partial grid.
@@ -56,6 +56,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
     """The part of `Engine` that captures and reads inventory. Uses attributes initialized in `Engine`."""
 
     capture_status: dict | None = None  # `state.capture`
+    _capture_run_key: tuple[str, int] | None = None
     capture_log_path: Path | None = None  # Attempt JSONL (Engine puts it beside the database).
     _return_image: return_view.PartialReturn | None = None
     _unconfirmed_returns = 0
@@ -64,10 +65,11 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
     def _inventory_key_paused(self) -> bool:
         return self._unconfirmed_returns >= UNCONFIRMED_RETURNS_LIMIT
 
-    def _set_capture(self, phase: str, at: datetime, quick: bool = False, **fields) -> None:
+    def _set_capture(self, phase: str, at: datetime, quick: bool = False, *, run_key=None, **fields) -> None:
         """Updates `state.capture` and publishes immediately because return capture blocks the loop (`quick`: skips reading the database)."""
         pending = self.tracker.pending and (fields.get("reason") not in status.TOOLTIP_REASONS or self.tracker.return_provable)
         self.capture_status = status.capture_state(phase, at, return_pending=pending, **fields)
+        self._capture_run_key = run_key
         memory = getattr(self, "publish_memory", None) if quick else None
         if memory is not None:
             memory()
@@ -179,7 +181,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             self._return_unproven("capture_saw_grid")
 
     def _passive_check(self, desktop: WindowsInventory) -> None:
-        """Reads the grid when the player opens inventory in the Hideout. Sends no keypresses.
+        """Reads the grid when the player opens inventory in the Hideout or in town after a map relog. Sends no keypresses.
 
         If the grid is still (two identical checks and icons loaded) and differs from the last reading, read
         immediately. When the inventory closes or the player leaves the Hideout, read the last unread still frame. A moving frame

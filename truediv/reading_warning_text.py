@@ -50,6 +50,11 @@ WARNINGS = {
 
 # Singular and plural warning text from the desktop confidence labels.
 CONFIDENCE_WARNINGS = {
+    "stack_unverified": {
+        "en": ('Older inventory capture could not verify the stack gain', 'Older inventory captures could not verify the stack gains'),
+        "pt-BR": ('Uma leitura antiga não permite confirmar o ganho da pilha', 'Leituras antigas não permitem confirmar o ganho das pilhas'),
+        "ja": ('古いインベントリの読み取りではスタックの増加分を確認できません', '古いインベントリの読み取りではスタックの増加分を確認できません'),
+    },
     "unreadable": {
         "en": (
             '{n} unreadable map excluded from the total',

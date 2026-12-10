@@ -2,6 +2,7 @@ import json
 
 import cv2
 import numpy as np
+import pytest
 
 from truediv import money_catalog, money_variants
 from truediv.money_catalog import OfficialMoneyCatalog, parse_static
@@ -276,14 +277,58 @@ def test_twin_plan_is_built_once_per_name_and_size(tmp_path, monkeypatch):
     assert built == [("Key A", 51), ("Key B", 51)]  # rivals and emblem mask: once per name and size
 
 
-def test_synced_league_currency_matches_without_restart_after_the_pending_return(tmp_path, monkeypatch):
+def test_missing_icons_and_catalog_outages_back_off_independently(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from truediv import engine_loop
+    from truediv.engine_reading import ReadingMixin
+
+    icon = _png(tmp_path / "money.png", 41).read_bytes()
+    delays, logs, queue_sizes = [], [], []
+    stop = SimpleNamespace(is_set=lambda: len(delays) >= 10, wait=delays.append)
+    monkeypatch.setattr(engine_loop.threading, "Event", lambda: stop)
+    monkeypatch.setattr(engine_loop.threading, "Thread", lambda target, **_opts: SimpleNamespace(start=target))
+
+    def fetch(*_args, **_options):
+        if len(delays) in {5, 6, 7, 9}:
+            raise OSError("catalog unavailable")
+        return STATIC, '"new"'
+
+    def download(url, *_args, **_options):
+        if url.endswith("Map15.png") and len(delays) < 8:
+            raise OSError("icon unavailable")
+        return icon, None
+
+    monkeypatch.setattr(money_catalog, "get_json", fetch)
+    monkeypatch.setattr(money_catalog, "get_bytes", download)
+    engine = ReadingMixin()
+    engine._init_money_art()
+    engine.unique_reader = SimpleNamespace(catalog=SimpleNamespace(items={}))
+    engine.extra_arts = engine.gems = None
+    engine.catalog = SimpleNamespace(items=list)
+    sync = engine._sync_money_art(OfficialMoneyCatalog(tmp_path), tmp_path)
+
+    def wait(seconds):
+        delays.append(seconds)
+        queue_sizes.append(engine._money_updates.qsize())
+
+    stop.wait = wait
+    engine_loop.daily_thread(sync, "trade2", logs.append, retry_delays=(300, 900, 3600))
+
+    assert delays == [300, 900, 3600, 86400, 86400, 300, 900, 3600, 86400, 300]
+    assert sum("Ícones monetários pendentes" in line for line in logs) == 5
+    assert sum("indisponível" in line for line in logs) == 4
+    assert queue_sizes == [1] * 8 + [2, 2]
+
+
+@pytest.fixture
+def ready_swap(tmp_path, monkeypatch):
     from concurrent.futures import Future
     from types import SimpleNamespace
 
-    from truediv.engine_reading import ReadingMixin
+    from test_engine_resilience import _engine
     from truediv.money_reader import MoneyReader
     from truediv.pixel_cache import PixelLRU
-    from truediv.runs import Location
     from truediv.unique_reader import UniqueReader
 
     icon = _png(tmp_path / "league-orb.png", 73)
@@ -292,14 +337,8 @@ def test_synced_league_currency_matches_without_restart_after_the_pending_return
     ]}]}
     monkeypatch.setattr(money_catalog, "get_json", lambda *_args, **_opts: (payload, '"new"'))
     monkeypatch.setattr(money_catalog, "get_bytes", lambda *_args, **_opts: (icon.read_bytes(), None))
-    engine = ReadingMixin()
-    engine._init_money_art()
-    engine.tracker = SimpleNamespace(current=None, pending=True, location=Location.HIDEOUT)
-    engine._passive = SimpleNamespace(equal_tries=2)
-    dirtied = []
-    engine._base_dirty = lambda reason, *, shown: dirtied.append((reason, shown))
+    engine = _engine(tmp_path)
     engine.extra_arts = engine.gems = None
-    engine.catalog = SimpleNamespace(items=list)
     reader = engine.unique_reader = UniqueReader.__new__(UniqueReader)
     reader.catalog = SimpleNamespace(items={})
     reader._money_cache = PixelLRU(10)
@@ -312,16 +351,75 @@ def test_synced_league_currency_matches_without_restart_after_the_pending_return
 
     sync = engine._sync_money_art(OfficialMoneyCatalog(tmp_path), tmp_path)
     assert sync() == 1
+    yield engine, reader, worker, region
+    engine.store.close()
+
+
+def test_synced_league_currency_matches_without_restart_after_the_pending_return(ready_swap, monkeypatch):
+    from test_runs import HIDEOUT, at, go, inv
+    from truediv.contracts import SnapshotResult
+    from truediv.log_watcher import AreaGenerated, AreaLoaded
+    from truediv.read_quality import Assessment, Quality
+
+    engine, reader, worker, region = ready_swap
+    tracker, events = engine.tracker, []
+    monkeypatch.setattr(engine, "_log_attempt", events.append)
+    go(tracker, *HIDEOUT, 0, 2)
+    engine._snapshot(SnapshotResult(), "passiva", {}, 0, inventory=inv(chaos=1))
+    go(tracker, "MapPit", 7, 5, 7)
+    engine._money_arts_tick()
+    assert reader.money.read(region) is None
+    tracker.feed(AreaGenerated(at(15), *HIDEOUT))
+    engine._money_arts_tick()
+    assert reader.money.read(region) is None
+    tracker.feed(AreaLoaded(at(17), *HIDEOUT))
+    assert tracker.pending and tracker.waiting
     engine._money_arts_tick()
     assert reader.money.read(region) is None  # Still reading the outgoing map with the old baseline.
-    engine.tracker.pending = False
+    engine._snapshot(SnapshotResult(), "volta", {}, 0, inventory=inv(chaos=2))
+    assert tracker.current is not None and not tracker.pending and not tracker.waiting
+    reveal = next(message for message in engine.emitted if message["type"] == "loot_revelation")
     engine._money_arts_tick()
     assert reader.money.read(region) is None  # A failed scan can leave an old worker in flight.
     worker.set_result(None)
+    engine._passive.equal_tries = 2
     engine._money_arts_tick()
 
     assert reader is engine.unique_reader
     hit = reader.money.read(region)
     assert reader.money.is_money_hit(hit) and hit.art.item_id == "exchange:league-orb"
     assert "exchange:league-orb" in reader._arts_by_key()
-    assert dirtied == [("item_art_reload", "item_art_reload")] and engine._passive.equal_tries == 0
+    assert engine._passive.equal_tries == 0
+    assert events[-1]["event"] == "dirty" and events[-1]["reason"] == "item_art_reload"
+    assert engine._visible_capture(at(18))["reason"] == "item_art_reload"
+    assert [message for message in engine.emitted if message["type"] == "loot_revelation"] == [reveal]
+    engine._snapshot(SnapshotResult(), "passiva", {}, 0, inventory={}, quality=Assessment(Quality.PARTIAL))
+    assert engine._visible_capture(at(19))["reason"] == "item_art_reload"
+    engine._snapshot(SnapshotResult(), "passiva", {}, 0, inventory=inv(chaos=2))
+    assert engine._visible_capture(at(20))["phase"] == "base"
+
+
+@pytest.mark.parametrize("seed", [7, 8], ids=["reentry", "next-map"])
+def test_entry_without_fresh_read_after_art_swap_credits_no_loot(ready_swap, seed):
+    from test_runs import HIDEOUT, at, go, inv
+    from truediv.contracts import SnapshotResult
+
+    engine, reader, worker, region = ready_swap
+    tracker = engine.tracker
+    go(tracker, *HIDEOUT, 0, 2)
+    tracker.snapshot(inv(chaos=1), at(3))
+    go(tracker, "MapPit", 7, 5, 7)
+    go(tracker, *HIDEOUT, 15, 17)
+    tracker.snapshot(inv(chaos=1), at(18))
+    worker.set_result(None)
+    engine._money_arts_tick()
+    assert reader.money.is_money_hit(reader.money.read(region))
+
+    go(tracker, "MapPit", seed, 20, 22)
+    assert tracker.entry_base_at is None
+    assert engine._visible_capture(at(23))["reason"] == "item_art_reload"
+    go(tracker, *HIDEOUT, 30, 32)
+    assert engine._visible_capture(at(33))["reason"] == "item_art_reload"
+    engine._snapshot(SnapshotResult(), "volta", {}, 0, inventory=inv(chaos=10))
+    assert tracker.current.loot == {} and tracker.current.missing_segments == 1
+    assert tracker.last_inventory_fresh and engine._visible_capture(at(35))["phase"] == "base"

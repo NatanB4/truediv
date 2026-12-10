@@ -180,8 +180,9 @@ def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captur
     picks = ids("unique_picks", ours, (session_id,))
     notices = ids("notices", "session_id = ?", (session_id,))  # Session inbox (W1).
     root = crops.resolve()
-    review_meta = pending_evidence.values_of(db, [cell[0] for cell in cells])
-    extra = [cell for _, raw in review_meta for cell in pending_evidence.cells(raw)]
+    review_meta = pending_evidence.values_of(db, [cell[0] for cell in cells], [read[0] for read in reads])
+    extra = [cell for key, raw in review_meta if key.startswith(pending_evidence.CELLS)
+             for cell in pending_evidence.cells(raw)]
     paths = [cell[1] for cell in cells] + [cell.image for cell in extra]
     images = list(dict.fromkeys(Path(image) for image in paths if _inside(root, image)))
     seeds = {seed for _, seed in keys}
@@ -193,6 +194,9 @@ def session_targets(db: sqlite3.Connection, session_id: int, crops: Path, captur
     previews = reading_records.preview_targets(keys.union(waiting)) if reading_records is not None else ()
     counts = {"runs": total, "maps": total, "crops": len(cells) + len(extra),
               "captures": len({path.with_suffix("") for path in doomed}), "protected": protect}
+    for name, prefix in (("review_returns", pending_evidence.RETURN), ("review_stacks", pending_evidence.STACK)):
+        if count := sum(key.startswith(prefix) and not key.endswith(pending_evidence.ESTIMATED_RETURN) for key, _ in review_meta):
+            counts[name] = count
     if previews:
         counts["previews"] = len(previews)
     mark = _mark("session", session_id, protect, runs, waiting, cells, reads, picks, notices, [path.name for path in doomed], previews)

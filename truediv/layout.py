@@ -22,13 +22,9 @@ _VALIDATED_GRID_SIZES = ((630, 262), (840, 349), (1260, 524))
 
 
 def stack_counts_validated(frame: np.ndarray) -> bool:
-    """Whether the capture dimensions match a grid size checked with native game art."""
+    """Whether the capture exactly matches a grid size checked with native game art."""
     height, width = frame.shape[:2]
-    for known_width, known_height in _VALIDATED_GRID_SIZES:
-        tolerance = round(_DIVIDER_SEARCH * known_width / INVENTORY_RECT.width)
-        if abs(width - known_width) <= tolerance and abs(height - known_height) <= tolerance:
-            return True
-    return False
+    return (width, height) in _VALIDATED_GRID_SIZES
 
 
 def grid_rect_for(width: int, height: int) -> GridRect:

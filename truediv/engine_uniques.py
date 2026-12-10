@@ -32,18 +32,12 @@ class UniquesMixin:
     """Uses `picks` (UniquePicks), `quality`, `tracker`, `store`, `community`, `payloads`, and `unique_reader`."""
 
     # Reading.
-    def _keep_unidentified(self, read_id: int, pieces: tuple) -> None:
+    def _keep_unidentified(self, read_id: int, pieces: tuple, *, keep: int | None = None) -> None:
         """Unidentified pieces from the reading just saved (populated in engine_reading.py)."""
         kept = self.__dict__.setdefault("_unidentified_reads", {})
         kept[read_id] = tuple(pieces)
         while len(kept) > KEPT_READS:
-            kept.pop(next(iter(kept)))
-
-    def _add_unidentified(self, read_id: int, back) -> None:
-        """Map return with an unidentified unique in the loot: one row per new piece, in the open transaction."""
-        kept = self.__dict__.get("_unidentified_reads", {})
-        pieces = self._new_unidentified(kept.get(read_id, ()), kept.get(back.base_ref, ()), back)
-        self.picks.add_pieces((back.run.started_at.isoformat(), back.run.seed), back.entry, pieces, commit=False)
+            kept.pop(next(read for read in kept if read != keep))
 
     @staticmethod
     def _new_unidentified(after: tuple, base: tuple, back) -> list:

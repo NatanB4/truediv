@@ -1,4 +1,4 @@
-"""A uses the existing loot delta and requires independent cell confirmations."""
+"""Stack review requires each count before crediting the entry's gain."""
 
 from datetime import timedelta
 import sqlite3
@@ -79,13 +79,13 @@ def shown(world, run, session):
     return row, history["totals"], receipt, csv[0]
 
 
-@pytest.mark.parametrize(("before", "after"), [
-    ([(0, 3)], [(1, None), (2, None)]),
-    ([(1, None), (2, None)], [(2, None)]),
-    ([(1, None)], [(2, None)]),
+@pytest.mark.parametrize(("before", "after", "gain"), [
+    ([(0, 3)], [(1, None), (2, None)], 3),
+    ([(1, None), (2, None)], [(2, None)], None),
+    ([(1, None)], [(2, None)], 2),
 ])
 @pytest.mark.parametrize("historical", [False, True])
-def test_second_pending_cell_keeps_the_map_out_of_rates(play, before, after, historical):
+def test_second_pending_cell_keeps_the_map_out_of_rates(play, before, after, gain, historical):
     world, run = play(before, after)
     session = world.engine.session_id
     if historical:
@@ -98,28 +98,30 @@ def test_second_pending_cell_keeps_the_map_out_of_rates(play, before, after, his
     row, totals, receipt, csv = shown(world, run, session)
     assert row["confidence"]["level"] == "unknown"
     assert totals["coverage"]["counted"] == receipt["coverage"]["counted"] == 0
-    assert csv["Conta no Div/h"] == "não" and csv["Loot (div)"] == "3,000"
-    extra, = [cell for cell in check() if cell["status"] == "pending"]
+    assert csv["Conta no Div/h"] == "não" and csv["Loot (div)"] == "0,000"
+    extras = [cell for cell in check() if cell["status"] == "pending"]
+    assert len(extras) == (2 if gain is None else 1)
+    extra = extras[0]
     assert extra["image"] != original["image"]
     confirm(world, extra, 2)
     row, totals, receipt, csv = shown(world, run, session)
-    assert row["confidence"]["level"] == "firm"
-    assert row["loot_divine"] == totals["gross_divine"] == receipt["loot_divine"] == 3
-    assert totals["coverage"]["counted"] == receipt["coverage"]["counted"] == 1
-    assert csv["Conta no Div/h"] == "sim" and csv["Loot (div)"] == "3,000"
+    assert row["confidence"]["level"] == ("firm" if gain is not None else "unknown")
+    assert row["loot_divine"] == totals["gross_divine"] == receipt["loot_divine"] == (gain or 0)
+    assert totals["coverage"]["counted"] == receipt["coverage"]["counted"] == int(gain is not None)
+    assert csv["Conta no Div/h"] == ("sim" if gain is not None else "não") and csv["Loot (div)"] == f"{gain or 0},000"
     world.send(cmd="cell_restore", id=extra["id"])
     restored, totals, receipt, _csv = shown(world, run, session)
-    assert restored["confidence"]["level"] == "unknown" and restored["loot_divine"] == 3
+    assert restored["confidence"]["level"] == "unknown" and restored["loot_divine"] == 0
     assert totals["coverage"]["counted"] == receipt["coverage"]["counted"] == 0
 
 
-def test_single_pending_cell_credits_the_original_delta(play):
+def test_single_pending_cell_credits_the_gain_from_the_cell_count(play):
     world, run = play([(0, 3)], [(0, None)])
     cell, = world.send(cmd="run_check", **_key(run))["cells"]
     confirm(world, cell, 3)
     row, totals, receipt, _csv = shown(world, run, world.engine.session_id)
     assert row["confidence"]["level"] == "firm"
-    assert row["loot_divine"] == totals["gross_divine"] == receipt["loot_divine"] == 3
+    assert row["loot_divine"] == totals["gross_divine"] == receipt["loot_divine"] == 1
 
 
 @pytest.mark.parametrize(("language", "reason"), [
@@ -153,13 +155,13 @@ def test_reset_with_a_lost_base_reopens_its_notice_even_with_counted_loot(play, 
         confirm(world, cell, quantity)
     world.send(cmd="run_base_reset", **key, entry=1)
 
-    assert run.loot_divine == 3 and run.missing_segments == 1
+    assert run.loot_divine == 0 and run.missing_segments == 1
     row, totals, receipt, _ = shown(world, run, session)
-    assert row["loot_divine"] == totals["gross_divine"] == receipt["profit_divine"] == 3
+    assert row["loot_divine"] == totals["gross_divine"] == receipt["profit_divine"] == 0
     assert lost_notices() == [notice]
     restored = exported()
     assert original["Motivos"] == restored["Motivos"] == reason
-    assert restored["Loot (div)"] == restored["Lucro (div)"] == "3,000"
+    assert restored["Loot (div)"] == restored["Lucro (div)"] == "0,000"
     assert restored["Conta no Div/h"] == "não"
 
 
@@ -191,7 +193,7 @@ def test_manual_base_keeps_each_pending_stack_without_the_recent_grid(play):
     assert totals["coverage"]["left_out"] == 1
     reopened = RunStore(engine.store.path)
     try:
-        assert reopened.db.execute("PRAGMA user_version").fetchone() == (18,)
+        assert reopened.db.execute("PRAGMA user_version").fetchone() == (19,)
         assert reopened.db.execute("SELECT COUNT(*) FROM unknown_cells").fetchone() == (1,)
         assert QualityStore(reopened.db).counts()[(key["started_at"], key["seed"])]["pending"] == 1
     finally:
@@ -199,7 +201,7 @@ def test_manual_base_keeps_each_pending_stack_without_the_recent_grid(play):
     extra, = [row for row in world.send(cmd="run_check", **key)["cells"] if row.get("confidence_only")]
     confirm(world, extra, 2)
     row, totals, receipt, _ = shown(world, run, session)
-    assert row["unknown_pending"] == 0 and row["loot_divine"] == receipt["loot_divine"] == 3
+    assert row["unknown_pending"] == 0 and row["loot_divine"] == receipt["loot_divine"] == 1
     assert totals["coverage"]["counted"] == 1
     world.send(cmd="run_base_reset", **key, entry=1)
     assert shown(world, run, session)[0]["loot_divine"] == 3
@@ -213,12 +215,13 @@ def test_reset_retires_only_manual_cells_on_an_automatic_review(play):
     assert len(automatic) == 2
     alternate = next(candidate for candidate in check["entries"][0]["candidates"] if candidate["value_divine"] == 0)
     world.send(cmd="run_base_set", **key, entry=1, read_id=alternate["read_id"])
-    manual, = [cell for cell in world.send(cmd="run_check", **key)["cells"] if cell["id"] not in automatic]
+    manual = {cell["id"] for cell in world.send(cmd="run_check", **key)["cells"] if cell["id"] not in automatic}
+    assert len(manual) == 3
     world.send(cmd="run_base_reset", **key, entry=1)
     assert {cell["id"] for cell in world.send(cmd="run_check", **key)["cells"]} == automatic
-    assert world.engine.quality.cell(manual["id"]) is None
+    assert all(world.engine.quality.cell(cell_id) is None for cell_id in manual)
     world.send(cmd="run_base_set", **key, entry=1, read_id=alternate["read_id"])
-    assert world.engine.quality.cell(manual["id"])["status"] == "pending"
+    assert all(world.engine.quality.cell(cell_id)["status"] == "pending" for cell_id in manual)
 
 
 def test_reset_keeps_legacy_reviews_without_an_explicit_origin(play):
@@ -230,8 +233,9 @@ def test_reset_keeps_legacy_reviews_without_an_explicit_origin(play):
     cells = world.send(cmd="run_check", **key)["cells"]
     parent, = [cell["id"] for cell in cells if cell["id"] > 0]
     db = engine.store.db
-    # Older evidence omitted both the parent marker and the supplementary cell's origin field.
+    # Older evidence omitted the parent marker, the extra's origin field and the stack-side record.
     assert db.execute("DELETE FROM settings WHERE key = ?", (f"{pending_evidence.MANUAL}{parent}",)).rowcount == 1
+    db.execute("DELETE FROM settings WHERE key = ?", (f"{pending_evidence.STACK}{parent}",))
     db.execute("UPDATE settings SET value = json_remove(value, '$[0][5]') WHERE key = ?",
                (f"{pending_evidence.CELLS}{parent}",))
     db.commit()

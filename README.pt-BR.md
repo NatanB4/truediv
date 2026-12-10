@@ -68,7 +68,10 @@ No app instalado, em `%APPDATA%\TrueDiv`. Rodando do código, o motor grava em `
 - **Capturas:** a imagem da grade lida na volta do mapa fica em disco e, por padrão, **guardada sem prazo**. Em
   Configurações › Dados dá para escolher um prazo ou apagar. A proteção das capturas, ligada por padrão, impede que o
   prazo e a exclusão de sessão as apaguem: desligue-a se quiser que apaguem.
-- **Banco:** não é criptografado.
+- **Banco:** guarda o histórico dos mapas e as contagens do inventário usadas na revisão de pilhas. Para uma pilha
+  pendente, informe a quantidade em cada célula mostrada, da base ou da volta do mapa. Depois de confirmar todas as
+  contagens do item, só o aumento entra no loot. Excluir a sessão também remove os dados de revisão do banco.
+  O banco não é criptografado.
 - **Desinstalar não apaga** `%APPDATA%\TrueDiv`. Apague a pasta você mesmo se quiser.
 - **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém.
 
@@ -84,6 +87,8 @@ Conexões feitas pelo código do TrueDiv:
 | Só quando você sugere um preço | servidor do TrueDiv | item, preço, tipo da sugestão, liga e um id aleatório desta instalação |
 | Só com o envio de rótulos **ligado**, e só do item que você rotular | servidor do TrueDiv | recorte da célula em 64×64 pixels, item, quantidade, versão do catálogo, resolução, origem da leitura e o id aleatório |
 
+- **Catálogo oficial de moedas:** ícones que faltam e falhas ao baixar o catálogo têm novas tentativas depois de 5, 15 e
+  60 minutos e, depois, uma vez por dia.
 - **Envio de rótulos: opcional e desligado por padrão.** Só liga com o seu aceite e desliga quando você quiser. Nunca vai
   o print inteiro, nome de conta ou de personagem. O que já foi enviado fica no servidor.
 - **Endereço IP:** todo servidor vê o IP de quem se conecta. Nos rótulos, o servidor do TrueDiv não grava o IP. Na
@@ -100,7 +105,8 @@ Conexões feitas pelo código do TrueDiv:
 - Windows 10 ou 11 de 64 bits (x64). Reserve 3 GB livres para a instalação.
 - No Windows N, instale o Media Feature Pack pelos Recursos opcionais.
 - Path of Exile 2 com o `Client.txt` acessível e o inventário visível, na posição normal. A grade é calibrada em
-  1920×1080 e ajustada pela altura da janela.
+  1920×1080 e ajustada pela altura da janela. A contagem das pilhas é validada com a janela do jogo em 1080, 1440 e
+  2160 pixels de altura. Em outras alturas, a contagem das pilhas pode sair estimada.
 - Interface em português (Brasil), inglês e japonês. O japonês ainda não foi revisado por um falante nativo.
 
 ## Instalação
@@ -125,6 +131,9 @@ Baixe o instalador na [última release](https://github.com/NatanB4/truediv/relea
 Se você entrar em uma área não classificada durante um mapa, o TrueDiv mostra a volta como pendente e o loot daquela entrada fica
 incompleto. A próxima leitura em um Refúgio reconhecido serve apenas como base para a próxima entrada.
 
+Ícones novos de itens passam a valer no Refúgio, depois da leitura da volta. Quando o TrueDiv avisar que baixou ícones
+novos, abra o inventário no Refúgio para uma leitura nova antes da próxima entrada.
+
 ## O que significam firme, `~` e `?`
 
 | Marca no lucro | Significado |
@@ -140,8 +149,8 @@ parecido sem perceber.
 
 ## Solução de problemas
 
-- O TrueDiv ainda não detecta a troca de personagem quando você sai da conta dentro de um mapa. Para trocar, saia da conta no Refúgio ou abra o inventário no Refúgio do novo personagem antes do próximo mapa.
-- Reiniciar o jogo dentro de um mapa e entrar de novo no mesmo mapa registra dois mapas e desconta o custo duas vezes. Isso já acontecia na versão 1.1.14.
+- Ao sair da conta dentro de um mapa, o TrueDiv detecta o próximo login. Se a próxima leitura do inventário acontecer no Refúgio ou em uma Cidade antes de você voltar à mesma instância, o TrueDiv mantém a leitura pendente até confirmar o personagem. Entrar primeiro em outro mapa deixa a entrada interrompida sem leitura. Uma leitura atual do inventário pode servir de base para esse próximo mapa enquanto o TrueDiv continua acompanhando o jogo.
+- Após reiniciar o jogo, voltar à mesma instância do mapa na mesma liga em até 30 minutos do fechamento continua o registro desse mapa com um único custo. A entrada interrompida pelo fechamento fica sem leitura, inclusive se você entrar primeiro em outro mapa.
 
 ### Client.txt ou liga ausente
 

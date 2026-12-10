@@ -69,7 +69,9 @@ In the installed app, under `%APPDATA%\TrueDiv`. Running from source, the engine
 - **Captures:** the image of the grid read on your return is saved to disk and, by default, **kept with no time limit**.
   Under Settings › Data (Configurações › Dados) you can choose a limit or delete them. Capture protection, on by default,
   keeps the limit and session deletion from erasing them: turn it off if you want them erased.
-- **Database:** not encrypted.
+- **Database:** stores map history and inventory counts used in stack review. For a pending stack, enter the number in
+  each cell shown from before entering the map or on return. Once all counts for that item are confirmed, only the
+  increase counts as loot. Deleting a session also removes its review evidence. The database is not encrypted.
 - **Uninstalling does not delete** `%APPDATA%\TrueDiv`. Delete the folder yourself if you want.
 - **Problem report:** a file you generate and review. The app does not send it to anyone.
 
@@ -85,6 +87,7 @@ Connections made by TrueDiv's code:
 | Only when you suggest a price | TrueDiv server | item, price, kind of suggestion, league and a random id of this installation |
 | Only with label sharing **on**, and only for the item you label | TrueDiv server | a 64×64 pixel crop of the cell, item, quantity, catalog version, resolution, reading origin and the random id |
 
+- **Official currency catalog:** missing icons and catalog download failures each retry after 5, 15 and 60 minutes, then daily.
 - **Label sharing: optional and off by default.** It only turns on with your consent and you can turn it off at any time.
   The full screenshot, account name or character name is never sent. What was already sent stays on the server.
 - **IP address:** every server sees the IP of whoever connects. For labels, the TrueDiv server does not store the IP. For
@@ -101,7 +104,8 @@ Connections made by TrueDiv's code:
 - Windows 10 or 11 (64-bit x64). Allow 3 GB of free disk space for installation.
 - On Windows N, install the Media Feature Pack from Optional features.
 - Path of Exile 2 with an accessible `Client.txt` and the inventory visible, in its normal position. The grid is calibrated
-  for 1920×1080 and scaled by window height.
+  for 1920×1080 and scaled by window height. Stack counts are validated at client heights of 1080, 1440 and 2160 pixels.
+  Readings at other heights can produce estimated stack counts.
 - The interface is in Portuguese (Brazil), English and Japanese. The Japanese text has not been reviewed by a native
   speaker yet.
 
@@ -128,6 +132,9 @@ Get the installer from the [latest release](https://github.com/NatanB4/truediv/r
 If you enter an unclassified area during a map, TrueDiv shows a pending return and leaves loot for that entry incomplete.
 The next inventory reading in a recognized Hideout serves only as the baseline for the next entry.
 
+New item icons can take effect in the Hideout after the return reading. When TrueDiv shows that new icons were downloaded,
+open the inventory in the Hideout for a fresh reading before the next entry.
+
 ## What firm, `~` and `?` mean
 
 | Mark on profit | Meaning |
@@ -143,8 +150,8 @@ without noticing.
 
 ## Troubleshooting
 
-- TrueDiv does not yet detect character switches when you log out inside a map. Log out from the Hideout when switching characters, or open the inventory in the new character’s Hideout before entering the next map.
-- Restarting the game inside a map and re-entering the same map counts two maps and charges the map cost twice. This behavior also occurred in 1.1.14.
+- After you log out inside a map, TrueDiv detects the next login. If your next inventory reading is in the Hideout or a Town before you return to the same instance, TrueDiv holds that reading for character confirmation. Entering a different map first leaves the interrupted entry unread. A fresh reading can serve as that next map’s baseline while TrueDiv continues observing.
+- After a game restart, returning to the same map instance in the same league within 30 minutes of the game closing continues the run with one map cost. An entry cut short by the exit stays unread, including when you enter a different map first.
 
 ### Client.txt or league missing
 

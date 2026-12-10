@@ -38,7 +38,7 @@ test('loot exclusion and restoration notices localize both the stable item ID an
 
 test('the overlay registers each exported engine code with the same fields and the exact Portuguese template', () => {
   const expected = Object.keys(codes).sort();
-  assert.equal(expected.length, 252);
+  assert.equal(expected.length, 253);
   for (const { code: locale, complete, catalog } of languageRegistry) {
     const actual = Object.keys(catalog)
       .filter((key) => key.startsWith('engine.'))
@@ -141,9 +141,9 @@ test('five real engine messages render in the dashboard and stay translated when
     [
       event('notice', 'quality.cell_added', { name: 'Exalted Orb', quantity: 1234 }),
       [
-        'Exalted Orb ×1.234 entrou no loot deste mapa.',
-        "Exalted Orb ×1,234 was added to this map's loot.",
-        'Exalted Orb ×1,234 をこのマップの戦利品に追加しました。',
+        'Revisão salva para Exalted Orb ×1.234.',
+        'Saved the review for Exalted Orb ×1,234.',
+        'Exalted Orb ×1,234 の確認を保存しました。',
       ],
     ],
     [

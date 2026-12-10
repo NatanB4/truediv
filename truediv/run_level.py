@@ -18,12 +18,13 @@ from truediv.league_open import SETTING_OPEN_SINCE, made_without_league
 from truediv.loot_diff import counted
 from truediv.quotes import Inventory, attach, fully_recorded
 from truediv.run_check import BROKEN, COLUMNS, READABLE_ARGS, BadText, Connection, decoded, mark_of, neutral, problem
+from truediv.stack_review import COUNT_KEY, Unverified
 
 if TYPE_CHECKING:
     from truediv.price_reliability import PriceReliability
 
 RunKey = tuple[str, int]
-Cells = Mapping[RunKey, Mapping[str, int]]  # `QualityStore.counts()`: number of cells in each state, per map.
+Cells = Mapping[RunKey, Mapping[str, int | tuple[Unverified, ...]]]  # `QualityStore.counts()`
 _PENDING, _DISMISSED = "pending", "dismissed"  # Same states as quality_store.CellStatus.
 
 # Since when there have been maps played without a selected league, as stored. Kept in bytes like the columns because non-UTF-8 text
@@ -107,7 +108,7 @@ class StoredLevel:
 def _waiting(cells: Cells, key: RunKey) -> tuple[int, int]:
     """How many of the map's cells are visible and how many were dismissed."""
     found = cells.get(key, {})
-    return found.get(_PENDING, 0), found.get(_DISMISSED, 0)
+    return found.get(_PENDING, 0) + sum(label.count for label in found.get(COUNT_KEY, ())), found.get(_DISMISSED, 0)
 
 
 def register(db: Connection) -> None:

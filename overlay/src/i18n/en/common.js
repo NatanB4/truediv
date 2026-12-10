@@ -25,7 +25,7 @@ export default {
   'common.confidence.excludedTotalUntilSelectName': '{value1}: excluded from the total until you select the name',
   'common.confidence.excludedTotalWorth': '{value1}: excluded from the total (not worth 0)',
   'common.confidence.incompleteProfitSomeValueCannotBe':
-    'incomplete profit. Some value cannot be estimated: an unread item, a missing inventory capture before the map or on return, cells covered by a game tooltip, an unknown consumed quantity, more than half the loot unpriced, or an unreadable saved map.',
+    'incomplete profit. Some value cannot be estimated: an unread item, an unverified stack gain, a missing inventory capture before the map or on return, cells covered by a game tooltip, an unknown consumed quantity, more than half the loot unpriced, or an unreadable saved map.',
   'common.confidence.incompleteProfitSomeValueMissingCannot': 'Incomplete profit (?): some value is missing and cannot be estimated',
   'common.confidence.leagueWasnTConfirmedDuringMap': "League wasn't confirmed during the map: prices may be from another league",
   'common.confidence.manuallySelectedBaseline': 'Manually selected baseline',
@@ -44,6 +44,7 @@ export default {
   'common.confidence.validCaptureMissingBeforeMapReturn': 'A valid inventory capture was missing before the map or on return.',
   'common.confidence.tooltipPartialReturn': 'Loot for an entry is partial: a game tooltip covered cells on return from the map and they were not checked',
   'common.confidence.estimatedCounts': 'Stack counts were read at an inventory size that has yet to be validated',
+  'common.confidence.stackUnverified': 'An older inventory capture lacks the detail to verify the gain from a reviewed stack',
   'common.confidence.whatMean': 'What ~ and ? mean',
   'common.confirm': 'Confirm',
   'common.cost': 'Cost',

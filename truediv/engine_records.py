@@ -21,10 +21,13 @@ def record_fields(engine, payload: dict) -> dict:
 @dataclass(frozen=True)
 class EntryEvidence:
     run: Run
+    entry: int
     base: Inventory | None
     base_at: datetime | None
     base_pieces: tuple | None
     provable: bool
+    returned_at: datetime | None
+    resolution: tuple[int, int] | None
 
 
 class ReadingRecordsMixin:
@@ -41,15 +44,15 @@ class ReadingRecordsMixin:
         tracker = self.tracker
         if self.reading_records is None or not tracker.pending:
             return None
-        return EntryEvidence(tracker.current, tracker._entry_baseline, tracker.entry_base_at,
-                             tracker._entry_pieces, tracker.return_provable)
+        return EntryEvidence(tracker.current, tracker.current.entries, tracker._entry_baseline, tracker.entry_base_at,
+                             tracker._entry_pieces, tracker.return_provable, self._return_at, self._grid_resolution)
 
     def _record_snapshot(self, evidence, source, frame, result, pieces, quality, at, reason, back, loot, visible_loot):
         recovered = back is not None and loot is not None
         if source != "volta" and (back is None or (not recovered and not evidence.provable)):
             return
         run, base = evidence.run, evidence.base
-        key = (run.started_at, run.seed, run.entries)
+        key = (run.started_at, run.seed, evidence.entry)
         replaces = Publication()
         if self._recorded_return is not None:
             previous_key, previous_publication, confirmed = self._recorded_return
@@ -74,8 +77,8 @@ class ReadingRecordsMixin:
                 if payload["confidence"]["level"] == "firm":
                     payload["confidence"]["level"] = "approx"
             reading = describe(
-                area=run.area, seed=run.seed, returned_at=self._return_at or at,
-                language=self.ui_language, resolution=self._grid_resolution, result=result, pieces=pieces,
+                area=run.area, seed=run.seed, returned_at=evidence.returned_at or at,
+                language=self.ui_language, resolution=evidence.resolution, result=result, pieces=pieces,
                 name=self.payloads.name, quality=quality, reason=reason, base_at=evidence.base_at, base_used=base_used,
                 base_inventory={item: stack.quantity for item, stack in (base or {}).items()}, payload=payload,
                 return_loot=(value_of(entry_loot), entry_loot) if entry_loot is not None else None,
