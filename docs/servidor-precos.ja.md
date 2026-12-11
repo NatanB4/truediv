@@ -6,6 +6,8 @@
 
 ルートの `Dockerfile` は `truediv` ユーザー（UID 10001）で `python -m truediv.price_server` を実行します。レプリカは 1 つにし、サービスにボリュームをアタッチしてください。`railway.json` はヘルスチェックを `/health` に設定します。ボリュームを接続するサービスでは、デプロイ前に `RAILWAY_RUN_UID=0` を設定してください。Railway がボリュームを root としてマウントするため、起動スクリプトはフィードディレクトリの所有者を変更し、サーバーを起動する前に `truediv` ユーザーへ切り替えます。Railway 上では、ディレクトリは既定で `RAILWAY_VOLUME_MOUNT_PATH` を使います。`TRUEDIV_USER_AGENT` にはアプリ名と実際の連絡先を設定してください。`TRUEDIV_LEAGUE=auto` の場合、収集のたびに poe.ninja が一覧に載せているすべてのリーグ（最大 8 つ）を対象とし、リーグごとにスナップショットを作ります。名前をコンマで区切ると、収集する経済圏を固定できます。`TRUEDIV_REFRESH_SECONDS` は収集間隔を指定し、既定値は 3600 秒です。1 回の収集で、リーグごとにデータ取得元への呼び出しが約 23 回発生します。
 
+root 以外のユーザーで起動し、データディレクトリに書き込めない場合は、スクリプトが `RAILWAY_RUN_UID=0` の設定を案内し、終了コード 1 で停止します。
+
 `TRUEDIV_PRICE_CATEGORIES=exchange:ConquerorRelics` で取引所のカテゴリを追加できます。スタッシュのアイテムには `stash:CategoryName` を使います。カンマ区切りで最大 16 カテゴリを追加でき、各カテゴリにつき 1 回の取得が増えます。カテゴリ名は ASCII 英字で始まり、ASCII 英数字で最大 64 文字です。
 
 リーグ一覧には、デプロイされたコードの安定版バージョン（`MAJOR.MINOR.PATCH`）がオプションの `latest_app` として含まれる場合があります。`schema_version` は 1 のままで、旧クライアントはこのフィールドを無視します。

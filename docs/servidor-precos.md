@@ -8,7 +8,9 @@ O `Dockerfile` da raiz executa `python -m truediv.price_server` com o usuário
 nas variáveis do serviço com volume antes do deploy. O Railway monta o
 volume como root, e o script de inicialização ajusta o dono do diretório do
 feed e troca para o usuário `truediv` antes de iniciar o servidor. O diretório
-usa `RAILWAY_VOLUME_MOUNT_PATH` por padrão no Railway. Defina
+usa `RAILWAY_VOLUME_MOUNT_PATH` por padrão no Railway. Se a execução começar
+sem privilégios e o diretório não aceitar escrita, o script sai com código 1
+e indica `RAILWAY_RUN_UID=0`. Defina
 `TRUEDIV_USER_AGENT` com o nome do aplicativo e um contato real. Em
 `TRUEDIV_LEAGUE=auto`, cada coleta passa por todas as ligas que o poe.ninja
 lista (até 8), cada uma com o seu snapshot. Nomes separados por vírgula fixam

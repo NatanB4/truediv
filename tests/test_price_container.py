@@ -1,5 +1,10 @@
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
 
 from test_price_feed import request
 from truediv.price_server import application
@@ -20,3 +25,71 @@ def test_railway_healthcheck_uses_public_health_route(tmp_path):
     app = application(tmp_path, collector_alive=lambda: True)
     assert request(app, path)[0] == "200 OK"
     assert request(app, "/status.json")[0] == "200 OK"
+
+
+@pytest.fixture
+def run_entrypoint(tmp_path):
+    sh = shutil.which("sh")
+    if sh is None:
+        pytest.skip("sh is required to exercise the container entrypoint")
+    (tmp_path / "volume").mkdir()
+    (tmp_path / "volume" / "blocked").write_text("regular file", encoding="utf-8")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    for command, script in {
+        "id": 'printf "%s\\n" "$TEST_UID"',
+        "mkdir": 'printf "mkdir %s\\n" "$*" >> commands\n[ "$TEST_UID" = 0 ] || [ -d "$3" ]',
+        "chown": 'printf "chown %s\\n" "$*" >> commands',
+        "setpriv": 'printf "setpriv %s\\n" "$*" >> commands',
+    }.items():
+        path = stubs / command
+        path.write_text("#!/bin/sh\n" + script + "\n", encoding="utf-8", newline="\n")
+        path.chmod(0o755)
+
+    def run(directory, uid):
+        env = {
+            **os.environ, "PATH": str(stubs) + os.pathsep + os.environ["PATH"],
+            "RAILWAY_VOLUME_MOUNT_PATH": "volume", "TRUEDIV_DATA_DIR": directory,
+            "TEST_UID": str(uid),
+        }
+        script = (ROOT / "truediv" / "price_container.sh").as_posix()
+        result = subprocess.run([sh, script, "sh", "-c", "printf 'started\\n'"],
+                                cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10)
+        log = tmp_path / "commands"
+        return result, log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+    return run
+
+
+@pytest.mark.parametrize(("directory", "scoped_path"), [
+    ("", "/volume"),
+    ("volume/subdirectory", "/volume/subdirectory"),
+    ("volume/subdirectory/..", "/volume"),
+    ("volume/../outside", None),
+    ("volume-other", None),
+])
+def test_root_entrypoint_only_changes_volume_ownership_before_dropping_privileges(run_entrypoint, directory, scoped_path):
+    result, commands = run_entrypoint(directory, uid=0)
+    assert result.returncode == 0, result.stderr
+    if scoped_path:
+        mkdir, chown, setpriv = commands
+        assert mkdir.startswith("mkdir -p -- ") and mkdir.endswith(scoped_path)
+        assert chown == f"chown -hR -- truediv:truediv {mkdir.removeprefix('mkdir -p -- ')}"
+    else:
+        setpriv, = commands
+    assert setpriv.startswith("setpriv --reuid=truediv --regid=truediv --init-groups --no-new-privs -- sh -c ")
+
+
+def test_non_root_entrypoint_fails_before_starting_server_if_directory_is_unwritable(run_entrypoint):
+    result, commands = run_entrypoint("volume/blocked/prices", uid=10001)
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert result.stderr.count("\n") == 1 and "RAILWAY_RUN_UID=0" in result.stderr
+    assert all(line.startswith("mkdir ") for line in commands)
+
+
+def test_non_root_entrypoint_starts_server_in_writable_volume(run_entrypoint):
+    result, commands = run_entrypoint("volume", uid=10001)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "started\n"
+    assert all(line.startswith("mkdir ") for line in commands)
