@@ -2,3 +2,4 @@
 # checkout, e o hash deixa de bater com o seed/manifest.json.
 seed/** -text
 seed/data/** binary
+*.sh text eol=lf
