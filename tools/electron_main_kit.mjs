@@ -281,9 +281,14 @@ async function bootMain({
     return windows.at(-1);
   };
   const called = (who, name) => calls.filter(([target, method]) => target === who && method === name).map(([, , ...args]) => args);
+  const requestCancelled = (url) => {
+    let cancelled;
+    handlers.onBeforeRequest({ url, resourceType: 'mainFrame' }, ({ cancel }) => (cancelled = cancel));
+    return cancelled;
+  };
   return {
     ...{ app, electron, overlay, openDashboard, engine: procs[0], procs, spawned, windows, ipc, dialogs, screens, session, handlers, folder },
-    ...{ calls, called },
+    ...{ calls, called, requestCancelled },
   };
 }
 

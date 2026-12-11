@@ -364,7 +364,7 @@ if (!primary) {
 
 app.whenReady().then(async () => {
   if (!primary) return; // second launch: just exit, with no window or engine
-  Menu.setApplicationMenu(null);
+  if (app.isPackaged) Menu.setApplicationMenu(null);
   systemLocale = app.getPreferredSystemLanguages()[0] ?? DEFAULT_LANGUAGE;
   const saved = loadSettings();
   const initialLanguage = LANGUAGES.includes(saved.language) ? saved.language : Object.keys(saved).length ? LEGACY_LANGUAGE : resolveLanguage(systemLocale);

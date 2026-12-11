@@ -15,7 +15,7 @@ const { allowedUrl, lockDown } = require("../overlay/electron/page-lockdown.cjs"
 const overlayFile = (name) => fs.readFileSync(new URL(`../overlay/${name}`, import.meta.url), "utf-8");
 const APP_ROOT = "file:///C:/TrueDiv/resources/app.asar/dist/";
 
-test("DevTools are unavailable in packaged windows and the menu is removed before window creation", async () => {
+test("only the packaged app removes the default menu before opening windows and disables DevTools", async () => {
   const { bootMain } = await import("./electron_main_kit.mjs");
   for (const packaged of [true, false]) {
     const main = await bootMain({ packaged });
@@ -23,12 +23,17 @@ test("DevTools are unavailable in packaged windows and the menu is removed befor
     assert.deepEqual(main.windows.map((window) => window.options.webPreferences.devTools), [!packaged, !packaged]);
     const menu = main.calls.findIndex(([who, method, value]) => who === "Menu" && method === "setApplicationMenu" && value === null);
     const firstWindow = main.calls.findIndex(([, method]) => method === "create");
-    assert.ok(menu >= 0 && menu < firstWindow);
+    if (packaged) assert.ok(menu >= 0 && menu < firstWindow);
+    else assert.deepEqual(main.called("Menu", "setApplicationMenu"), []);
   }
 });
 
-test("DevTools pages are outside the renderer scheme allowlist", () => {
-  assert.equal(allowedUrl("devtools://devtools/bundled/inspector.html", APP_ROOT, "win32"), false);
+test("only the unpackaged app allows requests for DevTools pages", async () => {
+  const { bootMain } = await import("./electron_main_kit.mjs");
+  for (const packaged of [true, false]) {
+    const main = await bootMain({ packaged });
+    assert.equal(main.requestCancelled("devtools://devtools/bundled/inspector.html"), packaged);
+  }
 });
 
 test("acesso da página: só arquivo de disco local; a rede, inclusive o compartilhamento do Windows, é recusada", () => {
