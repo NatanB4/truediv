@@ -94,9 +94,8 @@ Connections made by TrueDiv's code:
   counters for rate limits and never saves the IP to disk. For price suggestions, it stores a code derived from the IP
   (HMAC), valid for 14 days, so each network counts as one vote.
 - **No network:** set `TRUEDIV_PRICE_FEED_URL=off` before starting. The app only uses what is already cached.
-- **Third-party library:** the unique reader uses Microsoft's ONNX Runtime. Its documentation says official builds ship
-  with technical telemetry on by default. TrueDiv does not turn it off yet, and we have not verified whether anything is
-  sent in this version. `TRUEDIV_PRICE_FEED_URL=off` does not change that.
+- **Third-party library:** the unique reader uses Microsoft's ONNX Runtime. TrueDiv turns off ONNX Runtime
+  telemetry before creating its first reader session when the runtime provides that option.
 - **Update notice:** the existing price-server request for the league list (`/leagues.json`) can also report the latest TrueDiv version in `latest_app`. The app makes no extra request. Opening the release page is optional and uses your browser.
   If a malformed league index leaves the list empty, the server sends `Cache-Control: no-store` so the next request can get the corrected list.
 

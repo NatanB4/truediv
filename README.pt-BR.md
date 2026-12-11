@@ -95,9 +95,8 @@ Conexões feitas pelo código do TrueDiv:
   para limitar envios e nunca grava o IP em disco. Na sugestão de preço, ele grava um código derivado do IP (HMAC),
   que vale por 14 dias, para cada rede contar um voto.
 - **Sem rede:** defina `TRUEDIV_PRICE_FEED_URL=off` antes de abrir. O app usa só o que já está em cache.
-- **Biblioteca de terceiros:** o leitor de únicos usa o ONNX Runtime, da Microsoft. A documentação dele diz que as
-  versões oficiais trazem telemetria técnica ligada por padrão. O TrueDiv ainda não a desliga, e não verificamos se algo
-  é enviado nesta versão. `TRUEDIV_PRICE_FEED_URL=off` não muda isso.
+- **Biblioteca de terceiros:** o leitor de únicos usa o ONNX Runtime, da Microsoft. O TrueDiv desativa a telemetria
+  do ONNX Runtime antes de criar a primeira sessão do leitor quando a biblioteca oferece essa opção.
 - **Aviso de atualização:** a mesma consulta à lista de ligas no servidor de preços (`/leagues.json`) pode informar a versão mais recente do TrueDiv em `latest_app`. O app não faz uma consulta extra. Você pode abrir a página de versões no navegador.
   Se um índice de ligas inválido deixar a lista vazia, o servidor envia `Cache-Control: no-store` para que a próxima consulta possa receber a lista corrigida.
 
