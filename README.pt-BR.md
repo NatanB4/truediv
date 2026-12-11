@@ -89,7 +89,7 @@ Conexões feitas pelo código do TrueDiv:
 
 - **Catálogo oficial de moedas:** ícones que faltam e falhas ao baixar o catálogo têm novas tentativas depois de 5, 15 e
   60 minutos e, depois, uma vez por dia. Downloads de catálogos e ícones só seguem redirecionamentos por HTTPS para o
-  servidor original.
+  servidor original. Os PNGs baixados para bases, gemas, moedas e únicos têm limite de 1024 pixels por lado.
 - **Envio de rótulos: opcional e desligado por padrão.** Só liga com o seu aceite e desliga quando você quiser. Nunca vai
   o print inteiro, nome de conta ou de personagem. O que já foi enviado fica no servidor.
 - **Endereço IP:** todo servidor vê o IP de quem se conecta. Nos rótulos, o TrueDiv usa contadores por rede em memória

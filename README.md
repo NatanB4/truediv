@@ -89,6 +89,7 @@ Connections made by TrueDiv's code:
 
 - **Official currency catalog:** missing icons and catalog download failures each retry after 5, 15 and 60 minutes, then daily.
   Catalog and icon downloads follow redirects only over HTTPS to the original host.
+  Downloaded PNGs for base items, gems, currency and uniques are limited to 1024 pixels per side.
 - **Label sharing: optional and off by default.** It only turns on with your consent and you can turn it off at any time.
   The full screenshot, account name or character name is never sent. What was already sent stays on the server.
 - **IP address:** every server sees the IP of whoever connects. For labels, the TrueDiv server uses in-memory network

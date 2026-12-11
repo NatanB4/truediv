@@ -15,6 +15,7 @@ from urllib.parse import quote, urlsplit
 
 from .catalog import _atomic_write
 from .feed_http import ERRORS, get_bytes, get_json
+from .png_header import png_dimensions
 
 SOURCE = "https://repoe-fork.github.io/poe2"  # PoE 2 client data (PoE 1 uses a different path).
 ICON_HOST = "repoe-fork.github.io"
@@ -25,7 +26,6 @@ def is_poe2_art(url: str) -> bool:
     return parts.scheme == "https" and parts.hostname == ICON_HOST and parts.path.startswith("/poe2/")
 _LIST_MAX_BYTES = 16 * 1024 * 1024
 _ICON_MAX_BYTES = 1024 * 1024
-_PNG = b"\x89PNG\r\n\x1a\n"
 _PAUSE = 0.1
 # All inventory art serves as a non-unique reference (equipment,
 # waystones, soul cores, fragments, and so on), except for art that never appears as a standalone item.
@@ -113,8 +113,7 @@ class BaseCatalog:
                 if not is_poe2_art(item.icon_url):
                     raise ValueError("Arte que não é do PoE 2")
                 raw, _ = get_bytes(item.icon_url, _ICON_MAX_BYTES, accept="image/png")
-                if not raw or not raw.startswith(_PNG):
-                    raise ValueError("Arte não é PNG")
+                png_dimensions(raw)
                 self.icons.mkdir(parents=True, exist_ok=True)
                 _atomic_write(path, raw)
                 done += 1

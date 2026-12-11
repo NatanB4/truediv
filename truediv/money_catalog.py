@@ -22,12 +22,12 @@ from pathlib import Path
 from .feed_http import ERRORS, get_bytes, get_json
 from .image_file import write_atomic
 from .money_reader import Art
+from .png_header import png_dimensions
 
 URL = "https://www.pathofexile.com/api/trade2/data/static"
 CDN = "https://web.poecdn.com"
 _STATIC_MAX_BYTES = 4 * 1024 * 1024
 _ICON_MAX_BYTES = 512 * 1024
-_PNG = b"\x89PNG\r\n\x1a\n"
 _WRITE_FAILURES_MAX = 3  # Consecutive write failures indicate a folder problem rather than a single icon problem.
 _LOG = logging.getLogger(__name__)
 
@@ -92,10 +92,9 @@ class OfficialMoneyCatalog:
                 continue
             try:
                 raw, _ = get_bytes(CDN + image, _ICON_MAX_BYTES, accept="image/png")
+                png_dimensions(raw)
             except ERRORS:
                 continue  # One icon failing does not stop the others. Retry on the next sync.
-            if not raw or not raw.startswith(_PNG):
-                continue
             try:
                 write_atomic(target, raw)
             except OSError as error:  # Outside the network exception handler. A full disk used to let all downloads run without reporting the failure.
