@@ -27,6 +27,7 @@ from .base_catalog import BaseCatalog
 from .unique_catalog import UniqueCatalog
 
 MODEL_URL = "https://github.com/onnx/models/raw/main/validated/vision/classification/mobilenet/model/mobilenetv2-12.onnx"
+MODEL_HOSTS = frozenset({"github.com", "raw.githubusercontent.com", "media.githubusercontent.com"})
 MODEL_SHA256 = "c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5"
 FEATURE_TENSOR = "472"  # Vector of 1,280 features before the class layer.
 # Smaller than the 224 used by ImageNet. 144 px: same end-to-end result as
@@ -48,7 +49,7 @@ def ensure_model(directory: Path) -> Path:
     import onnx  # Only for preparing the model. Not used during reading.
 
     directory.mkdir(parents=True, exist_ok=True)
-    raw, _ = get_bytes(MODEL_URL, 32 * 1024 * 1024)
+    raw, _ = get_bytes(MODEL_URL, 32 * 1024 * 1024, allowed_hosts=MODEL_HOSTS)
     if sha256(raw).hexdigest() != MODEL_SHA256:
         raise ValueError("Modelo baixado com hash diferente do esperado")
     model = onnx.load_from_string(raw)

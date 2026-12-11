@@ -10,9 +10,10 @@ import time
 from typing import Callable
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import quote_age
+from .feed_http import urlopen
 from .price_leagues import DEFAULT_GRACE_SECONDS, read_index, retained_rows, valid_league, write_index
 from .price_leagues import league_key as league_key
 from .price_market import EXCHANGE_ROUTE, Category, category_plan, exchange_rates, market_rows

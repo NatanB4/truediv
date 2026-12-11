@@ -78,6 +78,21 @@ def test_client_accepts_extra_entries_with_declared_size(tmp_path, monkeypatch):
     assert catalog.measure_cached_icons() == 0
 
 
+def test_oversized_extra_png_is_refused_without_image_decoding(tmp_path, monkeypatch):
+    from PIL import Image
+
+    from truediv.unique_catalog import UniqueItem
+
+    png = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + (2048).to_bytes(4, "big") * 2 + b"\0" * 8
+    monkeypatch.setattr(Image, "open", lambda *_args: pytest.fail("oversized PNG must be refused at IHDR"))
+    monkeypatch.setattr("truediv.unique_catalog.get_bytes", lambda url, limit, accept: (png, None))
+    catalog = UniqueCatalog("https://feed.example.com", tmp_path)
+    item = UniqueItem("unique:Example", "Example", "Amulet", "Accessories", 1, 1, REPOE_ICON)
+    with pytest.raises(ValueError, match="dimens"):
+        catalog.fetch_icon(item)
+    assert not catalog.icon_path(item).exists()
+
+
 def test_shipped_extras_include_the_inscribed_ultimatum_as_money():
     from truediv.extra_catalog import load_extras
 

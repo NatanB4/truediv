@@ -62,11 +62,15 @@ def grid_size(icon_url: str) -> tuple[int, int]:
     return width, height
 
 
+def _png_dimensions(raw: bytes) -> tuple[int, int]:
+    if len(raw) < 24 or not raw.startswith(_PNG) or raw[8:16] != b"\0\0\0\rIHDR":
+        raise ValueError("PNG sem cabeçalho IHDR")
+    return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+
+
 def cells_from_png(raw: bytes) -> tuple[int, int]:
     """Actual grid size from the art. The link sometimes requests a different size (33 of 718)."""
-    if not raw.startswith(_PNG) or raw[12:16] != b"IHDR":
-        raise ValueError("PNG sem cabeçalho IHDR")
-    width, height = int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    width, height = _png_dimensions(raw)
     cells = max(1, round(width / _CELL_PX)), max(1, round(height / _CELL_PX))
     if not all(1 <= c <= 4 for c in cells):
         raise ValueError("Arte com tamanho fora da grade")
@@ -193,7 +197,12 @@ class UniqueCatalog:
         if not raw or not raw.startswith(_PNG):
             raise ValueError("Ícone não é PNG")
         # Art-based size is used only for poecdn (47 px/cell). Extra art has a declared size.
-        width, height = cells_from_png(raw) if poecdn else (item.width, item.height)
+        if poecdn:
+            width, height = cells_from_png(raw)
+        else:
+            if not all(1 <= size <= _ICON_MAX_PX for size in _png_dimensions(raw)):
+                raise ValueError("PNG com dimensões fora do limite")
+            width, height = item.width, item.height
         self.icons.mkdir(parents=True, exist_ok=True)
         path = self.icon_path(item)
         _atomic_write(path, raw)
