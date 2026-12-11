@@ -90,8 +90,9 @@ Connections made by TrueDiv's code:
 - **Official currency catalog:** missing icons and catalog download failures each retry after 5, 15 and 60 minutes, then daily.
 - **Label sharing: optional and off by default.** It only turns on with your consent and you can turn it off at any time.
   The full screenshot, account name or character name is never sent. What was already sent stays on the server.
-- **IP address:** every server sees the IP of whoever connects. For labels, the TrueDiv server does not store the IP. For
-  price suggestions, it stores a code derived from the IP (HMAC), valid for 14 days, so each network counts as one vote.
+- **IP address:** every server sees the IP of whoever connects. For labels, the TrueDiv server uses in-memory network
+  counters for rate limits and never saves the IP to disk. For price suggestions, it stores a code derived from the IP
+  (HMAC), valid for 14 days, so each network counts as one vote.
 - **No network:** set `TRUEDIV_PRICE_FEED_URL=off` before starting. The app only uses what is already cached.
 - **Third-party library:** the unique reader uses Microsoft's ONNX Runtime. Its documentation says official builds ship
   with technical telemetry on by default. TrueDiv does not turn it off yet, and we have not verified whether anything is

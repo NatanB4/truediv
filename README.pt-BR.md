@@ -91,8 +91,9 @@ Conexões feitas pelo código do TrueDiv:
   60 minutos e, depois, uma vez por dia.
 - **Envio de rótulos: opcional e desligado por padrão.** Só liga com o seu aceite e desliga quando você quiser. Nunca vai
   o print inteiro, nome de conta ou de personagem. O que já foi enviado fica no servidor.
-- **Endereço IP:** todo servidor vê o IP de quem se conecta. Nos rótulos, o servidor do TrueDiv não grava o IP. Na
-  sugestão de preço, ele grava um código derivado do IP (HMAC), que vale por 14 dias, para cada rede contar um voto.
+- **Endereço IP:** todo servidor vê o IP de quem se conecta. Nos rótulos, o TrueDiv usa contadores por rede em memória
+  para limitar envios e nunca grava o IP em disco. Na sugestão de preço, ele grava um código derivado do IP (HMAC),
+  que vale por 14 dias, para cada rede contar um voto.
 - **Sem rede:** defina `TRUEDIV_PRICE_FEED_URL=off` antes de abrir. O app usa só o que já está em cache.
 - **Biblioteca de terceiros:** o leitor de únicos usa o ONNX Runtime, da Microsoft. A documentação dele diz que as
   versões oficiais trazem telemetria técnica ligada por padrão. O TrueDiv ainda não a desliga, e não verificamos se algo
