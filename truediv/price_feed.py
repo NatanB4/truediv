@@ -24,7 +24,13 @@ _ROOT = "https://poe.ninja/poe2/api/economy"
 _ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, OverflowError, RecursionError)
 # Leagues per collection in `auto` mode: each costs ~23 calls to the source once per cycle.
 MAX_LEAGUES = 8
+# Each response covers a single league and market category, including item modifiers and sparklines.
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 _LOG = logging.getLogger(__name__)
+
+
+class ResponseTooLarge(ValueError):
+    """A market response was larger than the collector can safely parse."""
 
 
 class _NoProbeRedirect(HTTPRedirectHandler):
@@ -51,7 +57,10 @@ class PoeNinja:
             time.sleep(0.15)
             try:
                 with open_request(request, timeout=10) as response:
-                    data = json.load(response)
+                    raw = response.read(MAX_RESPONSE_BYTES + 1)
+                    if len(raw) > MAX_RESPONSE_BYTES:
+                        raise ResponseTooLarge("Resposta do poe.ninja acima do limite")
+                    data = json.loads(raw)
                     fetched = quote_age.now().isoformat()
                     self.responses[url] = (response.headers.get("ETag"), data, fetched)
                     return data, fetched
@@ -308,6 +317,8 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
             conversion = found if is_exchange else rates
             factor = conversion[0] if conversion else None
             new_items, new_quotes, all_priced_items_invalid = market_rows(data, category, factor, fetched)
+        except ResponseTooLarge:
+            raise  # Keep the previous league snapshot and report a failed cycle.
         except _ERRORS as error:
             if rate_limited(error):
                 raise  # Respect the source's cooldown before sending another request.

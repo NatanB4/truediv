@@ -108,6 +108,41 @@ def test_failed_cycle_is_visible_in_status_while_health_stays_up(tmp_path, monke
     }
 
 
+def test_oversized_ninja_body_keeps_last_good_snapshot_and_marks_cycle_failed(tmp_path, monkeypatch):
+    clock = Clock(1)
+    monkeypatch.setattr(quote_age, "now", clock.now)
+    monkeypatch.setattr(price_feed.time, "sleep", lambda _seconds: None)
+    max_bytes = 2048
+    monkeypatch.setattr(price_feed, "MAX_RESPONSE_BYTES", max_bytes, raising=False)
+    market = Market()
+    refresh(market, "Standard", tmp_path)
+    snapshot = tmp_path / "leagues" / f"{price_feed.league_key('Standard')}.json"
+    previous = snapshot.read_bytes()
+    large_reads = []
+
+    class LargeResponse(io.BytesIO):
+        def read(self, size=-1):
+            large_reads.append(size)
+            return super().read(size)
+
+    def upstream(request, *, timeout):
+        from urllib.parse import parse_qs, urlsplit
+
+        category = parse_qs(urlsplit(request.full_url).query)["type"][0]
+        payload, _ = market.fetch("", type=category)
+        raw = json.dumps(payload).encode()
+        response = LargeResponse(raw.ljust(max_bytes + 1)) if category == "UniqueAccessories" else io.BytesIO(raw)
+        response.headers = {}
+        return response
+
+    monkeypatch.setattr(price_feed, "urlopen", upstream)
+    status = run_collector(tmp_path, PoeNinja("Test/example.com"), clock, selection="Standard")
+    assert large_reads == [max_bytes + 1]
+    assert snapshot.read_bytes() == previous
+    assert status["last_cycle_ok"] is False
+    assert "Standard" in status["league_errors"]
+
+
 @pytest.mark.parametrize("exception", [BadStatusLine, LineTooLong, HTTPException])
 @pytest.mark.parametrize("transport", [price_feed, trade_static])
 def test_market_transports_retry_malformed_http_before_returning_data(monkeypatch, exception, transport):
