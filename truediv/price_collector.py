@@ -32,13 +32,18 @@ class Collector:
         self.clock = clock
         self.now = now
         self._probe_failed = False
+        self._largest_body: tuple[str, int] | None = None
         self._status = {
             "last_cycle_started": None, "last_cycle_finished": None,
-            "last_cycle_ok": None, "consecutive_failures": 0, "league_errors": {},
+            "last_cycle_ok": None, "consecutive_failures": 0, "league_errors": {}, "max_response_bytes": None,
         }
 
     def status(self) -> dict:
         return self._status.copy()
+
+    def observe_body_size(self, category: str, size: int) -> None:
+        if self._largest_body is None or size > self._largest_body[1]:
+            self._largest_body = category, size
 
     def run(self, collect: Callable, wait: Callable[[float], bool], probe: Callable | None = None) -> None:
         """Run until wait reports shutdown. Delays use a monotonic clock and start when a cycle finishes."""
@@ -63,6 +68,7 @@ class Collector:
                 return
 
     def _cycle(self, collect: Callable, listed: list[dict] | None) -> Exception | None:
+        self._largest_body = None
         self._status = {**self._status, "last_cycle_started": self.now().isoformat()}
         started = self.clock()
         cycle_error = None
@@ -77,10 +83,15 @@ class Collector:
             self._probe_failed = True  # The cycle already logs the first traceback in this outage.
             _LOG.exception("Coleta falhou | duração=%.1fs", self.clock() - started)
         ok = cycle_error is None
+        max_response_bytes = None
+        if self._largest_body is not None:
+            category, max_response_bytes = self._largest_body
+            _LOG.info("Maior resposta do poe.ninja | bytes=%s | categoria=%s", max_response_bytes, category)
         self._status = {
             **self._status, "last_cycle_finished": self.now().isoformat(), "last_cycle_ok": ok,
             "consecutive_failures": 0 if ok else self._status["consecutive_failures"] + 1,
             "league_errors": league_errors,
+            "max_response_bytes": max_response_bytes,
         }
         return cycle_error
 

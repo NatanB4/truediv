@@ -3,9 +3,11 @@ from http.client import BadStatusLine, HTTPException, LineTooLong
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
+import logging
 from threading import Event, Thread
 from types import SimpleNamespace
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -68,6 +70,7 @@ def test_source_exception_is_logged_and_the_next_cycle_collects(tmp_path, monkey
         "last_cycle_ok": True,
         "consecutive_failures": 0,
         "league_errors": {},
+        "max_response_bytes": None,
     }
 
 
@@ -105,6 +108,7 @@ def test_failed_cycle_is_visible_in_status_while_health_stays_up(tmp_path, monke
         "last_cycle_ok": False,
         "consecutive_failures": 1,
         "league_errors": {},
+        "max_response_bytes": None,
     }
 
 
@@ -141,6 +145,51 @@ def test_oversized_ninja_body_keeps_last_good_snapshot_and_marks_cycle_failed(tm
     assert snapshot.read_bytes() == previous
     assert status["last_cycle_ok"] is False
     assert "Standard" in status["league_errors"]
+
+
+def test_cycle_reports_only_largest_ninja_body_in_log_and_status(tmp_path, monkeypatch, caplog):
+    clock = Clock(301)
+    market = Market()
+    monkeypatch.setattr(quote_age, "now", clock.now)
+    monkeypatch.setattr(price_feed.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(price_feed, "MAX_RESPONSE_BYTES", 1024)
+    caplog.set_level(logging.INFO)
+
+    def upstream(request, *, timeout):
+        category = parse_qs(urlsplit(request.full_url).query)["type"][0]
+        payload, _ = market.fetch("", type=category)
+        raw = json.dumps({**payload, "fixture": "body-must-stay-private"}).encode()
+        if clock.seconds == 0 and category == "UniqueAccessories":
+            raw = raw.ljust(2048)
+        if clock.seconds > 0 and category == "Currency":
+            raw = raw.ljust(512)
+        response = io.BytesIO(raw)
+        response.headers = {"Content-Length": str(len(raw))}
+        return response
+
+    monkeypatch.setattr(price_feed, "urlopen", upstream)
+    collector = price_server.Collector(3600, clock=clock.monotonic, now=clock.now)
+    source = PoeNinja("synthetic", observe_body_size=collector.observe_body_size)
+    app = price_server.application(tmp_path, collector_alive=lambda: True, cycle_status=collector.status)
+    statuses = []
+
+    def wait(seconds):
+        code, _, body = request(app, "/status.json")
+        assert code == "200 OK"
+        statuses.append(json.loads(body))
+        return clock.wait(seconds)
+
+    collector.run(lambda listed: refresh(source, "Standard", tmp_path, listed=listed), wait)
+    assert [status.get("max_response_bytes") for status in statuses] == [1025, 512]
+    assert statuses[0]["league_errors"]["Standard"]["error"] == "ResponseTooLarge"
+    assert statuses[1]["league_errors"] == {}
+    records = [record.getMessage() for record in caplog.records
+               if record.levelno == logging.INFO and "Maior resposta do poe.ninja" in record.getMessage()]
+    assert records == [
+        "Maior resposta do poe.ninja | bytes=1025 | categoria=UniqueAccessories",
+        "Maior resposta do poe.ninja | bytes=512 | categoria=Currency",
+    ]
+    assert "body-must-stay-private" not in caplog.text
 
 
 @pytest.mark.parametrize("exception", [BadStatusLine, LineTooLong, HTTPException])

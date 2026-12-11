@@ -40,8 +40,9 @@ class _NoProbeRedirect(HTTPRedirectHandler):
 
 
 class PoeNinja:
-    def __init__(self, user_agent: str) -> None:
+    def __init__(self, user_agent: str, *, observe_body_size: Callable[[str, int], None] | None = None) -> None:
         self.user_agent = user_agent
+        self.observe_body_size = observe_body_size
         self.responses: dict[str, tuple[str | None, object, str]] = {}
 
     def fetch(self, route: str, *, retry: bool = True, **params) -> tuple[object, str]:
@@ -59,6 +60,8 @@ class PoeNinja:
             try:
                 with open_request(request, timeout=10) as response:
                     raw = response.read(MAX_RESPONSE_BYTES + 1)
+                    if retry and self.observe_body_size is not None:  # Exclude between-cycle probes.
+                        self.observe_body_size(params.get("type", route), len(raw))
                     if len(raw) > MAX_RESPONSE_BYTES:
                         raise ResponseTooLarge("Resposta do poe.ninja acima do limite")
                     data = json.loads(raw)

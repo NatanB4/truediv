@@ -93,6 +93,12 @@ interromper uma liga, o coletor registra o erro, passa pelas demais ligas e
 agenda a nova tentativa com recuo. Uma liga em `waiting_for_data` pode
 aparecer em um ciclo saudável e sem erros locais.
 
+`max_response_bytes` mostra quantos bytes foram lidos da maior resposta do
+poe.ninja no último ciclo concluído. O valor é nulo quando nenhum corpo foi
+lido e chega a 4.194.305 bytes se uma resposta ultrapassar o teto de 4 MiB.
+Quando há uma medição, o log de nível INFO registra o tamanho e a categoria
+da maior resposta.
+
 O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
 com as ligas coletadas (data e quantidade de cotações de cada uma) e
 `/prices.json?league=<id>` com o snapshot de uma liga. O app sempre pede a liga
