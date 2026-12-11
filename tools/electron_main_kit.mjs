@@ -106,6 +106,7 @@ async function bootMain({
         },
       });
       windows.push(this);
+      calls.push([this, 'create']);
       app.emit('web-contents-created', {}, this.webContents);
     }
     static fromWebContents(contents) {
@@ -238,6 +239,7 @@ async function bootMain({
       },
     },
     ipcMain: { on: (name, fn) => (ipc[name] = fn), handle: (name, fn) => (ipc[name] = fn) },
+    Menu: { setApplicationMenu: (menu) => calls.push(['Menu', 'setApplicationMenu', menu]) },
     nativeTheme: Object.assign(new EventEmitter(), { shouldUseHighContrastColors: true }),
     session: { defaultSession: session },
     screen: Object.assign(new EventEmitter(), {

@@ -5,8 +5,6 @@
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
 
-// Internal schemes: image embedded in CSS and development DevTools.
-const INTERNAL = ['data:', 'devtools:'];
 const READING_ISSUE = 'https://github.com/NatanB4/truediv/issues/new?template=leitura-errada.yml';
 const LATEST_RELEASE = 'https://github.com/NatanB4/truediv/releases/latest';
 const READING_URL_LIMIT = 2081; // Windows limit for Electron's external browser API.
@@ -32,7 +30,7 @@ function allowedUrl(url, root, platform = process.platform, folders = []) {
   } catch {
     return false;
   }
-  if (INTERNAL.includes(parsed.protocol)) return true;
+  if (parsed.protocol === 'data:') return true; // Images embedded in CSS.
   if (parsed.protocol !== 'file:') return false;
   if (parsed.href.startsWith(root)) return true; // the app's own files
   if (inside(parsed.href, folders)) return true;
