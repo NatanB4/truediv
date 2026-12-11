@@ -341,6 +341,26 @@ def test_prices_endpoint_publishes_with_etag_and_expires_old_votes(feed):
     assert items(service) == {}
 
 
+def test_prices_endpoint_reuses_serialized_aggregation_for_one_minute(feed, monkeypatch):
+    service, clock, _ = feed
+    calls = []
+    aggregate = service.prices
+
+    def counted(league):
+        calls.append(league)
+        return aggregate(league)
+
+    monkeypatch.setattr(service, "prices", counted)
+    first = call(service, "GET", "/community/v1/prices.json", query="league=Runes+of+Aldur")
+    assert first[0].startswith("200")
+    clock.now += 59
+    assert call(service, "GET", "/community/v1/prices.json", query="league=Runes+of+Aldur") == first
+    assert calls == [LEAGUE]
+    clock.now += 1
+    assert call(service, "GET", "/community/v1/prices.json", query="league=Runes+of+Aldur") == first
+    assert calls == [LEAGUE, LEAGUE]
+
+
 def test_prices_endpoint_rejects_unknown_or_missing_league(feed):
     service = feed[0]
     assert call(service, "GET", "/community/v1/prices.json", query="league=Nope")[0].startswith("404")
