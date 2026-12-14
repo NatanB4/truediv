@@ -201,8 +201,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             record["arrival_ended_by"] = arrival_ended_by.value
         self._log_attempt(record)
         self._set_capture("failed", at, reason=reason, base_at=self.tracker.entry_base_at)
-        # On the player's grid a stability timeout can still be followed by a clean passive reading.
-        if capture is None or (capture.seen_open and not capture.player_grid_timeout):
+        if capture is None or capture.seen_open:  # Without knowing what capture saw, take the conservative path.
             self._return_unproven("capture_saw_grid")
 
     def _passive_check(self, desktop: WindowsInventory) -> None:

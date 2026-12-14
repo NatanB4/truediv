@@ -51,8 +51,6 @@ automático. Abra o inventário para uma leitura passiva ou confirme a tecla nas
 
 Mudanças de cena no Refúgio não interrompem a leitura da volta. Se o TrueDiv precisar reler o histórico
 do `Client.txt` durante a captura, abra o inventário no Refúgio para concluir a leitura pendente.
-Se o inventário que você abriu demorar para estabilizar, uma leitura passiva completa no Refúgio
-ainda pode concluir a volta.
 
 ### Risco
 
