@@ -46,14 +46,26 @@ def run_entrypoint(tmp_path):
         path.write_text("#!/bin/sh\n" + script + "\n", encoding="utf-8", newline="\n")
         path.chmod(0o755)
 
+    # Let sh build PATH from its own working directory and use that same PATH for the entrypoint.
+    stub_path = 'PATH="$PWD/bin:$PATH"; export PATH\n'
+    probe = stub_path + '''
+for name in id mkdir chown setpriv; do
+    [ "$(command -v "$name")" = "$PWD/bin/$name" ] || exit 1
+done
+[ "$(TEST_UID=truediv-stub id -u)" = truediv-stub ]
+'''
+    result = subprocess.run([sh, "-c", probe], cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    if result.returncode:
+        pytest.skip(f"{sh} cannot resolve and execute the entrypoint command stubs from a shell-local PATH")
+
     def run(directory, uid):
         env = {
-            **os.environ, "PATH": str(stubs) + os.pathsep + os.environ["PATH"],
+            **os.environ,
             "RAILWAY_VOLUME_MOUNT_PATH": "volume", "TRUEDIV_DATA_DIR": directory,
             "TEST_UID": str(uid),
         }
         script = (ROOT / "truediv" / "price_container.sh").as_posix()
-        result = subprocess.run([sh, script, "sh", "-c", "printf 'started\\n'"],
+        result = subprocess.run([sh, "-c", stub_path + '. "$0"', script, "sh", "-c", "printf 'started\\n'"],
                                 cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10)
         log = tmp_path / "commands"
         return result, log.read_text(encoding="utf-8").splitlines() if log.exists() else []
