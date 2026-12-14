@@ -106,6 +106,7 @@ async function bootMain({
         },
       });
       windows.push(this);
+      calls.push([this, 'create']);
       app.emit('web-contents-created', {}, this.webContents);
     }
     static fromWebContents(contents) {
@@ -238,6 +239,7 @@ async function bootMain({
       },
     },
     ipcMain: { on: (name, fn) => (ipc[name] = fn), handle: (name, fn) => (ipc[name] = fn) },
+    Menu: { setApplicationMenu: (menu) => calls.push(['Menu', 'setApplicationMenu', menu]) },
     nativeTheme: Object.assign(new EventEmitter(), { shouldUseHighContrastColors: true }),
     session: { defaultSession: session },
     screen: Object.assign(new EventEmitter(), {
@@ -279,9 +281,14 @@ async function bootMain({
     return windows.at(-1);
   };
   const called = (who, name) => calls.filter(([target, method]) => target === who && method === name).map(([, , ...args]) => args);
+  const requestCancelled = (url) => {
+    let cancelled;
+    handlers.onBeforeRequest({ url, resourceType: 'mainFrame' }, ({ cancel }) => (cancelled = cancel));
+    return cancelled;
+  };
   return {
     ...{ app, electron, overlay, openDashboard, engine: procs[0], procs, spawned, windows, ipc, dialogs, screens, session, handlers, folder },
-    ...{ calls, called },
+    ...{ calls, called, requestCancelled },
   };
 }
 

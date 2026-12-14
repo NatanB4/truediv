@@ -23,7 +23,6 @@ FOLDERS = ["ascii", "Usuário Ação", "Привет мир", "日本語ユー�
 FLAGS = [cv2.IMREAD_COLOR, cv2.IMREAD_UNCHANGED, cv2.IMREAD_GRAYSCALE]
 RNG = np.random.default_rng(7)
 RGBA = RNG.integers(0, 256, (31, 47, 4), dtype=np.uint8)
-PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 5000
 
 
 def _same(a, b) -> bool:
@@ -36,6 +35,9 @@ def _saved(image: Image.Image, fmt: str = "PNG", **kw) -> bytes:
     out = io.BytesIO()
     image.save(out, format=fmt, **kw)
     return out.getvalue()
+
+
+PNG = _saved(Image.fromarray(RGBA))
 
 
 def _samples() -> dict[str, bytes]:

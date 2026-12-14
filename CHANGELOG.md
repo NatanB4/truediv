@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.17
+
+- O TrueDiv reconhece a Moeda de Prospero, do Assassino, como equipamento. A moeda não deixa mais a leitura do inventário incompleta e nunca conta como loot. / TrueDiv now recognises Prospero's Coin, the Assassin’s coin, as equipment. The coin no longer leaves your Inventory reading incomplete and never counts as loot.
+- Uma mudança de cena dentro do Refúgio não interrompe mais a leitura da volta. Só entrar em outra área cancela essa leitura. / A scene change inside your Hideout no longer interrupts the return reading. Only entering another area cancels it.
+- Enquanto a leitura da volta aguarda você voltar à janela do jogo, o TrueDiv anota no log de captura usado em relatos de problemas apenas o nome do programa em primeiro plano. O título da janela fica de fora. / While the return reading waits for you to switch back to the game, TrueDiv records only the name of the program in front in the capture log used for problem reports. Window titles are left out.
+- O aplicativo instalado vem sem ferramentas de desenvolvedor e sem menu do aplicativo. Os downloads só seguem redirecionamentos por HTTPS para sites aprovados. O TrueDiv recusa imagens de ícones grandes demais e desativa a telemetria do ONNX Runtime. / The installed app has no developer tools or app menu. Downloads follow redirects only over HTTPS to approved hosts. TrueDiv rejects oversized icon images and turns off ONNX Runtime telemetry.
+- Quem usa a versão 1.1.16 mantém o mesmo banco de dados. Se você vem da 1.1.15, o TrueDiv faz uma cópia antes de aplicar a atualização de banco da 1.1.16. A 1.1.15 não abre o banco atualizado. / If you use version 1.1.16, you keep your current database. If you’re coming from 1.1.15, TrueDiv makes a backup before applying the 1.1.16 database update. Version 1.1.15 can’t open the updated database.
+
 ## v1.1.16
 
 - A versão 1.1.16 atualiza o banco local para o esquema 19 e faz uma cópia antes. A 1.1.15 e as versões anteriores não abrem o banco atualizado. Se você voltar para uma delas, o TrueDiv mostra como restaurar a cópia, sem os mapas registrados depois da atualização. O banco atual fica guardado e nunca é apagado. / Version 1.1.16 updates your local database to schema 19 and backs it up first. Version 1.1.15 and earlier cannot open the updated database. If you go back to one of them, TrueDiv shows how to restore that backup, without the maps recorded after the update. The current database is kept and never deleted.

@@ -1,11 +1,12 @@
 """HTTP support for the TrueDiv feed: JSON with ETags and bounded downloads with a timeout."""
 
+from collections.abc import Collection
 from http.client import HTTPException, IncompleteRead
 import json
 from math import isfinite
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .app_version import USER_AGENT
 
@@ -15,17 +16,46 @@ ERRORS = (OSError, HTTPException, IncompleteRead, ValueError, KeyError, TypeErro
 
 def require_https(url: str) -> None:
     parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname or parts.username or parts.fragment:
+    if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.fragment:
         raise ValueError("Use uma URL HTTPS sem credenciais")
 
 
-def get_bytes(url: str, max_bytes: int, *, etag: str | None = None, accept: str = "*/*") -> tuple[bytes | None, str | None]:
+class _AllowedRedirects(HTTPRedirectHandler):
+    def __init__(self, hosts: Collection[str]) -> None:
+        self.hosts = frozenset(hosts)
+
+    def check_url(self, url: str) -> None:
+        require_https(url)
+        if urlsplit(url).hostname not in self.hosts:
+            raise ValueError("Servidor fora das fontes permitidas no redirecionamento")
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            self.check_url(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+        finally:
+            # urllib otherwise reads the entire intermediate response before following Location.
+            # HTTPResponse.read() returns empty once the response is closed.
+            fp.close()
+
+
+def urlopen(request: Request, *, timeout: int, allowed_hosts: Collection[str] | None = None):
+    hosts = allowed_hosts if allowed_hosts is not None else (urlsplit(request.full_url).hostname,)
+    redirects = _AllowedRedirects(hosts)
+    redirects.check_url(request.full_url)
+    return build_opener(redirects).open(request, timeout=timeout)
+
+
+def get_bytes(url: str, max_bytes: int, *, etag: str | None = None, accept: str = "*/*",
+              allowed_hosts: Collection[str] | None = None) -> tuple[bytes | None, str | None]:
     """Downloads up to max_bytes. Returns (None, etag) when the server responds with 304."""
     headers = {"Accept": accept, "User-Agent": USER_AGENT}
     if etag:
         headers["If-None-Match"] = etag
+    request = Request(url, headers=headers)
+    host_options = {} if allowed_hosts is None else {"allowed_hosts": allowed_hosts}
     try:
-        with urlopen(Request(url, headers=headers), timeout=TIMEOUT) as response:
+        with urlopen(request, timeout=TIMEOUT, **host_options) as response:
             raw = response.read(max_bytes + 1)
             new_etag = response.headers.get("ETag")
     except HTTPError as error:

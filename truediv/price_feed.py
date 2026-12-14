@@ -10,9 +10,10 @@ import time
 from typing import Callable
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import quote_age
+from .feed_http import urlopen
 from .price_leagues import DEFAULT_GRACE_SECONDS, read_index, retained_rows, valid_league, write_index
 from .price_leagues import league_key as league_key
 from .price_market import EXCHANGE_ROUTE, Category, category_plan, exchange_rates, market_rows
@@ -24,7 +25,13 @@ _ROOT = "https://poe.ninja/poe2/api/economy"
 _ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, OverflowError, RecursionError)
 # Leagues per collection in `auto` mode: each costs ~23 calls to the source once per cycle.
 MAX_LEAGUES = 8
+# Each response covers a single league and market category, including item modifiers and sparklines.
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 _LOG = logging.getLogger(__name__)
+
+
+class ResponseTooLarge(ValueError):
+    """A market response was larger than the collector can safely parse."""
 
 
 class _NoProbeRedirect(HTTPRedirectHandler):
@@ -33,8 +40,9 @@ class _NoProbeRedirect(HTTPRedirectHandler):
 
 
 class PoeNinja:
-    def __init__(self, user_agent: str) -> None:
+    def __init__(self, user_agent: str, *, observe_body_size: Callable[[str, int], None] | None = None) -> None:
         self.user_agent = user_agent
+        self.observe_body_size = observe_body_size
         self.responses: dict[str, tuple[str | None, object, str]] = {}
 
     def fetch(self, route: str, *, retry: bool = True, **params) -> tuple[object, str]:
@@ -51,7 +59,12 @@ class PoeNinja:
             time.sleep(0.15)
             try:
                 with open_request(request, timeout=10) as response:
-                    data = json.load(response)
+                    raw = response.read(MAX_RESPONSE_BYTES + 1)
+                    if retry and self.observe_body_size is not None:  # Exclude between-cycle probes.
+                        self.observe_body_size(params.get("type", route), len(raw))
+                    if len(raw) > MAX_RESPONSE_BYTES:
+                        raise ResponseTooLarge("Resposta do poe.ninja acima do limite")
+                    data = json.loads(raw)
                     fetched = quote_age.now().isoformat()
                     self.responses[url] = (response.headers.get("ETag"), data, fetched)
                     return data, fetched
@@ -308,6 +321,8 @@ def _refresh_league(source: PoeNinja, league: str, directory: Path, extras: list
             conversion = found if is_exchange else rates
             factor = conversion[0] if conversion else None
             new_items, new_quotes, all_priced_items_invalid = market_rows(data, category, factor, fetched)
+        except ResponseTooLarge:
+            raise  # Keep the previous league snapshot and report a failed cycle.
         except _ERRORS as error:
             if rate_limited(error):
                 raise  # Respect the source's cooldown before sending another request.

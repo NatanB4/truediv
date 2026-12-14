@@ -205,12 +205,12 @@ def main() -> None:
     community = community_prices.CommunityPrices(directory, salt, proxy_hops=proxy_hops) if salt else None
     labels = label_intake.LabelIntake(directory, salt, admin_token=label_intake.load_admin_token(os.environ),
                                       proxy_hops=proxy_hops) if salt else None
-    source = PoeNinja(user_agent)
+    collector = Collector(interval)
+    source = PoeNinja(user_agent, observe_body_size=collector.observe_body_size)
     extras = Extras(directory)
     trade = TradeStatic(directory)  # Official GGG currency catalog: once per day and on league changes.
     exchange = CurrencyExchange(directory)  # Currency ranges: official Currency Exchange, once per hour.
     stop = Event()
-    collector = Collector(interval)
     _LOG.info("Feed iniciado | seleção=%s | intervalo=%ss | porta=%s", selection, interval, port)
 
     def collect(listed):

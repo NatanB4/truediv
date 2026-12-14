@@ -6,6 +6,7 @@ import re
 import socket
 from threading import Thread
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 import waitress
@@ -150,14 +151,16 @@ def test_main_starts_with_the_limits_and_collector_user_agent(tmp_path, monkeypa
         pass
 
     found = {}
-    collector_agents = []
+    collector = price_server.Collector(3600)
+    source_factory = Mock()
 
     def fake(_app, **options):
         found.update(options)
         raise Started
 
     monkeypatch.setattr(waitress, "create_server", fake)
-    monkeypatch.setattr(price_server, "PoeNinja", collector_agents.append)
+    monkeypatch.setattr(price_server, "Collector", lambda interval: collector)
+    monkeypatch.setattr(price_server, "PoeNinja", source_factory)
     monkeypatch.setenv("TRUEDIV_DATA_DIR", str(tmp_path))
     if override is None:
         monkeypatch.delenv("TRUEDIV_USER_AGENT", raising=False)
@@ -169,7 +172,7 @@ def test_main_starts_with_the_limits_and_collector_user_agent(tmp_path, monkeypa
     with pytest.raises(Started):
         price_server.main()
     assert {k: found.get(k) for k in SERVER_OPTIONS} == SERVER_OPTIONS
-    assert collector_agents == [expected_agent]
+    source_factory.assert_called_once_with(expected_agent, observe_body_size=collector.observe_body_size)
 
 
 @pytest.mark.parametrize("method", ["GET", "HEAD", "POST"])

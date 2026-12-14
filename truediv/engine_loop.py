@@ -154,7 +154,8 @@ class LoopMixin:
         (which never becomes loot), and the event goes on to the tracker."""
         if isinstance(event, GameExited):
             self.log("Processo do jogo encerrado.", show=False)
-            self._focus_wait = self._return_image = self.capture_status = None
+            self._finish_focus_wait()
+            self._return_image = self.capture_status = None
             self._reset_passive()
         elif isinstance(event, (AreaGenerated, AreaLoaded)):
             self.log(f"Log do jogo: {type(event).__name__} {event.area} (seed {event.seed})", show=False)
@@ -181,13 +182,15 @@ class LoopMixin:
                                  and self.tracker.current is not held_run)
             self._finish_relog_snapshot(resolved, held_run, entered_other_map=entered_other_map)
             if self.tracker.relog_at is not None:
-                self._focus_wait = self._return_image = None
+                self._finish_focus_wait()
+                self._return_image = None
                 self._reset_passive()
         transition = self.tracker.unclassified_transition
         if transition is not None and transition is not previous_transition:
             self.log(f"Unclassified transition in Client.txt: {transition[1]}", show=False)
         if hideout_reload:
-            self._focus_wait = self._return_image = None
+            self._finish_focus_wait()
+            self._return_image = None
             self._reset_passive()
         reason = ("hideout_reload" if hideout_reload else
                   "other_area" if self.tracker.location is Location.OTHER else "map_exit")

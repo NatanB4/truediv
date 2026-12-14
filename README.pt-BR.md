@@ -49,6 +49,10 @@ modificador pressionado. Se o inventário já estiver aberto, nada é enviado. S
 Se o inventário não puder ser confirmado depois do envio da tecla em duas voltas de mapa, o TrueDiv pausa o envio
 automático. Abra o inventário para uma leitura passiva ou confirme a tecla nas Configurações para retomar.
 
+Mudanças de cena no Refúgio não interrompem a leitura da volta. Se o TrueDiv reler o histórico do
+`Client.txt` depois de ver a grade durante a captura, a volta fica sem leitura. A próxima leitura
+completa no Refúgio serve de base para o próximo mapa.
+
 ### Risco
 
 - **Tecla automática:** as regras da GGG não permitem tecla enviada automaticamente, e usar pode levar ao encerramento
@@ -73,7 +77,8 @@ No app instalado, em `%APPDATA%\TrueDiv`. Rodando do código, o motor grava em `
   contagens do item, só o aumento entra no loot. Excluir a sessão também remove os dados de revisão do banco.
   O banco não é criptografado.
 - **Desinstalar não apaga** `%APPDATA%\TrueDiv`. Apague a pasta você mesmo se quiser.
-- **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém.
+- **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém. O log de captura registra
+  o nome do executável em primeiro plano no início e no fim da espera pelo foco, sem caminho nem título da janela.
 
 ### O que vai à rede
 
@@ -88,15 +93,17 @@ Conexões feitas pelo código do TrueDiv:
 | Só com o envio de rótulos **ligado**, e só do item que você rotular | servidor do TrueDiv | recorte da célula em 64×64 pixels, item, quantidade, versão do catálogo, resolução, origem da leitura e o id aleatório |
 
 - **Catálogo oficial de moedas:** ícones que faltam e falhas ao baixar o catálogo têm novas tentativas depois de 5, 15 e
-  60 minutos e, depois, uma vez por dia.
+  60 minutos e, depois, uma vez por dia. A mesma atualização baixa do RePoE os ícones de Prospero's Coin que faltarem.
+  Downloads de catálogos e ícones só seguem redirecionamentos por HTTPS para o
+  servidor original. Os PNGs baixados para bases, gemas, moedas e únicos têm limite de 1024 pixels por lado.
 - **Envio de rótulos: opcional e desligado por padrão.** Só liga com o seu aceite e desliga quando você quiser. Nunca vai
   o print inteiro, nome de conta ou de personagem. O que já foi enviado fica no servidor.
-- **Endereço IP:** todo servidor vê o IP de quem se conecta. Nos rótulos, o servidor do TrueDiv não grava o IP. Na
-  sugestão de preço, ele grava um código derivado do IP (HMAC), que vale por 14 dias, para cada rede contar um voto.
+- **Endereço IP:** todo servidor vê o IP de quem se conecta. Nos rótulos, o TrueDiv usa contadores por rede em memória
+  para limitar envios e nunca grava o IP em disco. Na sugestão de preço, ele grava um código derivado do IP (HMAC),
+  que vale por 14 dias, para cada rede contar um voto.
 - **Sem rede:** defina `TRUEDIV_PRICE_FEED_URL=off` antes de abrir. O app usa só o que já está em cache.
-- **Biblioteca de terceiros:** o leitor de únicos usa o ONNX Runtime, da Microsoft. A documentação dele diz que as
-  versões oficiais trazem telemetria técnica ligada por padrão. O TrueDiv ainda não a desliga, e não verificamos se algo
-  é enviado nesta versão. `TRUEDIV_PRICE_FEED_URL=off` não muda isso.
+- **Biblioteca de terceiros:** o leitor de únicos usa o ONNX Runtime, da Microsoft. O TrueDiv desativa a telemetria
+  do ONNX Runtime antes de criar a primeira sessão do leitor quando a biblioteca oferece essa opção.
 - **Aviso de atualização:** a mesma consulta à lista de ligas no servidor de preços (`/leagues.json`) pode informar a versão mais recente do TrueDiv em `latest_app`. O app não faz uma consulta extra. Você pode abrir a página de versões no navegador.
   Se um índice de ligas inválido deixar a lista vazia, o servidor envia `Cache-Control: no-store` para que a próxima consulta possa receber a lista corrigida.
 

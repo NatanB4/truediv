@@ -11,6 +11,7 @@ import pytest
 from waitress import create_server
 
 from tools import import_labels
+from truediv import label_intake
 from truediv import label_format as fmt
 from truediv.label_intake import LabelIntake
 from truediv.label_upload import FAILED, REJECTED, SENT, LabelSample, LabelUploader
@@ -43,7 +44,8 @@ class Server:
         (directory / "catalog.json").write_text(json.dumps({"items": {"exchange:chaos": {"name": "Chaos Orb"}}}))
         options.setdefault("disk_usage", lambda _p: (100, 10, 90))  # the machine's real disk must not alter the test
         self.intake = LabelIntake(directory, SALT, admin_token=TOKEN, **options)
-        self.http = create_server(application(directory, labels=self.intake), host="127.0.0.1", port=0, threads=2)
+        self.http = create_server(application(directory, labels=self.intake), host="127.0.0.1", port=0, threads=2,
+                                  clear_untrusted_proxy_headers=False)
         self.base = f"http://127.0.0.1:{self.http.effective_port}"
         Thread(target=self.http.run, daemon=True).start()
 
@@ -167,6 +169,67 @@ def test_global_quota_and_full_disk(tmp_path):
         for instance in (full, capped):
             instance.http.close()
             instance.intake.store.close()
+
+
+@pytest.fixture
+def daily_labels(tmp_path):
+    now = [20_000 * 86400 + 10]
+    instance = Server(tmp_path / "feed", clock=lambda: now[0], proxy_hops=1)
+    yield instance, now
+    instance.http.close()
+    instance.intake.store.close()
+
+
+def _send_from(server, ip, seed, *, install=INSTALL):
+    return server.call("/labels", json.dumps(_body(seed, install_id=install)).encode(),
+                       {"X-Forwarded-For": ip}, "POST")[0]
+
+
+def test_daily_network_cap_is_independent_and_resets(daily_labels, monkeypatch):
+    server, now = daily_labels
+    monkeypatch.setattr(label_intake, "NETWORK_DAY_LIMIT", 2, raising=False)
+    for seed in (1, 2):
+        assert _send_from(server, "192.0.2.1", seed) == 202
+        now[0] += 3601
+    assert _send_from(server, "192.0.2.1", 3) == 429
+    assert _send_from(server, "192.0.2.2", 4) == 202
+    now[0] += 86400
+    assert _send_from(server, "192.0.2.1", 3) == 202
+
+
+def test_daily_distinct_install_cap_groups_ipv6_by_network(daily_labels, monkeypatch):
+    server, now = daily_labels
+    other = "22222222-2222-4222-8222-222222222222"
+    monkeypatch.setattr(label_intake, "NETWORK_INSTALLS_DAY", 1, raising=False)
+    assert _send_from(server, "2001:db8:1:2::1", 1) == 202
+    assert _send_from(server, "2001:db8:1:2::2", 2, install=other) == 429
+    assert _send_from(server, "2001:db8:1:2::3", 3) == 202
+    assert _send_from(server, "2001:db8:1:3::1", 4, install=other) == 202
+    now[0] += 86400
+    assert _send_from(server, "2001:db8:1:2::2", 2, install=other) == 202
+
+
+def test_global_daily_cap_survives_restart_and_warns_once_per_day(daily_labels, monkeypatch, caplog):
+    server, now = daily_labels
+    monkeypatch.setattr(label_intake, "GLOBAL_DAY_LIMIT", 6, raising=False)
+    for seed in range(1, 5):
+        assert _send_from(server, f"192.0.2.{seed}", seed) == 202
+    assert not [r for r in caplog.records if r.name == label_intake.__name__]
+    for seed in (5, 6):
+        assert _send_from(server, f"192.0.2.{seed}", seed) == 202
+    assert _send_from(server, "192.0.2.7", 7) == 429
+    assert len([r for r in caplog.records if r.name == label_intake.__name__ and r.levelname == "WARNING"]) == 1
+
+    restarted = Server(server.intake.directory, clock=lambda: now[0], proxy_hops=1)
+    try:
+        assert _send_from(restarted, "192.0.2.8", 8) == 429
+        now[0] += 86400
+        for seed in range(8, 13):
+            assert _send_from(restarted, f"192.0.2.{seed}", seed) == 202
+        assert len([r for r in caplog.records if r.name == label_intake.__name__ and r.levelname == "WARNING"]) == 2
+    finally:
+        restarted.http.close()
+        restarted.intake.store.close()
 
 
 def test_admin_needs_bearer_header_never_query(server, tmp_path):

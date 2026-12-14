@@ -25,7 +25,7 @@ from truediv.engine_guard import DISK_FULL, stack
 from truediv.engine_reading import ReadingMixin
 from truediv.engine_snapshot import SnapshotMixin
 from truediv.layout import inventory_is_open
-from truediv.log_watcher import HideoutArrival
+from truediv.log_watcher import ArrivalEnd, HideoutArrival
 from truediv.map_median import median_comparison
 from truediv.passive_state import _Passive  # noqa: F401 - Re-exported for engine_sessions.
 from truediv.payloads import display_area
@@ -85,7 +85,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         self.log(message_text("engine.capture.hideout_return", area=display_area(arrival.map_area)))
         self._start_reading_return()
         self._return_image = None  # Image from the previous partial return does not apply to this return.
-        self._focus_wait = None
+        self._finish_focus_wait()
         if self._inventory_key_paused:
             self._passive = _Passive()
             self._db_seen(False)
@@ -94,7 +94,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         if not desktop.focused_window(arrival.pid):
             self._passive = _Passive()  # As after capture, the passive reader rereads even the pre-map grid.
             self._db_seen(False)
-            self._wait_focus(arrival)
+            self._wait_focus(arrival, desktop)
             return
         self._capture_return(arrival, desktop)
 
@@ -106,7 +106,6 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             started = time.perf_counter()
             capture = capture_grid(desktop, arrival, lambda: self.tail.poll() is arrival, ours)
             elapsed = (time.perf_counter() - started) * 1000
-            self.log(message_text(capture.outcome.code, elapsed=round(elapsed)))
             # After returning from a map, even if capture failed, passive reading must reread
             # even an unchanged pre-map grid (recovers a missed return or confirms a baseline).
             self._passive = _Passive()
@@ -115,11 +114,15 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
             # there is no closure to ignore (and the passive reader needs to see the first opening).
             if capture.attempts and capture.seen_open:
                 self._passive.quiet_until = time.monotonic() + CLOSE_QUIET_SECONDS
+            if capture.outcome is Outcome.LEFT_HIDEOUT:
+                self._return_interrupted(capture)
+                return
+            self.log(message_text(capture.outcome.code, elapsed=round(elapsed)))
             if capture.frame is None:
                 if capture.outcome is Outcome.NO_FOCUS:  # Lost focus partway through. Wait for it to return.
                     if capture.seen_open:  # Grid visible without a certified frame. The late reading does not prove the return.
                         self._return_unproven("capture_saw_grid")
-                    self._wait_focus(arrival, capture.left_open)
+                    self._wait_focus(arrival, desktop, capture.left_open)
                     return
                 self._return_failed(status.reason_of(capture), capture)
                 return
@@ -170,12 +173,25 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         return self.payloads.revelation(run, loot, self.store.loot_revelation_reference(run),
                                         median_comparison(self.store, run))
 
-    def _return_failed(self, reason: str, capture=None) -> None:
+    def _return_interrupted(self, capture=None) -> None:
+        ended_by = getattr(self.tail, "arrival_ended_by", None)
+        reason = status.GAME_CLOSED if ended_by == ArrivalEnd.PID_CHANGED else status.LEFT_HIDEOUT
+        if reason == status.GAME_CLOSED:
+            self.log(message_text("engine.capture.focus_closed"))
+        elif capture is not None:
+            self.log(message_text(Outcome.LEFT_HIDEOUT.code, elapsed=round(capture.timings.get("total", 0))))
+        else:
+            self.log(message_text("engine.capture.focus_left"))
+        self._return_failed(reason, capture, arrival_ended_by=ended_by)
+
+    def _return_failed(self, reason: str, capture=None, *, arrival_ended_by: ArrivalEnd | None = None) -> None:
         at = _now()
         self.tracker.return_failed(at, reason)
-        self._log_attempt(status.attempt_record(at, "return", capture=capture, reason=reason,
-                                                base_id=self.tracker.entry_base_ref,
-                                                base_at=self.tracker.entry_base_at))
+        record = status.attempt_record(at, "return", capture=capture, reason=reason,
+                                       base_id=self.tracker.entry_base_ref, base_at=self.tracker.entry_base_at)
+        if arrival_ended_by is not None:
+            record["arrival_ended_by"] = arrival_ended_by.value
+        self._log_attempt(record)
         self._set_capture("failed", at, reason=reason, base_at=self.tracker.entry_base_at)
         if capture is None or capture.seen_open:  # Without knowing what capture saw, take the conservative path.
             self._return_unproven("capture_saw_grid")

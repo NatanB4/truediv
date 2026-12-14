@@ -269,6 +269,7 @@ class Engine(ScreenMixin, LoopMixin, InventoryKeyMixin, CommandsMixin, CaptureMi
         guard.run("estado da tela", lambda: self.publish(force=True))
         while True:
             if self._handle_commands():
+                self._finish_focus_wait()
                 self._flush_background_logs()  # Include the failure traceback for the last backup before closing.
                 return
             guard.run("liga", self._league_tick)

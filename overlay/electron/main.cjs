@@ -1,6 +1,6 @@
 const { DEFAULT_LANGUAGE, LEGACY_LANGUAGE, LANGUAGES, resolveLanguage, setLanguage, getLanguage, setMissingTranslationLogger, t } = require('./i18n.cjs');
 // Overlay main process: always-on-top window + Python engine over a pipe.
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell } = require('electron');
 const { getAppName } = require('./app-name.cjs');
 const { createLineParser, dataFolders, engineLaunch, engineLogger, ignoreRemoteDebugging, recoveryLaunch, useDataFolder } = require('./engine-runtime.cjs');
 const { createDatabaseRecovery } = require('./database-recovery.cjs');
@@ -129,6 +129,7 @@ function webPreferences() {
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: true,
+    devTools: !app.isPackaged,
     spellcheck: false, // Chromium's spell checker would download dictionaries from the internet
   };
 }
@@ -363,6 +364,7 @@ if (!primary) {
 
 app.whenReady().then(async () => {
   if (!primary) return; // second launch: just exit, with no window or engine
+  if (app.isPackaged) Menu.setApplicationMenu(null);
   systemLocale = app.getPreferredSystemLanguages()[0] ?? DEFAULT_LANGUAGE;
   const saved = loadSettings();
   const initialLanguage = LANGUAGES.includes(saved.language) ? saved.language : Object.keys(saved).length ? LEGACY_LANGUAGE : resolveLanguage(systemLocale);

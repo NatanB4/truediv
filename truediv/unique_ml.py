@@ -14,6 +14,7 @@ import argparse
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+from threading import Lock
 import time
 
 import cv2
@@ -26,6 +27,7 @@ from .base_catalog import BaseCatalog
 from .unique_catalog import UniqueCatalog
 
 MODEL_URL = "https://github.com/onnx/models/raw/main/validated/vision/classification/mobilenet/model/mobilenetv2-12.onnx"
+MODEL_HOSTS = frozenset({"github.com", "raw.githubusercontent.com", "media.githubusercontent.com"})
 MODEL_SHA256 = "c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5"
 FEATURE_TENSOR = "472"  # Vector of 1,280 features before the class layer.
 # Smaller than the 224 used by ImageNet. 144 px: same end-to-end result as
@@ -35,6 +37,8 @@ _MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _STD = np.array([0.229, 0.224, 0.225], np.float32)
 # Occupied-cell backgrounds measured in screenshots (BGR): standard blue and red for items that cannot be used.
 _BACKGROUNDS = [(45, 16, 10), (4, 4, 44), (8, 8, 8)]
+_telemetry_lock = Lock()
+_telemetry_configured = False
 
 
 def ensure_model(directory: Path) -> Path:
@@ -45,7 +49,7 @@ def ensure_model(directory: Path) -> Path:
     import onnx  # Only for preparing the model. Not used during reading.
 
     directory.mkdir(parents=True, exist_ok=True)
-    raw, _ = get_bytes(MODEL_URL, 32 * 1024 * 1024)
+    raw, _ = get_bytes(MODEL_URL, 32 * 1024 * 1024, allowed_hosts=MODEL_HOSTS)
     if sha256(raw).hexdigest() != MODEL_SHA256:
         raise ValueError("Modelo baixado com hash diferente do esperado")
     model = onnx.load_from_string(raw)
@@ -61,6 +65,14 @@ def ensure_model(directory: Path) -> Path:
 class Embedder:
     def __init__(self, model_path: Path, threads: int = 2) -> None:
         import onnxruntime as ort
+
+        global _telemetry_configured
+        with _telemetry_lock:
+            if not _telemetry_configured:
+                disable_telemetry = getattr(ort, "disable_telemetry_events", None)
+                if disable_telemetry is not None:
+                    disable_telemetry()
+                _telemetry_configured = True
 
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads  # Low thread count to avoid competing with the game for CPU time.

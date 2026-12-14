@@ -50,6 +50,10 @@ modifier held down. If the inventory is already open, nothing is sent. It only a
 If the inventory stays unconfirmed after a keypress on two map returns, TrueDiv pauses automatic keypresses.
 Open the inventory for a passive read or confirm the key again in Settings to resume.
 
+Scene updates in the Hideout do not interrupt a return reading. If TrueDiv rebuilds its view of
+`Client.txt` after seeing the inventory grid during capture, the return stays unread. The next complete
+Hideout reading sets a baseline for the next map.
+
 ### Risk
 
 - **Automatic key:** GGG's rules do not allow automatically sent keys, and using it may lead to the termination of your
@@ -73,7 +77,8 @@ In the installed app, under `%APPDATA%\TrueDiv`. Running from source, the engine
   each cell shown from before entering the map or on return. Once all counts for that item are confirmed, only the
   increase counts as loot. Deleting a session also removes its review evidence. The database is not encrypted.
 - **Uninstalling does not delete** `%APPDATA%\TrueDiv`. Delete the folder yourself if you want.
-- **Problem report:** a file you generate and review. The app does not send it to anyone.
+- **Problem report:** a file you generate and review. The app does not send it to anyone. The capture log records the
+  foreground executable's filename at the start and end of a focus wait, without the path or window title.
 
 ### What goes over the network
 
@@ -88,14 +93,17 @@ Connections made by TrueDiv's code:
 | Only with label sharing **on**, and only for the item you label | TrueDiv server | a 64×64 pixel crop of the cell, item, quantity, catalog version, resolution, reading origin and the random id |
 
 - **Official currency catalog:** missing icons and catalog download failures each retry after 5, 15 and 60 minutes, then daily.
+  The same refresh fetches any missing Prospero's Coin icons from RePoE.
+  Catalog and icon downloads follow redirects only over HTTPS to the original host.
+  Downloaded PNGs for base items, gems, currency and uniques are limited to 1024 pixels per side.
 - **Label sharing: optional and off by default.** It only turns on with your consent and you can turn it off at any time.
   The full screenshot, account name or character name is never sent. What was already sent stays on the server.
-- **IP address:** every server sees the IP of whoever connects. For labels, the TrueDiv server does not store the IP. For
-  price suggestions, it stores a code derived from the IP (HMAC), valid for 14 days, so each network counts as one vote.
+- **IP address:** every server sees the IP of whoever connects. For labels, the TrueDiv server uses in-memory network
+  counters for rate limits and never saves the IP to disk. For price suggestions, it stores a code derived from the IP
+  (HMAC), valid for 14 days, so each network counts as one vote.
 - **No network:** set `TRUEDIV_PRICE_FEED_URL=off` before starting. The app only uses what is already cached.
-- **Third-party library:** the unique reader uses Microsoft's ONNX Runtime. Its documentation says official builds ship
-  with technical telemetry on by default. TrueDiv does not turn it off yet, and we have not verified whether anything is
-  sent in this version. `TRUEDIV_PRICE_FEED_URL=off` does not change that.
+- **Third-party library:** the unique reader uses Microsoft's ONNX Runtime. TrueDiv turns off ONNX Runtime
+  telemetry before creating its first reader session when the runtime provides that option.
 - **Update notice:** the existing price-server request for the league list (`/leagues.json`) can also report the latest TrueDiv version in `latest_app`. The app makes no extra request. Opening the release page is optional and uses your browser.
   If a malformed league index leaves the list empty, the server sends `Cache-Control: no-store` so the next request can get the corrected list.
 

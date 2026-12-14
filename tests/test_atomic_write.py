@@ -2,6 +2,7 @@
 import ast
 import contextlib
 import errno
+from io import BytesIO
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ from threading import Thread
 import time
 from types import SimpleNamespace
 
+from PIL import Image
 import pytest
 
 from truediv import gem_arts, image_file, money_catalog, unique_catalog_fixes
@@ -256,13 +258,16 @@ class Official:
     def __init__(self, tmp_path, monkeypatch, count: int, net=None, disk=None) -> None:
         self.downloads, self.written, net, disk = [], [], net or {}, disk or {}
         entries = [{"id": str(k), "text": f"Orb {k}", "image": f"/gen/image/abc/{k:03}.png"} for k in range(count)]
+        buffer = BytesIO()
+        Image.new("RGB", (8, 8)).save(buffer, format="PNG")
+        png = buffer.getvalue()
 
         def get_bytes(url, *args, **kwargs):
             k = int(url[-7:-4])
             self.downloads.append(k)
             if k in net:
                 raise net[k]
-            return PNG, None
+            return png, None
 
         def write(path, data):
             if path.suffix == ".png":

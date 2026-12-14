@@ -44,6 +44,7 @@ INSTALL_LIMIT, NETWORK_LIMIT, LIMIT_WINDOW = 30, 120, 3600  # per hour, in memor
 DAY = 24 * 3600
 INSTALL_DAY_LIMIT, NETWORK_DAY_LIMIT = 150, 300  # votes touched per day, in SQLite
 NETWORK_INSTALLS_DAY = 5  # distinct installs one network may present per day, in SQLite
+PRICES_CACHE_SECONDS = 60
 NON_VOTABLE = frozenset({"exchange:divine"})  # the unit of account: 1 Div is 1 Div
 KINDS = frozenset({"sold", "estimate"})
 FIELDS = frozenset({"install_id", "league", "item_id", "price_divine", "kind"})
@@ -172,6 +173,8 @@ class CommunityPrices:
         self.by_install = RateLimiter(INSTALL_LIMIT, LIMIT_WINDOW, clock)
         self.by_network = RateLimiter(NETWORK_LIMIT, LIMIT_WINDOW, clock)
         self._files: dict[Path, tuple[int, dict | None]] = {}
+        self._prices_cache: dict[str, tuple[float, bytes, str]] = {}
+        self._prices_lock = Lock()
 
     def _json_file(self, path: Path) -> dict | None:
         """Cached read keyed by mtime; None when the file does not exist."""
@@ -286,18 +289,34 @@ class CommunityPrices:
         if refused:
             _LOG.info("Voto recusado | motivo=%s", refused)
             return _too_many(start_response, LIMIT_WINDOW)
+        with self._prices_lock:
+            self._prices_cache.pop(vote["league"], None)
         return _reply(start_response, "202 Accepted", {"ok": True})
+
+    def _prices_body(self, league: str) -> tuple[bytes, str] | None:
+        with self._prices_lock:
+            now = self.clock()
+            cached = self._prices_cache.get(league)
+            if cached is not None and now < cached[0]:
+                return cached[1], cached[2]
+            self._prices_cache = {key: entry for key, entry in self._prices_cache.items() if now < entry[0]}
+            data = self.prices(league)
+            if data is None:
+                return None
+            body = json.dumps(data, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
+            etag = '"' + sha256(body).hexdigest() + '"'
+            self._prices_cache[league] = (self.clock() + PRICES_CACHE_SECONDS, body, etag)
+            return body, etag
 
     def _prices(self, environ, start_response, method):
         league = parse_qs(environ.get("QUERY_STRING", "")).get("league", [""])[0]
         if not league or len(league) > 100:
             return _invalid(start_response)
-        data = self.prices(league)
-        if data is None:
+        cached = self._prices_body(league)
+        if cached is None:
             return _reply(start_response, "404 Not Found", {"error": "liga desconhecida"})
-        body = json.dumps(data, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
-        etag = '"' + sha256(body).hexdigest() + '"'
-        headers = [("ETag", etag), ("Cache-Control", "public, max-age=60")]
+        body, etag = cached
+        headers = [("ETag", etag), ("Cache-Control", f"public, max-age={PRICES_CACHE_SECONDS}")]
         if environ.get("HTTP_IF_NONE_MATCH") == etag:
             start_response("304 Not Modified", headers)
             return []

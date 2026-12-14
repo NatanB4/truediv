@@ -214,7 +214,7 @@ def test_configured_and_known_categories_collect_new_ids_independently(tmp_path,
     monkeypatch.setattr(stop, "wait", lambda _: stop.set() or True)
     monkeypatch.setattr(price_server, "Event", lambda: stop)
     monkeypatch.setattr(price_server, "Thread", SingleCycle)
-    monkeypatch.setattr(price_server, "PoeNinja", lambda _: LaunchMarket())
+    monkeypatch.setattr(price_server, "PoeNinja", lambda _user_agent, *, observe_body_size: LaunchMarket())
     monkeypatch.setattr(price_server, "Extras", lambda _: lambda: [])
     monkeypatch.setattr(price_server, "TradeStatic", lambda _: _NoMarketData())
     monkeypatch.setattr(price_server, "CurrencyExchange", lambda _: _NoMarketData())

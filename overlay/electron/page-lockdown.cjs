@@ -5,8 +5,6 @@
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
 
-// Internal schemes: image embedded in CSS and development DevTools.
-const INTERNAL = ['data:', 'devtools:'];
 const READING_ISSUE = 'https://github.com/NatanB4/truediv/issues/new?template=leitura-errada.yml';
 const LATEST_RELEASE = 'https://github.com/NatanB4/truediv/releases/latest';
 const READING_URL_LIMIT = 2081; // Windows limit for Electron's external browser API.
@@ -25,14 +23,15 @@ function inside(url, folders) {
 // Local disk files only. `file://server/share` (and `file:////server`) is a network share: opening an icon
 // from there would give the player's Windows credentials to the server. Outside the disk, allow only the app itself (`root`) and its
 // data folders (`folders`): AppData redirected to the network, common in companies, holds the icons.
-function allowedUrl(url, root, platform = process.platform, folders = []) {
+function allowedUrl(url, root, platform = process.platform, folders = [], packaged = true) {
   let parsed;
   try {
     parsed = new URL(url);
   } catch {
     return false;
   }
-  if (INTERNAL.includes(parsed.protocol)) return true;
+  if (parsed.protocol === 'data:') return true; // Images embedded in CSS.
+  if (parsed.protocol === 'devtools:') return !packaged;
   if (parsed.protocol !== 'file:') return false;
   if (parsed.href.startsWith(root)) return true; // the app's own files
   if (inside(parsed.href, folders)) return true;
@@ -71,7 +70,7 @@ function lockDown({ app, session, page, folders = [], refused = () => {} }) {
   known.setDevicePermissionHandler(() => false);
   known.on('will-download', (event) => event.preventDefault());
   known.webRequest.onBeforeRequest((details, answer) => {
-    const cancel = !allowedUrl(details.url, root, process.platform, folders);
+    const cancel = !allowedUrl(details.url, root, process.platform, folders, app.isPackaged);
     if (cancel) refused(`Acesso recusado à página: ${details.resourceType} fora do app.`);
     answer({ cancel });
   });

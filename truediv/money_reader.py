@@ -7,7 +7,7 @@ ambiguous items, gems, or uniques), 12–16 ms per cell (tools/unique_experiment
 
 Each cell is compared by NCC with two groups of art:
   currency = app catalog + 1x1 valuables from RePoE (waystones, tablets, and so on)
-  other    = 1x1 equipment (rings, amulets, utility flasks, jewels) and 1x1 uniques
+  other    = 1x1 equipment (rings, amulets, utility flasks, jewels, Assassin Coins) and 1x1 uniques
 A match counts as currency if it passes the NCC minimum and beats the highest non-currency NCC score by the required margin.
 Two stages: 24x24 screening against the entire catalog (one matrix multiplication,
 NCC masked by the icon's alpha, with blur before downscaling), then aligned
@@ -26,6 +26,7 @@ import cv2
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from .base_catalog import bases_with_assassin_coins
 from .cell_cover import KEY_SCORE_MAX, flat_cell, overlay_only, tinted_cell
 from .contracts import WAYSTONE_LEVEL_PENDING
 from .image_file import read_image
@@ -65,7 +66,7 @@ def _poe1_legacy(base) -> bool:
     return base.item_class in POE1_CLASSES or any(part in url for part in POE1_ART)
 
 
-EQUIPMENT_CLASSES = {"Ring", "Amulet", "UtilityFlask", "Jewel"}
+EQUIPMENT_CLASSES = {"Ring", "Amulet", "UtilityFlask", "Jewel", "AssassinCoin"}
 # RePoE classes that never appear in a current PoE 2 player's inventory.
 SKIP_CLASSES = {"HeistContract", "HeistBlueprint", "HeistEquipmentReward", "PinnacleKey_OLD",
                 "UncutSkillGem_OLD", "UncutReservationGem_OLD", "ArchnemesisMod", "DivinationCard",
@@ -117,7 +118,7 @@ def money_arts(currency_items, bases=None, uniques=None, extra: list[Art] = (), 
     arts = [Art(i.name, True, i.category, i.icon_path, i.id) for i in currency_items if i.icon_path.exists()]
     arts += list(extra)
     if bases is not None:
-        for b in list(bases.items.values()):
+        for b in bases_with_assassin_coins(bases.items):
             if (b.width, b.height) != (1, 1) or b.item_class in SKIP_CLASSES:
                 continue
             path = bases.icon_path(b)

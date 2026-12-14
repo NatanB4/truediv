@@ -1,4 +1,4 @@
-"""Queries Windows to see whether the game process that wrote the log is still running.
+"""Queries Windows for process liveness and executable basenames.
 
 Requests only the minimum query right (PROCESS_QUERY_LIMITED_INFORMATION), regardless of PID. It never opens the process's
 memory or token. There are three possible answers: yes, no, and **unknown** (`None`). The process creation time
@@ -8,6 +8,7 @@ distinguishes the log's owner from another process that got the same PID.
 import ctypes
 from ctypes import wintypes
 from datetime import UTC, datetime, timedelta
+from ntpath import basename
 import sys
 
 QUERY_LIMITED = 0x1000  # PROCESS_QUERY_LIMITED_INFORMATION
@@ -28,6 +29,8 @@ class _System:
                 (self.kernel.OpenProcess, handle, [dword, wintypes.BOOL, dword]),
                 (self.kernel.GetExitCodeProcess, wintypes.BOOL, [handle, ctypes.POINTER(dword)]),
                 (self.kernel.GetProcessTimes, wintypes.BOOL, [handle, times, times, times, times]),
+                (self.kernel.QueryFullProcessImageNameW, wintypes.BOOL,
+                 [handle, dword, wintypes.LPWSTR, ctypes.POINTER(dword)]),
                 (self.kernel.CloseHandle, wintypes.BOOL, [handle])):
             function.restype, function.argtypes = result, arguments
 
@@ -50,6 +53,13 @@ class _System:
 
     def close(self, handle: int) -> None:
         self.kernel.CloseHandle(handle)
+
+    def image_path(self, handle: int) -> str | None:
+        buffer = ctypes.create_unicode_buffer(32768)  # Windows extended-length path limit.
+        length = wintypes.DWORD(len(buffer))
+        if self.kernel.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(length)):
+            return buffer.value
+        return None
 
 
 _system: _System | None = None
@@ -80,5 +90,20 @@ def process_alive(pid: int | None, system=None, *, logged_at: datetime | None = 
         created = system.creation_time(handle)
         # Client.txt has only whole-second precision.
         return None if created is None else created.replace(microsecond=0) <= logged_at
+    finally:
+        system.close(handle)
+
+
+def process_exe_basename(pid: int, system=None) -> str | None:
+    """Reads only process image metadata. Returns no path, even on failure."""
+    system = system or _windows()
+    if not pid or system is None:
+        return None
+    handle, _ = system.open(pid)
+    if handle is None:
+        return None
+    try:
+        path = system.image_path(handle)
+        return basename(path) if path else None
     finally:
         system.close(handle)

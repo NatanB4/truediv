@@ -21,11 +21,11 @@ from .engine_guard import keep_running
 from .feed_http import ERRORS, get_bytes, get_json
 from .image_file import sweep_partials, write_atomic
 from .money_reader import Art
+from .png_header import png_dimensions
 
 GEM_CLASSES = ("Active Skill Gem", "Meta Skill Gem", "Support Skill Gem")
 _LIST_MAX_BYTES = 16 * 1024 * 1024
 _ICON_MAX_BYTES = 1024 * 1024
-_PNG = b"\x89PNG\r\n\x1a\n"
 _CHECK_SECONDS = 24 * 3600
 
 
@@ -80,8 +80,7 @@ class GemArtLibrary:
             try:
                 raw, _ = get_bytes(f"{SOURCE}/{quote(dds.removesuffix('.dds'))}.png", _ICON_MAX_BYTES,
                                    accept="image/png")
-                if not raw or not raw.startswith(_PNG):
-                    raise ValueError("arte de gema não é PNG")
+                png_dimensions(raw)
                 write_atomic(target, raw)
                 done += 1
             except ERRORS:

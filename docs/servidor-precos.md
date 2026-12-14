@@ -2,9 +2,13 @@
 
 ## Feed de preços no Railway
 
-O `Dockerfile` da raiz executa `python -m truediv.price_server`. Use uma
-réplica, anexe um volume ao serviço e configure o health check em `/health`.
-O diretório usa `RAILWAY_VOLUME_MOUNT_PATH` por padrão no Railway. Defina
+Use uma réplica e anexe um volume ao serviço. O `railway.json` configura o
+health check em `/health`. A imagem inicia como root, ajusta o dono do diretório
+do feed e troca para o usuário `truediv` (UID 10001) antes de executar
+`python -m truediv.price_server`. O diretório
+usa `RAILWAY_VOLUME_MOUNT_PATH` por padrão no Railway. Se a execução começar
+sem privilégios e o diretório não aceitar escrita, o script sai com código 1.
+Defina
 `TRUEDIV_USER_AGENT` com o nome do aplicativo e um contato real. Em
 `TRUEDIV_LEAGUE=auto`, cada coleta passa por todas as ligas que o poe.ninja
 lista (até 8), cada uma com o seu snapshot. Nomes separados por vírgula fixam
@@ -86,6 +90,12 @@ mantêm o agendamento normal e as sondagens ativas. Se uma exceção inesperada
 interromper uma liga, o coletor registra o erro, passa pelas demais ligas e
 agenda a nova tentativa com recuo. Uma liga em `waiting_for_data` pode
 aparecer em um ciclo saudável e sem erros locais.
+
+`max_response_bytes` mostra quantos bytes foram lidos da maior resposta do
+poe.ninja no último ciclo concluído. O valor é nulo quando nenhum corpo foi
+lido e chega a 4.194.305 bytes se uma resposta ultrapassar o teto de 4 MiB.
+Quando há uma medição, o log de nível INFO registra o tamanho e a categoria
+da maior resposta.
 
 O serviço publica `/catalog.json` com os metadados cumulativos, `/leagues.json`
 com as ligas coletadas (data e quantidade de cotações de cada uma) e

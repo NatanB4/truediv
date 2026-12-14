@@ -5,6 +5,7 @@ on the grid, and PNG art. Bases serve as non-unique references: if an item looks
 more like a base than any unique item, it is not unique.
 """
 
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
@@ -15,6 +16,7 @@ from urllib.parse import quote, urlsplit
 
 from .catalog import _atomic_write
 from .feed_http import ERRORS, get_bytes, get_json
+from .png_header import png_dimensions
 
 SOURCE = "https://repoe-fork.github.io/poe2"  # PoE 2 client data (PoE 1 uses a different path).
 ICON_HOST = "repoe-fork.github.io"
@@ -25,7 +27,6 @@ def is_poe2_art(url: str) -> bool:
     return parts.scheme == "https" and parts.hostname == ICON_HOST and parts.path.startswith("/poe2/")
 _LIST_MAX_BYTES = 16 * 1024 * 1024
 _ICON_MAX_BYTES = 1024 * 1024
-_PNG = b"\x89PNG\r\n\x1a\n"
 _PAUSE = 0.1
 # All inventory art serves as a non-unique reference (equipment,
 # waystones, soul cores, fragments, and so on), except for art that never appears as a standalone item.
@@ -51,6 +52,22 @@ class BaseItem:
     @property
     def icon_file(self) -> str:
         return sha256(self.icon_url.encode()).hexdigest() + ".png"
+
+
+# The bundled base index can predate the league. Fill just these entries for existing installations.
+_ASSASSIN_COINS = tuple(
+    BaseItem(f"Metadata/Items/AssassinCoins/AssassinCoin{i}", "Prospero's Coin", "AssassinCoin", 1, 1,
+             f"{SOURCE}/Art/2DItems/Jewels/ShadowProsperosCoin{i}.png", "item")
+    for i in (1, 2)
+)
+
+
+def bases_with_assassin_coins(items: dict[str, BaseItem]) -> Iterable[BaseItem]:
+    """Supply missing coin art references to the reader on installs with an older base index."""
+    reader_items = items.copy()
+    for coin in _ASSASSIN_COINS:
+        reader_items.setdefault(coin.id, coin)
+    return reader_items.values()
 
 
 def parse_bases(payload: dict) -> dict[str, BaseItem]:
@@ -101,9 +118,13 @@ class BaseCatalog:
     def icon_path(self, item: BaseItem) -> Path:
         return self.icons / item.icon_file
 
-    def fetch_missing_icons(self) -> tuple[int, int]:
+    def fetch_assassin_coin_icons(self) -> tuple[int, int]:
+        """Refresh only the two missing Prospero's Coin icons during the installed app's art sync."""
+        return self.fetch_missing_icons(self.items.get(coin.id, coin) for coin in _ASSASSIN_COINS)
+
+    def fetch_missing_icons(self, items: Iterable[BaseItem] | None = None) -> tuple[int, int]:
         done = failed = 0
-        for item in self.items.values():
+        for item in self.items.values() if items is None else items:
             if self.stop.is_set():
                 break
             path = self.icon_path(item)
@@ -113,8 +134,7 @@ class BaseCatalog:
                 if not is_poe2_art(item.icon_url):
                     raise ValueError("Arte que não é do PoE 2")
                 raw, _ = get_bytes(item.icon_url, _ICON_MAX_BYTES, accept="image/png")
-                if not raw or not raw.startswith(_PNG):
-                    raise ValueError("Arte não é PNG")
+                png_dimensions(raw)
                 self.icons.mkdir(parents=True, exist_ok=True)
                 _atomic_write(path, raw)
                 done += 1

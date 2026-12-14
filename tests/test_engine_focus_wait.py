@@ -42,6 +42,9 @@ class _Desktop:
     def game_alive(self, pid):
         return self.alive
 
+    def foreground_exe(self):
+        return "PathOfExile.exe" if self.focus else "example.exe"
+
     def toggle(self, pid, window):
         raise AssertionError("nenhuma tecla durante a espera pelo foco")
 
@@ -182,8 +185,36 @@ def test_wait_is_logged_as_an_event_not_as_a_failed_return(engine, tmp_path):
     engine.desktop.focus = True
     _wait(engine, 1)
     records = list(read_records(engine.capture_log_path))
-    assert records[0]["event"] == "wait" and records[0]["reason"] == "game_unfocused"
+    assert (records[0]["event"], records[0]["reason"], records[0].get("foreground_exe")) == (
+        "wait", "game_unfocused", "example.exe",
+    )
+    assert [(record["event"], record.get("foreground_exe")) for record in records if record.get("event") == "wait_end"] == [
+        ("wait_end", "PathOfExile.exe"),
+    ]
     assert summarize(records)["returns"] == len([r for r in records if not r.get("event")])
+
+
+def test_focused_return_does_not_query_or_log_the_foreground_executable(engine, tmp_path, monkeypatch):
+    from truediv.capture_health import read_records
+
+    def unexpected_query():
+        pytest.fail("A focused return has no focus wait to diagnose")
+
+    monkeypatch.setattr(engine.desktop, "foreground_exe", unexpected_query)
+    engine.capture_log_path = tmp_path / "capture_log.jsonl"
+    engine.desktop.focus = True
+    engine._on_arrival(ARRIVAL, engine.desktop)
+    assert all("foreground_exe" not in record for record in read_records(engine.capture_log_path))
+
+
+def test_executable_lookup_keeps_only_basename_and_closes_query_handle():
+    from truediv.game_access import process_exe_basename
+
+    closed = []
+    system = SimpleNamespace(open=lambda pid: (12, 0),
+                             image_path=lambda handle: r"C:\Synthetic\Tools\example.exe", close=closed.append)
+    assert process_exe_basename(42, system) == "example.exe"
+    assert closed == [12]
 
 
 def test_grid_seen_before_focus_loss_is_not_proof_for_a_later_read(engine, monkeypatch):

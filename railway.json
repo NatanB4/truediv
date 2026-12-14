@@ -9,5 +9,8 @@
       "requirements-feed.txt",
       "railway.json"
     ]
+  },
+  "deploy": {
+    "healthcheckPath": "/health"
   }
 }

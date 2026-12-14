@@ -6,6 +6,7 @@ translated (phrases in `truediv/log_phrases.py`)."""
 from collections import deque
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from enum import StrEnum
 import logging
 from os import fstat
 import re
@@ -98,6 +99,12 @@ class HideoutArrival:
     map_seed: int
 
 
+class ArrivalEnd(StrEnum):
+    AREA_GENERATED = "area_generated"
+    PID_CHANGED = "pid_changed"
+    LOG_REBUILD = "log_rebuild"
+
+
 def _timestamp(text: str) -> datetime:
     # The log records local time without a time zone. astimezone() attaches the local zone.
     return datetime.strptime(text, "%Y/%m/%d %H:%M:%S").astimezone()
@@ -177,8 +184,7 @@ class AreaWatcher:
 
         scene = _SCENE.fullmatch(message)
         if scene is not None:
-            if scene[1] != self.scene:
-                self.arrival = None
+            # Scene names pair up loading lines. Only an area line changes the area.
             self.scene = scene[1]
             return None
 
@@ -220,6 +226,7 @@ class ClientTail:
         self.clock = clock or (lambda: datetime.now().astimezone())
         self.times = LogClock(self.clock, mono, live=live)
         self.watcher = AreaWatcher()
+        self.arrival_ended_by: ArrivalEnd | None = None
         self.offset = 0
         self.identity = None
         self.head = b""
@@ -249,6 +256,7 @@ class ClientTail:
     def _poll(self, *, initial: bool) -> None:
         self.times.tick()
         previous_pid, previous_at = self.watcher.pid, self.watcher.last_at
+        previous_arrival = self.watcher.arrival
         with self.path.open("rb") as stream:
             stat = fstat(stream.fileno())
             identity = (stat.st_dev, stat.st_ino)
@@ -288,6 +296,7 @@ class ClientTail:
         *lines, self.partial = (self.partial + data).split(b"\n")
         for line in lines:
             pid, last_at = self.watcher.pid, self.watcher.last_at
+            arrival = self.watcher.arrival
             try:
                 event = self.watcher.feed(line.rstrip(b"\r").decode("utf-8", errors="replace"))
             except Exception as error:  # noqa: BLE001 - Log the stack trace (F8), skip the line, and keep tailing.
@@ -295,11 +304,17 @@ class ClientTail:
                 continue
             if not rebuild:  # History only reconstructs state, without producing area events.
                 self._pid_change(pid, last_at)
+                if arrival is not None and self.watcher.arrival is None:
+                    self.arrival_ended_by = (ArrivalEnd.PID_CHANGED if pid != self.watcher.pid
+                                             else ArrivalEnd.AREA_GENERATED)
                 if event is not None:
                     self.events.append(replace(event, at=self.times.fix(event.at, reread=reset)))
         self.times.read()
         if rebuild:
             self.watcher.arrival = None
+            if previous_arrival is not None:
+                self.arrival_ended_by = (ArrivalEnd.PID_CHANGED if self.watcher.pid not in (None, previous_pid)
+                                         else ArrivalEnd.LOG_REBUILD)
             self.events.clear()
             self._pid_change(previous_pid, previous_at)
             self.times.history(self.watcher.last_at)

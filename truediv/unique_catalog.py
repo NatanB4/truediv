@@ -16,16 +16,15 @@ from urllib.parse import urlsplit
 
 from .catalog import _atomic_write
 from .feed_http import ERRORS, get_bytes, get_json, require_https
+from .png_header import ICON_MAX_PX, png_dimensions
 
 ICON_HOST = "web.poecdn.com"
 # Extra catalog entries (uniques poe.ninja omits) include explicit width and
 # height and a RePoE icon, at a different resolution (~106 px/cell).
 EXTRA_ICON_HOSTS = {"repoe-fork.github.io", "cdn.poe2db.tw"}
 WEBP_ICON_HOSTS = {"cdn.poe2db.tw"}  # Accept WEBP from this source only (cache it as RGBA PNG).
-_ICON_MAX_PX = 1024
 _CATALOG_MAX_BYTES = 16 * 1024 * 1024
 _ICON_MAX_BYTES = 512 * 1024
-_PNG = b"\x89PNG\r\n\x1a\n"
 _CELL_PX = 47  # Inventory cell in poecdn icons (scale 1).
 _CHECK_SECONDS = 6 * 3600
 _ICON_PAUSE = 0.2  # Rate limit for the CDN: ~5 icons per second.
@@ -64,9 +63,7 @@ def grid_size(icon_url: str) -> tuple[int, int]:
 
 def cells_from_png(raw: bytes) -> tuple[int, int]:
     """Actual grid size from the art. The link sometimes requests a different size (33 of 718)."""
-    if not raw.startswith(_PNG) or raw[12:16] != b"IHDR":
-        raise ValueError("PNG sem cabeçalho IHDR")
-    width, height = int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    width, height = png_dimensions(raw)
     cells = max(1, round(width / _CELL_PX)), max(1, round(height / _CELL_PX))
     if not all(1 <= c <= 4 for c in cells):
         raise ValueError("Arte com tamanho fora da grade")
@@ -96,7 +93,7 @@ def webp_to_png(raw: bytes) -> bytes:
 
     try:
         with Image.open(BytesIO(raw)) as image:
-            if image.format != "WEBP" or max(image.size) > _ICON_MAX_PX:
+            if image.format != "WEBP" or max(image.size) > ICON_MAX_PX:
                 raise ValueError("WEBP inválido ou grande demais")
             out = BytesIO()
             image.convert("RGBA").save(out, format="PNG")
@@ -190,10 +187,12 @@ class UniqueCatalog:
         raw, _ = get_bytes(item.icon_url, _ICON_MAX_BYTES, accept="image/png,image/webp" if webp_ok else "image/png")
         if raw and webp_ok and _is_webp(raw):
             raw = webp_to_png(raw)
-        if not raw or not raw.startswith(_PNG):
-            raise ValueError("Ícone não é PNG")
         # Art-based size is used only for poecdn (47 px/cell). Extra art has a declared size.
-        width, height = cells_from_png(raw) if poecdn else (item.width, item.height)
+        if poecdn:
+            width, height = cells_from_png(raw)
+        else:
+            png_dimensions(raw)
+            width, height = item.width, item.height
         self.icons.mkdir(parents=True, exist_ok=True)
         path = self.icon_path(item)
         _atomic_write(path, raw)

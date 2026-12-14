@@ -340,6 +340,40 @@ def qualities():
     QUALITY.clear()
 
 
+def test_player_grid_timeout_then_new_cell_leaves_return_missing(engine, monkeypatch, qualities):
+    passive(engine, A)
+    engine.tracker.feed(AreaGenerated(T0, "MapPit", CAPTURE_ARRIVAL.map_seed))
+    engine.tracker.feed(AreaLoaded(T0, "MapPit", CAPTURE_ARRIVAL.map_seed))
+    engine.tracker.feed(AreaGenerated(T0 + timedelta(minutes=1), HIDEOUT, 1))
+    engine.tracker.feed(AreaLoaded(T0 + timedelta(minutes=1), HIDEOUT, 1))
+    engine.tail.poll = lambda: CAPTURE_ARRIVAL
+
+    clock = Clock()
+    before = FULL.copy()
+    before[14:38, 14:38] = (45, 16, 10)  # An empty cell on the player's grid.
+    moving = before.copy()
+    moving[14:38, 66:90] = 230  # A different cell keeps the grid unstable.
+    frames = tuple((i * 0.2, moving if i % 2 else before) for i in range(15))
+    game = Game(clock, is_open=True, loading=frames)
+
+    def capture(desktop, arrival, still, ours):
+        assert not ours
+        return capture_grid(desktop, arrival, still, ours, clock=clock, sleep=clock.sleep)
+
+    monkeypatch.setattr(engine_capture, "capture_grid", capture)
+    engine._capture_return(CAPTURE_ARRIVAL, game, ours=False)
+    assert engine.capture_status["reason"] == "grid_timeout"
+    assert game.open and not game.keys
+
+    after = FULL.copy()  # The cell is now occupied by currency taken from the stash.
+    after[0, 0, 0] = 60  # The synthetic reader reports the new Divine Orb stack.
+    passive(engine, after)
+    run = engine.tracker.runs[-1]
+    assert run.missing_segments == 1
+    assert run.loot == {}
+    assert engine.tracker.last_inventory == INVENTORIES[60]
+
+
 def test_inventory_changed_in_hideout_is_read_as_the_new_base(engine, monkeypatch, qualities):
     passive(engine, A)
     map_and_back(engine, monkeypatch, 1, A, Outcome.CAPTURED)  # full return: fresh baseline (A)

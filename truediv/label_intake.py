@@ -5,14 +5,15 @@ saves only the 12288 bytes of pixels to SQLite on the volume, using a name it ge
 It never stores IPs, only the HMAC of the installation ID. Reading (/labels/count and /labels/export)
 requires `Authorization: Bearer` with `TRUEDIV_LABELS_ADMIN_TOKEN`.
 
-Single-instance limit: rate limits are in memory (net_guard.RateLimiter).
-Per-installation and global daily quotas are in the database and apply across 2+ replicas."""
+Single-instance limit: hourly rate limits and daily network quotas are in memory.
+The per-installation daily quota and global quotas are enforced in SQLite."""
 
 import base64
 from hashlib import sha256
 import hmac
 import json
 import logging
+from math import ceil
 from pathlib import Path
 import shutil
 import sqlite3
@@ -31,6 +32,9 @@ ADMIN_TOKEN_ENV = "TRUEDIV_LABELS_ADMIN_TOKEN"
 MAX_LABELS = 50_000  # ~600 MB of pixels
 DISK_LIMIT = 0.8  # Rejects new uploads above 80% volume usage.
 INSTALL_DAY_LIMIT = 300
+NETWORK_DAY_LIMIT = 300
+NETWORK_INSTALLS_DAY = 5
+GLOBAL_DAY_LIMIT = 2_000
 INSTALL_HOUR_LIMIT, IP_HOUR_LIMIT, ADMIN_HOUR_LIMIT, HOUR = 120, 240, 60, 3600
 DAY = 24 * 3600
 EXPORT_DEFAULT, EXPORT_MAX = 500, 1000
@@ -64,24 +68,34 @@ class LabelStore:
                 " resolution TEXT NOT NULL, source TEXT NOT NULL, pixels BLOB NOT NULL, created_at REAL NOT NULL)")
             self.connection.execute("CREATE INDEX IF NOT EXISTS labels_voter ON labels (voter, created_at)")
 
-    def insert(self, key: str, voter: str, label: dict, pixels: bytes, now: float) -> bool:
-        """False when the same crop with the same label already exists (deduplication)."""
-        with self.lock:
+    def submit(self, key: str, voter: str, label: dict, pixels: bytes, now: float, day_start: int,
+               *, install_limit: int, storage_limit: int, disk_full: Callable[[], bool]) -> tuple[int | None, bool]:
+        """Return (retry seconds, inserted). None means storage is full, and zero means accepted."""
+        with self.lock, self.connection:
+            self.connection.execute("BEGIN IMMEDIATE")
+            if self.connection.execute("SELECT COUNT(*) FROM labels WHERE voter = ? AND created_at >= ?",
+                                       (voter, now - DAY)).fetchone()[0] >= install_limit:
+                return DAY, False
+            today = self.connection.execute("SELECT COUNT(*) FROM labels WHERE created_at >= ? AND created_at < ?",
+                                            (day_start, day_start + DAY)).fetchone()[0]
+            if today >= GLOBAL_DAY_LIMIT:
+                return ceil(day_start + DAY - now), False
+            if self.connection.execute("SELECT COUNT(*) FROM labels").fetchone()[0] >= storage_limit or disk_full():
+                return None, False
             cursor = self.connection.execute(
                 "INSERT OR IGNORE INTO labels (id, voter, item_id, quantity, catalog_version, resolution, source,"
                 " pixels, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (key, voter, label["item_id"], label["quantity"], label["catalog_version"], label["resolution"],
                  label["source"], pixels, now))
-            return cursor.rowcount == 1
+            inserted = cursor.rowcount == 1
+        # Only the transaction crossing the threshold emits a warning, including after restarts.
+        if inserted and today * 5 <= GLOBAL_DAY_LIMIT * 4 < (today + 1) * 5:
+            _LOG.warning("Rótulos acima de 80%% da cota diária global (%s/%s)", today + 1, GLOBAL_DAY_LIMIT)
+        return 0, inserted
 
     def count(self) -> int:
         with self.lock:
             return self.connection.execute("SELECT COUNT(*) FROM labels").fetchone()[0]
-
-    def count_since(self, voter: str, since: float) -> int:
-        with self.lock:
-            return self.connection.execute(
-                "SELECT COUNT(*) FROM labels WHERE voter = ? AND created_at >= ?", (voter, since)).fetchone()[0]
 
     def export(self, after: int, limit: int) -> list[tuple]:
         with self.lock:
@@ -108,6 +122,9 @@ class LabelIntake:
         self.by_install = RateLimiter(INSTALL_HOUR_LIMIT, HOUR, clock)
         self.by_ip = RateLimiter(IP_HOUR_LIMIT, HOUR, clock)
         self.admin_by_ip = RateLimiter(ADMIN_HOUR_LIMIT, HOUR, clock)
+        self._day_lock = Lock()
+        self._day_start: int | None = None
+        self._network_day: dict[str, tuple[int, set[str]]] = {}
         self._slugs: tuple[int, frozenset[str]] | None = None
 
     def _voter(self, install_id: str) -> str:
@@ -149,9 +166,8 @@ class LabelIntake:
             return self._admin(environ, start_response, path)
         return _reply(start_response, "404 Not Found", {"error": "não encontrado"})
 
-    def _limit(self, limiter: RateLimiter, environ, start_response):
+    def _limit(self, limiter: RateLimiter, network: str | None, start_response):
         """Rate-limit rejection by origin (IPv4 or IPv6 /64, as for votes), or None to proceed."""
-        network = network_of(client_ip(environ, self.proxy_hops))
         if network is None:  # Reject without a valid origin because there is nothing to rate-limit, as with votes.
             _LOG.warning("Pedido de rótulos sem endereço de origem válido. Confira TRUEDIV_PROXY_HOPS.")
             return _reply(start_response, "503 Service Unavailable", {"error": "indisponível"})
@@ -159,7 +175,8 @@ class LabelIntake:
         return _too_many(start_response, wait) if wait else None
 
     def _submit(self, environ, start_response):
-        refused = self._limit(self.by_ip, environ, start_response)
+        network = network_of(client_ip(environ, self.proxy_hops))
+        refused = self._limit(self.by_ip, network, start_response)
         if refused:
             return refused
         raw_length = environ.get("CONTENT_LENGTH") or ""
@@ -178,14 +195,28 @@ class LabelIntake:
         wait = self.by_install.hit(voter)
         if wait:
             return _too_many(start_response, wait)
-        now = self.clock()
-        if self.store.count_since(voter, now - DAY) >= self.install_day_limit:
-            return _too_many(start_response, DAY)
-        if self.store.count() >= self.max_labels or self._disk_full():
+        key = label_id(label, pixels)
+        with self._day_lock:
+            now = self.clock()
+            day_start = int(now // DAY) * DAY  # UTC midnight.
+            if day_start != self._day_start:
+                self._network_day.clear()
+                self._day_start = day_start
+            count, installs = self._network_day.get(network, (0, set()))
+            if count >= NETWORK_DAY_LIMIT or (voter not in installs and len(installs) >= NETWORK_INSTALLS_DAY):
+                return _too_many(start_response, ceil(day_start + DAY - now))
+            wait, inserted = self.store.submit(key, voter, label, pixels, now, day_start,
+                                               install_limit=self.install_day_limit, storage_limit=self.max_labels,
+                                               disk_full=self._disk_full)
+            if inserted:
+                installs.add(voter)
+                self._network_day[network] = (count + 1, installs)
+        if wait is None:
             _LOG.warning("Rótulos recusados | cota global ou volume cheio")
             return _reply(start_response, "503 Service Unavailable", {"error": "indisponível"},
                           [("Retry-After", str(HOUR))])
-        self.store.insert(label_id(label, pixels), voter, label, pixels, now)  # Duplicate: same response.
+        if wait:
+            return _too_many(start_response, wait)
         return _reply(start_response, "202 Accepted", {"ok": True})
 
     @staticmethod
@@ -211,7 +242,7 @@ class LabelIntake:
     def _admin(self, environ, start_response, path: str):
         if not self.admin_token:
             return _reply(start_response, "404 Not Found", {"error": "não encontrado"})
-        refused = self._limit(self.admin_by_ip, environ, start_response)
+        refused = self._limit(self.admin_by_ip, network_of(client_ip(environ, self.proxy_hops)), start_response)
         if refused:
             return refused
         query = parse_qs(environ.get("QUERY_STRING", ""))
