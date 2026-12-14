@@ -12,10 +12,10 @@ from truediv.price_server import application
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_price_image_declares_non_root_user():
+def test_price_image_starts_with_the_base_images_default_user():
     instructions = [line.split() for line in (ROOT / "Dockerfile").read_text().splitlines() if line.strip()]
     users = [words[1] for words in instructions if words[0] == "USER"]
-    assert users and users[-1].split(":")[0] not in {"0", "root"}
+    assert users == []
 
 
 def test_railway_healthcheck_uses_public_health_route(tmp_path):
@@ -84,7 +84,8 @@ def test_non_root_entrypoint_fails_before_starting_server_if_directory_is_unwrit
     result, commands = run_entrypoint("volume/blocked/prices", uid=10001)
     assert result.returncode != 0
     assert result.stdout == ""
-    assert result.stderr.count("\n") == 1 and "RAILWAY_RUN_UID=0" in result.stderr
+    assert result.stderr.count("\n") == 1 and "Price data directory is not writable" in result.stderr
+    assert "RAILWAY_RUN_UID" not in result.stderr
     assert all(line.startswith("mkdir ") for line in commands)
 
 

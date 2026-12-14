@@ -8,6 +8,5 @@ RUN groupadd --gid 10001 truediv \
     && command -v setpriv
 COPY truediv/ ./truediv/
 COPY overlay/package.json ./overlay/package.json
-USER 10001:10001
 ENTRYPOINT ["/bin/sh", "/app/truediv/price_container.sh"]
 CMD ["python", "-m", "truediv.price_server"]

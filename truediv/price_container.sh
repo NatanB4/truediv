@@ -18,7 +18,7 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 if ! mkdir -p -- "$directory" 2>/dev/null || [ ! -w "$directory" ]; then
-    printf '%s\n' 'Price data directory is not writable. Set RAILWAY_RUN_UID=0 for volume ownership setup.' >&2
+    printf '%s\n' 'Price data directory is not writable. Use a writable directory or let the entrypoint run as root for volume ownership setup.' >&2
     exit 1
 fi
 
