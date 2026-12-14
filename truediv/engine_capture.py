@@ -85,7 +85,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         self.log(message_text("engine.capture.hideout_return", area=display_area(arrival.map_area)))
         self._start_reading_return()
         self._return_image = None  # Image from the previous partial return does not apply to this return.
-        self._focus_wait = None
+        self._finish_focus_wait()
         if self._inventory_key_paused:
             self._passive = _Passive()
             self._db_seen(False)
@@ -94,7 +94,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
         if not desktop.focused_window(arrival.pid):
             self._passive = _Passive()  # As after capture, the passive reader rereads even the pre-map grid.
             self._db_seen(False)
-            self._wait_focus(arrival)
+            self._wait_focus(arrival, desktop)
             return
         self._capture_return(arrival, desktop)
 
@@ -122,7 +122,7 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
                 if capture.outcome is Outcome.NO_FOCUS:  # Lost focus partway through. Wait for it to return.
                     if capture.seen_open:  # Grid visible without a certified frame. The late reading does not prove the return.
                         self._return_unproven("capture_saw_grid")
-                    self._wait_focus(arrival, capture.left_open)
+                    self._wait_focus(arrival, desktop, capture.left_open)
                     return
                 self._return_failed(status.reason_of(capture), capture)
                 return

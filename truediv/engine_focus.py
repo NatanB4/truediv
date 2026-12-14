@@ -29,6 +29,7 @@ class _FocusWait:
     """Map return waiting for the game to regain focus. Sends no keypresses in the meantime."""
 
     arrival: HideoutArrival
+    desktop: WindowsInventory
     ours: bool = False  # The grid TrueDiv opened may still be open.
     next_alive: float = 0.0
 
@@ -38,15 +39,25 @@ class FocusWaitMixin:
 
     _focus_wait: _FocusWait | None = None
 
-    def _wait_focus(self, arrival: HideoutArrival, ours: bool = False) -> None:
+    def _wait_focus(self, arrival: HideoutArrival, desktop: WindowsInventory, ours: bool = False) -> None:
         """Game unfocused on return. Wait for focus without keypresses or a time limit."""
-        self._focus_wait = _FocusWait(arrival, ours)
+        self._focus_wait = _FocusWait(arrival, desktop, ours)
         at = datetime.now().astimezone()
         self.log(message_text("engine.capture.focus_wait"))
         record = status.attempt_record(at, "return", reason=status.GAME_UNFOCUSED, base_id=self.tracker.entry_base_ref,
                                        base_at=self.tracker.entry_base_at)
-        self._log_attempt({**record, "event": "wait"})  # Event: capture health does not count this as a return.
+        self._log_focus_event(desktop, "wait", record)
         self._set_capture("waiting", at, reason=status.GAME_UNFOCUSED, base_at=self.tracker.entry_base_at)
+
+    def _log_focus_event(self, desktop: WindowsInventory, event: str, record: dict) -> None:
+        query = getattr(desktop, "foreground_exe", None)
+        self._log_attempt({**record, "event": event, "foreground_exe": query() if query is not None else None})
+
+    def _finish_focus_wait(self) -> None:
+        wait, self._focus_wait = self._focus_wait, None
+        if wait is not None:
+            at = datetime.now().astimezone()
+            self._log_focus_event(wait.desktop, "wait_end", {"at": at.isoformat(), "trigger": "return"})
 
     def _focus_tick(self, desktop: WindowsInventory) -> None:
         """One step in waiting for focus (in the engine loop, which continues reading the log and commands).
@@ -57,14 +68,14 @@ class FocusWaitMixin:
         wait = self._focus_wait
         pid = wait.arrival.pid
         if self.tail.poll() is not wait.arrival:
-            self._focus_wait = None
+            self._finish_focus_wait()
             self._return_interrupted()
             return
         now = time.monotonic()
         if now >= wait.next_alive:
             wait.next_alive = now + ALIVE_CHECK_SECONDS
             if not getattr(desktop, "game_alive", lambda pid: True)(pid):
-                self._focus_wait = None
+                self._finish_focus_wait()
                 self.log(message_text("engine.capture.focus_closed"))
                 self._return_failed(status.GAME_CLOSED)
                 return
@@ -73,15 +84,15 @@ class FocusWaitMixin:
             # resumed capture reads and closes only that grid. The engine keeps watching (return evidence, engine_proof.py).
             self._watch(now, True)
             if desktop.focused_window(pid):
-                self._focus_wait = None
+                self._finish_focus_wait()
                 self._capture_return(wait.arrival, desktop, True)
             return
         self._passive_check(desktop)  # Only reads with the game focused and the inventory opened by the player.
         if not self.tracker.pending or self.tracker.has_complete_held_return:
-            self._focus_wait = None  # Passive reading read the return, so there is nothing to capture.
+            self._finish_focus_wait()  # Passive reading read the return, so there is nothing to capture.
             return
         window = desktop.focused_window(pid)
         if not window or inventory_is_open(desktop.grab_grid(window)):
             return  # The player opened inventory. Passive reading reads it when it settles.
-        self._focus_wait = None
+        self._finish_focus_wait()
         self._capture_return(wait.arrival, desktop, False)

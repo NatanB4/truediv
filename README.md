@@ -76,7 +76,8 @@ In the installed app, under `%APPDATA%\TrueDiv`. Running from source, the engine
   each cell shown from before entering the map or on return. Once all counts for that item are confirmed, only the
   increase counts as loot. Deleting a session also removes its review evidence. The database is not encrypted.
 - **Uninstalling does not delete** `%APPDATA%\TrueDiv`. Delete the folder yourself if you want.
-- **Problem report:** a file you generate and review. The app does not send it to anyone.
+- **Problem report:** a file you generate and review. The app does not send it to anyone. The capture log records the
+  foreground executable's filename at the start and end of a focus wait, without the path or window title.
 
 ### What goes over the network
 

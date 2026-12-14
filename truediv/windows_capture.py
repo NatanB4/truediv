@@ -86,15 +86,20 @@ class WindowsInventory:
 
     def focused_window(self, pid: int) -> int | None:
         window = self.api.GetForegroundWindow()
-        if not window:
-            return None
-        owner = wintypes.DWORD()
-        self.api.GetWindowThreadProcessId(window, ctypes.byref(owner))
-        if owner.value != pid:
+        if not window or self._window_owner(window) != pid:
             return None
         title = ctypes.create_unicode_buffer(128)
         self.api.GetWindowTextW(window, title, len(title))
         return window if title.value.startswith("Path of Exile 2") else None
+
+    def _window_owner(self, window: int) -> int:
+        owner = wintypes.DWORD()
+        self.api.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        return owner.value
+
+    def foreground_exe(self) -> str | None:
+        window = self.api.GetForegroundWindow()
+        return game_access.process_exe_basename(self._window_owner(window)) if window else None
 
     def game_alive(self, pid: int) -> bool:
         """Is the game process still running? On uncertainty (access denied or another error), keep waiting. Stop only when

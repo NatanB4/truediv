@@ -76,7 +76,8 @@ No app instalado, em `%APPDATA%\TrueDiv`. Rodando do código, o motor grava em `
   contagens do item, só o aumento entra no loot. Excluir a sessão também remove os dados de revisão do banco.
   O banco não é criptografado.
 - **Desinstalar não apaga** `%APPDATA%\TrueDiv`. Apague a pasta você mesmo se quiser.
-- **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém.
+- **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém. O log de captura registra
+  o nome do executável em primeiro plano no início e no fim da espera pelo foco, sem caminho nem título da janela.
 
 ### O que vai à rede
 
