@@ -52,6 +52,8 @@ Open the inventory for a passive read or confirm the key again in Settings to re
 
 Scene updates in the Hideout do not interrupt a return reading. If TrueDiv has to rebuild its view of
 `Client.txt` during the capture, open the inventory in the Hideout to finish the pending reading.
+If TrueDiv times out waiting for an inventory you opened to settle, a clean passive reading in the
+Hideout can still finish the return.
 
 ### Risk
 

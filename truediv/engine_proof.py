@@ -2,7 +2,8 @@
 
 A late reading (the next complete Hideout reading) represents arrival from a map only if the engine
 saw everything that happened to the inventory after returning. It stops proving arrival when:
-- Return capture showed the grid without certifying a frame (`capture_saw_grid`).
+- Return capture showed the grid without certifying a frame (`capture_saw_grid`), except when
+  stability timed out on the player's own grid.
 - An opening ended without a complete reading (`close_unread`, `leave_hideout`).
 - The engine lost visibility: `BLIND_CHECKS` consecutive checks without a screenshot (`screen_blind`), more
   than `UNWATCHED_SECONDS` without checking in the Hideout (`not_watching`), or the database (locked by another program) blocked the

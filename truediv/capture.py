@@ -114,6 +114,7 @@ class Capture:
     # The grid opened by TrueDiv may have stayed open if focus was lost before closing. When resuming
     # capture, pass this as `ours` so only a grid opened by TrueDiv gets closed.
     left_open: bool = False
+    player_grid_timeout: bool = False  # Stability timed out on a grid the player opened.
 
     def __post_init__(self):
         if self.reason is None:
@@ -144,8 +145,9 @@ class CaptureInterrupted(OSError):
 
 
 class _Failure(Exception):
-    def __init__(self, outcome: Outcome):
+    def __init__(self, outcome: Outcome, *, player_grid_timeout: bool = False):
         self.outcome = outcome
+        self.player_grid_timeout = player_grid_timeout
 
 
 class _Run:
@@ -183,6 +185,7 @@ class _Run:
 
     def capture(self) -> Capture:
         outcome, frame, tries = Outcome.GRID_TIMEOUT, None, 0
+        player_grid_timeout = False
         for tries in range(1, MAX_TRIES + 1):
             self.timings = {}
             try:
@@ -190,12 +193,13 @@ class _Run:
                 break
             except _Failure as failure:
                 outcome = failure.outcome
+                player_grid_timeout = failure.player_grid_timeout
             if outcome in _FINAL or tries == MAX_TRIES or (outcome is Outcome.GRID_TIMEOUT and (self.watched or self.seen)):
                 break
             self.sleep(RETRY_GAP)
         self.timings["total"] = self._ms(self.started)
         return Capture(outcome, frame, self.keys, tries, dict(self.timings), self.blank,
-                       seen_open=self.seen, left_open=self.ours)
+                       seen_open=self.seen, left_open=self.ours, player_grid_timeout=player_grid_timeout)
 
     def _try(self) -> tuple[Outcome, np.ndarray]:
         begin = self.clock()
@@ -295,7 +299,7 @@ class _Run:
                     return settled
                 visible = False
             previous, still_since = again if visible else None, self.clock()
-        raise _Failure(Outcome.GRID_TIMEOUT)  # No open grid stayed stable for capture.
+        raise _Failure(Outcome.GRID_TIMEOUT, player_grid_timeout=not self.ours)
 
     def _retry_art(self, window: int, frame: np.ndarray, deadline: float) -> np.ndarray | None:
         grabbed = self.clock()
