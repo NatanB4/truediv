@@ -53,17 +53,21 @@ class ReadingMixin:
     def _sync_money_art(self, official: OfficialMoneyCatalog, cache: Path):
         """Download and prepare art off the engine thread for the next safe interval between entries."""
         prepared = official.arts()
+        bases = BaseCatalog(cache)
 
         def sync() -> int | SyncProgress:
             nonlocal prepared
-            added = official.sync()
-            arts = official.arts()
-            reader = self.unique_reader
-            if reader is not None and arts != prepared:
-                money = self._make_money_reader(reader.catalog, cache, arts)
-                self._money_updates.put(MoneyArtSet.prepare(money))
-                prepared = arts
-            pending = len(official.rows) - len(arts)
+            base_added, base_pending = bases.fetch_assassin_coin_icons()
+            try:
+                added = base_added + official.sync()
+            finally:
+                arts = official.arts()
+                reader = self.unique_reader
+                if reader is not None and (base_added or arts != prepared):
+                    money = self._make_money_reader(reader.catalog, cache, arts)
+                    self._money_updates.put(MoneyArtSet.prepare(money))
+                    prepared = arts
+            pending = base_pending + len(official.rows) - len(arts)
             return SyncProgress(added, pending) if pending else added
 
         return sync

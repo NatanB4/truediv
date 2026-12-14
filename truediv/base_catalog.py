@@ -5,6 +5,7 @@ on the grid, and PNG art. Bases serve as non-unique references: if an item looks
 more like a base than any unique item, it is not unique.
 """
 
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
@@ -53,6 +54,14 @@ class BaseItem:
         return sha256(self.icon_url.encode()).hexdigest() + ".png"
 
 
+# The bundled base index can predate the league. Fill just these entries for existing installations.
+_ASSASSIN_COINS = tuple(
+    BaseItem(f"Metadata/Items/AssassinCoins/AssassinCoin{i}", "Prospero's Coin", "AssassinCoin", 1, 1,
+             f"{SOURCE}/Art/2DItems/Jewels/ShadowProsperosCoin{i}.png", "item")
+    for i in (1, 2)
+)
+
+
 def parse_bases(payload: dict) -> dict[str, BaseItem]:
     bases = {}
     for key, row in payload.items():
@@ -87,6 +96,8 @@ class BaseCatalog:
             pass
         except ERRORS:
             _LOG.warning("Cache de bases inválido; será baixado de novo.")
+        for item in _ASSASSIN_COINS:
+            self.items.setdefault(item.id, item)
 
     def sync(self) -> int:
         payload, _ = get_json(f"{SOURCE}/base_items.min.json", _LIST_MAX_BYTES)
@@ -101,9 +112,13 @@ class BaseCatalog:
     def icon_path(self, item: BaseItem) -> Path:
         return self.icons / item.icon_file
 
-    def fetch_missing_icons(self) -> tuple[int, int]:
+    def fetch_assassin_coin_icons(self) -> tuple[int, int]:
+        """Refresh only the two missing Prospero's Coin icons during the installed app's art sync."""
+        return self.fetch_missing_icons(self.items[coin.id] for coin in _ASSASSIN_COINS)
+
+    def fetch_missing_icons(self, items: Iterable[BaseItem] | None = None) -> tuple[int, int]:
         done = failed = 0
-        for item in self.items.values():
+        for item in self.items.values() if items is None else items:
             if self.stop.is_set():
                 break
             path = self.icon_path(item)

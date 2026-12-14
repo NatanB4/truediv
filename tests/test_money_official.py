@@ -281,6 +281,7 @@ def test_missing_icons_and_catalog_outages_back_off_independently(tmp_path, monk
     from types import SimpleNamespace
 
     from truediv import engine_loop
+    from truediv.base_catalog import BaseCatalog
     from truediv.engine_reading import ReadingMixin
 
     icon = _png(tmp_path / "money.png", 41).read_bytes()
@@ -301,6 +302,7 @@ def test_missing_icons_and_catalog_outages_back_off_independently(tmp_path, monk
 
     monkeypatch.setattr(money_catalog, "get_json", fetch)
     monkeypatch.setattr(money_catalog, "get_bytes", download)
+    monkeypatch.setattr(BaseCatalog, "fetch_assassin_coin_icons", lambda self: (0, 0))
     engine = ReadingMixin()
     engine._init_money_art()
     engine.unique_reader = SimpleNamespace(catalog=SimpleNamespace(items={}))
@@ -327,6 +329,7 @@ def ready_swap(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
     from test_engine_resilience import _engine
+    from truediv.base_catalog import BaseCatalog
     from truediv.money_reader import MoneyReader
     from truediv.pixel_cache import PixelLRU
     from truediv.unique_reader import UniqueReader
@@ -337,6 +340,7 @@ def ready_swap(tmp_path, monkeypatch):
     ]}]}
     monkeypatch.setattr(money_catalog, "get_json", lambda *_args, **_opts: (payload, '"new"'))
     monkeypatch.setattr(money_catalog, "get_bytes", lambda *_args, **_opts: (icon.read_bytes(), None))
+    monkeypatch.setattr(BaseCatalog, "fetch_assassin_coin_icons", lambda self: (0, 0))
     engine = _engine(tmp_path)
     engine.extra_arts = engine.gems = None
     reader = engine.unique_reader = UniqueReader.__new__(UniqueReader)

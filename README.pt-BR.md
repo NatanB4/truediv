@@ -94,7 +94,8 @@ Conexões feitas pelo código do TrueDiv:
 | Só com o envio de rótulos **ligado**, e só do item que você rotular | servidor do TrueDiv | recorte da célula em 64×64 pixels, item, quantidade, versão do catálogo, resolução, origem da leitura e o id aleatório |
 
 - **Catálogo oficial de moedas:** ícones que faltam e falhas ao baixar o catálogo têm novas tentativas depois de 5, 15 e
-  60 minutos e, depois, uma vez por dia. Downloads de catálogos e ícones só seguem redirecionamentos por HTTPS para o
+  60 minutos e, depois, uma vez por dia. A mesma atualização baixa do RePoE os ícones de Prospero's Coin que faltarem.
+  Downloads de catálogos e ícones só seguem redirecionamentos por HTTPS para o
   servidor original. Os PNGs baixados para bases, gemas, moedas e únicos têm limite de 1024 pixels por lado.
 - **Envio de rótulos: opcional e desligado por padrão.** Só liga com o seu aceite e desliga quando você quiser. Nunca vai
   o print inteiro, nome de conta ou de personagem. O que já foi enviado fica no servidor.

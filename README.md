@@ -94,6 +94,7 @@ Connections made by TrueDiv's code:
 | Only with label sharing **on**, and only for the item you label | TrueDiv server | a 64×64 pixel crop of the cell, item, quantity, catalog version, resolution, reading origin and the random id |
 
 - **Official currency catalog:** missing icons and catalog download failures each retry after 5, 15 and 60 minutes, then daily.
+  The same refresh fetches any missing Prospero's Coin icons from RePoE.
   Catalog and icon downloads follow redirects only over HTTPS to the original host.
   Downloaded PNGs for base items, gems, currency and uniques are limited to 1024 pixels per side.
 - **Label sharing: optional and off by default.** It only turns on with your consent and you can turn it off at any time.
