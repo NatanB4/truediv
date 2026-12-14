@@ -316,7 +316,7 @@ def test_relog_screen_waits_for_a_read_and_reports_an_invalidated_hold(engine_lo
         visible = engine._visible_capture(log.at)
         assert (visible["phase"], visible["reason"], visible["return_pending"]) == ("pending", None, True)
 
-        engine._wait_focus(HideoutArrival(log.pid, *MAP[:2]))
+        engine._wait_focus(HideoutArrival(log.pid, *MAP[:2]), desktop=SimpleNamespace())
         visible = engine._visible_capture(log.at)
         assert (visible["phase"], visible["reason"]) == ("waiting", "game_unfocused")
         read(engine, 15)
