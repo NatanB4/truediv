@@ -26,6 +26,7 @@ import cv2
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from .base_catalog import bases_with_assassin_coins
 from .cell_cover import KEY_SCORE_MAX, flat_cell, overlay_only, tinted_cell
 from .contracts import WAYSTONE_LEVEL_PENDING
 from .image_file import read_image
@@ -117,7 +118,7 @@ def money_arts(currency_items, bases=None, uniques=None, extra: list[Art] = (), 
     arts = [Art(i.name, True, i.category, i.icon_path, i.id) for i in currency_items if i.icon_path.exists()]
     arts += list(extra)
     if bases is not None:
-        for b in list(bases.items.values()):
+        for b in bases_with_assassin_coins(bases.items):
             if (b.width, b.height) != (1, 1) or b.item_class in SKIP_CLASSES:
                 continue
             path = bases.icon_path(b)

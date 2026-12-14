@@ -1,6 +1,7 @@
 """Downloaded catalog art must pass the IHDR limit before it can be cached."""
 
 from io import BytesIO
+import json
 
 import cv2
 from PIL import Image
@@ -45,6 +46,7 @@ def test_base_download_checks_ihdr_before_caching(tmp_path, monkeypatch, pngs):
     catalog = base_catalog.BaseCatalog(tmp_path)
     assert catalog.sync() == 2
     assert catalog.fetch_missing_icons() == (1, 1)
+    assert {row["id"] for row in json.loads(catalog.path.read_bytes())["items"]} == {"small", "oversized"}
     assert catalog.icon_path(catalog.items["small"]).read_bytes() == pngs["small"]
     assert not catalog.icon_path(catalog.items["oversized"]).exists()
 

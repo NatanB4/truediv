@@ -62,6 +62,14 @@ _ASSASSIN_COINS = tuple(
 )
 
 
+def bases_with_assassin_coins(items: dict[str, BaseItem]) -> Iterable[BaseItem]:
+    """Supply missing coin art references to the reader on installs with an older base index."""
+    reader_items = items.copy()
+    for coin in _ASSASSIN_COINS:
+        reader_items.setdefault(coin.id, coin)
+    return reader_items.values()
+
+
 def parse_bases(payload: dict) -> dict[str, BaseItem]:
     bases = {}
     for key, row in payload.items():
@@ -96,8 +104,6 @@ class BaseCatalog:
             pass
         except ERRORS:
             _LOG.warning("Cache de bases inválido; será baixado de novo.")
-        for item in _ASSASSIN_COINS:
-            self.items.setdefault(item.id, item)
 
     def sync(self) -> int:
         payload, _ = get_json(f"{SOURCE}/base_items.min.json", _LIST_MAX_BYTES)
@@ -114,7 +120,7 @@ class BaseCatalog:
 
     def fetch_assassin_coin_icons(self) -> tuple[int, int]:
         """Refresh only the two missing Prospero's Coin icons during the installed app's art sync."""
-        return self.fetch_missing_icons(self.items[coin.id] for coin in _ASSASSIN_COINS)
+        return self.fetch_missing_icons(self.items.get(coin.id, coin) for coin in _ASSASSIN_COINS)
 
     def fetch_missing_icons(self, items: Iterable[BaseItem] | None = None) -> tuple[int, int]:
         done = failed = 0
