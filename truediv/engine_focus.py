@@ -58,8 +58,7 @@ class FocusWaitMixin:
         pid = wait.arrival.pid
         if self.tail.poll() is not wait.arrival:
             self._focus_wait = None
-            self.log(message_text("engine.capture.focus_left"))
-            self._return_failed(status.LEFT_HIDEOUT)
+            self._return_interrupted()
             return
         now = time.monotonic()
         if now >= wait.next_alive:
