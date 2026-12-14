@@ -175,14 +175,6 @@ class CaptureMixin(ReadingMixin, CoveredReadMixin, ReturnProofMixin, FocusWaitMi
 
     def _return_interrupted(self, capture=None) -> None:
         ended_by = getattr(self.tail, "arrival_ended_by", None)
-        if ended_by == ArrivalEnd.LOG_REBUILD:
-            # Historical replay cannot certify that an opening is safe. Leave the pending return
-            # available for a clean passive reading.
-            at = _now()
-            self._log_attempt({"at": at.isoformat(), "trigger": "return", "event": "deferred",
-                               "arrival_ended_by": ArrivalEnd.LOG_REBUILD.value})
-            self._set_capture("pending", at, base_at=self.tracker.entry_base_at)
-            return
         reason = status.GAME_CLOSED if ended_by == ArrivalEnd.PID_CHANGED else status.LEFT_HIDEOUT
         if reason == status.GAME_CLOSED:
             self.log(message_text("engine.capture.focus_closed"))

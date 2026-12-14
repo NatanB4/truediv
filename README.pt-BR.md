@@ -49,8 +49,9 @@ modificador pressionado. Se o inventário já estiver aberto, nada é enviado. S
 Se o inventário não puder ser confirmado depois do envio da tecla em duas voltas de mapa, o TrueDiv pausa o envio
 automático. Abra o inventário para uma leitura passiva ou confirme a tecla nas Configurações para retomar.
 
-Mudanças de cena no Refúgio não interrompem a leitura da volta. Se o TrueDiv precisar reler o histórico
-do `Client.txt` durante a captura, abra o inventário no Refúgio para concluir a leitura pendente.
+Mudanças de cena no Refúgio não interrompem a leitura da volta. Se o TrueDiv reler o histórico do
+`Client.txt` depois de ver a grade durante a captura, a volta fica sem leitura. A próxima leitura
+completa no Refúgio serve de base para o próximo mapa.
 
 ### Risco
 

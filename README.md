@@ -50,8 +50,9 @@ modifier held down. If the inventory is already open, nothing is sent. It only a
 If the inventory stays unconfirmed after a keypress on two map returns, TrueDiv pauses automatic keypresses.
 Open the inventory for a passive read or confirm the key again in Settings to resume.
 
-Scene updates in the Hideout do not interrupt a return reading. If TrueDiv has to rebuild its view of
-`Client.txt` during the capture, open the inventory in the Hideout to finish the pending reading.
+Scene updates in the Hideout do not interrupt a return reading. If TrueDiv rebuilds its view of
+`Client.txt` after seeing the inventory grid during capture, the return stays unread. The next complete
+Hideout reading sets a baseline for the next map.
 
 ### Risk
 

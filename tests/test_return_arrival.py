@@ -1,5 +1,7 @@
+import pytest
+
 from test_capture import HIDEOUT, MAP, FULL, Clock, Game, _append
-from test_engine_capture import A, passive
+from test_engine_capture import A, B, passive
 from test_engine_capture import engine as _engine_fixture
 
 from truediv import engine_capture
@@ -62,15 +64,24 @@ def test_map_area_line_ends_return_capture_and_logs_only_kind(engine, monkeypatc
     assert MAP[0] not in str(records)
 
 
-def test_rebuild_leaves_return_provable_by_passive_read(engine, monkeypatch, tmp_path):
+@pytest.mark.parametrize("area", [HIDEOUT, MAP], ids=["hideout", "map"])
+def test_rebuild_after_grid_seen_leaves_return_unproven(engine, monkeypatch, tmp_path, area):
     def rebuild(path):
         path.write_bytes(b"# synthetic rotated history\n" * (REPLAY_MAX_BYTES // 20))
-        _append(path, "[SCENE] Set Source [Synthetic scene]")
+        _append(path, *area)
 
-    _, records = _return(engine, monkeypatch, tmp_path, rebuild)
-    assert all(record.get("reason") != "capture_saw_grid" for record in records)
-    assert any(record.get("arrival_ended_by") == "log_rebuild" for record in records)
-    assert not any(record.get("reason") == "left_hideout" for record in records)
-    passive(engine, A)
-    assert engine.tracker.runs[-1].missing_segments == 0
-    assert not engine.tracker.pending
+    outcomes, records = _return(engine, monkeypatch, tmp_path, rebuild)
+    assert outcomes == [Outcome.LEFT_HIDEOUT]
+    assert engine.capture_status["phase"] == "failed"
+    failure = next(record for record in records if record.get("outcome") == "LEFT_HIDEOUT")
+    assert failure["reason"] == "left_hideout"
+    assert failure["arrival_ended_by"] == "log_rebuild"
+    assert any(record.get("reason") == "capture_saw_grid" for record in records)
+    assert area[0] not in str(records)
+    assert not engine.tracker.return_provable
+
+    if area == HIDEOUT:
+        passive(engine, B)
+        run = engine.tracker.runs[-1]
+        assert run.missing_segments == 1 and run.loot == {}
+        assert not engine.tracker.pending
