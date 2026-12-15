@@ -79,6 +79,7 @@ No app instalado, em `%APPDATA%\TrueDiv`. Rodando do código, o motor grava em `
 - **Desinstalar não apaga** `%APPDATA%\TrueDiv`. Apague a pasta você mesmo se quiser.
 - **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém. O log de captura registra
   o nome do executável em primeiro plano no início e no fim da espera pelo foco, sem caminho nem título da janela.
+  Quando a leitura da grade excede o prazo, o log registra a contagem de quadros, a visibilidade da grade, se apareceu uma caixa de informações e o resultado da checagem da tecla de fechar.
 
 ### O que vai à rede
 
