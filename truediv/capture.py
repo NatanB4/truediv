@@ -175,7 +175,7 @@ class _Run:
         """`inventory_is_open`, also recording whether this return has shown the grid already (`Capture.seen_open`)."""
         visible = inventory_is_open(frame)
         self.seen = self.seen or visible
-        self.diagnostics.observe(frame, visible)
+        self.diagnostics.observe(frame, visible, tooltip_cells)
         return visible
 
     def _check(self, window: int) -> None:
@@ -196,9 +196,10 @@ class _Run:
                 outcome = failure.outcome
             if outcome in _FINAL or tries == MAX_TRIES or (outcome is Outcome.GRID_TIMEOUT and (self.watched or self.seen)):
                 break
+            self.diagnostics = GridDiagnostics()
             self.sleep(RETRY_GAP)
         self.timings["total"] = self._ms(self.started)
-        diagnostics = self.diagnostics.record(tooltip_cells) if outcome is Outcome.GRID_TIMEOUT else {}
+        diagnostics = self.diagnostics.record() if outcome is Outcome.GRID_TIMEOUT else {}
         return Capture(outcome, frame, self.keys, tries, dict(self.timings), self.blank,
                        seen_open=self.seen, left_open=self.ours, timeout_diagnostics=diagnostics)
 

@@ -1,11 +1,9 @@
-"""Evidence retained until a capture ends, with only counts and codes serialized."""
+"""Track grid visibility and tooltip evidence for one capture attempt."""
 
 from collections.abc import Callable
 from enum import StrEnum
 
 import numpy as np
-
-from truediv.capture_art import _reference
 
 
 class CloseReason(StrEnum):
@@ -20,19 +18,20 @@ class CloseReason(StrEnum):
 
 class GridDiagnostics:
     def __init__(self) -> None:
-        self._frames: list[np.ndarray] = []
+        self._examined = 0
         self._visible = 0
+        self._tooltip_seen = False
         self._last_visible = False
         self.close_reason = CloseReason.NOT_ATTEMPTED
 
-    def observe(self, frame: np.ndarray, visible: bool) -> None:
-        # Only keep the tooltip detector's reference resolution during the bounded capture.
-        # Evaluate tooltips after timeout, outside the settling and closing loops.
-        self._frames.append(_reference(frame))
+    def observe(self, frame: np.ndarray, visible: bool,
+                tooltip_cells: Callable[[np.ndarray], set[tuple[int, int]]]) -> None:
+        self._examined += 1
         self._visible += int(visible)
-        self._last_visible = visible
+        self._tooltip_seen = self._tooltip_seen or bool(tooltip_cells(frame))
+        self._last_visible = bool(visible)
 
-    def record(self, tooltip_cells: Callable[[np.ndarray], set[tuple[int, int]]]) -> dict[str, int | bool | str]:
-        return {"frames_examined": len(self._frames), "frames_grid_visible": self._visible,
-                "tooltip_seen": any(tooltip_cells(frame) for frame in self._frames),
+    def record(self) -> dict[str, int | bool | str]:
+        return {"frames_examined": self._examined, "frames_grid_visible": self._visible,
+                "tooltip_seen": self._tooltip_seen,
                 "last_frame_grid_visible": self._last_visible, "close_reason": self.close_reason.value}

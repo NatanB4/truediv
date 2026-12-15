@@ -79,7 +79,7 @@ In the installed app, under `%APPDATA%\TrueDiv`. Running from source, the engine
 - **Uninstalling does not delete** `%APPDATA%\TrueDiv`. Delete the folder yourself if you want.
 - **Problem report:** a file you generate and review. The app does not send it to anyone. The capture log records the
   foreground executable's filename at the start and end of a focus wait, without the path or window title.
-  When a grid read times out, the log records frame counts, grid visibility, whether a tooltip appeared, and the result of the close-key check.
+  When a grid read times out, the log records frame counts, grid visibility, whether a tooltip appeared, and the result of the close-key check for the final attempt. These diagnostics keep only counts, flags, and the close reason.
 
 ### What goes over the network
 

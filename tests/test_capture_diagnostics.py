@@ -19,13 +19,15 @@ class Desktop:
         self.mode = mode
         self.now = 0.0
         self.opened = 0.0 if mode == "not_owned" else None
-        self.frames, self.keys = [], []
+        self.attempt_frames, self.keys = [], []
 
     def clock(self):
         return self.now
 
     def sleep(self, seconds):
         self.now += seconds
+        if seconds == capture.RETRY_GAP:
+            self.attempt_frames.clear()
 
     def focused_window(self, pid):
         return 1
@@ -34,7 +36,7 @@ class Desktop:
         if self.opened is not None and self.mode == "grid_closed" and self.now - self.opened >= 0.2:
             self.opened = None
         level = 30 if self.opened is None else 70 if self.now - self.opened < 0.1 else 90
-        self.frames.append(level)
+        self.attempt_frames.append(level)
         return np.full((50, 120, 3), level, np.uint8)
 
     def toggle(self, pid, window):
@@ -56,7 +58,8 @@ def test_grid_timeout_diagnostics_are_logged_only_on_timeout(mode, keys, tmp_pat
     monkeypatch.setattr(capture, "tooltip_cells", lambda frame: {(0, 0)} if frame[0, 0, 0] == 70 else set())
     monkeypatch.setattr(capture, "same_picture", lambda *_: mode == "normal")
     monkeypatch.setattr(capture, "art_report", lambda _: SimpleNamespace(ready=True, missing=(), stack_missing=(), busy=0))
-    result = capture.capture_grid(desktop, ARRIVAL, lambda: True, clock=desktop.clock, sleep=desktop.sleep)
+    run = capture._Run(desktop, ARRIVAL, lambda: True, desktop.clock, desktop.sleep)
+    result = run.capture()
     at = datetime(2026, 12, 15, tzinfo=UTC)
     path = tmp_path / "capture_log.jsonl"
     capture_log.write(capture_status.attempt_record(at, "return", capture=result, reason=result.reason), path)
@@ -65,13 +68,14 @@ def test_grid_timeout_diagnostics_are_logged_only_on_timeout(mode, keys, tmp_pat
     if mode == "normal":
         assert result.outcome is capture.Outcome.CAPTURED
         assert FIELDS.isdisjoint(record)
+        assert all(isinstance(value, (int, bool, str)) for value in vars(run.diagnostics).values())
     else:
         assert result.outcome is capture.Outcome.GRID_TIMEOUT
         assert FIELDS <= record.keys()
         assert {field: record[field] for field in FIELDS} == {
-            "frames_examined": len(desktop.frames),
-            "frames_grid_visible": sum(level != 30 for level in desktop.frames),
-            "tooltip_seen": 70 in desktop.frames,
-            "last_frame_grid_visible": desktop.frames[-1] != 30,
+            "frames_examined": len(desktop.attempt_frames),
+            "frames_grid_visible": sum(level != 30 for level in desktop.attempt_frames),
+            "tooltip_seen": 70 in desktop.attempt_frames,
+            "last_frame_grid_visible": desktop.attempt_frames[-1] != 30,
             "close_reason": "key_sent" if mode == "key_ignored" else mode,
         }
