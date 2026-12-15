@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from truediv import runs
-from truediv.log_watcher import AreaGenerated, AreaLoaded, Death
+from truediv.log_watcher import AreaGenerated, AreaLoaded, Death, GameExited
 from truediv.runs import Location, RunTracker, Stack
 
 T0 = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
@@ -89,6 +89,21 @@ def test_missing_baseline_marks_run_incomplete_instead_of_counting_inventory():
     go(t, *HIDEOUT, 30, 32)
     assert t.snapshot(inv(chaos=50)) is None
     assert t.current.loot == {} and t.current.missing_segments == 1
+
+
+def test_restoring_an_entry_base_does_not_discount_a_missing_segment_below_zero():
+    tracker = RunTracker()
+    go(tracker, *HIDEOUT, 0, 2)
+    tracker.snapshot(inv(chaos=1), at(3))
+    go(tracker, "MapPit", 7, 4, 6)
+    tracker.feed(GameExited(at(8)))
+    run = tracker.runs[-1]
+    run.missing_segments = 0  # Exercise a saved base whose unread mark is already absent.
+
+    go(tracker, "MapPit", 7, 10, 12)
+
+    assert tracker.entry_base_restored
+    assert run.missing_segments == 0
 
 
 def test_hideout_snapshots_only_move_baseline():

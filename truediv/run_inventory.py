@@ -41,16 +41,6 @@ class RelogReturn:
     visible_loot: Inventory | None
 
 
-@dataclass(frozen=True)
-class EntryBase:
-    inventory: Inventory
-    ref: object | None
-    at: datetime | None
-    spots: tuple[Spot, ...]
-    pieces: tuple[view.Piece, ...] | None
-    pending_quantities: dict[str, str]
-
-
 class RunInventoryMixin:
     """Uses the current map, location and timestamps maintained by RunTracker."""
 
@@ -158,17 +148,6 @@ class RunInventoryMixin:
         self._entry_pending_quantities = self._baseline_pending_quantities
         self._entry_pieces = self._baseline_pieces
         self.entry_base_at, self._entry_spots = self.baseline_at, self._baseline_spots
-
-    def _save_entry_base(self) -> EntryBase | None:
-        if self._entry_baseline is None:
-            return None
-        return EntryBase(self._entry_baseline, self._entry_baseline_ref, self.entry_base_at,
-                         self._entry_spots, self._entry_pieces, self._entry_pending_quantities)
-
-    def _restore_entry_base(self, base: EntryBase) -> None:
-        self._entry_baseline, self._entry_baseline_ref = base.inventory, base.ref
-        self.entry_base_at, self._entry_spots = base.at, base.spots
-        self._entry_pieces, self._entry_pending_quantities = base.pieces, base.pending_quantities
 
     def _abandon_pending(self) -> None:
         """Close the entry as unread while preserving any loot already credited."""

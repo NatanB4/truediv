@@ -19,11 +19,11 @@ from truediv.log_watcher import (
 # Inventory calculations live in loot_diff.py and Stack and Inventory live in quotes.py. Import from here or there.
 from truediv.loot_diff import Spot, counted, gained, held, inventory_from, lost, merge, value_of  # noqa: F401
 from truediv.quotes import Inventory, Stack, combined, resized  # noqa: F401
-from truediv.run_inventory import EntryBase, RelogReturn, RunInventoryMixin
+from truediv.run_entry_base import EntryBase
+from truediv.run_inventory import RelogReturn, RunInventoryMixin
 from truediv.run_level import LiveLevels
 from truediv.run_model import Location, ReturnRead, Run  # noqa: F401 - Run data lives in run_model.py.
 
-# A map closed by the engine or a game exit can continue if its instance is seen again within this window.
 REENTRY_WINDOW = timedelta(minutes=30)
 
 
@@ -106,7 +106,7 @@ class RunTracker(RunInventoryMixin):
             # The OS can report the same exit before the log shows the new PID. Keep the first close time.
             if self.current is not None:
                 self._closed_for_restart = True
-                saved_base = self._save_entry_base() if self._in_map else None
+                saved_base = EntryBase.save(self) if self._in_map else None
             self.close_session(at + self.clock_shift)
             self.lost_track()
             self._closed_entry_base = saved_base
@@ -222,8 +222,8 @@ class RunTracker(RunInventoryMixin):
                 self.session_started = self.session_started or event.at
             self._apply_entry_inventory(run)
             if restored_base is not None:
-                self._restore_entry_base(restored_base)
-                run.missing_segments -= 1  # The return can still cover the entry marked unread on exit.
+                restored_base.restore(self)
+                run.missing_segments = max(0, run.missing_segments - 1)  # The return can cover the unread entry.
                 self.entry_base_restored = True
             self._entered_at = event.at
         elif kind is AreaKind.HIDEOUT:
