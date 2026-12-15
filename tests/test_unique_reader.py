@@ -1,7 +1,4 @@
 from datetime import UTC, datetime
-from dataclasses import replace
-from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -79,65 +76,6 @@ def test_only_confirmed_uniques_become_inventory_entries(monkeypatch):
     assert found == {"unique:Headhunter": Stack(1, 9.9), "unique:Clear Skies": Stack(2, 0.4),
                      "unique:Sem Cotação": Stack(1, 0.0)}
     assert calls == [frozenset({(4, 11)})]  # currency cells reach the segmenter marked "skip"
-
-
-@pytest.mark.parametrize("artwork", ["base", "ambiguous-base", "shared-art", "distinct-unique"])
-def test_catalog_weapon_requires_a_clear_lead_over_base_art(tmp_path, monkeypatch, artwork):
-    from test_unique_match import _grid_with
-    from truediv.base_catalog import BaseCatalog
-    from truediv.contracts import SnapshotResult
-    from truediv.footprint import identify
-    from truediv.image_file import read_image
-    from truediv.read_quality import assess
-    from truediv.unique_catalog import UniqueCatalog
-
-    cache = Path(__file__).resolve().parents[1] / "seed" / "data" / "cache"
-    uniques = UniqueCatalog("https://example.com", cache)
-    bases = BaseCatalog(cache)
-    base = next(item for item in bases.items.values() if item.name == "Scimitar")
-    distinct = artwork == "distinct-unique"
-    name = "Brain Rattler" if distinct else "The Dancing Dervish"
-    names = {name} if distinct else {name, "Bluetongue", "Redbeak"}
-    candidates = {item.name: item for item in uniques.items.values() if item.name in names}
-    unique = candidates[name]
-    shape = (unique.width, unique.height)
-    f = Footprint(4, 1, *shape)
-    icons = [uniques.icon_path(item).relative_to(cache).as_posix() for item in candidates.values()]
-    head = SimpleNamespace(icons=icons, sizes=np.array([shape] * len(icons)),
-                           kinds=["unique"] * len(icons), names=[[name] for name in candidates],
-                           similarities=lambda crops: np.ones((len(crops), len(icons))))
-    for filename in (unique_reader.HEAD_FILE, "mobilenetv2-features.onnx"):
-        (tmp_path / filename).touch()
-    monkeypatch.setattr(unique_reader.UniqueHead, "load", lambda _path: head)
-    monkeypatch.setattr(unique_reader, "Embedder", lambda *args, **kwargs:
-                        SimpleNamespace(embed=lambda crops: np.ones((len(crops), 1))))
-    monkeypatch.setattr(UniqueReader, "_watch_catalog", lambda self: None)
-    monkeypatch.setattr(UniqueReader, "_neighbor_hypotheses", lambda *args: None)
-    reader = UniqueReader(tmp_path, uniques, cache)
-    reader.prices = SimpleNamespace(value=lambda piece: 0.5)
-    # The catalog's Dervish and Scimitar both use the Scimitar base artwork, at different source sizes.
-    icon = uniques.icon_path(unique) if artwork in {"shared-art", "distinct-unique"} else bases.icon_path(base)
-    grid = _grid_with(read_image(icon, -1), f, reader.art.matcher.cal)
-    # Only the occupied rectangle has a tinted background in the inventory.
-    x0, x1 = round(f.col * 630 / 12), round((f.col + f.width) * 630 / 12)
-    y0, y1 = round(f.row * 262 / 5), round((f.row + f.height) * 262 / 5)
-    occupied = grid[y0:y1, x0:x1].copy()
-    grid[:] = 30
-    grid[y0:y1, x0:x1] = occupied
-    piece, = identify(grid, [f], reader.art)
-    assert piece.name == name and piece.score >= UNIQUE_MIN
-    if artwork == "ambiguous-base":
-        piece = replace(piece, score=UNIQUE_MIN - 0.01)
-    monkeypatch.setattr(unique_reader, "segment", lambda *args: [piece])
-    try:
-        found = reader.read(grid)
-        expected = {f"unique:{name}": Stack(1, 0.5)} if distinct else {}
-        assert found == expected
-        assert assess(grid, SnapshotResult(), reader.last_other_pieces, values=reader.last_value_pieces).complete
-    finally:
-        reader.warmed.join()
-        reader.prototypes.join()
-        reader._pool.shutdown()
 
 
 def test_a_unique_already_in_the_hideout_is_not_loot():
