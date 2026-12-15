@@ -23,6 +23,7 @@ import numpy as np
 
 from .cell_cover import tinted_cell
 from .cell_tint import TintDivider, weak_reads_at_cuts
+from .base_catalog import BaseCatalog
 from .contracts import SnapshotResult
 from .footprint import UNIQUE_MIN, Piece, UniqueArt, UniquePrices, Verdict, identify, segment
 from .hypotheses import OCCLUDED_MIN, neighbor_hypotheses
@@ -42,6 +43,7 @@ from .unique_match import ArtMatcher
 from .unique_ml import Embedder
 from .unique_new_arts import NewArtsWatcher
 from .unique_money import MONEY_CACHE_SIZE, MoneyCells, _merged, _without
+from .weapon_bases import WeaponBases
 
 # Gem veto: a 1x1 unique candidate does not become unique if a gem (RePoE)
 # scores >= GEM_VETO and exceeds the unique's NCC. In native ground truth, the highest gem NCC
@@ -79,6 +81,7 @@ class MoneyArtSet(NamedTuple):
 
 class UniqueReader(MoneyCells, NewArtsWatcher):
     twins: OutsideTwins | None = None  # Twins outside the currency catalog (none without MoneyReader).
+    weapon_bases: WeaponBases | None = None
 
     def __init__(self, models: Path, catalog: UniqueCatalog, cache: Path | None = None,
                  money: MoneyReader | None = None,
@@ -102,6 +105,7 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
         # evidence without queuing, and prefetched rereads (reread_prefetch).
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="unique-cnn")
         self.art = UniqueArt(self.embedder, head, ArtMatcher(icons, head.sizes, shape=shape), ensemble, shape=shape)
+        self.weapon_bases = WeaponBases(BaseCatalog(cache), catalog, self.art.matcher.cal, shape)
         self.divider = TintDivider.load()  # Boundaries plus cuts based on background color (cell_tint.py).
         self.catalog = catalog
         self._money_jobs: list[Future] = []
@@ -181,6 +185,9 @@ class UniqueReader(MoneyCells, NewArtsWatcher):
             hit = hits.get(i)
             if hit is not None and hit.identity_pending:
                 out.append((piece, False, hit))
+                continue
+            if self.weapon_bases is not None and self.weapon_bases.explains(grid, piece):
+                out.append((Piece(piece.footprint, (), -1.0), False, hit))
                 continue
             vetoed = hit is not None and (hit.score >= piece.score  # Currency art explains the crop.
                                           or (hit.gem >= GEM_VETO and hit.gem > piece.score))  # Gem.
