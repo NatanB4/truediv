@@ -450,3 +450,5 @@ def test_direct_game_reentry_uses_the_saved_base_only_when_art_is_unchanged(read
     loot = tracker.snapshot(inv(chaos=3), at(53))
     assert loot == (None if swap_applies else inv(chaos=2))
     assert tracker.entry_base_ref == (None if swap_applies else "old-art-reading")
+    if swap_applies:
+        assert tracker.runs[0].missing_segments >= 1
