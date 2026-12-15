@@ -91,6 +91,7 @@ class ReadingMixin:
             self._uncertain_thumbs = ()
             self._item_art_reload = True
             tracker.discard_consumption_reference()
+            tracker.discard_closed_entry_base()
             self._base_dirty(ITEM_ART_RELOAD, shown=ITEM_ART_RELOAD)
 
     def _init_money_art(self) -> None:

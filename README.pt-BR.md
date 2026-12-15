@@ -158,7 +158,7 @@ parecido sem perceber.
 ## Solução de problemas
 
 - Ao sair da conta dentro de um mapa, o TrueDiv detecta o próximo login. Se a próxima leitura do inventário acontecer no Refúgio ou em uma Cidade antes de você voltar à mesma instância, o TrueDiv mantém a leitura pendente até confirmar o personagem. Entrar primeiro em outro mapa deixa a entrada interrompida sem leitura. Uma leitura atual do inventário pode servir de base para esse próximo mapa enquanto o TrueDiv continua acompanhando o jogo.
-- Após reiniciar o jogo, voltar à mesma instância do mapa na mesma liga em até 30 minutos do fechamento continua o registro desse mapa com um único custo. Se o TrueDiv tinha uma base atual do inventário e você voltar direto à instância, a próxima leitura de volta usa a base original. Passar antes por qualquer outra área deixa a entrada interrompida sem leitura.
+- Após reiniciar o jogo, voltar à mesma instância do mapa na mesma liga em até 30 minutos do fechamento continua o registro desse mapa com um único custo. A próxima leitura de volta usa a base recente do inventário se você voltar direto à instância e as imagens das moedas continuarem as mesmas. Passar por outra área ou aplicar uma atualização dessas imagens descarta a base salva.
 
 ### Client.txt ou liga ausente
 

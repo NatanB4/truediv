@@ -2,7 +2,7 @@
 
 A run tracks one map instance (area and seed). Reentry within `REENTRY_WINDOW` of closing the app or game
 continues the run with one strategy charge. Entries replayed from while the app was closed stay unread.
-A fresh entry baseline survives game exit if the same instance loads directly on restart.
+A fresh entry baseline survives game exit if the same instance loads directly with unchanged money art.
 The entry spans the pre-map baseline through its Hideout return, including subareas and death loads.
 Passing through a town or another area that is outside the map instance invalidates the return.
 """
@@ -22,7 +22,6 @@ from truediv.quotes import Inventory, Stack, combined, resized  # noqa: F401
 from truediv.run_inventory import EntryBase, RelogReturn, RunInventoryMixin
 from truediv.run_level import LiveLevels
 from truediv.run_model import Location, ReturnRead, Run  # noqa: F401 - Run data lives in run_model.py.
-
 
 # A map closed by the engine or a game exit can continue if its instance is seen again within this window.
 REENTRY_WINDOW = timedelta(minutes=30)
@@ -95,6 +94,9 @@ class RunTracker(RunInventoryMixin):
             self._closed_entries, self._closed_known = None, False
             self._closed_for_restart = False
             self._closed_entry_base = None
+
+    def discard_closed_entry_base(self) -> None:
+        self._closed_entry_base = None
 
     def feed(self, event: LogEvent) -> RelogReturn | None:
         self.entry_base_restored = False
