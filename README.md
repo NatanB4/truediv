@@ -159,7 +159,7 @@ without noticing.
 ## Troubleshooting
 
 - After you log out inside a map, TrueDiv detects the next login. If your next inventory reading is in the Hideout or a Town before you return to the same instance, TrueDiv holds that reading for character confirmation. Entering a different map first leaves the interrupted entry unread. A fresh reading can serve as that next map’s baseline while TrueDiv continues observing.
-- After a game restart, returning to the same map instance in the same league within 30 minutes of the game closing continues the run with one map cost. An entry cut short by the exit stays unread, including when you enter a different map first.
+- After a game restart, returning to the same map instance in the same league within 30 minutes of the game closing continues the run with one map cost. If TrueDiv had a fresh inventory baseline and you return directly to that instance, the next return reading uses the original baseline. Passing through any other area first leaves the interrupted entry unread.
 
 ### Client.txt or league missing
 

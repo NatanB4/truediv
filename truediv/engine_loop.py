@@ -176,6 +176,8 @@ class LoopMixin:
             self._engine_guard.report(f"evento do Client.txt ({type(event).__name__})", error)
             self.tracker.lost_track()
             resolved = None
+        if self.tracker.entry_base_restored:
+            self._log_attempt({"event": "base_restored"})
         if previous_relog is not self.tracker.relog_at:
             entered_other_map = (can_confirm_relog is True and held_run is not None and isinstance(event, AreaLoaded)
                                  and self.tracker.location is Location.MAP
