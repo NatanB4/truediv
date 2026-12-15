@@ -194,6 +194,32 @@ def test_wait_is_logged_as_an_event_not_as_a_failed_return(engine, tmp_path):
     assert summarize(records)["returns"] == len([r for r in records if not r.get("event")])
 
 
+def test_wait_end_uses_the_same_utc_format_as_wait_start(engine, tmp_path, monkeypatch):
+    from truediv.capture_health import read_records
+
+    local_zone = timezone(timedelta(hours=-3))
+
+    class Clock(datetime):
+        instant = T0
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromtimestamp(cls.instant.timestamp(), tz or local_zone)
+
+        def astimezone(self, tz=None):
+            return super().astimezone(tz or local_zone)
+
+    monkeypatch.setattr(engine_focus, "datetime", Clock)
+    engine.capture_log_path = tmp_path / "capture_log.jsonl"
+    engine._wait_focus(ARRIVAL, engine.desktop)
+    Clock.instant += timedelta(seconds=4)
+    engine._finish_focus_wait()
+
+    start, end = read_records(engine.capture_log_path)
+    assert (start["event"], start["at"]) == ("wait", T0.isoformat())
+    assert (end["event"], end["at"]) == ("wait_end", Clock.instant.isoformat())
+
+
 def test_focused_return_does_not_query_or_log_the_foreground_executable(engine, tmp_path, monkeypatch):
     from truediv.capture_health import read_records
 

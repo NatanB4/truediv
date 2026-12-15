@@ -427,3 +427,28 @@ def test_entry_without_fresh_read_after_art_swap_credits_no_loot(ready_swap, see
     engine._snapshot(SnapshotResult(), "volta", {}, 0, inventory=inv(chaos=10))
     assert tracker.current.loot == {} and tracker.current.missing_segments == 1
     assert tracker.last_inventory_fresh and engine._visible_capture(at(35))["phase"] == "base"
+
+
+@pytest.mark.parametrize("swap_applies", [True, False], ids=["swapped", "worker-still-active"])
+def test_direct_game_reentry_uses_the_saved_base_only_when_art_is_unchanged(ready_swap, swap_applies):
+    from test_runs import HIDEOUT, at, go, inv
+    from truediv.log_watcher import GameExited
+
+    engine, reader, worker, region = ready_swap
+    tracker = engine.tracker
+    go(tracker, *HIDEOUT, 0, 2)
+    tracker.snapshot(inv(chaos=1), at(3), ref="old-art-reading")
+    go(tracker, "MapPit", 7, 5, 7)
+    tracker.feed(GameExited(at(8)))
+    if swap_applies:
+        worker.set_result(None)
+    engine._money_arts_tick()
+    assert (reader.money.read(region) is not None) is swap_applies
+
+    go(tracker, "MapPit", 7, 40, 42)
+    go(tracker, *HIDEOUT, 50, 52)
+    loot = tracker.snapshot(inv(chaos=3), at(53))
+    assert loot == (None if swap_applies else inv(chaos=2))
+    assert tracker.entry_base_ref == (None if swap_applies else "old-art-reading")
+    if swap_applies:
+        assert tracker.runs[0].missing_segments >= 1

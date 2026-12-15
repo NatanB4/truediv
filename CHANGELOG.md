@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.18
+
+- Se o jogo fechar dentro de um mapa e você voltar logo à mesma instância, sem passar por outra área, o TrueDiv mantém a leitura feita na entrada para contar o loot do mapa. / If the game closes while you’re in a Map and you go straight back to the same instance shortly after, without entering another area, TrueDiv keeps your entry reading so that Map’s loot counts.
+- Se o inventário não estabilizar durante a leitura da volta, o log de captura usado em relatos de problemas registra quantos quadros foram verificados, se havia uma descrição de item na tela e se o TrueDiv fechou o inventário. Imagens e títulos de janelas ficam de fora. / If your Inventory doesn’t settle during the return reading, the capture log used for problem reports records how many frames were checked, whether a tooltip was showing, and whether TrueDiv closed the Inventory. Images and window titles are left out.
+- O log de captura registra o fim da espera pela janela do jogo em UTC, o mesmo fuso horário do restante do log. / The capture log records when the wait for the game window ends in UTC, the same time zone as the rest of the log.
+- Esta versão não altera o banco de dados. / The database stays the same in this version.
+
 ## v1.1.17
 
 - O TrueDiv reconhece a Moeda de Prospero, do Assassino, como equipamento. A moeda não deixa mais a leitura do inventário incompleta e nunca conta como loot. / TrueDiv now recognises Prospero's Coin, the Assassin’s coin, as equipment. The coin no longer leaves your Inventory reading incomplete and never counts as loot.

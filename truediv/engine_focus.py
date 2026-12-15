@@ -56,8 +56,8 @@ class FocusWaitMixin:
     def _finish_focus_wait(self) -> None:
         wait, self._focus_wait = self._focus_wait, None
         if wait is not None:
-            at = datetime.now().astimezone()
-            self._log_focus_event(wait.desktop, "wait_end", {"at": at.isoformat(), "trigger": "return"})
+            at = status._iso(datetime.now().astimezone())
+            self._log_focus_event(wait.desktop, "wait_end", {"at": at, "trigger": "return"})
 
     def _focus_tick(self, desktop: WindowsInventory) -> None:
         """One step in waiting for focus (in the engine loop, which continues reading the log and commands).

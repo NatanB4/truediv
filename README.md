@@ -79,6 +79,7 @@ In the installed app, under `%APPDATA%\TrueDiv`. Running from source, the engine
 - **Uninstalling does not delete** `%APPDATA%\TrueDiv`. Delete the folder yourself if you want.
 - **Problem report:** a file you generate and review. The app does not send it to anyone. The capture log records the
   foreground executable's filename at the start and end of a focus wait, without the path or window title.
+  When a grid read times out, the log records frame counts, grid visibility, whether a tooltip appeared, and the result of the close-key check for the final attempt. These diagnostics keep only counts, flags, and the close reason.
 
 ### What goes over the network
 
@@ -159,7 +160,7 @@ without noticing.
 ## Troubleshooting
 
 - After you log out inside a map, TrueDiv detects the next login. If your next inventory reading is in the Hideout or a Town before you return to the same instance, TrueDiv holds that reading for character confirmation. Entering a different map first leaves the interrupted entry unread. A fresh reading can serve as that next map’s baseline while TrueDiv continues observing.
-- After a game restart, returning to the same map instance in the same league within 30 minutes of the game closing continues the run with one map cost. An entry cut short by the exit stays unread, including when you enter a different map first.
+- After a game restart, returning to the same map instance in the same league within 30 minutes of the game closing continues the run with one map cost. The next return reading uses a fresh saved inventory baseline if you go directly back to the instance and the currency artwork remains the same. Passing through another area or applying a currency artwork update discards that baseline.
 
 ### Client.txt or league missing
 

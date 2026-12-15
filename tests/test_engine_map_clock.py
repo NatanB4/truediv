@@ -94,6 +94,49 @@ def test_game_exit_stops_map_and_discards_the_inventory_base(game, observe_exit)
     assert saved_runs(game) == [(7, 300, 1, {}), (8, 0, 0, {})]
 
 
+@pytest.mark.parametrize("exit_mode", ["pid-gone", "log-reset"])
+@pytest.mark.parametrize("reentry", ["direct", "hideout", "other-area", "aborted-area", "new-seed", "expired"])
+def test_only_a_direct_same_instance_restart_recovers_entry_loot(game, exit_mode, reentry):
+    game.tick(lines=game.area(HOME))
+    base_at = game.wall
+    game.engine.tracker.snapshot({"divine": Stack(2, 1.0)}, base_at, ref="entry-reading")
+    game.tick(lines=game.area(PIT))
+    game.tick(10, game.line("Abnormal disconnect: Disconnected from the server.", at=game.wall))
+    if exit_mode == "pid-gone":
+        game.alive = False
+        game.tick()
+    else:
+        game.path.write_text("", encoding="utf-8")
+    game.pid += 1
+    game.alive = True
+    delay = 31 * 60 if reentry == "expired" else 32
+    game.wait(seconds=delay, poll=False)
+    game.tick(lines=game.line("Connected to example.login.pathofexile2.com in 40ms.")
+              + game.line("[SCENE] Set Source [CharacterSelect]"))
+    if reentry == "hideout":
+        game.tick(lines=game.area(HOME))
+    elif reentry == "other-area":
+        game.tick(lines=game.area(("MapCrypt", 8, "Crypt")))
+    elif reentry == "aborted-area":
+        game.tick(lines=game.line('Generating level 79 area "MapCrypt" with seed 8'))
+    game.tick(lines=game.area((PIT[0], 9, PIT[2]) if reentry == "new-seed" else PIT))
+    tracker = game.engine.tracker
+    game.tick(lines=game.area(HOME))
+    loot = tracker.snapshot({"divine": Stack(5, 1.0)}, game.wall)
+    with game.engine.capture_log_path.open(encoding="utf-8") as log:
+        records = [json.loads(line) for line in log]
+    restored = [record for record in records if record.get("event") == "base_restored"]
+    if reentry == "direct":
+        assert loot == {"divine": Stack(3, 1.0)}
+        assert tracker.current.missing_segments == 0
+        assert tracker.entry_base_at == base_at and tracker.entry_base_ref == "entry-reading"
+        assert [set(record) for record in restored] == [{"logged_at", "event"}]
+    else:
+        assert loot is None
+        assert tracker.runs[0].missing_segments >= 1
+        assert not restored
+
+
 @pytest.mark.parametrize("reentered", [False, True], ids=["first-entry", "reentry-and-loading"])
 def test_engine_restart_recovers_the_open_map_clock(game, reentered):
     game.tick(lines=game.area(PIT))

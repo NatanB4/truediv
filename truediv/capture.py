@@ -25,6 +25,7 @@ import numpy as np
 from truediv.messages import MESSAGES
 from truediv.atomic_file import write_atomic
 from truediv.capture_art import MAX_BLANK, ArtReport, art_report, blank_ratio, icons_ready
+from truediv.capture_diagnostics import CloseReason, GridDiagnostics
 from truediv.capture_tooltip import tooltip_cells
 from truediv.contracts import GridRect, SnapshotResult
 from truediv.layout import inventory_is_open
@@ -114,6 +115,7 @@ class Capture:
     # The grid opened by TrueDiv may have stayed open if focus was lost before closing. When resuming
     # capture, pass this as `ours` so only a grid opened by TrueDiv gets closed.
     left_open: bool = False
+    timeout_diagnostics: dict[str, int | bool | str] = field(default_factory=dict)
 
     def __post_init__(self):
         if self.reason is None:
@@ -125,7 +127,7 @@ class Capture:
         """Attempt fields for capture_log (without the image)."""
         return {"outcome": self.outcome.name, "reason": self.reason, "attempts": self.attempts,
                 "tries": self.tries, "timings": dict(self.timings), "blank_cells": self.blank_cells,
-                "seen_open": self.seen_open}
+                "seen_open": self.seen_open, **self.timeout_diagnostics}
 
 
 class InventoryWindow(Protocol):
@@ -162,6 +164,7 @@ class _Run:
         self.unanswered = ours
         self.watched = False
         self.seen = False  # A frame from this return showed the grid open.
+        self.diagnostics = GridDiagnostics()
         self.timings: dict[str, float] = {}
         self.blank: int | None = None
 
@@ -172,6 +175,7 @@ class _Run:
         """`inventory_is_open`, also recording whether this return has shown the grid already (`Capture.seen_open`)."""
         visible = inventory_is_open(frame)
         self.seen = self.seen or visible
+        self.diagnostics.observe(frame, visible, tooltip_cells)
         return visible
 
     def _check(self, window: int) -> None:
@@ -192,19 +196,22 @@ class _Run:
                 outcome = failure.outcome
             if outcome in _FINAL or tries == MAX_TRIES or (outcome is Outcome.GRID_TIMEOUT and (self.watched or self.seen)):
                 break
+            self.diagnostics = GridDiagnostics()
             self.sleep(RETRY_GAP)
         self.timings["total"] = self._ms(self.started)
+        diagnostics = self.diagnostics.record() if outcome is Outcome.GRID_TIMEOUT else {}
         return Capture(outcome, frame, self.keys, tries, dict(self.timings), self.blank,
-                       seen_open=self.seen, left_open=self.ours)
+                       seen_open=self.seen, left_open=self.ours, timeout_diagnostics=diagnostics)
 
     def _try(self) -> tuple[Outcome, np.ndarray]:
         begin = self.clock()
-        window, frame = self._wait_playable()
+        window, frame, visible = self._wait_playable()
         self.timings["playable"] = self._ms(begin)
-        if not self._open(frame):
+        if not visible:
             self._check(window)
             frame = self.desktop.grab_grid(window)  # Check that it is closed right before sending the keypress.
-        if not self._open(frame):
+            visible = self._open(frame)
+        if not visible:
             if self.unanswered:
                 self.watched = True
                 raise _Failure(Outcome.GRID_TIMEOUT)
@@ -230,7 +237,7 @@ class _Run:
             return Outcome.CAPTURED_OPEN, frame
         return (Outcome.CAPTURED if closed else Outcome.CAPTURED_LEFT_OPEN), frame
 
-    def _wait_playable(self) -> tuple[int, np.ndarray]:
+    def _wait_playable(self) -> tuple[int, np.ndarray, bool]:
         deadline = self.clock() + READY_TIMEOUT
         bright_since = still_since = previous = None
         while True:
@@ -240,7 +247,7 @@ class _Run:
             frame = self.desktop.grab_grid(window) if window else None
             now = self.clock()
             if frame is not None and self._open(frame):
-                return window, frame  # Opened by the user or opened late by the previous keypress.
+                return window, frame, True  # Opened by the user or opened late by the previous keypress.
             if frame is not None and frame.mean() > _DARK_LEVEL:
                 current = signature(frame)
                 if previous is None or float(np.abs(current - previous).mean()) > PLAYABLE_DELTA:
@@ -248,7 +255,7 @@ class _Run:
                 bright_since = bright_since if bright_since is not None else now
                 previous = current
                 if now - still_since >= PLAYABLE_SECONDS or now - bright_since >= PLAYABLE_MAX:
-                    return window, frame
+                    return window, frame, False
             else:
                 bright_since = still_since = previous = None
                 if now >= deadline:
@@ -331,14 +338,22 @@ class _Run:
     def _close(self, window: int) -> bool | None:
         """Closes the inventory TrueDiv opened. None means the grid was not opened by TrueDiv."""
         if not self.ours:
+            self.diagnostics.close_reason = CloseReason.NOT_OWNED
             return None
-        if not (self.still() and self.desktop.focused_window(self.pid) == window):
+        if not self.still():
+            self.diagnostics.close_reason = CloseReason.LEFT_HIDEOUT
+            return False
+        if self.desktop.focused_window(self.pid) != window:
+            self.diagnostics.close_reason = CloseReason.NO_FOCUS
             return False
         if not self._open(self.desktop.grab_grid(window)):
+            self.diagnostics.close_reason = CloseReason.GRID_CLOSED
             return False  # It closed on its own. A keypress now would reopen it.
         if not self.desktop.toggle(self.pid, window):
+            self.diagnostics.close_reason = CloseReason.KEY_BLOCKED
             return False
         self.keys += 1
+        self.diagnostics.close_reason = CloseReason.KEY_SENT
         deadline = self.clock() + CLOSE_TIMEOUT
         while self.clock() < deadline:
             self.sleep(GRID_POLL_SECONDS)

@@ -1,16 +1,10 @@
 """Turns log events and inventory grids into runs with profit and time.
 
-A run is a map (area + seed). Returning to the same seed after the Hideout reenters
-the same run. A different seed closes the run and opens a new one.
-
-Without passing through the Hideout, the entry continues in the map instance, in a subarea opened from inside
-(Abyss, Delirium, Incursion: `log_watcher.is_subarea`), on return from it, or on reloading the map after death.
-Loot for that entry spans the pre-map baseline through the return to the Hideout. A town is not a subarea (stash
-and vendor), so it still invalidates the return like any other area.
-
-A map closed with the app or on game exit and seen again in the same instance (same area and seed) within
-`REENTRY_WINDOW` continues the run without charging the strategy again or using another tablet use.
-Entries Client.txt shows while the app was closed are left unread (`replayed`).
+A run tracks one map instance (area and seed). Reentry within `REENTRY_WINDOW` of closing the app or game
+continues the run with one strategy charge. Entries replayed from while the app was closed stay unread.
+A fresh entry baseline survives game exit if the same instance loads directly with unchanged money art.
+The entry spans the pre-map baseline through its Hideout return, including subareas and death loads.
+Passing through a town or another area that is outside the map instance invalidates the return.
 """
 
 from datetime import datetime, timedelta
@@ -25,12 +19,11 @@ from truediv.log_watcher import (
 # Inventory calculations live in loot_diff.py and Stack and Inventory live in quotes.py. Import from here or there.
 from truediv.loot_diff import Spot, counted, gained, held, inventory_from, lost, merge, value_of  # noqa: F401
 from truediv.quotes import Inventory, Stack, combined, resized  # noqa: F401
+from truediv.run_entry_base import EntryBase
 from truediv.run_inventory import RelogReturn, RunInventoryMixin
 from truediv.run_level import LiveLevels
 from truediv.run_model import Location, ReturnRead, Run  # noqa: F401 - Run data lives in run_model.py.
 
-
-# A map closed by the engine or a game exit can continue if its instance is seen again within this window.
 REENTRY_WINDOW = timedelta(minutes=30)
 
 
@@ -58,6 +51,8 @@ class RunTracker(RunInventoryMixin):
         self._closed_entries: int | None = 0
         self._closed_known = False
         self._closed_for_restart = False
+        self._closed_entry_base: EntryBase | None = None
+        self.entry_base_restored = False  # Set by feed only on the event that restored the base.
         # Profit level for each map ("firm", "~", or "?"), for rates. The engine links cells to review.
         self.levels = LiveLevels()
         self.unreadable = 0  # Recorded session maps that cannot be summed and never reached `runs`.
@@ -98,21 +93,33 @@ class RunTracker(RunInventoryMixin):
         if not self.runs or self.runs[-1] is not previous_last:
             self._closed_entries, self._closed_known = None, False
             self._closed_for_restart = False
+            self._closed_entry_base = None
+
+    def discard_closed_entry_base(self) -> None:
+        self._closed_entry_base = None
 
     def feed(self, event: LogEvent) -> RelogReturn | None:
+        self.entry_base_restored = False
         if isinstance(event, GameExited):
             at = max(self.since or event.at, event.at)
+            saved_base = self._closed_entry_base
             # The OS can report the same exit before the log shows the new PID. Keep the first close time.
             if self.current is not None:
                 self._closed_for_restart = True
+                saved_base = EntryBase.save(self) if self._in_map else None
             self.close_session(at + self.clock_shift)
             self.lost_track()
+            self._closed_entry_base = saved_base
             self.area, self.since = None, at
             self._heading, self._died = None, False
             self._closed_entries, self._closed_known = (0 if self._closed_for_restart else None), False
             return None
         resolved = None
         if isinstance(event, AreaGenerated):
+            if self._closed_entry_base is not None:
+                closed = self.runs[-1]
+                if (event.area, event.seed) != (closed.area, closed.seed):
+                    self._closed_entry_base = None
             inside = self._inside(event.area, event.seed)
             kind = classify_area(event.area)
             self._hideout_reload = self.location is Location.HIDEOUT and kind is AreaKind.HIDEOUT
@@ -172,6 +179,7 @@ class RunTracker(RunInventoryMixin):
         self.location, self.since = Location.LOADING, at
 
     def _enter(self, event: AreaLoaded) -> RelogReturn | None:
+        saved_base, self._closed_entry_base = self._closed_entry_base, None
         self.area, self.since = event.area, event.at
         kind = classify_area(event.area)
         instance = event.area, event.seed
@@ -192,6 +200,7 @@ class RunTracker(RunInventoryMixin):
         elif kind is AreaKind.MAP:
             self.location = Location.MAP
             run = self.current
+            restored_base = None
             if self.awaiting_character:
                 resolved = self._resolve_relog((run.area, run.seed) == (event.area, event.seed))
                 self._freeze_baseline()
@@ -201,6 +210,7 @@ class RunTracker(RunInventoryMixin):
             elif run is None and (closed := self._closed_map(event.area, event.seed, event.at)) is not None:
                 run = self._reopen(closed)
                 run.entries += 1
+                restored_base = saved_base
             else:
                 self._closed_for_restart = False
                 if run:
@@ -211,6 +221,10 @@ class RunTracker(RunInventoryMixin):
                 self.runs.append(run)
                 self.session_started = self.session_started or event.at
             self._apply_entry_inventory(run)
+            if restored_base is not None:
+                restored_base.restore(self)
+                run.missing_segments = max(0, run.missing_segments - 1)  # The return can cover the unread entry.
+                self.entry_base_restored = True
             self._entered_at = event.at
         elif kind is AreaKind.HIDEOUT:
             self.location = Location.HIDEOUT
@@ -338,6 +352,7 @@ class RunTracker(RunInventoryMixin):
         run = self.current
         if run is not None and self.waiting and self._partial_loot is None:
             run.missing_segments += 1
+        self._closed_entry_base, self.entry_base_restored = None, False
         self.location, self._instance_loading = Location.UNKNOWN, False
         self._loaded_subarea = None
         self._leaving_map = False

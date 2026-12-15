@@ -79,6 +79,7 @@ No app instalado, em `%APPDATA%\TrueDiv`. Rodando do código, o motor grava em `
 - **Desinstalar não apaga** `%APPDATA%\TrueDiv`. Apague a pasta você mesmo se quiser.
 - **Relatório de problema:** um arquivo que você gera e confere. O app não o envia a ninguém. O log de captura registra
   o nome do executável em primeiro plano no início e no fim da espera pelo foco, sem caminho nem título da janela.
+  Quando a leitura da grade excede o prazo, o log registra a contagem de quadros, a visibilidade da grade, se apareceu uma caixa de informações e o resultado da checagem da tecla de fechar na última tentativa. O diagnóstico guarda apenas contagens, indicadores e o motivo associado à tecla de fechar.
 
 ### O que vai à rede
 
@@ -157,7 +158,7 @@ parecido sem perceber.
 ## Solução de problemas
 
 - Ao sair da conta dentro de um mapa, o TrueDiv detecta o próximo login. Se a próxima leitura do inventário acontecer no Refúgio ou em uma Cidade antes de você voltar à mesma instância, o TrueDiv mantém a leitura pendente até confirmar o personagem. Entrar primeiro em outro mapa deixa a entrada interrompida sem leitura. Uma leitura atual do inventário pode servir de base para esse próximo mapa enquanto o TrueDiv continua acompanhando o jogo.
-- Após reiniciar o jogo, voltar à mesma instância do mapa na mesma liga em até 30 minutos do fechamento continua o registro desse mapa com um único custo. A entrada interrompida pelo fechamento fica sem leitura, inclusive se você entrar primeiro em outro mapa.
+- Após reiniciar o jogo, voltar à mesma instância do mapa na mesma liga em até 30 minutos do fechamento continua o registro desse mapa com um único custo. A próxima leitura de volta usa a base recente do inventário se você voltar direto à instância e as imagens das moedas continuarem as mesmas. Passar por outra área ou aplicar uma atualização dessas imagens descarta a base salva.
 
 ### Client.txt ou liga ausente
 
